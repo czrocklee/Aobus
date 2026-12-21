@@ -11,10 +11,11 @@
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"
 #include "tui/ListNavigationModel.h"
-#include "tui/NavigationPanel.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/PanelWidths.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/input/KeyChord.h>

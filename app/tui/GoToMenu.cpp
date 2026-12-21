@@ -4,6 +4,7 @@
 #include "GoToMenu.h"
 
 #include "Command.h"
+#include "GoToMenuHitRegions.h"
 #include "Style.h"
 #include "TextCell.h"
 #include <ao/CoreIds.h>

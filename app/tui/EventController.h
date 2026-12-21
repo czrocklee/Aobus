@@ -6,25 +6,20 @@
 #include "Command.h"
 #include "CommandCompletion.h"
 #include "CommandCompletionResult.h"
-#include "CommandPalettePanel.h"
-#include "GoToMenu.h"
+#include "GoToMenuHitRegions.h"
 #include "HitRegions.h"
 #include "Keymap.h"
 #include "LibraryController.h"
-#include "ListOrderController.h"
 #include "MouseBindings.h"
-#include "NavigationPanel.h"
+#include "NavigationGeometry.h"
 #include "NotificationCenterPanel.h"
-#include "OutputDeviceController.h"
 #include "PanelResize.h"
 #include "PanelWidths.h"
 #include "Preferences.h"
 #include "ShellInputDraft.h"
 #include "ShellInteractionModel.h"
 #include <ao/CoreIds.h>
-#include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
-#include <ao/async/Task.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
@@ -33,7 +28,7 @@
 #include <ao/uimodel/playback/output/VolumeViewModel.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
-#include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
+#include <ao/utility/ScopedRegistration.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
@@ -44,11 +39,15 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <stop_token>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
+
+namespace ao::async
+{
+  class Runtime;
+}
 
 namespace ao::rt
 {
@@ -56,14 +55,23 @@ namespace ao::rt
   class PlaybackService;
 }
 
+namespace ao::uimodel
+{
+  class ActivityStatusViewModel;
+}
+
 namespace ao::tui
 {
   class LibraryScanController;
   class ListAuthoringController;
+  class ListOrderController;
+  class OutputDeviceController;
   class SettingsEditor;
   class TrackEditController;
-  enum class TrackEditorMode : std::uint8_t;
+  struct QuickFilterPanelState;
   enum class ListEditorMode : std::uint8_t;
+  enum class ListOrderCommand : std::uint8_t;
+  enum class TrackEditorMode : std::uint8_t;
 
   using InputCompletionCallback =
     std::function<CommandCompletionResponse(std::string_view draft, std::size_t cursor, bool deferQuick)>;
@@ -193,10 +201,6 @@ namespace ao::tui
     void cancelFilterDebounce() noexcept;
     void applyPendingFilter(std::uint64_t generation);
     void closeQuickFilter(bool acceptCompletion);
-    static async::Task<void> waitForFilterDebounceAsync(async::Runtime* runtime,
-                                                        EventController* owner,
-                                                        std::uint64_t generation,
-                                                        std::stop_token stopToken);
     bool tryHandleMouse(ftxui::Mouse const& mouse);
     bool tryHandleInputMouse(ftxui::Mouse const& mouse);
     bool tryHandleTrackPress(ftxui::Mouse const& mouse);
@@ -325,6 +329,6 @@ namespace ao::tui
     async::Subscription _trackCursorSub;
     async::Subscription _revealSub;
     // Declared last so teardown requests stop before any callback target is destroyed.
-    async::TaskHandle _filterDebounceTask{};
+    utility::ScopedRegistration _filterDebounceTask{};
   };
 } // namespace ao::tui

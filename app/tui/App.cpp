@@ -3,71 +3,50 @@
 
 #include "App.h"
 
-#include "AnchoredOverlay.h"
+#include "AppConfiguration.h"
+#include "AppFrameRenderer.h"
 #include "CommandCompletion.h"
-#include "CommandPalettePanel.h"
 #include "CoverArt.h"
 #include "CoverArtLoader.h"
 #include "EventController.h"
 #include "Executor.h"
 #include "ExitController.h"
 #include "FrameTimer.h"
-#include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
 #include "LayoutStateStore.h"
-#include "LibraryChooser.h"
 #include "LibraryController.h"
 #include "LibraryScanController.h"
 #include "ListAuthoringController.h"
 #include "ListOrderController.h"
 #include "MainLoopWait.h"
-#include "MouseBindings.h"
-#include "NavigationPanel.h"
-#include "NotificationCenterPanel.h"
 #include "OutputDeviceController.h"
-#include "OutputDevicePanel.h"
 #include "PanelWidths.h"
 #include "PeriodicRefresh.h"
-#include "PlaybackPanel.h"
 #include "PlaybackStatusFormatter.h"
 #include "Preferences.h"
-#include "PresentationPanel.h"
-#include "QualityPanel.h"
 #include "Render.h"
-#include "SelectionNavigation.h"
 #include "SettingsEditor.h"
 #include "ShellInteractionModel.h"
 #include "ShellText.h"
 #include "SignalExitWatcher.h"
 #include "SoulButton.h"
-#include "StatusBar.h"
-#include "Style.h"
 #include "SystemMedia.h"
 #include "TerminalTitle.h"
-#include "TerminalTrackColumnProjection.h"
-#include "TextCell.h"
 #include "TrackEditController.h"
-#include "TrackPresentationNavigation.h"
-#include "TrackTable.h"
-#include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>
 #include <ao/audio/BackendProvider.h>
-#include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
 #include <ao/i18n/IcuCompletionAliases.h>
-#include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
-#include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
-#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/completion/CompletionService.h>
@@ -76,7 +55,6 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
-#include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/input/KeymapStore.h>
 #include <ao/uimodel/library/LibraryEditing.h>
@@ -84,14 +62,11 @@
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
-#include <ao/uimodel/playback/output/OutputDeviceIntent.h>
-#include <ao/uimodel/playback/output/OutputSelection.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
-#include <ao/utility/PlatformDirectories.h>
 #include <ao/utility/ScopedRegistration.h>
 
 #include <ftxui/component/component.hpp>
@@ -99,18 +74,14 @@
 #include <ftxui/component/loop.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/component/task.hpp>
-#include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/terminal.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <functional>
@@ -118,7 +89,6 @@
 #include <optional>
 #include <print>
 #include <ranges>
-#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -274,183 +244,6 @@ namespace ao::tui
       return {std::move(readySub), std::move(invalidatedSub)};
     }
 
-    ftxui::Element commandPalettePopover(i18n::MessageCatalog const& textCatalog,
-                                         ShellInteractionModel const& shell,
-                                         KeymapPlan const& keymapPlan,
-                                         std::int32_t const terminalColumns,
-                                         std::int32_t const terminalRows,
-                                         HitRegions& hitRegions)
-    {
-      if (shell.inputMode() != ShellInputMode::Command)
-      {
-        return {};
-      }
-
-      auto const panelColumns = commandPalettePanelColumns(terminalColumns);
-      auto const panelRows = commandPalettePanelRows(terminalRows);
-
-      return centerPopover(
-        mousePanel(commandPalettePanel(textCatalog, shell, keymapPlan, panelColumns, &hitRegions.completion),
-                   hitRegions.inputPanel) |
-        ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, panelRows));
-    }
-
-    ftxui::Element quickFilterPopover(i18n::MessageCatalog const& textCatalog,
-                                      ShellInteractionModel const& shell,
-                                      KeymapPlan const& keymapPlan,
-                                      QuickFilterPanelState const state,
-                                      std::int32_t const terminalColumns,
-                                      std::int32_t const terminalRows,
-                                      HitRegions& hitRegions)
-    {
-      if (shell.inputMode() != ShellInputMode::QuickFilter)
-      {
-        return {};
-      }
-
-      auto const panelColumns = commandPalettePanelColumns(terminalColumns);
-      auto const panelRows = quickFilterPanelRows(shell, state, terminalRows);
-
-      return anchoredOverlay(
-        mousePanel(
-          quickFilterCompletionPanel(textCatalog, shell, keymapPlan, state, panelColumns, &hitRegions.completion),
-          hitRegions.inputPanel) |
-          ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, panelRows),
-        {},
-        AnchoredOverlayPlacement::Above,
-        AnchoredOverlaySize{.columns = panelColumns, .rows = panelRows},
-        AnchoredOverlayTerminal{.columns = terminalColumns, .rows = terminalRows},
-        AnchoredOverlayOptions{.fallbackToBottom = true});
-    }
-
-    ftxui::Element libraryPopover(i18n::MessageCatalog const& textCatalog,
-                                  ShellInteractionModel const& shell,
-                                  KeymapPlan const& keymapPlan,
-                                  LibraryController const& library,
-                                  std::int32_t const terminalColumns,
-                                  std::int32_t const terminalRows,
-                                  HitRegions& hitRegions)
-    {
-      if (shell.overlay() != Overlay::ListChooser)
-      {
-        return {};
-      }
-
-      auto const& chooserRows = library.chooserRows();
-      auto const columns = libraryChooserPaneColumns(textCatalog, chooserRows.labels(), keymapPlan, terminalColumns);
-      auto const rows =
-        std::min(kLibraryChooserRows, std::max(1, static_cast<std::int32_t>(chooserRows.entries().size())) + 5);
-      return followingAnchoredOverlay(mousePanel(libraryChooserPane(textCatalog,
-                                                                    chooserRows,
-                                                                    library.selectedList(),
-                                                                    keymapPlan,
-                                                                    columns,
-                                                                    shell.listSearch(),
-                                                                    hitRegions.libraryRows,
-                                                                    hitRegions.overlayPanel.navigationBox),
-                                                 hitRegions.overlayPanel),
-                                      hitRegions.libraryButtonBox,
-                                      AnchoredOverlayPlacement::Above,
-                                      AnchoredOverlaySize{.columns = columns, .rows = rows},
-                                      AnchoredOverlayTerminal{.columns = terminalColumns, .rows = terminalRows},
-                                      AnchoredOverlayOptions{.fallbackToBottom = true});
-    }
-
-    ftxui::Element pickerPopover(i18n::MessageCatalog const& textCatalog,
-                                 ShellInteractionModel const& shell,
-                                 KeymapPlan const& keymapPlan,
-                                 LibraryController const& library,
-                                 ftxui::Box const& presentationButtonBox,
-                                 std::int32_t const terminalColumns,
-                                 std::int32_t const terminalRows,
-                                 HitRegions& hitRegions)
-    {
-      if (shell.overlay() == Overlay::ListChooser)
-      {
-        return libraryPopover(textCatalog, shell, keymapPlan, library, terminalColumns, terminalRows, hitRegions);
-      }
-
-      if (shell.overlay() != Overlay::PresentationPanel)
-      {
-        return {};
-      }
-
-      auto const& presetId = library.activePresentation().presetId;
-      auto const panelColumns =
-        presentationPanelColumns(textCatalog, library.presentationEntries(), presetId, keymapPlan, terminalColumns);
-
-      return followingAnchoredOverlay(mousePanel(presentationPanel(textCatalog,
-                                                                   library.presentationEntries(),
-                                                                   presetId,
-                                                                   library.selectedPresentation(),
-                                                                   keymapPlan,
-                                                                   &hitRegions.presentationRows,
-                                                                   panelColumns,
-                                                                   &shell.listSearch(),
-                                                                   &hitRegions.overlayPanel.navigationBox),
-                                                 hitRegions.overlayPanel) |
-                                        ftxui::size(ftxui::HEIGHT, ftxui::LESS_THAN, kPresentationPanelRows),
-                                      presentationButtonBox,
-                                      AnchoredOverlayPlacement::Above,
-                                      AnchoredOverlaySize{.columns = panelColumns, .rows = kPresentationPanelRows},
-                                      AnchoredOverlayTerminal{.columns = terminalColumns});
-    }
-
-    enum class OverlayBackdrop : std::uint8_t
-    {
-      /// Left lit, because the workspace is still what the surface is about.
-      Live,
-      /// Dimmed, because the surface stands on its own and the workspace is not.
-      Dimmed,
-    };
-
-    /**
-     * @brief Composes @p overlayPtr over @p rootPtr, or reports nothing composed.
-     *
-     * Only a centred modal surface is dimmed. Anchored menus and the quick filter leave the workspace lit,
-     * because the track table behind the filter is what the typing changes.
-     *
-     * @p rootPtr is left untouched when @p overlayPtr is null, so a caller can
-     * offer candidates in turn and still fall through to the bare root.
-     */
-    ftxui::Element composeOverlay(ftxui::Element& rootPtr,
-                                  ftxui::Element overlayPtr,
-                                  OverlayBackdrop const backdrop = OverlayBackdrop::Live)
-    {
-      if (overlayPtr == nullptr)
-      {
-        return {};
-      }
-
-      return ftxui::dbox({
-        backdrop == OverlayBackdrop::Dimmed ? std::move(rootPtr) | ftxui::dim : std::move(rootPtr),
-        std::move(overlayPtr),
-      });
-    }
-
-    std::int32_t sidePanelColumnsLimit(std::int32_t const terminalColumns)
-    {
-      return terminalColumns <= 0 ? terminalColumns : std::max(1, terminalColumns / 2);
-    }
-
-    bool supportsKittyGraphics()
-    {
-      auto const* term = std::getenv("TERM");
-      auto const* termProgram = std::getenv("TERM_PROGRAM");
-
-      return std::getenv("KITTY_WINDOW_ID") != nullptr || std::getenv("WEZTERM_EXECUTABLE") != nullptr ||
-             (term != nullptr && std::string_view{term}.contains("xterm-kitty")) ||
-             (termProgram != nullptr && std::string_view{termProgram} == "WezTerm");
-    }
-
-    uimodel::FrameClock::TimePoint monotonicFrameTime()
-    {
-      auto const frameTime = std::chrono::steady_clock::now().time_since_epoch();
-      auto const micros = std::chrono::duration_cast<uimodel::FrameClock::Duration>(frameTime).count();
-
-      return uimodel::FrameClock::fromMicros(micros);
-    }
-
     void applyPlaybackPositionView(uimodel::PlaybackPositionViewState const& view,
                                    uimodel::PlaybackPositionInterpolator& clock,
                                    std::optional<std::chrono::milliseconds>& optPreviewElapsed)
@@ -470,58 +263,6 @@ namespace ao::tui
       }
 
       clock.updateState(view.elapsed, view.duration, view.isPlaying);
-    }
-
-    struct WorkspaceLocale final
-    {
-      i18n::MessageCatalog catalog;
-      std::shared_ptr<rt::TextOrderingPolicy const> orderingPtr;
-    };
-
-    Result<WorkspaceLocale> createWorkspaceLocale(std::string_view language)
-    {
-      auto catalogRes =
-        language.empty() ? i18n::MessageCatalog::createForSystemLocale() : i18n::MessageCatalog::create(language);
-
-      if (!catalogRes)
-      {
-        return std::unexpected{catalogRes.error()};
-      }
-
-      auto orderingRes = i18n::createIcuTextOrderingPolicy(catalogRes->requestedLocale());
-
-      if (!orderingRes)
-      {
-        return std::unexpected{orderingRes.error()};
-      }
-
-      return WorkspaceLocale{.catalog = std::move(*catalogRes), .orderingPtr = std::move(*orderingRes)};
-    }
-
-    Result<std::optional<WorkspaceLocale>> savePreferencesWithLocale(rt::ConfigStore& store,
-                                                                     Preferences const& candidate,
-                                                                     Preferences const& current)
-    {
-      auto optLocale = std::optional<WorkspaceLocale>{};
-
-      if (candidate.language != current.language)
-      {
-        auto localeRes = createWorkspaceLocale(candidate.language);
-
-        if (!localeRes)
-        {
-          return std::unexpected{localeRes.error()};
-        }
-
-        optLocale = std::move(*localeRes);
-      }
-
-      if (auto const res = savePreferences(store, candidate); !res)
-      {
-        return std::unexpected{res.error()};
-      }
-
-      return optLocale;
     }
 
     void applyMousePreference(ftxui::ScreenInteractive& screen,
@@ -552,694 +293,6 @@ namespace ao::tui
       {
         poster.requestRedraw();
       }
-    }
-
-    void checkpointLayout(LayoutStateStore& store,
-                          uimodel::TrackColumnLayouts const& columns,
-                          uimodel::ListPresentations const& presentations,
-                          bool navigationEnabled,
-                          PanelWidths const widths,
-                          rt::NotificationService& notifications,
-                          i18n::MessageCatalog const& textCatalog,
-                          bool& reportedFailure,
-                          bool& dirty)
-    {
-      if (!dirty)
-      {
-        return;
-      }
-
-      if (auto const res = store.save(columns.snapshot(), presentations.snapshot(), navigationEnabled, widths); !res)
-      {
-        APP_LOG_WARN("TUI: failed to persist layout state: {}", res.error().message);
-
-        if (!std::exchange(reportedFailure, true))
-        {
-          notifications.post({
-            .severity = rt::NotificationSeverity::Warning,
-            .message = i18n::requiredFormat(
-              textCatalog, i18n::MessageId::TuiLayoutSaveFailed, {{"detail", res.error().message}}),
-            .lifetime = rt::NotificationLifetime::history(),
-          });
-        }
-
-        return;
-      }
-
-      reportedFailure = false;
-      dirty = false;
-    }
-
-    Result<KeymapPlan> saveKeymapPlan(rt::ConfigStore& store, uimodel::KeymapModel const& candidate)
-    {
-      if (!store.hasLocation())
-      {
-        return makeError(Error::Code::NotFound, "No persistent TUI configuration location");
-      }
-
-      auto plan = KeymapPlan{candidate};
-
-      if (auto const res = uimodel::saveKeymap(store, candidate); !res)
-      {
-        return std::unexpected{res.error()};
-      }
-
-      return plan;
-    }
-
-    CoverArtDeliveryMode coverDeliveryModeFor(AppOptions const& options, Preferences const& preferences)
-    {
-      auto const& name = options.coverArtMode.empty() ? preferences.coverArtMode : options.coverArtMode;
-      auto const modes = std::span{kCoverArtModes};
-      auto const mode = std::ranges::find(modes, name, &CoverArtModeDescriptor::name);
-      AO_EXPECTS(mode != modes.end(), "Cover art mode must be validated before delivery selection");
-
-      if (mode->optDeliveryMode)
-      {
-        return *mode->optDeliveryMode;
-      }
-
-      return supportsKittyGraphics() ? CoverArtDeliveryMode::Kitty : CoverArtDeliveryMode::Blocks;
-    }
-
-    std::string coverModeDescription(CoverArtDeliveryMode mode, bool overridden)
-    {
-      auto const modes = std::span{kCoverArtModes};
-      auto const descriptor = std::ranges::find(modes, std::optional{mode}, &CoverArtModeDescriptor::optDeliveryMode);
-      AO_EXPECTS(descriptor != modes.end(), "Effective cover renderer must have a mode descriptor");
-      return std::string{descriptor->name} + (overridden ? " (--cover-art-mode)" : "");
-    }
-
-    struct AppFrameRenderer final
-    {
-      FrameTimer& frameTimer;
-      i18n::MessageCatalog const& textCatalog;
-      LibraryController& library;
-      ShellInteractionModel& shell;
-      KeymapPlan const& keymapPlan;
-      rt::PlaybackService& playback;
-      OutputDeviceController& outputDevices;
-      uimodel::ActivityStatusViewModel& activityStatusViewModel;
-      EventController& events;
-      TrackEditController& trackEdit;
-      ListAuthoringController& listAuthoring;
-      SettingsEditor& settings;
-      Preferences const& preferences;
-      ExitController& exitController;
-      HitRegions& hitRegions;
-      uimodel::TrackColumnLayouts& trackColumnLayouts;
-      TrackColumnResizePreview& trackColumnResizePreview;
-      uimodel::PlaybackPositionInterpolator& playbackClock;
-      std::optional<std::chrono::milliseconds>& optPreviewElapsed;
-      CoverArtLoader& coverArt;
-      CoverArtDeliveryMode const& coverArtMode;
-      std::int32_t coverColumns = kCoverArtDefaultColumns;
-      std::atomic_bool& soulSettling;
-      SoulAnimationClock soulClock{};
-      // Reuse the dock's last rendered sample for title updates between draws.
-      std::chrono::milliseconds soulTransientElapsed{};
-      ListId observedList = kInvalidListId;
-      TrackId observedDetailTrack = kInvalidTrackId;
-      // Row-text cache for the track table, invalidated by the row revision,
-      // the projected column layout, or the catalog locale changing.
-      TrackTableRowTextCache trackRowTextCache{};
-
-      ftxui::Element activeModal(std::int32_t columns, std::int32_t rows) const
-      {
-        if (settings.isActive())
-        {
-          return settings.renderModal(columns, rows);
-        }
-
-        if (auto const* editor = trackEdit.activeEditor(); editor != nullptr)
-        {
-          return editor->renderModal(columns, rows);
-        }
-
-        if (auto modalPtr = listAuthoring.activeModal(columns, rows); modalPtr != nullptr)
-        {
-          return modalPtr;
-        }
-
-        return nullptr;
-      }
-
-      // When an editor or pending exit owns the detail cells, skip cover requests and erase any Kitty image there.
-      bool isDetailArtworkSuppressed() const
-      {
-        return settings.isActive() || trackEdit.isActive() || listAuthoring.isActive() ||
-               exitController.phase() != ExitController::Phase::Running;
-      }
-
-      void syncNavigationList()
-      {
-        if (observedList != library.currentListId())
-        {
-          observedList = library.currentListId();
-
-          if (!shell.isNavigationFocused())
-          {
-            library.navigation().reveal(observedList);
-          }
-          else if (!library.navigation().search().isActive())
-          {
-            library.navigation().expandPath(observedList);
-          }
-        }
-      }
-
-      void addDetailPane(ftxui::Element& mainContentPtr,
-                         rt::TrackRow const* const track,
-                         ftxui::Element coverPtr,
-                         std::int32_t const columns,
-                         bool const suspended)
-      {
-        auto const trackId = track == nullptr ? kInvalidTrackId : track->id;
-
-        if (trackId != observedDetailTrack)
-        {
-          observedDetailTrack = trackId;
-          shell.resetDetailScroll();
-          shell.detailSections().selected = 0;
-        }
-
-        if (shell.isDetailVisible())
-        {
-          hitRegions.detailTrack = trackId;
-          auto const& credits = library.focusedCredits();
-          mainContentPtr = dockDetailPane(std::move(mainContentPtr),
-                                          detailPane(textCatalog,
-                                                     track,
-                                                     std::move(coverPtr),
-                                                     columns,
-                                                     &hitRegions.detailPanel,
-                                                     shell.detailScroll(),
-                                                     {
-                                                       .sections = shell.detailSections(),
-                                                       .headerBoxes = &hitRegions.detailSectionBoxes,
-                                                       .credits = &credits,
-                                                       .focused = shell.isDetailFocused() && !suspended,
-                                                     }),
-                                          columns,
-                                          suspended ? nullptr : &hitRegions.detailToggleBox,
-                                          events.hoveredButton() == HoveredButton::DetailToggle ||
-                                            events.isPanelResizing(HoveredButton::DetailToggle),
-                                          {
-                                            .separateBorders = preferences.panelSeparator == "double",
-                                            .hoverBox = suspended ? nullptr : &hitRegions.detailDividerBox,
-                                            .revealOnHover = preferences.revealIndicatorsOnHover,
-                                            .dragging = events.isPanelResizing(HoveredButton::DetailToggle),
-                                          });
-        }
-        else if (!suspended)
-        {
-          mainContentPtr =
-            collapsedDetailPane(std::move(mainContentPtr),
-                                hitRegions.detailToggleBox,
-                                events.hoveredButton() == HoveredButton::DetailToggle,
-                                preferences.revealIndicatorsOnHover,
-                                preferences.revealIndicatorsOnHover ? &hitRegions.detailDividerBox : nullptr);
-        }
-      }
-
-      void addNavigationPane(ftxui::Element& mainContentPtr, bool const navigationSuspended)
-      {
-        if (auto const& layout = hitRegions.navigationLayout; layout.docked)
-        {
-          auto navigationPtr = navigationPanel(textCatalog,
-                                               library.navigation(),
-                                               library.currentListId(),
-                                               {
-                                                 .columns = layout.columns,
-                                                 .focused = shell.isNavigationFocused() && !navigationSuspended,
-                                                 .regions = navigationSuspended ? nullptr : &hitRegions.navigation,
-                                               });
-          mainContentPtr =
-            dockNavigationPanel(std::move(navigationPtr),
-                                std::move(mainContentPtr),
-                                layout.columns,
-                                navigationSuspended ? nullptr : &hitRegions.navigationPinBox,
-                                events.hoveredButton() == HoveredButton::NavigationToggle ||
-                                  events.isPanelResizing(HoveredButton::NavigationToggle),
-                                {
-                                  .separateBorders = preferences.panelSeparator == "double",
-                                  .hoverBox = navigationSuspended ? nullptr : &hitRegions.navigationDividerBox,
-                                  .revealOnHover = preferences.revealIndicatorsOnHover,
-                                  .dragging = events.isPanelResizing(HoveredButton::NavigationToggle),
-                                });
-        }
-        else if (layout.canDock && !navigationSuspended)
-        {
-          mainContentPtr =
-            collapsedNavigationPanel(std::move(mainContentPtr),
-                                     hitRegions.navigationPinBox,
-                                     events.hoveredButton() == HoveredButton::NavigationToggle,
-                                     preferences.revealIndicatorsOnHover,
-                                     preferences.revealIndicatorsOnHover ? &hitRegions.navigationDividerBox : nullptr);
-        }
-      }
-
-      ftxui::Element workspacePanel(ftxui::Element tableElementPtr,
-                                    std::string_view const presentationTitle,
-                                    HoveredButton const hoveredButton)
-      {
-        tableElementPtr = style::scrollablePanelBody(std::move(tableElementPtr));
-        auto const showList = !hitRegions.navigationLayout.docked;
-        auto const listLabel =
-          showList ? chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceList) : std::string{};
-        auto const viewLabel = chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceView);
-        auto const fixedColumns = 11 + cellWidth(viewLabel) + (showList ? cellWidth(listLabel) + 4 : 0);
-        auto const panelColumns = hitRegions.navigationLayout.trackColumns + 2 + style::kPanelBodyPaddingColumns;
-
-        if (panelColumns < fixedColumns)
-        {
-          return style::titledPanel("", std::move(tableElementPtr)) | ftxui::flex;
-        }
-
-        auto summary = selectionSummary(textCatalog,
-                                        library.tracks().size(),
-                                        library.selectedTrack(),
-                                        library.markedIds().size(),
-                                        library.isVisualSelectionActive());
-        auto const valueColumns = std::max(0, panelColumns - fixedColumns);
-        summary = ellipsizeToCellWidth(summary, std::max(0, valueColumns - 4));
-        auto const titleColumns = std::max(0, valueColumns - cellWidth(summary));
-        auto const listTitleLimit = showList ? titleColumns / 2 : 0;
-        auto const listTitle = listTitleLimit > 0 ? library.currentListTitle() : std::string{};
-        auto const listColumns = std::min(cellWidth(listTitle), listTitleLimit);
-        auto const visibleListTitle = ellipsizeToCellWidth(listTitle, listColumns);
-        auto const viewTitle = ellipsizeToCellWidth(presentationTitle, titleColumns - listColumns);
-        auto panelOptions = style::PanelOptions{
-          .leftFooter =
-            {
-              .label = viewLabel,
-              .value = viewTitle,
-              .box = &hitRegions.presentationButtonBox,
-              .hovered = hoveredButton == HoveredButton::Presentation,
-            },
-        };
-
-        if (showList)
-        {
-          panelOptions.leftFooterRight = panelOptions.leftFooter;
-          panelOptions.leftFooter = {
-            .label = listLabel,
-            .value = visibleListTitle,
-            .box = &hitRegions.libraryButtonBox,
-            .hovered = hoveredButton == HoveredButton::Library,
-          };
-        }
-
-        panelOptions.rightFooter = summary;
-        return style::titledPanel("", std::move(tableElementPtr), panelOptions) | ftxui::flex;
-      }
-
-      ftxui::Element renderStatusBar(std::int32_t const terminalColumns,
-                                     HoveredButton const hoveredButton,
-                                     GoToMenuState const& goToState)
-      {
-        using namespace ftxui;
-        hitRegions.statusFilterProjectionPtr = library.filterProjectionPtr();
-        return exitController.isWaitingForSubmittedWrite()
-                 ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | bold |
-                     style::warning()
-                 : statusBar(
-                     textCatalog,
-                     StatusBarViewState{
-                       .activityStatus = &activityStatusViewModel.viewState(),
-                       .terminalColumns = terminalColumns,
-                       .filterDraft = library.filterDraft(),
-                       .filterInvalid = !library.filterError().empty(),
-                       .hasTrackSelection = !library.tracks().empty(),
-                       .visualSelectionActive = library.isVisualSelectionActive(),
-                       .navigationSearching = library.navigation().search().isActive(),
-                       .navigationDocked = hitRegions.navigationLayout.docked,
-                       .optResizingDivider = events.keyboardResizeDivider(),
-                       .shell = &shell,
-                       .activityStatusBox = &hitRegions.activityStatusBox,
-                       .cancelSelectionBox = &hitRegions.cancelSelectionBox,
-                       .navigationSearchBox = &hitRegions.navigationSearchBox,
-                       .activityStatusHovered = hoveredButton == HoveredButton::ActivityStatus,
-                       .settingsButtonBox = &hitRegions.settingsButtonBox,
-                       .settingsHovered = hoveredButton == HoveredButton::Settings,
-                       .hoveredPlaybackMode =
-                         hoveredButton == HoveredButton::PlaybackMode ? &playback.snapshot().succession : nullptr,
-                       .actionHitRegions = &hitRegions.statusActions,
-                       .inputHitRegions = &hitRegions.completion,
-                       .goToState = goToState,
-                       .goToHitRegions = &hitRegions.goToStatus,
-                     },
-                     keymapPlan);
-      }
-
-      ftxui::Element operator()()
-      {
-        using namespace ftxui;
-
-        auto const frameBuildScope = frameTimer.measureBuild();
-        events.prepareCompletionFrame();
-
-        auto const terminalSize = ftxui::Terminal::Size();
-        auto const terminalColumns = terminalSize.dimx;
-        auto const terminalRows = terminalSize.dimy;
-        auto const playbackRows = playbackBarRows(terminalRows);
-        auto const mainContentRows = terminalRows - playbackRows - kStatusBarRows;
-        auto const detailVisible = shell.isDetailVisible();
-        auto const& state = playback.snapshot().transport;
-        hitRegions.clearFrameLocalRows();
-        library.navigation().search().invalidateMouseRegions();
-        shell.listSearch().invalidateMouseRegions();
-        auto const frameTime = monotonicFrameTime();
-        soulClock.update(state, preferences.reducedMotion, frameTime);
-        // Pause coasting and aura cross-fades outlive the transport clock tick.
-        soulSettling.store(soulClock.isSettling());
-
-        auto const clockElapsed = playbackClock.interpolateElapsed(frameTime);
-        auto const displayElapsed =
-          state.hasSeekableSubject() ? optPreviewElapsed.value_or(clockElapsed) : clockElapsed;
-        auto const animationElapsed =
-          preferences.reducedMotion
-            ? std::chrono::milliseconds{0}
-            : std::chrono::duration_cast<std::chrono::milliseconds>(frameTime.time_since_epoch());
-        soulTransientElapsed = animationElapsed;
-        auto const& presentation = library.activePresentation();
-        auto const sidePanelLimit = sidePanelColumnsLimit(terminalColumns);
-        auto detailPanelColumns = detailVisible ? detailPaneColumns(textCatalog, sidePanelLimit, coverColumns) : 0;
-        hitRegions.navigationLayout = navigationGeometry(terminalColumns,
-                                                         detailPanelColumns,
-                                                         shell.isNavigationPinned(),
-                                                         preferences.panelSeparator == "double",
-                                                         events.panelWidths());
-        detailPanelColumns = hitRegions.navigationLayout.detailColumns;
-        auto const& navigationLayout = hitRegions.navigationLayout;
-        shell.reconcileNavigationLayout(navigationLayout.canDock);
-        auto const navigationSuspended = settings.isActive() || trackEdit.isActive() || listAuthoring.isActive() ||
-                                         shell.isInputActive() || isModalOverlay(shell.overlay()) ||
-                                         exitController.isWaitingForSubmittedWrite();
-        auto const availableTrackColumns = navigationLayout.trackColumns;
-
-        syncNavigationList();
-        auto const& storedLayout = trackColumnResizePreview.layoutFor(library, trackColumnLayouts);
-        auto const terminalColumnLayout =
-          projectTerminalTrackColumnLayout(presentation, storedLayout, availableTrackColumns);
-        auto const hoveredButton = shell.isInputActive() ? HoveredButton::None : events.hoveredButton();
-        hitRegions.trackTableRevision = library.trackRowsRevision();
-        auto tableElementPtr = trackTableView(
-          textCatalog,
-          library.tracks(),
-          library.sections(),
-          library.selectedTrack(),
-          state.nowPlaying.trackId,
-          presentation,
-          TrackTableViewOptions{
-            .columnLayout = &terminalColumnLayout,
-            .resizeHandles = &hitRegions.trackColumnResizeHandles,
-            .sectionRowHitRegions = &hitRegions.trackSectionRows,
-            .tableBox = &hitRegions.trackTableBox,
-            .trackRowHitRegions = &hitRegions.trackRows,
-            .availableColumns = availableTrackColumns,
-            .viewportRows = terminalRows,
-            .markedTrackIds = &library.markedIds(),
-            .optRowTextCache = TrackTableRowCacheBinding{trackRowTextCache, hitRegions.trackTableRevision},
-            .emptyText = library.emptyStateText(),
-            .focused = shell.isTracksFocused(),
-          });
-
-        // Read after the table prepared its window, which holds the focused row.
-        auto const* const selectedTrack = library.selectedTrackRow();
-        auto const coverArtVisible = detailVisible && selectedTrack != nullptr &&
-                                     isDetailPaneShowingCoverArt(mainContentRows) && !isDetailArtworkSuppressed();
-
-        // Artwork nobody can see is still a resource read and a transform, so
-        // the request follows what the frame will actually show.
-        if (coverArtVisible)
-        {
-          coverArt.request(selectedTrack->coverArtId);
-        }
-        else
-        {
-          coverArt.clear();
-        }
-
-        auto coverElementPtr = detailCoverArt(textCatalog,
-                                              coverArtVisible ? coverArtMode : CoverArtDeliveryMode::Off,
-                                              coverArt.preview(),
-                                              coverArt.kittyPng(),
-                                              coverColumns,
-                                              &hitRegions.coverBox);
-        auto const presentationTitle =
-          trackPresentationDisplayLabel(textCatalog, presentation.presetId, library.presentationEntries());
-        auto mainContentPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);
-        auto popoverElementPtr = ftxui::Element{};
-        auto const mainLayerPopover = [&](ftxui::Box const& rootAnchor,
-                                          AnchoredOverlayPlacement const placement,
-                                          std::int32_t const columns,
-                                          std::int32_t const rows,
-                                          ftxui::Element contentPtr)
-        {
-          return followingAnchoredOverlay(std::move(contentPtr),
-                                          rootAnchor,
-                                          placement,
-                                          AnchoredOverlaySize{.columns = columns, .rows = rows},
-                                          AnchoredOverlayTerminal{.columns = terminalColumns, .rows = terminalRows},
-                                          AnchoredOverlayOptions{.overlayLayerTopRows = playbackRows});
-        };
-
-        addDetailPane(
-          mainContentPtr, selectedTrack, std::move(coverElementPtr), detailPanelColumns, navigationSuspended);
-
-        switch (shell.overlay())
-        {
-          case Overlay::None: break;
-          case Overlay::QualityPanel:
-          {
-            auto panel = qualityPanel(textCatalog, state, keymapPlan, terminalColumns);
-            popoverElementPtr =
-              mainLayerPopover(hitRegions.soulButtonBox,
-                               AnchoredOverlayPlacement::Below,
-                               panel.columns,
-                               0,
-                               mousePanel(std::move(panel.elementPtr), hitRegions.overlayPanel, shell.overlayScroll()));
-            break;
-          }
-          case Overlay::OutputDevices:
-          {
-            auto const panelColumns =
-              outputDevicePanelColumns(textCatalog, outputDevices.viewState(), keymapPlan, terminalColumns);
-            popoverElementPtr = mainLayerPopover(hitRegions.outputDeviceButtonBox,
-                                                 AnchoredOverlayPlacement::Below,
-                                                 panelColumns,
-                                                 0,
-                                                 mousePanel(outputDevicePanel(textCatalog,
-                                                                              outputDevices.viewState(),
-                                                                              outputDevices.selectedRow(),
-                                                                              keymapPlan,
-                                                                              &hitRegions.outputDeviceRows,
-                                                                              panelColumns,
-                                                                              &hitRegions.overlayPanel.navigationBox),
-                                                            hitRegions.overlayPanel));
-            break;
-          }
-          case Overlay::ListChooser:
-          case Overlay::PresentationPanel:
-          case Overlay::Notifications:
-          case Overlay::Help:
-          case Overlay::GoTo: break;
-        }
-
-        addNavigationPane(mainContentPtr, navigationSuspended);
-
-        if (!shell.isInputActive() && shell.overlay() == Overlay::None && popoverElementPtr == nullptr &&
-            !shell.isNavigationFocused() && events.isQualityHoverVisible())
-        {
-          auto panel = qualityPanel(textCatalog, state, keymapPlan, terminalColumns);
-          popoverElementPtr = mainLayerPopover(hitRegions.soulButtonBox,
-                                               AnchoredOverlayPlacement::Below,
-                                               panel.columns,
-                                               0,
-                                               std::move(panel.elementPtr) | reflect(hitRegions.qualityHoverBox));
-        }
-
-        // Anchored menus over live content, so they take the same composition
-        // as the root layer and the backdrop rule's Live default.
-        auto composedMainPtr = composeOverlay(mainContentPtr, std::move(popoverElementPtr));
-        auto mainLayerPtr = composedMainPtr != nullptr ? std::move(composedMainPtr) : std::move(mainContentPtr);
-        auto const goToActive = shell.overlay() == Overlay::GoTo;
-        auto const goToState = goToActive ? events.goToMenuState() : GoToMenuState{};
-        auto statusPtr = renderStatusBar(terminalColumns, hoveredButton, goToState);
-        auto rootPtr = vbox({
-          playbackBar(textCatalog,
-                      PlaybackBarViewState{
-                        .playbackState = &state,
-                        .succession = &playback.snapshot().succession,
-                        .displayElapsed = displayElapsed,
-                        .animationElapsed = animationElapsed,
-                        .soulVisual = soulClock.animation().visualFrame(),
-                        .outputView = &outputDevices.viewState(),
-                        .outputDeviceBox = &hitRegions.outputDeviceButtonBox,
-                        .soulButtonBox = &hitRegions.soulButtonBox,
-                        .seekRailBox = &hitRegions.seekRailBox,
-                        .volumeBox = &hitRegions.volumeBox,
-                        .playbackModeBox = &hitRegions.playbackModeBox,
-                        .metadataHitRegions = &hitRegions.playbackMetadata,
-                        .outputDeviceHovered = hoveredButton == HoveredButton::OutputDevice,
-                        .playbackModeHovered = hoveredButton == HoveredButton::PlaybackMode,
-                        .titleHovered = hoveredButton == HoveredButton::PlaybackTitle,
-                        .artistHovered = hoveredButton == HoveredButton::PlaybackArtist,
-                        .albumHovered = hoveredButton == HoveredButton::PlaybackAlbum,
-                        .terminalColumns = terminalColumns,
-                      }),
-          std::move(mainLayerPtr) | flex,
-          goToActive ? text("") : statusPtr,
-        });
-
-        auto const modalBackdrop = preferences.dimBackdrop ? OverlayBackdrop::Dimmed : OverlayBackdrop::Live;
-
-        // Root-layer overlays, ordered by keyboard ownership, strongest first:
-        // whichever surface answers for every key must be drawn last, so no
-        // candidate below may cover one that still owns input. Each is built
-        // only once those above it decline, which also keeps a surface nobody
-        // sees from publishing hit regions for rows nobody can click.
-        if (auto modalPtr = activeModal(terminalColumns, terminalRows); modalPtr != nullptr)
-        {
-          return composeOverlay(rootPtr, std::move(modalPtr), modalBackdrop);
-        }
-
-        if (auto composedPtr = composeOverlay(
-              rootPtr,
-              commandPalettePopover(textCatalog, shell, keymapPlan, terminalColumns, terminalRows, hitRegions),
-              modalBackdrop);
-            composedPtr != nullptr)
-        {
-          return composedPtr;
-        }
-
-        if (auto composedPtr = composeOverlay(rootPtr,
-                                              quickFilterPopover(textCatalog,
-                                                                 shell,
-                                                                 keymapPlan,
-                                                                 events.quickFilterPanelState(),
-                                                                 terminalColumns,
-                                                                 terminalRows,
-                                                                 hitRegions));
-            composedPtr != nullptr)
-        {
-          return composedPtr;
-        }
-
-        if (goToActive)
-        {
-          auto const columns = std::clamp(terminalColumns - 4, 1, 60);
-          auto const rows = std::max(1, terminalRows - 4);
-          auto menuPtr = goToMenu(textCatalog, goToState, shell.overlayScroll(), columns, &hitRegions.goToMenu);
-          auto panelPtr = mousePanel(std::move(menuPtr), hitRegions.overlayPanel) | size(HEIGHT, LESS_THAN, rows);
-          return composeOverlay(
-            rootPtr, vbox({centerPopover(std::move(panelPtr)) | flex, std::move(statusPtr)}), modalBackdrop);
-        }
-
-        if (shell.overlay() == Overlay::Help)
-        {
-          auto const columns = std::clamp(terminalColumns - 4, 1, 88);
-          auto const rows = std::max(1, terminalRows - 4);
-          return composeOverlay(
-            rootPtr,
-            centerPopover(helpPane(textCatalog, keymapPlan, columns, &hitRegions.overlayPanel, shell.overlayScroll()) |
-                          size(HEIGHT, LESS_THAN, rows)),
-            modalBackdrop);
-        }
-
-        if (auto composedPtr = composeOverlay(rootPtr,
-                                              pickerPopover(textCatalog,
-                                                            shell,
-                                                            keymapPlan,
-                                                            library,
-                                                            hitRegions.presentationButtonBox,
-                                                            terminalColumns,
-                                                            terminalRows,
-                                                            hitRegions));
-            composedPtr != nullptr)
-        {
-          return composedPtr;
-        }
-
-        if (shell.overlay() == Overlay::Notifications)
-        {
-          return composeOverlay(
-            rootPtr,
-            events.notificationCenter().renderPopover(textCatalog,
-                                                      activityStatusViewModel.viewState(),
-                                                      hitRegions,
-                                                      {.columns = terminalColumns, .rows = terminalRows}));
-        }
-
-        return rootPtr;
-      }
-    };
-
-    /**
-     * @brief Opens the TUI's own application-preference file.
-     *
-     * The groups and schema are shared with every other frontend, but the file
-     * is not: `ConfigStore` writes a whole document from the snapshot it took at
-     * first read, so two frontends pointed at one file would drop each other's
-     * groups whenever they ran at the same time.
-     *
-     * When the platform names no location, or the directory cannot be made, the
-     * store is one that keeps nothing rather than no store at all: the session
-     * is degraded, not failed, and every caller below is spared a null check for
-     * a case none of them can do anything about.
-     */
-    std::optional<std::filesystem::path> resolveAppConfigPath()
-    {
-      auto dirRes = utility::applicationConfigDirectory();
-
-      if (!dirRes)
-      {
-        APP_LOG_INFO("TUI: keeping no application preferences: {}", dirRes.error().message);
-        return std::nullopt;
-      }
-
-      return *dirRes / "tui.yaml";
-    }
-
-    std::unique_ptr<rt::ConfigStore> openAppConfigStore(std::optional<std::filesystem::path> const& optAppConfigPath)
-    {
-      if (!optAppConfigPath)
-      {
-        return std::make_unique<rt::ConfigStore>(rt::ConfigStore::NoLocation{});
-      }
-
-      auto ec = std::error_code{};
-      std::filesystem::create_directories(optAppConfigPath->parent_path(), ec);
-
-      if (ec)
-      {
-        APP_LOG_WARN("TUI: keeping no application preferences: {}", ec.message());
-        return std::make_unique<rt::ConfigStore>(rt::ConfigStore::NoLocation{});
-      }
-
-      return std::make_unique<rt::ConfigStore>(*optAppConfigPath);
-    }
-
-    /**
-     * @brief Where derived caches go, or nothing.
-     *
-     * The runtime does not discover platform application directories, so this
-     * shell resolves the location and hands it over. Nothing here is
-     * authoritative: when the platform names no location the session runs without
-     * a cache, and cover reads re-extract from the media files instead.
-     */
-    std::filesystem::path resolveCacheDirectory()
-    {
-      auto dirRes = utility::applicationCacheDirectory();
-
-      if (!dirRes)
-      {
-        APP_LOG_INFO("TUI: caching no cover art: {}", dirRes.error().message);
-        return {};
-      }
-
-      return *std::move(dirRes);
     }
 
     std::function<bool()> makeSubmittedWriteGate(TrackEditController& trackEdit, ListAuthoringController& listAuthoring)
@@ -1275,40 +328,6 @@ namespace ao::tui
                                          }
                                        },
                                      }};
-    }
-
-    /// Records the exact route a user picked, so the next session can ask for it again.
-    uimodel::OutputDeviceIntent makeOutputDeviceIntent(rt::ConfigStore& store)
-    {
-      return uimodel::OutputDeviceIntent::recordedBy(
-        [configStore = &store](audio::OutputDeviceSelection const& selection)
-        {
-          auto prefs = rt::AppPrefsState{};
-          rt::loadAppPrefs(*configStore, prefs);
-          prefs.preferredOutputSelection = selection;
-
-          if (auto const res = rt::saveAppPrefs(*configStore, prefs); !res)
-          {
-            APP_LOG_WARN("TUI: failed to record the requested output route: {}", res.error().message);
-          }
-        });
-    }
-
-    /// Resubmits a persisted route once platform providers have published their catalog.
-    void restoreOutputDeviceSelection(rt::ConfigStore& store, rt::PlaybackService& playback)
-    {
-      auto prefs = rt::AppPrefsState{};
-      rt::loadAppPrefs(store, prefs);
-
-      // Unlike GTK, the TUI keeps no last-active output in its session.
-      // Restore only the route explicitly requested in global preferences.
-      auto const optSelection = uimodel::resolveOutputDeviceSelectionToRestore(
-        prefs.preferredOutputSelection, {}, playback.snapshot().transport.output);
-
-      if (optSelection)
-      {
-        playback.commands().setOutputDevice(*optSelection);
-      }
     }
 
     bool isCoverObstructed(HitRegions const& regions, ShellInteractionModel const& shell)
@@ -1352,7 +371,7 @@ namespace ao::tui
     rt::Log::initialize(
       options.logLevel, rt::LibraryPaths{options.libraryRoot}.logsPath(), rt::LogConsoleMode::Disabled);
     auto const logShutdown = gsl_lite::finally([] { rt::Log::shutdown(); });
-    auto const optAppConfigPath = resolveAppConfigPath();
+    auto const optAppConfigPath = detail::resolveAppConfigPath();
 
     if (auto const validatedRes = validateConfigStorePaths(options.libraryRoot, options.configPath, optAppConfigPath);
         !validatedRes)
@@ -1361,11 +380,11 @@ namespace ao::tui
       return 1;
     }
 
-    auto const appConfigStorePtr = openAppConfigStore(optAppConfigPath);
+    auto const appConfigStorePtr = detail::openAppConfigStore(optAppConfigPath);
     auto const preferencesRes = loadPreferences(*appConfigStorePtr);
 
     auto preferences = preferencesRes.value_or(Preferences{});
-    auto localeRes = createWorkspaceLocale(preferences.language);
+    auto localeRes = detail::createWorkspaceLocale(preferences.language);
 
     if (!localeRes)
     {
@@ -1376,7 +395,7 @@ namespace ao::tui
     auto textCatalog = std::move(localeRes->catalog);
     auto textOrderingPolicyPtr = std::move(localeRes->orderingPtr);
     auto const completionAliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
-    auto coverDeliveryMode = coverDeliveryModeFor(options, preferences);
+    auto coverDeliveryMode = detail::coverDeliveryModeFor(options, preferences);
     auto keymap = uimodel::loadKeymap(*appConfigStorePtr, defaultKeymap());
     auto keymapPlan = KeymapPlan{keymap};
     // Declared before the runtime owner so the executor's borrowed screen and
@@ -1397,7 +416,7 @@ namespace ao::tui
       .executorPtr = std::move(executorPtr),
       .musicRoot = options.libraryRoot,
       .databasePath = options.databasePath,
-      .cacheDirectory = resolveCacheDirectory(),
+      .cacheDirectory = detail::resolveCacheDirectory(),
       .workspaceConfigStorePtr = std::make_unique<rt::ConfigStore>(options.configPath),
       .textOrderingPolicy = textOrderingPolicyPtr.get(),
       .completionAliasPolicy = completionAliasPolicyPtr.get(),
@@ -1421,7 +440,7 @@ namespace ao::tui
       runtime.addAudioProvider(std::move(providerPtr));
     }
 
-    restoreOutputDeviceSelection(*appConfigStorePtr, runtime.playback());
+    detail::restoreOutputDeviceSelection(*appConfigStorePtr, runtime.playback());
     reportConfigLoadFailures(runtime.notifications(), textCatalog, *appConfigStorePtr, preferencesRes);
 
     if (auto const restoredRes = runtime.workspace().restoreSession(runtime.workspaceConfigStore()); !restoredRes)
@@ -1460,15 +479,15 @@ namespace ao::tui
     bool layoutCheckpointRequested = false;
     auto const saveLayoutState = [&]
     {
-      checkpointLayout(layoutStateStore,
-                       trackColumnLayouts,
-                       listPresentations,
-                       shell.isNavigationPinned(),
-                       shell.panelWidths(),
-                       runtime.notifications(),
-                       textCatalog,
-                       layoutFailureReported,
-                       layoutStateDirty);
+      detail::checkpointLayout(layoutStateStore,
+                               trackColumnLayouts,
+                               listPresentations,
+                               shell.isNavigationPinned(),
+                               shell.panelWidths(),
+                               runtime.notifications(),
+                               textCatalog,
+                               layoutFailureReported,
+                               layoutStateDirty);
     };
     auto requestLayoutCheckpoint = [&]
     { scheduleLayoutCheckpoint(loopPoster, layoutStateDirty, layoutCheckpointRequested); };
@@ -1525,7 +544,7 @@ namespace ao::tui
     auto const playbackSub =
       playback.events().onSnapshot([requestRefresh](rt::PlaybackSnapshot const&) { requestRefresh(); });
     auto outputDevices =
-      OutputDeviceController{playback, textCatalog, makeOutputDeviceIntent(*appConfigStorePtr), requestRefresh};
+      OutputDeviceController{playback, textCatalog, detail::makeOutputDeviceIntent(*appConfigStorePtr), requestRefresh};
     auto filterCompleter = uimodel::TrackFilterCompleter{completion};
     auto const queryFilter = FilterQuery{std::bind_front(&uimodel::TrackFilterCompleter::query, &filterCompleter)};
     auto const completeCommand = [&presentationCatalog, &queryFilter, &library](
@@ -1579,7 +598,7 @@ namespace ao::tui
       SettingsEditor::Outputs{
         .applyPreferences = [&](Preferences const& candidate) -> Result<>
         {
-          auto localeRes = savePreferencesWithLocale(*appConfigStorePtr, candidate, preferences);
+          auto localeRes = detail::savePreferencesWithLocale(*appConfigStorePtr, candidate, preferences);
 
           if (!localeRes)
           {
@@ -1601,14 +620,14 @@ namespace ao::tui
             activityStatusViewModel.setTextCatalog(textCatalog);
           }
 
-          coverDeliveryMode = coverDeliveryModeFor(options, preferences);
+          coverDeliveryMode = detail::coverDeliveryModeFor(options, preferences);
           coverArt.setMode(coverDeliveryMode);
           requestRefresh();
           return {};
         },
         .applyKeymap = [&](uimodel::KeymapModel const& candidate) -> Result<>
         {
-          auto planRes = saveKeymapPlan(*appConfigStorePtr, candidate);
+          auto planRes = detail::saveKeymapPlan(*appConfigStorePtr, candidate);
 
           if (!planRes)
           {
@@ -1624,7 +643,7 @@ namespace ao::tui
           [&]
         {
           auto const mode = coverDeliveryMode;
-          return coverModeDescription(mode, !options.coverArtMode.empty());
+          return detail::coverModeDescription(mode, !options.coverArtMode.empty());
         },
         .previewTerminalTitle = [&](std::string_view const expression) -> Result<std::optional<std::string>>
         { return previewTerminalTitle(titlePreview, expression, playback, preferences); },
@@ -1700,7 +719,7 @@ namespace ao::tui
 
     auto const mediaRetirement = gsl_lite::finally([&retireSystemMedia] { retireSystemMedia.reset(); });
     auto frameTimer = FrameTimer{};
-    auto frameRenderer = AppFrameRenderer{
+    auto frameRenderer = detail::AppFrameRenderer{
       .frameTimer = frameTimer,
       .textCatalog = textCatalog,
       .library = library,

@@ -3,7 +3,7 @@
 
 #include "PanelResize.h"
 
-#include "NavigationPanel.h"
+#include "NavigationGeometry.h"
 #include "PanelWidths.h"
 
 #include <algorithm>

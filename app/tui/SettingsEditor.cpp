@@ -3,7 +3,6 @@
 
 #include "SettingsEditor.h"
 
-#include "Command.h"
 #include "CoverArt.h"
 #include "Keymap.h"
 #include "MouseBindings.h"
@@ -12,9 +11,7 @@
 #include "SelectionNavigation.h"
 #include "Style.h"
 #include "TextCell.h"
-#include "TextField.h"
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
 #include <ftxui/component/event.hpp>
@@ -30,7 +27,6 @@
 #include <ranges>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -93,34 +89,10 @@ namespace ao::tui
       return kChoices;
     }
 
-    ftxui::Element settingsArrowButton(MouseBindings& bindings, bool const vertical, std::string const& label)
-    {
-      using namespace ftxui;
-      return hbox({
-        bindings.bind(
-          text(vertical ? "↑" : "←") | style::accent() | bold, vertical ? Event::ArrowUp : Event::ArrowLeft),
-        text("/") | style::accent() | bold,
-        bindings.bind(
-          text(vertical ? "↓" : "→") | style::accent() | bold, vertical ? Event::ArrowDown : Event::ArrowRight),
-        bindings.bind(text(" " + label), vertical ? Event::ArrowDown : Event::ArrowRight),
-      });
-    }
-
     ftxui::Element selectedRow(std::string value, bool const selected)
     {
       auto elementPtr = ftxui::text(std::move(value));
       return selected ? std::move(elementPtr) | style::selected() | ftxui::focus : elementPtr;
-    }
-
-    std::size_t movedIndex(std::size_t const index, std::int32_t const delta, std::size_t const count)
-    {
-      if (count == 0)
-      {
-        return 0;
-      }
-
-      return static_cast<std::size_t>(
-        std::clamp(static_cast<std::int64_t>(index) + delta, std::int64_t{0}, static_cast<std::int64_t>(count - 1)));
     }
   } // namespace
 
@@ -214,9 +186,8 @@ namespace ao::tui
       return true;
     }
 
-    if (_page == SettingsPage::Appearance && kAppearanceRows[_row].preference == AppearancePreference::TerminalTitle &&
-        (event == ftxui::Event::ArrowLeft || event == ftxui::Event::ArrowRight ||
-         event == ftxui::Event::Character(" ")))
+    if (isTitleRow(_row) && (event == ftxui::Event::ArrowLeft || event == ftxui::Event::ArrowRight ||
+                             event == ftxui::Event::Character(" ")))
     {
       return true;
     }
@@ -267,25 +238,6 @@ namespace ao::tui
     return true;
   }
 
-  void SettingsEditor::handleLanguageChoice(ftxui::Event const& event)
-  {
-    if (event == ftxui::Event::Escape)
-    {
-      _choosingLanguage = false;
-    }
-    else if (auto optDelta = listNavigationDelta(event, navigationPageRows(_bodyBox), true); optDelta)
-    {
-      _language = movedIndex(_language, *optDelta, languageChoices().size());
-    }
-    else if (event == ftxui::Event::Return)
-    {
-      auto candidate = _preferences;
-      candidate.language = languageChoices()[_language].tag;
-      _choosingLanguage = false;
-      applyPreferences(std::move(candidate));
-    }
-  }
-
   ftxui::Element SettingsEditor::renderModal(std::int32_t const columns, std::int32_t const rows) const
   {
     using namespace ftxui;
@@ -329,6 +281,25 @@ namespace ao::tui
                     }) |
                     border | size(WIDTH, EQUAL, width) | size(HEIGHT, EQUAL, height);
     return centerPopover(std::move(modalPtr));
+  }
+
+  void SettingsEditor::handleLanguageChoice(ftxui::Event const& event)
+  {
+    if (event == ftxui::Event::Escape)
+    {
+      _choosingLanguage = false;
+    }
+    else if (auto optDelta = listNavigationDelta(event, navigationPageRows(_bodyBox), true); optDelta)
+    {
+      _language = movedIndex(_language, *optDelta, languageChoices().size());
+    }
+    else if (event == ftxui::Event::Return)
+    {
+      auto candidate = _preferences;
+      candidate.language = languageChoices()[_language].tag;
+      _choosingLanguage = false;
+      applyPreferences(std::move(candidate));
+    }
   }
 
   void SettingsEditor::handleMouse(ftxui::Mouse const& mouse)
@@ -457,16 +428,21 @@ namespace ao::tui
     return 0;
   }
 
-  std::vector<std::string> SettingsEditor::keyboardLabels() const
+  bool SettingsEditor::isTitleRow(std::size_t const index) const noexcept
   {
-    auto labels = std::vector<std::string>{};
+    return _page == SettingsPage::Appearance &&
+           kAppearanceRows[index].preference == AppearancePreference::TerminalTitle;
+  }
 
-    for (std::size_t index = 0; index < actionDescriptors().size(); ++index)
+  std::size_t SettingsEditor::movedIndex(std::size_t const index, std::int32_t const delta, std::size_t const count)
+  {
+    if (count == 0)
     {
-      labels.push_back(actionLabel(index) + " " + std::string{actionDescriptors()[index].actionId});
+      return 0;
     }
 
-    return labels;
+    return static_cast<std::size_t>(
+      std::clamp(static_cast<std::int64_t>(index) + delta, std::int64_t{0}, static_cast<std::int64_t>(count - 1)));
   }
 
   void SettingsEditor::moveRow(std::int32_t const delta)
@@ -559,24 +535,6 @@ namespace ao::tui
     _diagnostic.clear();
   }
 
-  void SettingsEditor::applyKeymap(uimodel::KeymapModel candidate)
-  {
-    auto const chords = candidate.chordsFor(actionDescriptors()[_row].actionId);
-    _chord = std::min(_chord, chords.empty() ? std::size_t{0} : chords.size() - 1);
-
-    if (auto const res = _outputs.applyKeymap(candidate); !res)
-    {
-      _diagnostic =
-        i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsSaveFailed, {{"detail", res.error().message}});
-      _optKeymapCandidate = std::move(candidate);
-      return;
-    }
-
-    _optKeymapCandidate.reset();
-    _confirmClose = false;
-    _diagnostic.clear();
-  }
-
   void SettingsEditor::retry()
   {
     if (_optPreferenceCandidate)
@@ -630,164 +588,6 @@ namespace ao::tui
     }
 
     return false;
-  }
-
-  void SettingsEditor::handleChordEditing(ftxui::Event const& event)
-  {
-    if (event == ftxui::Event::Escape)
-    {
-      _editingChord = false;
-      _diagnostic.clear();
-      return;
-    }
-
-    if (event != ftxui::Event::Return)
-    {
-      std::ignore = _chordInput.tryApplyEvent(event);
-      return;
-    }
-
-    auto const optChord = uimodel::KeyChord::parse(_chordInput.value());
-
-    if (!optChord)
-    {
-      _diagnostic = i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsInvalidChord, {{"example", "Ctrl+P"}});
-      return;
-    }
-
-    auto const& action = actionDescriptors()[_row];
-    auto const eventRes = validateActionBinding(_keymap, action.actionId, *optChord);
-
-    if (!eventRes)
-    {
-      reportBindingError(eventRes.error());
-      return;
-    }
-
-    auto const chords = _keymap.chordsFor(action.actionId);
-    auto candidate = _keymap;
-
-    // Terminal aliases for one action represent a single physical binding.
-    for (std::size_t index = 0; index < chords.size(); ++index)
-    {
-      if ((!_addingChord && index == _chord) || eventForChord(chords[index]) == *eventRes)
-      {
-        std::ignore = candidate.tryUnbind(action.actionId, chords[index]);
-      }
-    }
-
-    std::ignore = candidate.tryBind(action.actionId, *optChord);
-    _editingChord = false;
-    applyKeymap(std::move(candidate));
-  }
-
-  void SettingsEditor::reportBindingError(Error const& error)
-  {
-    auto const conflict = error.code == Error::Code::Conflict;
-    auto const message = conflict ? MessageId::TuiSettingsConflict : MessageId::TuiSettingsUnsupported;
-    auto detail = error.message;
-
-    if (conflict)
-    {
-      auto const descriptors = actionDescriptors();
-      auto const it = std::ranges::find(descriptors, detail, &ActionDescriptor::actionId);
-
-      if (it != descriptors.end())
-      {
-        detail = actionLabel(static_cast<std::size_t>(it - descriptors.begin()));
-      }
-    }
-
-    _diagnostic = i18n::requiredFormat(_textCatalog, message, {{"detail", detail}});
-  }
-
-  void SettingsEditor::handleKeyboard(ftxui::Event const& event)
-  {
-    if (_editingChord)
-    {
-      handleChordEditing(event);
-      return;
-    }
-
-    auto const& action = actionDescriptors()[_row];
-    auto const chords = _keymap.chordsFor(action.actionId);
-    _chord = std::min(_chord, chords.empty() ? std::size_t{0} : chords.size() - 1);
-
-    if (event == ftxui::Event::ArrowLeft || event == ftxui::Event::ArrowRight)
-    {
-      _chord = movedIndex(_chord, event == ftxui::Event::ArrowLeft ? -1 : 1, chords.size());
-    }
-    else if (event == ftxui::Event::Return || event == ftxui::Event::Insert || event == ftxui::Event::Character("a"))
-    {
-      _addingChord = event != ftxui::Event::Return || chords.empty();
-      _chordInput.reset(_addingChord ? std::string{} : chords[_chord].toString());
-      _editingChord = true;
-      _diagnostic.clear();
-    }
-    else if (event == ftxui::Event::Delete && !chords.empty())
-    {
-      auto candidate = _keymap;
-      std::ignore = candidate.tryUnbind(action.actionId, chords[_chord]);
-      // Removal is a recovery operation even if another saved chord is unsupported.
-      applyKeymap(std::move(candidate));
-    }
-    else if (event == ftxui::Event::Character("r"))
-    {
-      auto candidate = _keymap;
-      candidate.resetToDefault(action.actionId);
-
-      if (auto const res = validateActionBindings(candidate, action.actionId); !res)
-      {
-        reportBindingError(res.error());
-        return;
-      }
-
-      applyKeymap(std::move(candidate));
-    }
-  }
-
-  std::string SettingsEditor::actionLabel(std::size_t const index) const
-  {
-    auto const& descriptor = actionDescriptors()[index];
-
-    if (auto const optCommand = commandActionForKeyAction(descriptor.action); optCommand)
-    {
-      for (auto const& alias : commandAliasSpecs())
-      {
-        if (alias.action == *optCommand)
-        {
-          return std::string{i18n::requiredText(_textCatalog, alias.detail)};
-        }
-      }
-    }
-
-    switch (descriptor.action)
-    {
-      case KeyAction::BeginPanelResize:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiBeginPanelResize)};
-      case KeyAction::FocusDetails: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiDetailFocus)};
-      case KeyAction::SwitchWorkspaceFocus:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiNavigationFocus)};
-      case KeyAction::OpenQuickFilter:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiShellDetailQuickFilter)};
-      case KeyAction::OpenCommandPalette:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPalette)};
-      case KeyAction::PreviousRow:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPreviousRow)};
-      case KeyAction::NextRow: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsNextRow)};
-      case KeyAction::PreviousSection:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPreviousGroup)};
-      case KeyAction::NextSection:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsNextGroup)};
-      case KeyAction::SeekBackward:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsSeekBack)};
-      case KeyAction::SeekForward:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsSeekForward)};
-      case KeyAction::VolumeDown:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsVolumeDown)};
-      case KeyAction::VolumeUp: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsVolumeUp)};
-      default: return descriptor.actionId;
-    }
   }
 
   std::string SettingsEditor::preferenceLabel(std::size_t const index) const
@@ -859,75 +659,6 @@ namespace ao::tui
     }
   }
 
-  ftxui::Element SettingsEditor::renderKeyboard(std::int32_t const columns) const
-  {
-    using namespace ftxui;
-    auto rows = Elements{};
-
-    _rowBoxes.assign(rowCount(), kEmptyMouseBox);
-    auto const labels = keyboardLabels();
-
-    for (std::size_t index = 0; index < rowCount(); ++index)
-    {
-      if (!_search.matches(labels[index]))
-      {
-        continue;
-      }
-
-      auto cells = Elements{};
-      cells.reserve(8);
-      cells.push_back(text(ellipsizeToCellWidth(actionLabel(index), columns / 2)) | size(WIDTH, EQUAL, columns / 2));
-      auto const& keymap = _optKeymapCandidate ? *_optKeymapCandidate : _keymap;
-      auto const chords = keymap.chordsFor(actionDescriptors()[index].actionId);
-
-      if (chords.empty())
-      {
-        _chordBoxes.push_back(ChordHit{.row = index});
-        cells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsUnbound)) |
-                        ftxui::reflect(_chordBoxes.back().box));
-      }
-
-      for (std::size_t chordIndex = 0; chordIndex < chords.size(); ++chordIndex)
-      {
-        auto const selected = index == _row && chordIndex == _chord;
-        _chordBoxes.push_back(ChordHit{.row = index, .chord = chordIndex});
-        cells.push_back(text((selected ? "[" : " ") + keyChordLabel(chords[chordIndex]) + (selected ? "] " : "  ")) |
-                        ftxui::reflect(_chordBoxes.back().box));
-      }
-
-      auto rowPtr = hbox(std::move(cells));
-      rows.push_back((index == _row ? std::move(rowPtr) | style::selected() | focus : rowPtr) |
-                     ftxui::reflect(_rowBoxes[index]));
-    }
-
-    if (rows.empty())
-    {
-      rows.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)) | dim);
-    }
-
-    auto warningPtr = emptyElement();
-
-    if (auto const id = actionDescriptors()[_row].actionId; _search.matches(labels[_row]))
-    {
-      if (auto const res = validateActionBindings(_keymap, id); !res)
-      {
-        warningPtr =
-          style::panelBody(paragraph(i18n::requiredFormat(
-                             _textCatalog, MessageId::TuiSettingsStoredIssue, {{"detail", res.error().message}})) |
-                           style::warning());
-      }
-    }
-
-    return vbox({
-             style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)) | dim),
-             _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
-             style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
-                                        reflect(_keyboardViewport)),
-             std::move(warningPtr),
-           }) |
-           flex;
-  }
-
   ftxui::Element SettingsEditor::renderBody(std::int32_t const columns) const
   {
     using namespace ftxui;
@@ -963,8 +694,7 @@ namespace ao::tui
 
       for (std::size_t index = 0; index < rowCount(); ++index)
       {
-        auto const titleFormat =
-          _page == SettingsPage::Appearance && kAppearanceRows[index].preference == AppearancePreference::TerminalTitle;
+        auto const titleFormat = isTitleRow(index);
         auto rowPtr = hbox({
           text(ellipsizeToCellWidth(preferenceLabel(index), columns / 2)) | flex,
           titleFormat ? emptyElement() : text(" < ") | ftxui::reflect(_decreaseBoxes[index]),
@@ -990,164 +720,5 @@ namespace ao::tui
     }
 
     return style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex);
-  }
-
-  ftxui::Element SettingsEditor::renderFooterActions(std::int32_t const columns) const
-  {
-    using namespace ftxui;
-    auto rows = Elements{};
-    auto parts = Elements{};
-    std::int32_t usedColumns = 0;
-    auto flush = [&]
-    {
-      parts.insert(parts.begin(), filler());
-      rows.push_back(hbox(std::move(parts)));
-      parts = Elements{};
-      usedColumns = 0;
-    };
-    auto append = [&](Element chipPtr, std::int32_t const width)
-    {
-      if (!parts.empty() && usedColumns + 3 + width > columns)
-      {
-        flush();
-      }
-
-      if (!parts.empty())
-      {
-        parts.push_back(style::mutedSeparator());
-        usedColumns += 3;
-      }
-
-      parts.push_back(std::move(chipPtr));
-      usedColumns += width;
-    };
-    auto const button = [&](std::string_view const key, MessageId const id, Event event)
-    {
-      auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - cellWidth(key) - 1);
-      append(
-        _mouseBindings.bind(style::shortcutChip(key, label), std::move(event)), cellWidth(key) + 1 + cellWidth(label));
-    };
-    auto const arrows = [&](bool const vertical, MessageId const id)
-    {
-      auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - 4);
-      append(settingsArrowButton(_mouseBindings, vertical, label), 4 + cellWidth(label));
-    };
-
-    auto const finish = [&]
-    {
-      flush();
-      return vbox(std::move(rows));
-    };
-
-    if (_confirmClose)
-    {
-      button("Enter", MessageId::TuiSettingsActionDiscard, Event::Return);
-      button("Ctrl+R", MessageId::TuiSettingsActionRetry, Event::CtrlR);
-      button("Esc", MessageId::TuiSettingsActionKeepEditing, Event::Escape);
-      return finish();
-    }
-
-    if (_optPreferenceCandidate || _optKeymapCandidate)
-    {
-      button("Ctrl+R", MessageId::TuiSettingsActionRetry, Event::CtrlR);
-      button("Ctrl+G", MessageId::TuiSettingsActionDiscard, Event::CtrlG);
-      button("Esc", MessageId::CommonClose, Event::Escape);
-      return finish();
-    }
-
-    if (_editingChord || _editingTitle)
-    {
-      if (!_editingTitle || _titleError.empty())
-      {
-        button("Enter", MessageId::CommonSave, Event::Return);
-      }
-
-      button("Esc", MessageId::CommonCancel, Event::Escape);
-      return finish();
-    }
-
-    if (_choosingLanguage)
-    {
-      arrows(true, MessageId::TuiSettingsActionChoose);
-      button("Enter", MessageId::CommonApply, Event::Return);
-      button("Esc", MessageId::CommonCancel, Event::Escape);
-      return finish();
-    }
-
-    if (_search.isActive())
-    {
-      if (_search.matches(actionLabel(_row) + " " + std::string{actionDescriptors()[_row].actionId}))
-      {
-        arrows(true, MessageId::TuiSettingsActionChoose);
-        button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
-      }
-
-      button("Esc", MessageId::TuiSettingsActionClear, Event::Escape);
-      return finish();
-    }
-
-    if (_page == SettingsPage::Keyboard)
-    {
-      auto const chords = _keymap.chordsFor(actionDescriptors()[_row].actionId);
-      button("/", MessageId::TuiSettingsActionSearch, Event::Character("/"));
-
-      if (chords.size() > 1)
-      {
-        arrows(false, MessageId::TuiSettingsActionBinding);
-      }
-
-      button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
-      button("a", MessageId::CommonAdd, Event::Character("a"));
-
-      if (!chords.empty())
-      {
-        button("Delete", MessageId::CommonRemove, Event::Delete);
-      }
-
-      button("r", MessageId::CommonReset, Event::Character("r"));
-    }
-    else if (_page == SettingsPage::Appearance &&
-             kAppearanceRows[_row].preference == AppearancePreference::TerminalTitle)
-    {
-      button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
-    }
-    else if (_page == SettingsPage::General)
-    {
-      button("Enter", MessageId::TuiSettingsActionChoose, Event::Return);
-    }
-    else
-    {
-      arrows(false, MessageId::TuiSettingsActionChange);
-    }
-
-    button("Tab", MessageId::TuiSettingsActionPages, Event::Tab);
-    button("Esc", MessageId::CommonClose, Event::Escape);
-    return finish();
-  }
-
-  ftxui::Element SettingsEditor::renderFooter(std::int32_t const columns) const
-  {
-    using namespace ftxui;
-    auto rows = Elements{};
-
-    if (_confirmClose)
-    {
-      rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsClosePrompt)));
-    }
-    else
-    {
-      if (!_diagnostic.empty())
-      {
-        rows.push_back(paragraph(_diagnostic) | style::danger());
-      }
-
-      if (_editingChord)
-      {
-        rows.push_back(textFieldValue(_chordInput, &_chordTextBox) | ftxui::reflect(_chordInputBox));
-      }
-    }
-
-    rows.push_back(renderFooterActions(columns));
-    return vbox(std::move(rows));
   }
 } // namespace ao::tui

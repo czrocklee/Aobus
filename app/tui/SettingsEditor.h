@@ -71,6 +71,8 @@ namespace ao::tui
     void handleLanguageChoice(ftxui::Event const& event);
     void handleMouse(ftxui::Mouse const& mouse);
     std::size_t rowCount() const;
+    bool isTitleRow(std::size_t index) const noexcept;
+    static std::size_t movedIndex(std::size_t index, std::int32_t delta, std::size_t count);
     std::vector<std::string> keyboardLabels() const;
     void moveRow(std::int32_t delta);
     void changePreference(std::int32_t delta);

@@ -3,6 +3,12 @@
 
 #include "test/tui/RenderTestSupport.h"
 
+#include "test/MessageCatalogTestSupport.h"
+#include "test/tui/KeymapTestSupport.h"
+#include "tui/Keymap.h"
+#include "tui/StatusBar.h"
+#include "tui/TextCell.h"
+
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
@@ -70,6 +76,50 @@ namespace ao::tui::test
   std::string renderText(ftxui::Element elementPtr, std::int32_t const width)
   {
     return renderElementFit(std::move(elementPtr), width).text;
+  }
+
+  RenderedElement renderBesideWorkspace(ftxui::Element panePtr,
+                                        ftxui::Box& paneBox,
+                                        std::int32_t const terminalColumns,
+                                        std::int32_t const terminalRows)
+  {
+    return renderElement(ftxui::hbox({ftxui::filler() | ftxui::flex, std::move(panePtr) | ftxui::reflect(paneBox)}),
+                         terminalColumns,
+                         terminalRows);
+  }
+
+  ftxui::Element statusBar(StatusBarViewState const& state, KeymapPlan const& keymapPlan)
+  {
+    return ao::tui::statusBar(ao::test::englishMessageCatalog(), state, keymapPlan);
+  }
+
+  ftxui::Element statusBar(StatusBarViewState const& state)
+  {
+    return statusBar(state, defaultKeymapPlan());
+  }
+
+  std::int32_t boxColumns(ftxui::Box const& box)
+  {
+    return box.x_max - box.x_min + 1;
+  }
+
+  std::int32_t boxRows(ftxui::Box const& box)
+  {
+    return box.y_max - box.y_min + 1;
+  }
+
+  std::optional<std::int32_t> textColumn(std::string_view const rendered, std::string_view const text)
+  {
+    auto const position = rendered.find(text);
+
+    if (position == std::string_view::npos)
+    {
+      return std::nullopt;
+    }
+
+    auto const previousNewline = rendered.rfind('\n', position);
+    auto const lineStart = previousNewline == std::string_view::npos ? 0 : previousNewline + 1;
+    return cellWidth(rendered.substr(lineStart, position - lineStart));
   }
 
   std::int32_t lineIndexContaining(std::string_view const text, std::string_view const needle)

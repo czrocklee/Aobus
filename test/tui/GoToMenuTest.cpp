@@ -4,11 +4,13 @@
 #include "tui/GoToMenu.h"
 
 #include "test/MessageCatalogTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/Command.h"
 #include "tui/EventController.h"
+#include "tui/GoToMenuHitRegions.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"

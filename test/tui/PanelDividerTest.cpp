@@ -4,6 +4,7 @@
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/HitRegions.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/NavigationPanel.h"
 #include "tui/Render.h"
 #include "tui/Style.h"

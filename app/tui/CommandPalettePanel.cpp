@@ -5,6 +5,7 @@
 
 #include "Command.h"
 #include "CommandCompletionResult.h"
+#include "CompletionHitRegions.h"
 #include "Keymap.h"
 #include "MouseBindings.h"
 #include "SelectableList.h"

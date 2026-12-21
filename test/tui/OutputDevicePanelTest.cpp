@@ -8,6 +8,7 @@
 #include "test/tui/RenderTestSupport.h"
 #include "tui/AnchoredOverlay.h"
 #include "tui/HitRegions.h"
+#include "tui/OutputDeviceRowHitRegion.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

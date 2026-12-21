@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "TrackTable.h"
+#include "TrackTableRows.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/library/LibrarySnapshot.h>

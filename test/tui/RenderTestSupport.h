@@ -13,6 +13,12 @@
 #include <string>
 #include <string_view>
 
+namespace ao::tui
+{
+  class KeymapPlan;
+  struct StatusBarViewState;
+} // namespace ao::tui
+
 namespace ao::tui::test
 {
   struct RenderedElement final
@@ -30,6 +36,25 @@ namespace ao::tui::test
   RenderedElement renderElement(ftxui::Element elementPtr, std::int32_t width = 120);
 
   std::string renderText(ftxui::Element elementPtr, std::int32_t width = 120);
+
+  /**
+   * @brief Renders @p panePtr where the shell puts it: beside a flexible
+   *        workspace, which is what makes its declared width its real one.
+   */
+  RenderedElement renderBesideWorkspace(ftxui::Element panePtr,
+                                        ftxui::Box& paneBox,
+                                        std::int32_t terminalColumns = 120,
+                                        std::int32_t terminalRows = 40);
+
+  ftxui::Element statusBar(StatusBarViewState const& state, KeymapPlan const& keymapPlan);
+
+  ftxui::Element statusBar(StatusBarViewState const& state);
+
+  std::int32_t boxColumns(ftxui::Box const& box);
+
+  std::int32_t boxRows(ftxui::Box const& box);
+
+  std::optional<std::int32_t> textColumn(std::string_view rendered, std::string_view text);
 
   std::int32_t lineIndexContaining(std::string_view text, std::string_view needle);
 

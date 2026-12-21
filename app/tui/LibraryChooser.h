@@ -4,7 +4,7 @@
 #pragma once
 
 #include "LibraryNavigation.h"
-#include <ao/CoreIds.h>
+#include "LibraryRowHitRegion.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -20,12 +20,6 @@ namespace ao::tui
   class ListSearch;
 
   inline constexpr std::int32_t kLibraryChooserRows = 14;
-
-  struct LibraryRowHitRegion final
-  {
-    ListId id = kInvalidListId;
-    ftxui::Box box{};
-  };
 
   std::int32_t libraryChooserPaneColumns(i18n::MessageCatalog const& textCatalog,
                                          std::vector<std::string> const& labels,

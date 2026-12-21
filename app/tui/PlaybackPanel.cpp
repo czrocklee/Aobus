@@ -5,6 +5,7 @@
 
 #include "MouseBindings.h"
 #include "OutputDevicePanel.h"
+#include "PlaybackMetadataHitRegions.h"
 #include "PlaybackStatusFormatter.h"
 #include "ShellText.h"
 #include "SoulButton.h"

@@ -10,6 +10,8 @@
 #include "tui/Keymap.h"
 #include "tui/ListNavigationModel.h"
 #include "tui/MouseBindings.h"
+#include "tui/NavigationGeometry.h"
+#include "tui/NavigationHitRegions.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
 #include "tui/Style.h"

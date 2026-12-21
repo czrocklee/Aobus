@@ -7,6 +7,8 @@
 #include <ao/i18n/MessageCatalog.h>
 
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <string>
 
 namespace ao::tui
@@ -22,4 +24,9 @@ namespace ao::tui
   };
 
   std::string trackSectionDisplayName(i18n::MessageCatalog const& textCatalog, TrackSection const& section);
+
+  std::int32_t trackVisualRow(std::int32_t trackIndex, std::span<TrackSection const> sections) noexcept;
+  std::int32_t trackIndexForVisualRow(std::int32_t visualRow,
+                                      std::size_t trackCount,
+                                      std::span<TrackSection const> sections) noexcept;
 } // namespace ao::tui

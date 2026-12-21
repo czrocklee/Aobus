@@ -5,7 +5,6 @@
 
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackMode.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
 #include <ftxui/screen/box.hpp>
@@ -35,13 +34,7 @@ namespace ao::uimodel
 
 namespace ao::tui
 {
-  struct PlaybackMetadataHitRegions final
-  {
-    rt::NowPlayingInfo nowPlaying{};
-    ftxui::Box title = {.x_max = -1, .y_max = -1};
-    ftxui::Box artist = {.x_max = -1, .y_max = -1};
-    ftxui::Box album = {.x_max = -1, .y_max = -1};
-  };
+  struct PlaybackMetadataHitRegions;
 
   struct PlaybackBarViewState final
   {

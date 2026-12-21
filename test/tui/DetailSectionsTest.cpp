@@ -7,7 +7,7 @@
 #include "test/tui/RenderTestSupport.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
-#include "tui/NavigationPanel.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/Render.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
@@ -16,6 +16,7 @@
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackRow.h>

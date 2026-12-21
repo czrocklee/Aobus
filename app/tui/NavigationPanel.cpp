@@ -4,6 +4,8 @@
 #include "NavigationPanel.h"
 
 #include "ListNavigationModel.h"
+#include "NavigationGeometry.h"
+#include "NavigationHitRegions.h"
 #include "PanelWidths.h"
 #include "SelectableList.h"
 #include "Style.h"

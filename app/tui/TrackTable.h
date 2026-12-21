@@ -5,6 +5,7 @@
 
 #include "TerminalTrackColumnLayout.h"
 #include "TrackSection.h"
+#include "TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
@@ -32,56 +33,8 @@ namespace ftxui
 
 namespace ao::tui
 {
-  struct TrackColumnResizeHandle final
-  {
-    rt::TrackField field = rt::TrackField::Title;
-    bool nextSortAscending = true;
-    // The full header cell, used for sorting as well as to locate its resize edge.
-    ftxui::Box box{};
-    std::int32_t columns = 0;
-    std::int32_t availableColumns = 0;
-  };
-
-  struct TrackSectionRowHitRegion final
-  {
-    std::int32_t sectionIndex = -1;
-    ftxui::Box box{};
-  };
-
-  struct TrackRowHitRegion final
-  {
-    TrackId id = kInvalidTrackId;
-    std::int32_t rowIndex = -1;
-    ftxui::Box box{};
-  };
-
+  class TrackTableRows;
   struct TrackTableViewOptions;
-
-  /// The track rows a track table renders, in display order. A frame reads
-  /// only its window: trackTableView() first names the window's contiguous
-  /// track-index range through prepareRows(), so an implementation can load it
-  /// in one batch, and then reads each row of that range through rowAt().
-  /// trackTableView() itself never reads the library.
-  class TrackTableRows
-  {
-  public:
-    TrackTableRows(TrackTableRows const&) = delete;
-    TrackTableRows(TrackTableRows&&) = delete;
-    TrackTableRows& operator=(TrackTableRows const&) = delete;
-    TrackTableRows& operator=(TrackTableRows&&) = delete;
-    virtual ~TrackTableRows() = default;
-
-    virtual std::size_t size() const noexcept = 0;
-    /// Called once per frame whose window contains track rows, before rowAt(),
-    /// with the window's rows [begin, end); begin < end <= size().
-    virtual void prepareRows(std::size_t begin, std::size_t end) const = 0;
-    /// The row at @p index < size(). The reference stays valid for the rest of
-    /// the frame that prepared it.
-    virtual rt::TrackRow const& rowAt(std::size_t index) const = 0;
-
-  protected:
-    TrackTableRows() = default;
-  };
 
   /// Caches each rendered track row's element subtree keyed by track id, so
   /// scrolling reuses the previous frames' formatting, width-fitting, and
@@ -219,11 +172,6 @@ namespace ao::tui
                                                         std::size_t trackCount,
                                                         std::int32_t startVisualRow,
                                                         std::int32_t endVisualRow);
-
-  std::int32_t trackVisualRow(std::int32_t trackIndex, std::span<TrackSection const> sections) noexcept;
-  std::int32_t trackIndexForVisualRow(std::int32_t visualRow,
-                                      std::size_t trackCount,
-                                      std::span<TrackSection const> sections) noexcept;
 
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
                                 std::span<rt::TrackRow const> tracks,
