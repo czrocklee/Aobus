@@ -79,6 +79,22 @@ namespace ao::gtk
     struct StagedRequest;
     struct StagedState;
 
+    class SuggestionList final : public Gtk::ListView
+    {
+    public:
+      void reveal(std::uint32_t position);
+      void deferScrollingUntilLayout(Gtk::Popover& popover);
+      void cancelLayoutScroll();
+
+    protected:
+      void size_allocate_vfunc(int width, int height, int baseline) override;
+
+    private:
+      sigc::scoped_connection _scrollAfterLayout;
+      sigc::scoped_connection _manualScroll;
+      std::optional<std::uint32_t> _optScrollPosition;
+    };
+
     bool tryHandleKeyPressed(std::uint32_t keyval);
     bool tryMovePageSelection(std::int32_t direction);
     bool acceptsStagedInput() const;
@@ -97,7 +113,7 @@ namespace ao::gtk
     EntryCompletionControllerOptions _options;
     Gtk::Popover _popover;
     Gtk::ScrolledWindow _scrolledWindow;
-    Gtk::ListView _listView;
+    SuggestionList _listView;
     sigc::scoped_connection _changedConnection;
     sigc::scoped_connection _closeConnection;
     // Owned by _entry once installed; kept here so the destructor can remove them, otherwise their
