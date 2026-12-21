@@ -36,6 +36,7 @@
 #include <gtkmm/signallistitemfactory.h>
 #include <gtkmm/singleselection.h>
 #include <gtkmm/text.h>
+#include <pangomm/layout.h>
 #include <sigc++/scoped_connection.h>
 
 #include <algorithm>
@@ -153,6 +154,7 @@ namespace ao::gtk
     sigc::scoped_connection cursorChanged;
     sigc::scoped_connection selectionChanged;
     sigc::scoped_connection rowChanged;
+    sigc::scoped_connection scrollAfterLayout;
     sigc::scoped_connection unmapped;
   };
 
@@ -210,6 +212,14 @@ namespace ao::gtk
         auto const& item = itemPtr->item();
         auto const detailText = uimodel::completionDetail(_textCatalog, item.detail);
         title->set_text(item.displayText);
+
+        if (_stagedPtr)
+        {
+          // A heavier selection font can raise the minimum width after GTK sizes the popup.
+          // GTK dismisses the popup if its surface cannot fit that minimum.
+          title->set_ellipsize(Pango::EllipsizeMode::END);
+        }
+
         detail->set_text(detailText);
         detail->set_visible(!detailText.empty());
       });
@@ -308,6 +318,7 @@ namespace ao::gtk
     auto* const textWidget = Glib::wrap(GTK_TEXT(delegate));
     AO_INVARIANT(textWidget != nullptr);
     _stagedPtr = std::make_unique<StagedState>(std::move(provider), *textWidget);
+    _scrolledWindow.set_propagate_natural_width(true);
     auto const moved = [this, delegate]
     {
       // On insertion the caret can move before changed delivers the new query.
@@ -783,6 +794,7 @@ namespace ao::gtk
   {
     _replaceBegin = result.replaceBegin;
     _replaceEnd = result.replaceEnd;
+    auto const previous = _selectionPtr->get_selected();
     auto const oldSize = _itemsPtr->get_n_items();
     guint keep = 0;
 
@@ -800,7 +812,9 @@ namespace ao::gtk
       }
     }
 
-    if (keep != oldSize || keep != result.items.size())
+    bool const rowsChanged = keep != oldSize || keep != result.items.size();
+
+    if (rowsChanged)
     {
       auto newItems = std::vector<Glib::RefPtr<Glib::Object>>{};
       newItems.reserve(result.items.size() - keep);
@@ -822,6 +836,28 @@ namespace ao::gtk
     {
       _listView.scroll_to(selected);
     }
+    else if (rowsChanged && _popover.get_visible())
+    {
+      _popover.present();
+
+      // Before layout, GTK can anchor a zero-height row just below the viewport. Only retry
+      // a changed selection so an append does not undo manual scrolling.
+      if (auto const surfacePtr = _popover.get_surface(); surfacePtr && !_stagedPtr->scrollAfterLayout.connected())
+      {
+        _stagedPtr->scrollAfterLayout = surfacePtr->signal_layout().connect(
+          [this, previous](auto, auto)
+          {
+            _stagedPtr->scrollAfterLayout.disconnect();
+
+            if (auto const current = _selectionPtr->get_selected();
+                current != kInvalidListPosition && current != previous)
+            {
+              _listView.scroll_to(current);
+            }
+          },
+          true);
+      }
+    }
   }
 
   bool EntryCompletionController::hasRows() const noexcept
@@ -831,6 +867,11 @@ namespace ao::gtk
 
   void EntryCompletionController::clearRows()
   {
+    if (_stagedPtr)
+    {
+      _stagedPtr->scrollAfterLayout.disconnect();
+    }
+
     if (hasRows())
     {
       _itemsPtr->remove_all();

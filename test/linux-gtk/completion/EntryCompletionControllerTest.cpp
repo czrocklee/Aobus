@@ -82,6 +82,15 @@ namespace ao::gtk::test
       return handled == TRUE;
     }
 
+    bool isSuggestionInView(Gtk::ListView& list, std::string const& title)
+    {
+      auto* const label = findLabelByText(list, title);
+      double x = 0;
+      double y = 0;
+      return label != nullptr && label->get_mapped() && label->get_height() > 0 &&
+             label->translate_coordinates(list, 0, 0, x, y) && y >= 0 && y + label->get_height() <= list.get_height();
+    }
+
     rt::CompletionResult keyboardCompletionResult()
     {
       return rt::CompletionResult{
@@ -544,6 +553,29 @@ namespace ao::gtk::test
       }
     }
 
+    SECTION("Appending matches without changing selection preserves manual scrolling")
+    {
+      response.optResult = pageCompletionResult();
+      controller.refreshPending();
+      auto* const list = findWidget<Gtk::ListView>(*popover);
+      REQUIRE(list != nullptr);
+      auto const adjustmentPtr = list->get_vadjustment();
+      REQUIRE(tryPumpGtkEventsUntil(
+        [&]
+        { return adjustmentPtr->get_page_size() > 0 && adjustmentPtr->get_upper() > adjustmentPtr->get_page_size(); }));
+      auto const height = adjustmentPtr->get_upper();
+      adjustmentPtr->set_value(height - adjustmentPtr->get_page_size());
+      REQUIRE(tryPumpGtkEventsUntil([&] { return isSuggestionInView(*list, "$item11"); }));
+
+      response.optResult->items.push_back({.displayText = "Album", .insertText = "$album", .rank = 12});
+      response.status = {};
+      controller.refreshPending();
+      REQUIRE(tryPumpGtkEventsUntil([&] { return adjustmentPtr->get_upper() > height; }));
+      CHECK(isSuggestionInView(*list, "$item11"));
+      REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+      CHECK(entry.get_text() == "$item0");
+    }
+
     SECTION("Partial rows arrive")
     {
       response.optResult->items[1].detail = rt::CompletionDetail::makeUsageFrequency(12);
@@ -558,6 +590,53 @@ namespace ao::gtk::test
       auto* const text = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
       REQUIRE(GTK_IS_TEXT(text));
       response.status = {};
+
+      SECTION("An appended suggestion stays in view after the refreshed list is laid out")
+      {
+        auto const restore = GENERATE(false, true);
+        auto const wider = GENERATE(false, true);
+        CAPTURE(restore, wider);
+
+        if (restore)
+        {
+          REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Down));
+        }
+
+        response = {.optResult = std::nullopt, .status = rt::CompletionStatus::pending()};
+        controller.invalidate();
+        response.optResult = pageCompletionResult();
+        controller.refreshPending();
+        auto const adjustmentPtr = list->get_vadjustment();
+        REQUIRE(tryPumpGtkEventsUntil(
+          [&]
+          {
+            return list->get_mapped() && adjustmentPtr->get_page_size() > 0 &&
+                   adjustmentPtr->get_upper() > adjustmentPtr->get_page_size();
+          }));
+
+        auto const initialWidth = popover->get_width();
+        auto const title = wider ? std::string(300, 'W') : "Album";
+        response.optResult->items.push_back({.displayText = title, .insertText = "$album", .rank = 12});
+        response.status = {};
+        controller.refreshPending();
+
+        if (!restore)
+        {
+          REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Up));
+        }
+
+        REQUIRE(selectionPtr->get_selected() == 12);
+        REQUIRE(tryPumpGtkEventsUntil([&] { return !popover->get_visible() || isSuggestionInView(*list, title); }));
+        REQUIRE(popover->get_mapped());
+
+        if (wider)
+        {
+          CHECK(popover->get_width() > initialWidth);
+        }
+
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == "$album");
+      }
 
       SECTION("The selected insertion survives an empty pending result and a new label and rank")
       {
