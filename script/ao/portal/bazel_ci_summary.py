@@ -1,4 +1,4 @@
-"""Render CI evidence (completion attempts, Bazel events, R2 cache accounting) as Markdown.
+"""Render CI evidence (completion attempts, Bazel events, R2 snapshots) as Markdown.
 
 A missing or truncated input is displayed as unavailable, incomplete or unknown, never as a
 passed result or a zero count, so an evidence gap can never mask the product result.
@@ -339,53 +339,27 @@ def _invocations(tree: Path) -> list[str]:
     return [*lines, ""]
 
 
-def _remote(args: argparse.Namespace) -> list[str]:
-    lines = ["### Remote cache (R2)", ""]
-    bound = {None: UNKNOWN, "true": "yes", "false": "no"}.get(args.remote_bound)
-    lines.append(f"- Start step: {_cell(args.remote_start)}; cache URL published to later steps: {bound}")
-    if args.remote_start == "skipped":
-        lines.append("- The start step was skipped, so no remote cache was selected for this run.")
-    lines.append(f"- Stop step: {_cell(args.remote_stop_outcome)}")
-    report = _load(args.remote_report)
-    if report is None or report.get("schemaVersion") != 1:
-        note = "not provided" if args.remote_report is None else "unavailable"
-        lines.append(f"- Stop report: {note} — accounting unavailable")
-        lines.append(f"- Drain: accounting unavailable (stop evidence {UNKNOWN})")
-        return [*lines, ""]
-    started = report.get("started")
-    upload = report.get("upload")
-    started_text = "true" if started is True else "false" if started is False else UNKNOWN
-    upload_text = "enabled" if upload is True else "disabled" if upload is False else UNKNOWN
-    lines.append(f"- Stop report: started={started_text}, uploads {upload_text}")
-    if started is True:
-        activity = report.get("activity")
-        if isinstance(activity, dict):
-            lines.append(
-                f"  - uploads: {_known(activity.get('queued'))} queued, {_known(activity.get('uploaded'))} uploaded, "
-                f"{_known(activity.get('pending'))} pending, {_known(activity.get('uploadFailures'))} failed"
-            )
-            lines.append(
-                f"  - downloads: {_known(activity.get('downloaded'))} served, "
-                f"{_known(activity.get('downloadMisses'))} miss(es)"
-            )
-        lines.append(f"  - lost uploads: {_known(report.get('lostUploads'))}")
-        activity = report.get("activity")
-        failures = _count(activity.get("uploadFailures")) if isinstance(activity, dict) else None
-        lost = _count(report.get("lostUploads"))
-        if upload is False:
-            # stop() drains nothing when the proxy ran without uploaders.
-            lines.append("- Drain: not applicable (uploads disabled)")
-        elif upload is not True:
-            lines.append(f"- Drain: {UNKNOWN} (upload state not reported)")
-        elif args.remote_stop_outcome == "success" and lost == 0 and failures == 0:
-            lines.append("- Drain: accounted complete")
-        else:
-            lines.append("- Drain: not accounted complete")
-    elif started is False:
-        lines.append("- Drain: not applicable (no cache was started)")
-    else:
-        lines.append(f"- Drain: {UNKNOWN} (started state not reported)")
-    return [*lines, ""]
+def _snapshot(directory: Path | None, operation: str) -> str:
+    if directory is None:
+        return "not recorded"
+    path = directory / f"{operation}.json"
+    if not path.exists():
+        return "not recorded"
+    report = _load(path)
+    if report is None or type(report.get("schemaVersion")) is not int or report["schemaVersion"] != 1:
+        return "unavailable"
+    status = report.get("status")
+    completed = ("hit", "miss") if operation == "restore" else ("saved",)
+    if not isinstance(status, str) or status not in (*completed, "skipped", "failed"):
+        return "unavailable"
+    details = [status]
+    size = report.get("bytes")
+    if type(size) is int and size >= 0:
+        details.append(f"{size} bytes")
+    seconds = report.get("seconds")
+    if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and 0 <= seconds < float("inf"):
+        details.append(f"{seconds} s")
+    return "; ".join(details)
 
 
 def _notes() -> list[str]:
@@ -393,16 +367,14 @@ def _notes() -> list[str]:
         "Notes:",
         "- Counter families are independent and are never summed: `actionCacheStatistics` is Bazel's persistent "
         "local incremental action cache — hits are actions skipped because a stored local result was reused, and "
-        "misses may still be served by the disk or remote cache. `runnerCount` entries are separate reported "
+        "misses may still be served by the disk cache. `runnerCount` entries are separate reported "
         "spawn counts: `total` counts completed actions (local action-cache hits are not spawns), and other names "
-        "such as `disk cache hit` and `remote cache hit` count spawns by runner or strategy. `total` is not a "
+        "such as `disk cache hit` count spawns by runner or strategy. `total` is not a "
         "compiler denominator, and no compiler or backend hit rate is implied.",
         "- Completion receipts render their recorded phase table. In historical receipts with a `native-context` "
         "wrapper phase, its elapsed time overlaps the inner phases. Native check counts come from the attempt's "
         "BEP test summaries and count targets, not test cases.",
-        "- Remote-cache download counts are whole-job backend blob operations observed by the proxy, not Bazel "
-        "action-cache or test-result hits; a ready proxy does not by itself prove backend access, and a published "
-        "URL says only that the start step advertised it.",
+        "- A snapshot hit means the snapshot was restored, not that Bazel reused any actions or test results.",
         "",
     ]
 
@@ -412,7 +384,13 @@ def render(args: argparse.Namespace) -> str:
     for tree in dict.fromkeys(args.tree):
         lines += _completion(tree, expect_wasapi=args.expect_wasapi)
         lines += _invocations(tree)
-    lines += _remote(args)
+    lines += [
+        "### R2 snapshots",
+        "",
+        f"- Restore: {_snapshot(args.snapshot_dir, 'restore')}; step: {_cell(args.restore_outcome)}",
+        f"- Save: {_snapshot(args.snapshot_dir, 'save')}; step: {_cell(args.save_outcome)}",
+        "",
+    ]
     lines += _notes()
     return "\n".join(lines)
 
@@ -421,12 +399,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Render CI evidence as a Markdown summary")
     parser.add_argument("--tree", type=Path, action="append", default=[], help="CI Bazel output root; repeatable")
     parser.add_argument("--expect-wasapi", action="store_true", help="report missing WASAPI notes for Windows attempts")
-    parser.add_argument("--remote-start", default=UNKNOWN, help="remote-cache start step outcome")
-    parser.add_argument(
-        "--remote-bound", choices=("true", "false"), help="whether the cache URL was published to later steps"
-    )
-    parser.add_argument("--remote-stop-outcome", default=UNKNOWN, help="remote-cache stop step outcome")
-    parser.add_argument("--remote-report", type=Path, help="R2 stop report JSON")
+    parser.add_argument("--snapshot-dir", type=Path, help="directory containing snapshot restore.json and save.json")
+    parser.add_argument("--restore-outcome", default=UNKNOWN, help="Actions step outcome before continue-on-error")
+    parser.add_argument("--save-outcome", default=UNKNOWN, help="Actions step outcome before continue-on-error")
     parser.add_argument("--github-summary", type=Path, help="file to append the rendered Markdown to")
     return parser
 

@@ -149,7 +149,8 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
                 "//test/script:test_appkit_scenarios",
                 "//test/script:test_bazel_appkit_deps",
                 "//test/script:test_bazel_environment",
-                "//test/script:test_bazel_remote_cache",
+                "//test/script:test_bazel_snapshot",
+                "//test/script:test_r2_snapshot",
             }
         )
     else:

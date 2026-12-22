@@ -138,28 +138,51 @@ class CiSummaryTest(unittest.TestCase):
         self.assertIn("#### `checks/fastbuild/check-one/receipt.json`", text)
         self.assertNotIn("#### `checks/fastbuild/check-one/tests.bep.json`", text)
 
-    def test_complete_remote_accounting_requires_a_successful_stop(self):
-        path = self.tree / "stop.json"
-        path.write_text(
-            json.dumps(
-                {
-                    "schemaVersion": 1,
-                    "started": True,
-                    "upload": True,
-                    "activity": {"uploadFailures": 0},
-                    "lostUploads": 0,
-                }
-            ),
-            encoding="utf-8",
+    def test_snapshot_restore_and_save_have_independent_evidence(self):
+        (self.attempt / "restore.json").write_text(
+            json.dumps({"schemaVersion": 1, "status": "hit", "bytes": 123, "seconds": 1.2}), encoding="utf-8"
+        )
+        self.assertIn("Restore: not recorded", self.render())
+        args = ("--snapshot-dir", str(self.attempt))
+        text = self.render(*args)
+        self.assertIn("Restore: hit; 123 bytes; 1.2 s", text)
+        self.assertIn("Save: not recorded", text)
+        (self.attempt / "save.json").write_text(
+            json.dumps({"schemaVersion": 1, "status": "saved", "bytes": 456}), encoding="utf-8"
+        )
+        self.assertIn(
+            "- Save: saved; 456 bytes; step: success", self.render(*args, "--save-outcome", "success").splitlines()
         )
 
-        def report(outcome):
-            return self.render("--remote-report", str(path), "--remote-stop-outcome", outcome)
+    def test_interrupted_and_skipped_steps_are_distinct_without_receipts(self):
+        lines = self.render(
+            "--snapshot-dir", str(self.attempt), "--restore-outcome", "failure", "--save-outcome", "skipped"
+        ).splitlines()
+        self.assertIn("- Restore: not recorded; step: failure", lines)
+        self.assertIn("- Save: not recorded; step: skipped", lines)
 
-        self.assertIn("Drain: accounted complete", report("success"))
-        self.assertIn("Drain: not accounted complete", report("failure"))
-        path.unlink()
-        self.assertIn("Drain: accounting unavailable", report("success"))
+    def test_receipts_cannot_claim_success_for_the_wrong_operation(self):
+        for operation, status in (("restore", "saved"), ("save", "hit"), ("save", "miss")):
+            with self.subTest(operation=operation, status=status):
+                (self.attempt / f"{operation}.json").write_text(
+                    json.dumps({"schemaVersion": 1, "status": status}), encoding="utf-8"
+                )
+                self.assertIn(f"- {operation.title()}: unavailable", self.render("--snapshot-dir", str(self.attempt)))
+
+    def test_bad_snapshot_evidence_does_not_hide_a_recorded_failure(self):
+        (self.attempt / "save.json").write_text(
+            json.dumps({"schemaVersion": 1, "status": "failed", "bytes": True, "seconds": -1}), encoding="utf-8"
+        )
+        for report in (
+            '{"status": "hit",',
+            '{"schemaVersion": true, "status": "hit"}',
+            '{"schemaVersion": 1, "status": []}',
+        ):
+            with self.subTest(report=report):
+                (self.attempt / "restore.json").write_text(report, encoding="utf-8")
+                lines = self.render("--snapshot-dir", str(self.attempt)).splitlines()
+                self.assertIn("- Restore: unavailable; step: unknown", lines)
+                self.assertIn("- Save: failed; step: unknown", lines)
 
 
 if __name__ == "__main__":

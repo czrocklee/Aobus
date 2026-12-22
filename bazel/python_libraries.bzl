@@ -110,8 +110,8 @@ _PORTAL = [
     "script/ao/portal/bazel_profiles.py",
     "script/ao/portal/bazel_providers.py",
     "script/ao/portal/bazel_provision.py",
-    "script/ao/portal/bazel_remote_cache.py",
     "script/ao/portal/bazel_resolver.py",
+    "script/ao/portal/bazel_snapshot.py",
     "script/ao/portal/bazel_test_ownership.py",
     "script/ao/portal/bazel_validation.py",
     "script/ao/portal/bazel_verify.py",
@@ -138,7 +138,7 @@ _PORTAL = [
     "script/ao/portal/prettier.py",
     "script/ao/portal/python_check.py",
     "script/ao/portal/python_env.py",
-    "script/ao/portal/r2_credentials.py",
+    "script/ao/portal/r2_snapshot.py",
     "script/ao/portal/ready_tool.py",
     "script/ao/portal/setup_actions.py",
     "script/ao/portal/source_analyzer.py",
@@ -186,7 +186,6 @@ _POLICY_DATA = [
 # contract for their evidence. Without the declared data a Windows copied
 # runfiles tree cannot resolve them.
 _PORTAL_DATA = [
-    "script/ao/bazel-remote.json",
     "script/ao/bazel-toolchain.json",
     "script/ao/buildifier.json",
     "script/ao/docs-requirements.txt",
