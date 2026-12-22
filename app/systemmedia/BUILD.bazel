@@ -39,7 +39,7 @@ cc_library(
     ],
     implementation_deps = [
         ":private_headers",
-        "//lib:ao",
+        "//core:ao",
         "@aobus_native_deps//:gsl_lite",
     ],
     linkstatic = True,
@@ -75,8 +75,8 @@ objc_library(
         "//app/include:macos_systemmedia_headers",
         "//app/runtime",
         "//app/uimodel",
-        "//include:async_headers",
-        "//lib/audio",
+        "//core/async:async_headers",
+        "//core/audio",
     ],
 )
 
@@ -87,8 +87,8 @@ cc_library(
         "//app/runtime",
         "//app/uimodel",
         "//app/windows:memory_stream_storage",
-        "//include:async_headers",
-        "//lib/audio",
+        "//core/async:async_headers",
+        "//core/audio",
     ],
     linkopts = [
         "runtimeobject.lib",

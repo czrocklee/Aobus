@@ -1,0 +1,365 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//test:executables.bzl", "cc_binary", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# DictionaryStore.h includes Boost.Unordered.
+cc_library(
+    name = "library_headers",
+    hdrs = glob(["include/ao/library/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core/lmdb:lmdb_headers",
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+SHARED_HEADERS = [
+    "src/DictionaryTerms.h",
+    "src/FileClockConversion.h",
+    "src/LibraryUriValidation.h",
+    "src/ListRecordValidation.h",
+    "src/PhysicalStoreAccess.h",
+    "src/TrackPreparation.h",
+    "src/TrackRecordValidation.h",
+    "src/TrackWrite.h",
+    "src/WriteTransactionAccess.h",
+    "src/detail/LibraryError.h",
+]
+
+RUNTIME_HEADERS = [
+    "src/FileManifestValidation.h",
+    "src/LockFile.h",
+]
+
+METRICS_HEADERS = ["src/OpenValidationMetrics.h"]
+
+TEXT_ADMISSION_HEADERS = ["src/TextAdmission.h"]
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = glob(
+        ["src/**/*.h"],
+        exclude = SHARED_HEADERS + RUNTIME_HEADERS + METRICS_HEADERS + TEXT_ADMISSION_HEADERS,
+    ),
+    include_prefix = "library",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = SHARED_HEADERS,
+    include_prefix = "library",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "runtime_headers",
+    hdrs = RUNTIME_HEADERS,
+    include_prefix = "library",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "metrics_headers",
+    hdrs = METRICS_HEADERS,
+    include_prefix = "library",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "text_admission_headers",
+    hdrs = TEXT_ADMISSION_HEADERS,
+    include_prefix = "library",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "library",
+    srcs = [
+        "src/AudioIdentity.cpp",
+        "src/CreditAdmission.cpp",
+        "src/Credits.cpp",
+        "src/DictionaryStore.cpp",
+        "src/FileManifestBuilder.cpp",
+        "src/FileManifestLayout.cpp",
+        "src/FileManifestStore.cpp",
+        "src/FileManifestValidation.cpp",
+        "src/FileManifestView.cpp",
+        "src/FileTimeConversion.cpp",
+        "src/LibraryUri.cpp",
+        "src/LibraryWrite.cpp",
+        "src/ListBuilder.cpp",
+        "src/ListRecordValidation.cpp",
+        "src/ListStore.cpp",
+        "src/ListView.cpp",
+        "src/ListWriter.cpp",
+        "src/MetadataStore.cpp",
+        "src/MusicLibrary.cpp",
+        "src/OpenValidationMetrics.cpp",
+        "src/ReadTransaction.cpp",
+        "src/RecordingDate.cpp",
+        "src/ResourceLayout.cpp",
+        "src/ResourceStore.cpp",
+        "src/TextAdmission.cpp",
+        "src/TrackBuilder.cpp",
+        "src/TrackColdReader.cpp",
+        "src/TrackPreparation.cpp",
+        "src/TrackRecordValidation.cpp",
+        "src/TrackStore.cpp",
+        "src/TrackView.cpp",
+        "src/TrackWrite.cpp",
+        "src/TrackWriter.cpp",
+        "src/WritableMusicLibrary.cpp",
+        "src/WriteTransaction.cpp",
+        "src/WriterSessionLease.cpp",
+        "src/detail/LibraryError.cpp",
+    ] + select({
+        "@platforms//os:windows": ["src/LockFileWindows.cpp"],
+        "//conditions:default": ["src/LockFilePosix.cpp"],
+    }),
+    implementation_deps = [
+        ":implementation_headers",
+        ":metrics_headers",
+        ":runtime_headers",
+        ":shared_headers",
+        ":text_admission_headers",
+        "//core/lmdb:private_headers",
+        "//core/utility:unicode_text",
+    ],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":library_headers",
+        "//core/lmdb",
+        "//core/utility",
+    ],
+)
+
+cc_library(
+    name = "runtime_test_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [":runtime_headers"],
+)
+
+cc_library(
+    name = "perf_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":metrics_headers",
+        ":text_admission_headers",
+    ],
+)
+
+cc_library(
+    name = "resource_store_test_support",
+    testonly = True,
+    srcs = ["testing/ResourceStoreTestSupport.cpp"],
+    hdrs = ["testing/ResourceStoreTestSupport.h"],
+    features = ["aobus_test_warnings"],
+    implementation_deps = [":shared_headers"],
+    include_prefix = "library/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [":library"],
+)
+
+cc_library(
+    name = "physical_store_test_support",
+    testonly = True,
+    srcs = ["testing/PhysicalStoreTestSupport.cpp"],
+    hdrs = ["testing/PhysicalStoreTestSupport.h"],
+    features = ["aobus_test_warnings"],
+    implementation_deps = [":shared_headers"],
+    include_prefix = "library/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//core/query:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [":library"],
+)
+
+cc_library(
+    name = "white_box_headers",
+    testonly = True,
+    hdrs = [
+        "test/LibraryStoreTestSupport.h",
+        "test/StoreWriterTestSupport.h",
+        "test/TrackBuilderTestSupport.h",
+    ],
+    include_prefix = "library/test",
+    strip_include_prefix = "test",
+    deps = [
+        ":runtime_headers",
+        ":shared_headers",
+    ],
+)
+
+cc_library(
+    name = "library_test_support",
+    testonly = True,
+    srcs = [
+        "test/LibraryStoreTestSupport.cpp",
+        "test/TrackBuilderTestSupport.cpp",
+        "testing/LibraryBinaryTestSupport.cpp",
+        "testing/MusicLibraryTestSupport.cpp",
+        "testing/TrackStoreTestSupport.cpp",
+        "testing/TrackTestSupport.cpp",
+        "testing/TrackViewTestSupport.cpp",
+        "testing/WritableLibraryTestSupport.cpp",
+    ],
+    hdrs = [
+        "testing/LibraryBinaryTestSupport.h",
+        "testing/MusicLibraryTestSupport.h",
+        "testing/TrackStoreTestSupport.h",
+        "testing/TrackTestSupport.h",
+        "testing/TrackViewTestSupport.h",
+        "testing/WritableLibraryTestSupport.h",
+    ],
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        ":physical_store_test_support",
+        ":white_box_headers",
+        "//core/lmdb:lmdb_test_support",
+    ],
+    include_prefix = "library/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//core/query:__pkg__",
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":library",
+        "//test:common_test_support",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_library(
+    name = "library_probe_protocol",
+    testonly = True,
+    srcs = ["test/fatal/LibraryProbeProtocol.cpp"],
+    hdrs = ["test/fatal/LibraryProbeProtocol.h"],
+    features = ["aobus_test_warnings"],
+    include_prefix = "library/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    deps = ["//test:probe_process"],
+)
+
+cc_library(
+    name = "library_probe_scenario_headers",
+    testonly = True,
+    hdrs = ["test/fatal/LibraryProbeScenario.h"],
+    include_prefix = "library/test",
+    strip_include_prefix = "test",
+)
+
+STORAGE_TEST_DEPS = [
+    "//core/lmdb:lmdb_test_support",
+    ":library_test_support",
+    "//core/lmdb:test_headers",
+    ":library_probe_protocol",
+]
+
+# siblingProbeExecutablePath replaces the test filename, so the child must be in this package.
+cc_binary(
+    name = "ao_library_probe",
+    testonly = True,
+    srcs = [
+        "test/fatal/LibraryProbeMain.cpp",
+        "test/fatal/LibraryProbeScenario.cpp",
+    ],
+    visibility = ["//test:__pkg__"],
+    deps = STORAGE_TEST_DEPS + [
+        ":library_probe_scenario_headers",
+        ":shared_headers",
+    ],
+)
+
+cc_test(
+    name = "library_test",
+    srcs = [
+        "test/AudioIdentityTest.cpp",
+        "test/CarrierAdmissionRegressionTest.cpp",
+        "test/CarrierTrackTest.cpp",
+        "test/CreditsTest.cpp",
+        "test/DictionaryStoreTest.cpp",
+        "test/FileManifestBuilderTest.cpp",
+        "test/FileManifestStoreTest.cpp",
+        "test/FileManifestViewTest.cpp",
+        "test/FileTimeConversionTest.cpp",
+        "test/IdSpaceTest.cpp",
+        "test/LibraryErrorTest.cpp",
+        "test/LibraryProbeTest.cpp",
+        "test/LibraryUriTest.cpp",
+        "test/ListBuilderTest.cpp",
+        "test/ListStoreTest.cpp",
+        "test/ListViewTest.cpp",
+        "test/ListWriterTest.cpp",
+        "test/MetadataStoreTest.cpp",
+        "test/MusicLibraryTest.cpp",
+        "test/RecordingDateTest.cpp",
+        "test/ResourceLayoutTest.cpp",
+        "test/ResourceStoreTest.cpp",
+        "test/TrackBuilderCoverArtTest.cpp",
+        "test/TrackBuilderOverflowTest.cpp",
+        "test/TrackBuilderSerializationTest.cpp",
+        "test/TrackBuilderTagTest.cpp",
+        "test/TrackBuilderTest.cpp",
+        "test/TrackPerformanceTest.cpp",
+        "test/TrackPerformanceValidationTest.cpp",
+        "test/TrackPreparationTest.cpp",
+        "test/TrackStoreIntegrityTest.cpp",
+        "test/TrackStoreRawLayoutTest.cpp",
+        "test/TrackStoreTest.cpp",
+        "test/TrackViewCustomMetadataTest.cpp",
+        "test/TrackViewTagTest.cpp",
+        "test/TrackViewTest.cpp",
+        "test/TrackViewValidationTest.cpp",
+        "test/TrackWriteTest.cpp",
+        "test/TrackWriterTest.cpp",
+        "test/WriteTransactionTest.cpp",
+        "//core/lmdb:storage_test_sources",
+    ],
+    data = [":ao_library_probe"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [":physical_store_test_support"] + STORAGE_TEST_DEPS + [
+        ":metrics_headers",
+        ":white_box_headers",
+    ],
+)
+
+# Only the Linux regression executable interposes the native commit and admission calls.
+cc_test(
+    name = "dictionary_publication_test",
+    size = "small",
+    srcs = ["test/linux/DictionaryPublicationTest.cpp"],
+    linkopts = [
+        "-Wl,--wrap=mdb_stat",
+        "-Wl,--wrap=mdb_txn_commit",
+        "-Wl,--wrap=pthread_mutex_lock",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//:__pkg__"],
+    # do not sort: keep ICU before the LMDB and xxHash imports.
+    deps = [
+        ":physical_store_test_support",
+        ":library_test_support",
+    ],
+)

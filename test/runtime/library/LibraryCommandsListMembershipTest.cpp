@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "async/testing/ExecutorTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>

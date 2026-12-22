@@ -1,0 +1,166 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//test:executables.bzl", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+cc_library(
+    name = "lmdb_headers",
+    hdrs = glob(["include/ao/lmdb/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = ["//core/utility:utility_headers"],
+)
+
+PRIVATE_HEADERS = [
+    "src/detail/ReservationWriterAccess.h",
+    "src/detail/TransactionFailure.h",
+    "src/detail/UnvalidatedDatabase.h",
+]
+
+cc_library(
+    name = "private_headers",
+    hdrs = PRIVATE_HEADERS,
+    include_prefix = "lmdb",
+    strip_include_prefix = "src",
+    visibility = ["//core/library:__pkg__"],
+    deps = [":lmdb_headers"],
+)
+
+SHARED_HEADERS = [
+    "src/detail/DatabaseOpenAdmissionProbe.h",
+    "src/detail/EnvironmentDataFile.h",
+    "src/detail/MapCapacityPolicy.h",
+    "src/detail/ReadFaultInjection.h",
+    "src/detail/ResultError.h",
+]
+
+cc_library(
+    name = "shared_headers",
+    hdrs = SHARED_HEADERS,
+    include_prefix = "lmdb",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = glob(
+        ["src/detail/*.h"],
+        exclude = PRIVATE_HEADERS + SHARED_HEADERS,
+    ),
+    include_prefix = "lmdb",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "lmdb",
+    srcs = [
+        "src/Database.cpp",
+        "src/Environment.cpp",
+        "src/Transaction.cpp",
+        "src/TransactionFailure.cpp",
+        "src/detail/MapCapacityPolicy.cpp",
+        "src/detail/ResultError.cpp",
+        "src/detail/ThrowError.cpp",
+    ] + select({
+        "@platforms//os:windows": ["src/detail/EnvironmentDataFileWindows.cpp"],
+        "//conditions:default": ["src/detail/EnvironmentDataFilePosix.cpp"],
+    }),
+    implementation_deps = [
+        ":implementation_headers",
+        ":private_headers",
+        ":shared_headers",
+    ],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":lmdb_headers",
+        "//core/utility",
+        "@aobus_native_deps//:lmdb",
+    ],
+)
+
+cc_library(
+    name = "test_headers",
+    testonly = True,
+    visibility = ["//core/library:__pkg__"],
+    deps = [
+        ":private_headers",
+        ":shared_headers",
+    ],
+)
+
+cc_library(
+    name = "lmdb_test_support",
+    testonly = True,
+    srcs = [
+        "testing/LmdbProbeScratch.cpp",
+        "testing/LmdbTestSupport.cpp",
+    ],
+    hdrs = [
+        "testing/LmdbProbeScratch.h",
+        "testing/LmdbTestSupport.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "lmdb/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//core/library:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: keep Catch2 before the runfiles library in storage executables.
+    deps = [
+        ":lmdb",
+        "@aobus_test_deps//:catch2",
+        "//test:common_test_support",
+    ],
+)
+
+# These cases launch the Library executable's sibling probe.
+filegroup(
+    name = "storage_test_sources",
+    testonly = True,
+    srcs = [
+        "test/DatabaseByteKeyTest.cpp",
+        "test/DatabaseMaxKeyTest.cpp",
+        "test/DatabaseReaderTest.cpp",
+        "test/DatabaseTest.cpp",
+        "test/DatabaseWriterLifetimeTest.cpp",
+        "test/DatabaseWriterTest.cpp",
+        "test/EnvironmentFileGrowthTest.cpp",
+        "test/EnvironmentTest.cpp",
+        "test/LmdbTestSupportTest.cpp",
+        "test/MapCapacityPolicyTest.cpp",
+        "test/ReadOnlyDatabaseLifetimeTest.cpp",
+        "test/ReadOnlyDatabaseTest.cpp",
+        "test/ResultErrorTest.cpp",
+        "test/TransactionTest.cpp",
+    ] + select({
+        "@platforms//os:macos": ["test/macos/LmdbProbeScratchTest.cpp"],
+        "//conditions:default": [],
+    }),
+    visibility = ["//core/library:__pkg__"],
+)
+
+# Linux linker wrapping keeps cursor observation out of ordinary storage and product links.
+cc_test(
+    name = "lmdb_max_key_cursor_test",
+    size = "small",
+    srcs = ["test/linux/DatabaseMaxKeyCursorTest.cpp"],
+    linkopts = [
+        "-Wl,--wrap=mdb_cursor_close",
+        "-Wl,--wrap=mdb_cursor_open",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//:__pkg__"],
+    # do not sort: keep the runfiles library before the LMDB archive.
+    deps = [
+        "//test:common_test_support",
+        ":lmdb_test_support",
+        ":lmdb",
+        ":test_headers",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_native_deps//:lmdb",
+        "@aobus_test_deps//:catch2",
+    ],
+)

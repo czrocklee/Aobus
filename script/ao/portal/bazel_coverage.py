@@ -1270,14 +1270,11 @@ def _analysis_proof(
     def checksum(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    library_present = any(label(action) in {"//lib/library:library", "//core/library:library"} for action in actions)
-    private_owner = None
+    library_present = any(label(action) == "//core/library:library" for action in actions)
+    private_owner = "//core/lmdb:private_headers"
     private_aliases = {}
     for action in actions:
-        if action.get("mnemonic") != "Symlink" or label(action) not in {
-            "//lib/lmdb:private_headers",
-            "//core/lmdb:private_headers",
-        }:
+        if action.get("mnemonic") != "Symlink" or label(action) != private_owner:
             continue
         if lookup("configuration", action["configurationId"]).get("isTool", False):
             continue
@@ -1285,11 +1282,8 @@ def _analysis_proof(
             alias = artifact(identifier)
             if alias not in mappings:
                 continue
-            if private_owner is not None and private_owner != label(action):
-                raise ValueError("ambiguous private implementation header owners")
-            private_owner = label(action)
             source = mappings[alias]
-            if not source.startswith(("lib/lmdb/", "core/lmdb/")) or is_test_path(source):
+            if not source.startswith("core/lmdb/src/"):
                 raise ValueError(f"unexpected private implementation header source: {source}")
             private_aliases[alias] = source
     if library_present and not private_aliases:
@@ -1415,7 +1409,7 @@ def _analysis_proof(
             "evidence_scope": (
                 "CcCompilationContext mapping propagation and InstrumentedFilesInfo source declarations only"
             ),
-            "owner": private_owner,
+            "owner": private_owner if private_aliases else None,
             "aliases": private_aliases,
             "consumers": private_consumers,
             "library_in_closure": library_present,

@@ -139,8 +139,8 @@ cc_library(
         ":implementation_headers",
         ":private_headers",
         "//app/i18n",
-        "//lib/query",
-        "//lib/utility:unicode_text",
+        "//core/query",
+        "//core/utility:unicode_text",
     ] + select({
         "@platforms//os:macos": ["@aobus_native_deps//:date_tz"],
         "//conditions:default": [],

@@ -5,9 +5,9 @@
 
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
-#include "audio/test/EngineTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "audio/testing/EngineTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "query/detail/Normalize.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/projection/StringArena.h"

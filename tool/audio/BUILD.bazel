@@ -6,5 +6,5 @@ cc_binary(
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//:__pkg__"],
-    deps = ["//lib/audio:alsa_discovery"],
+    deps = ["//core/audio:alsa_discovery"],
 )

@@ -17,10 +17,10 @@ Bare Bazel never auto-installs Bazel, a JDK, Python, or native SDKs
 requiring the pinned version).
 
 ```bash
-bazel build --jobs=8 //app/cli:aobus //app/tui:aobus-tui
+bazel build --jobs=8 //frontend/cli:aobus //app/tui:aobus-tui
 bazel run //app/tui:aobus-tui -- --help
 bazel test --jobs=8 //:tests
-bazel build --config=release --jobs=8 //app/cli:aobus //app/tui:aobus-tui
+bazel build --config=release --jobs=8 //frontend/cli:aobus //app/tui:aobus-tui
 ```
 
 ### Linux Nix environment and private test fixtures
@@ -34,7 +34,7 @@ until watched `shell.nix` or pin inputs change).
 `@aobus_native_tools` resolves private test-fixture binaries (`dbus-daemon`,
 `pipewire`, `wireplumber`, `pw-cli`, and `Xvfb`) from the pinned Nix SDK:
 
-- Context-bearing targets (`//test:backend_test`, `//test:gtk_test`,
+- Context-bearing targets (`//core/audio:backend_test`, `//test:gtk_test`,
   `//test:systemmedia_test`) launch isolated per-test/per-shard buses, PipeWire
   daemons, and headless Xvfb displays automatically. Never attach a personal
   desktop session or hand-started daemon.
@@ -114,7 +114,7 @@ with `"runner": "disk cache hit"` and `"cacheHit": true`:
 
 ```bash
 probe=$(mktemp -d)
-bazel --output_base="$probe/output" test --execution_log_json_file="$probe/actions.json" //test:utility_test
+bazel --output_base="$probe/output" test --execution_log_json_file="$probe/actions.json" //core/utility:utility_test
 ```
 
 ## Build modes and toolchains
@@ -161,9 +161,12 @@ and lint fixtures exempt.
   manifest (`bazel build //test:windows_utf8_manifest_checks` materializes
   stamps).
 
-Targets needing private internal headers must depend explicitly on
-`//lib/utility:test_headers`, `//lib/audio:test_headers`, or
-`//app/runtime:test_headers`. Linux targets compiling PipeWire SPA headers or
+`//core/audio:test_headers` is private to Audio. Other tests use the narrow
+`testonly` targets in `//core/audio` for fixtures, fakes and white-box access.
+Tests needing private Runtime headers depend on `//app/runtime:test_headers`.
+In `//core/utility`, tests and implementation share the package-private
+`:shared_headers` target.
+Linux targets compiling PipeWire SPA headers or
 x86_64 GTK headers must declare `PIPEWIRE_SPA_COPTS` or `GTK_HEADER_SSE_COPTS`
 from `bazel/compiler_policy.bzl`.
 
@@ -171,11 +174,14 @@ from `bazel/compiler_policy.bzl`.
 
 - **Application version and ignored directories:** Root `VERSION.txt` owns the
   version string (the `.txt` suffix avoids shadowing C++ `<version>` on
-  case-insensitive filesystems). `.bazelignore` excludes `.aobus`, `.cache`, and
+  case-insensitive filesystems). `//app/version:app_version_header` exposes
+  the generated `<ao/AppVersion.h>` header. `.bazelignore` excludes `.aobus`, `.cache`, and
   `build` so `//...` skips directory traversal; never place tracked files under
   an ignored prefix.
+- **Core dependencies:** `//core:ao` groups Core services for application
+  composition roots. Consumers of query syntax depend on `//core/query` directly.
 - **Frontend link and packaging rules:**
-  - `//app/cli:aobus` enforces `//app/cli:link_closure` (Core runtime and
+  - `//frontend/cli:aobus` enforces `//frontend/cli:link_closure` (Core runtime and
     Unicode text only; no interactive message catalog or ICU i18n).
   - `//app/linux-gtk:aobus-gtk` compiles GResources from explicit
     alias-to-source pairs (`app/linux-gtk/gresource.bzl`), preventing undeclared
@@ -213,8 +219,8 @@ reject `-c opt`, reject combined profiles, and reject uninstrumented lint-host
 targets:
 
 ```bash
-bazel test --config=asan --nocache_test_results //test:utility_test
-bazel test --config=tsan --nocache_test_results //test:async_test
+bazel test --config=asan --nocache_test_results //core/utility:utility_test
+bazel test --config=tsan --nocache_test_results //core/async:async_test
 bazel test --config=asan --nocache_test_results //:asan_tests
 bazel test --config=tsan --nocache_test_results //:tsan_tests
 ```
@@ -281,7 +287,7 @@ Gate isolation and host requirements:
   variants) so local defaults cannot filter tests; `check` and
   `measure coverage` also pass `--lockfile_mode=error`. Do not modify source
   files while a gate runs.
-- **Manual-tagged native suites:** `//test:gtk_test`, `//test:backend_test`, and
+- **Manual-tagged native suites:** `//test:gtk_test`, `//core/audio:backend_test`, and
   `//test/lint:lint_test` carry `manual` so bare wildcards skip them standalone,
   but non-manual `//:check_tests` expands and requires them in `check`.
 - **Windows gates:** Completion always requires the two unattended WinUI console
@@ -331,8 +337,8 @@ Whole-graph completion gates `//:production_lint`
 product builds.
 
 ```bash
-./ao check lint lib/utility/Base64.cpp
-./ao check lint --target //lib/utility:utility include/ao/utility/Base64.h
+./ao check lint core/utility/src/Base64.cpp
+./ao check lint --target //core/utility:utility core/utility/include/ao/utility/Base64.h
 ./ao check lint --commit origin/main
 ./ao check lint --all
 bazel test //test/lint:lint_test --nocache_test_results

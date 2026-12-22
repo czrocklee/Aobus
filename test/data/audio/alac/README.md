@@ -4,7 +4,7 @@ The corpus and the fuzz seeds follow [the ALAC bitstream specification](../../..
 
 ## Acceptance corpus
 
-`//test:audio_test` (`test/audio/AlacDecoderCorpusTest.cpp`) opens every
+`//core/audio:audio_test` (`core/audio/test/AlacDecoderCorpusTest.cpp`) opens every
 `corpus/*.m4a` stream through `AlacDecoderSession` with native output. Each
 valid stream has its expected PCM next to it, in the native encoding named by
 the extension: `.s16le`, `.s24le` (packed; 20-bit samples in the top 20 bits),
@@ -83,10 +83,10 @@ frame length 4096, in the same minimal MP4 as the corpus:
 ## Fuzz seeds
 
 Each `seeds/*.bin` file is one input for `LLVMFuzzerTestOneInput` in
-`test/audio/detail/AlacPacketDecoderFuzzEntry.cpp`: a 24-byte
+`core/audio/test/detail/AlacPacketDecoderFuzzEntry.cpp`: a 24-byte
 `ALACSpecificConfig` followed by one packet. The seeds reuse the
-hand-built bitstreams of the unit tests under `test/audio/detail/`;
-no encoder produced them. `//test:audio_test` replays every seed through the
+hand-built bitstreams of the unit tests under `core/audio/test/detail/`;
+no encoder produced them. `//core/audio:audio_test` replays every seed through the
 fuzz entry, which checks only that each runs cleanly; the unit tests assert the
 expected results below.
 
@@ -110,12 +110,12 @@ The fuzz entry builds outside Bazel with Clang. From the repository root:
 ```sh
 out="$(mktemp -d)"
 mkdir -p "$out/include/audio/detail" "$out/include/audio/test/detail"
-ln -s "$PWD/lib/audio/detail/AlacPacketDecoder.h" "$out/include/audio/detail/"
-ln -s "$PWD/test/audio/detail/AlacPacketDecoderFuzzEntry.h" "$out/include/audio/test/detail/"
+ln -s "$PWD/core/audio/src/detail/AlacPacketDecoder.h" "$out/include/audio/detail/"
+ln -s "$PWD/core/audio/test/detail/AlacPacketDecoderFuzzEntry.h" "$out/include/audio/test/detail/"
 clang++ -std=c++26 -O1 -g -fsanitize=fuzzer,address,undefined \
   -fno-sanitize-recover=undefined -iquote "$out/include" \
-  lib/audio/detail/AlacPacketDecoder.cpp \
-  test/audio/detail/AlacPacketDecoderFuzzEntry.cpp -o "$out/alac-fuzz"
+  core/audio/src/detail/AlacPacketDecoder.cpp \
+  core/audio/test/detail/AlacPacketDecoderFuzzEntry.cpp -o "$out/alac-fuzz"
 mkdir "$out/corpus"
 "$out/alac-fuzz" -artifact_prefix="$out/" -max_total_time=600 \
   "$out/corpus" test/data/audio/alac/seeds

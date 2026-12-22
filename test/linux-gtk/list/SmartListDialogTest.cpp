@@ -4,8 +4,8 @@
 #include "linux-gtk/list/SmartListDialog.h"
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkRuntimeTestSupport.h"
 #include "linux-gtk/test/GtkWidgetTestSupport.h"

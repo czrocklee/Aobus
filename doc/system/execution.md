@@ -1,6 +1,6 @@
 # Runtime execution and signals
 
-Each interactive or CLI composition root supplies an `ao::async::Executor` to `CoreRuntime`, which constructs an `ao::async::Runtime` over that callback executor and a Boost.Asio worker pool (`include/ao/async/`). Mutable service state, observer registration, and delivery stay on the callback executor unless a subsystem contract names a dedicated synchronized domain.
+Each interactive or CLI composition root supplies an `ao::async::Executor` to `CoreRuntime`, which constructs an `ao::async::Runtime` over that callback executor and a Boost.Asio worker pool (`core/async/include/ao/async/`). Mutable service state, observer registration, and delivery stay on the callback executor unless a subsystem contract names a dedicated synchronized domain.
 
 ```text
 frontend event-loop thread (callback executor + mutable runtime state)
@@ -62,7 +62,7 @@ Cancellation is cooperative across executor hops, `sleepForAsync()`, and subsyst
 
 ## `Signal` and `Subscription`
 
-`ao::async::Signal<Args...>` (`include/ao/async/Signal.h`) is an unsynchronized multicast notification primitive; `ao::async::Subscription` (`Subscription.h`) is its RAII connection handle over `utility::ScopedRegistration`.
+`ao::async::Signal<Args...>` (`core/async/include/ao/async/Signal.h`) is an unsynchronized multicast notification primitive; `ao::async::Subscription` (`Subscription.h`) is its RAII connection handle over `utility::ScopedRegistration`.
 
 - **Owner-thread confinement:** `connect()`, `emit()`, `emitAndDisconnect()`, `disconnectAll()`, `hasConnectedHandlers()`, subscription disconnection, and signal destruction must run on the thread that constructed the `Signal` (`AO_EXPECTS_AT` before touching slot state).
 - **Connection order and snapshot boundary:** `connect()` appends a slot and returns an owning `Subscription` (move-assignment disconnects the destination's prior slot first). Each `emit()` snapshots the current slot count at entry and visits connected slots in connection order; handlers connected during an emission become eligible only on subsequent emissions.

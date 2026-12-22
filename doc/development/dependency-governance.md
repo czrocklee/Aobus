@@ -60,7 +60,7 @@ on behalf of other process users.
 
 Before removing the direct dependency, test without it on a host where the
 process cannot set realtime scheduling directly, so PipeWire tries the portal
-or RTKit. Run `bazel test --config=asan --nocache_test_results //:audio_tests //test:backend_test`
+or RTKit. Run `bazel test --config=asan --nocache_test_results //:audio_tests //core/audio:backend_test`
 and confirm the leak on the affected versions above before repeating the same
 check with the candidate versions. Retire the Linux CI linkage check together
 with the direct dependency.
@@ -90,9 +90,9 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   `limit-alias-expansion.patch` (matching `shell.nix`). Retire each patch only
   when official providers satisfy the [managed YAML contracts](../system/persistence/managed-files.md)
   across all three hosts: verify scalar NUL/key escaping with
-  `//test:yaml_emission_test` (using independent JSON/PyYAML parsing) and
-  bounded alias budgets in `lib/utility/RymlAdapter.cpp` with
-  `//test:utility_test` and `//test:runtime_test`.
+  `//core/utility:yaml_emission_test` (using independent JSON/PyYAML parsing) and
+  bounded alias budgets in `core/utility/src/RymlAdapter.cpp` with
+  `//core/utility:utility_test` and `//test:runtime_test`.
 - **`config/vcpkg/ports/ftxui`:** Applies two patches, matching `shell.nix`.
   `idle-timeout.patch` reports each idle millisecond to the terminal input
   parser once. FTXUI 7.0.3 passes the whole idle time on every poll and the

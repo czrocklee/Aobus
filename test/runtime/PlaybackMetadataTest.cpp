@@ -3,7 +3,7 @@
 
 #include "async/testing/AsyncTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackSuccession.h"

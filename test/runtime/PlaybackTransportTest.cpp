@@ -5,9 +5,9 @@
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/DecoderFactory.h"
-#include "audio/test/BackendTestSupport.h"
-#include "audio/test/ScriptedDecoderSession.h"
 #include "audio/testing/AudioFixtureSupport.h"
+#include "audio/testing/BackendTestSupport.h"
+#include "audio/testing/ScriptedDecoderSession.h"
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/test/PlaybackTestSupport.h"
 #include "runtime/test/PlaybackTransportTestSupport.h"

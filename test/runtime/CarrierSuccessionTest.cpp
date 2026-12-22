@@ -3,8 +3,8 @@
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/DecoderFactory.h"
-#include "audio/test/BackendTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "audio/testing/BackendTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "media/testing/wav/TestWav.h"
 #include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/playback/PlaybackTransport.h"

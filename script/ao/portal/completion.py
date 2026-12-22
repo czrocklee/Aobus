@@ -93,8 +93,8 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     required = {
         _NATIVE_POLICY,
         "//test/lint:lint_test",
-        "//test:backend_test",
-        "//test:media_test",
+        "//core/audio:backend_test",
+        "//core/media:media_test",
         "//test:tui_help_smoke",
     }
     if not scoped_lint:
@@ -119,9 +119,9 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     # The ordinary suite expands these Linux-only tests on every host.
     linux_only = {
         "//bazel/header_share:sparse_headers_test",
-        "//test:dictionary_publication_test",
+        "//core/library:dictionary_publication_test",
         "//test:library_import_apply_cancellation_test",
-        "//test:lmdb_max_key_cursor_test",
+        "//core/lmdb:lmdb_max_key_cursor_test",
         "//test:scan_directory_spelling_fallback_test",
     }
     if platform == "linux":

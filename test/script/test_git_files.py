@@ -1162,6 +1162,8 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("tool/lint/build.bzl", "false", "true"),
             ("bazel/msvc_policy.bzl", "false", "true"),
             ("bazel/source_layout.bzl", "false", "true"),
+            ("core/utility/BUILD.bazel", "false", "true"),
+            ("core/utility/src/Base64.cpp", "false", "true"),
             ("script/ao/policy/source_layout.py", "false", "true"),
             ("script/ao/graph/bazel_lint_schema.py", "false", "true"),
             ("script/ao/graph/bazel_lint_reports.py", "false", "true"),

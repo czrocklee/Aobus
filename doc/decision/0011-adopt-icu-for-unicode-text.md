@@ -9,7 +9,7 @@ Because search, grouping, and ordering keys depend on versioned Unicode tables, 
 
 ## Decision
 
-Aobus pins one exact ICU release and Unicode version across Linux (Nix) and macOS/Windows (vcpkg) — adopted at ICU 78.3 and Unicode 17.0 — behind the Core `//lib/utility:unicode_text` target.
+Aobus pins one exact ICU release and Unicode version across Linux (Nix) and macOS/Windows (vcpkg) — adopted at ICU 78.3 and Unicode 17.0 — behind the Core `//core/utility:unicode_text` target.
 Public Core headers expose only `std::string`, `std::string_view`, byte offsets, and `Result` without leaking ICU headers, types, locales, or exceptions.
 
 Filesystem paths remain native `std::filesystem::path` values that cross UTF-8 boundaries without NFC normalization so on-disk path spellings are never altered.
@@ -25,7 +25,7 @@ Unicode text operations are control-plane work and must never execute on realtim
 ## Consequences
 
 - Nix and vcpkg must resolve the governed ICU version and declared Unicode capabilities identically across supported hosts.
-- Only targets that depend on `//lib/utility:unicode_text` link ICU `uc`, keeping ICU headers private to the implementation.
+- Only targets that depend on `//core/utility:unicode_text` link ICU `uc`, keeping ICU headers private to the implementation.
 - Upgrading ICU requires behavior review, and any persisted derived keys would require version stamping or atomic rebuilds.
 
 ## Related documents

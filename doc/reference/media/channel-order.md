@@ -6,7 +6,7 @@ Runtime source-layout origin (`Identified`, `Inferred`, `Unknown`), stream-inspe
 ## WAVE speaker positions
 
 Identified PCM channels use ascending assigned WAVE speaker-bit order: the lowest set bit is interleaved slot `0`.
-`ao::audio::kWaveSpeakerMask` (`0x0003FFFF` in `include/ao/audio/SignalFormat.h`) comprises the eighteen assigned [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) speaker bits, excluding reserved high bits and `SPEAKER_ALL`. Channel count always owns frame stride; a zero speaker mask assigns no speaker positions.
+`ao::audio::kWaveSpeakerMask` (`0x0003FFFF` in `core/audio/include/ao/audio/SignalFormat.h`) comprises the eighteen assigned [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) speaker bits, excluding reserved high bits and `SPEAKER_ALL`. Channel count always owns frame stride; a zero speaker mask assigns no speaker positions.
 
 Role abbreviations used below: `FL`/`FR` (front left/right), `FC` (front center), `LFE` (low-frequency effects), `BL`/`BR` (back left/right), `FLC`/`FRC` (front left/right of center), `BC` (back center), and `SL`/`SR` (side left/right).
 

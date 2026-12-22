@@ -5,8 +5,8 @@
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "linux-gtk/image/CoverArtView.h"
 #include "linux-gtk/image/ImageCache.h"
 #include "linux-gtk/image/ResourceImageLoader.h"

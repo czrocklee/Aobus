@@ -1,0 +1,109 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//test:executables.bzl", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# Complete public ao/async interface, including detail/BoostAsioTsanPrelude.h.
+# That prelude is one always-present header; its Asio includes are compiler
+# conditionals, not a platform file select. Task.h and Runtime.h include
+# Boost.Asio.
+filegroup(
+    name = "async_public_headers",
+    srcs = glob(["include/ao/async/**/*.h"]),
+)
+
+cc_library(
+    name = "async_headers",
+    hdrs = [":async_public_headers"],
+    strip_include_prefix = "include",
+    visibility = ["//app:__subpackages__"],
+    deps = [
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+# Asynchronous runtime and executor sources over :async_headers,
+# //core/utility, and Boost, without platform sources or system-library selects.
+# On Windows, Asio's MSVC #pragma comment(lib) in socket_types.hpp links the
+# socket libraries independently of BOOST_ALL_NO_LIB.
+cc_library(
+    name = "async",
+    srcs = [
+        "src/LifetimeScope.cpp",
+        "src/LoopExecutor.cpp",
+        "src/OperationCancelled.cpp",
+        "src/Parallel.cpp",
+        "src/QueuedExecutorBase.cpp",
+        "src/Runtime.cpp",
+    ],
+    linkstatic = True,
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//core:__pkg__",
+        "//core/audio:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":async_headers",
+        "//core/utility",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+# The executor fixtures use timeBeginPeriod on Windows but no application services.
+cc_library(
+    name = "async_test_support",
+    testonly = True,
+    srcs = [
+        "testing/AsyncTestSupport.cpp",
+        "testing/ExecutorTestSupport.cpp",
+    ],
+    hdrs = [
+        "testing/AsyncTestSupport.h",
+        "testing/ExecutorTestSupport.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "async/testing",
+    linkopts = select({
+        "@platforms//os:windows": ["winmm.lib"],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//core/audio:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":async",
+        "@aobus_native_deps//:boost",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+# Core asynchronous runtime and executor test cases. Catch2-with-main supplies
+# main; the application fatal probe is not an input.
+cc_test(
+    name = "async_test",
+    srcs = [
+        "test/AsyncParallelTest.cpp",
+        "test/AsyncRuntimeTest.cpp",
+        "test/ExecutorTestSupportTest.cpp",
+        "test/LifetimeScopeTest.cpp",
+        "test/LoopExecutorTest.cpp",
+        "test/RequestCoalescerTest.cpp",
+        "test/SignalTest.cpp",
+    ],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":async",
+        ":async_test_support",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_test_deps//:catch2",
+    ],
+)

@@ -9,7 +9,37 @@ from unittest import mock
 
 from git_support import GitCheckoutTestCase
 
+from ao.policy.lint_ownership import platform_incompatible
 from ao.portal import git_files, lint_scope
+
+
+class ComponentTestPlatformTest(unittest.TestCase):
+    def test_platform_tests_retain_their_native_owner_after_relocation(self):
+        for group, component, owner, source in (
+            ("core", "library", "linux", "DictionaryPublicationTest.cpp"),
+            ("core", "lmdb", "linux", "DatabaseMaxKeyCursorTest.cpp"),
+            ("core", "lmdb", "macos", "LmdbProbeScratchTest.cpp"),
+            ("app", "runtime", "windows", "LibraryLongPathTest.cpp"),
+            ("frontend", "tui", "macos", "support/Probe.h"),
+        ):
+            for path in (f"test/{owner}/{component}/{source}", f"{group}/{component}/test/{owner}/{source}"):
+                with self.subTest(path=path):
+                    self.assertEqual(
+                        [host for host in ("linux", "macos", "windows") if not platform_incompatible(path, host)],
+                        [owner],
+                    )
+
+    def test_only_platform_directories_at_the_test_root_defer_storage_tests(self):
+        for path in (
+            "core/library/test/DictionaryPublicationTest.cpp",
+            "core/lmdb/test/support/macos/Probe.h",
+            "core/library/src/test/linux/Fixture.cpp",
+            "core/library/testing/linux/Fixture.h",
+            "core/lmdb/test/linuxish/CursorTest.cpp",
+        ):
+            for host in ("linux", "macos", "windows"):
+                with self.subTest(path=path, host=host):
+                    self.assertFalse(platform_incompatible(path, host))
 
 
 class LintScopeTest(GitCheckoutTestCase):
@@ -198,8 +228,8 @@ class LintScopeTest(GitCheckoutTestCase):
         headers = (
             "app/i18n/MessageIds.h",
             "app/windows-winui/MainWindow.xaml.h",
-            "include/ao/Contract.h",
-            "include/ao/utility/Path.h",
+            "core/utility/include/ao/Contract.h",
+            "core/utility/include/ao/utility/Path.h",
         )
         base = self.commit_files(dict.fromkeys(headers, "// old declaration\n"))
         self.commit_files(dict.fromkeys(headers, "// new declaration\n"))

@@ -112,7 +112,7 @@ def wasapi_case_note(bep: Path, tree: Path) -> str:
                 event["testResult"]
                 for event in map(json.loads, stream)
                 if _configured_label(event.get("id", {}).get("testResult", {}).get("label", ""))
-                == "//test:backend_test"
+                == "//core/audio:backend_test"
             )
         status = result.get("status")
         if not isinstance(status, str) or not status:

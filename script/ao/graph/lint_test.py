@@ -313,8 +313,7 @@ def _fixture_tidy_args(include_dir: Path, language: str = "c++", *, windows: boo
                 "/clang:-fdiagnostics-format=clang",
                 "/W0",
                 "/WX-",
-                f"/I{PROJECT_ROOT / 'include'}",
-                f"/I{PROJECT_ROOT / 'lib'}",
+                f"/I{PROJECT_ROOT / 'core/utility/include'}",
                 f"/I{FIXTURE_DIR}",
                 f"/I{include_dir}",
             )
@@ -328,8 +327,7 @@ def _fixture_tidy_args(include_dir: Path, language: str = "c++", *, windows: boo
         f"--tidy-arg=--extra-arg={compiler_policy.unix_standard()}",
         "--tidy-arg=--extra-arg=-x",
         f"--tidy-arg=--extra-arg={language}",
-        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'include'}",
-        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'lib'}",
+        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'core/utility/include'}",
         f"--tidy-arg=--extra-arg=-I{FIXTURE_DIR}",
         f"--tidy-arg=--extra-arg=-I{include_dir}",
     )

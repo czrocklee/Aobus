@@ -2,13 +2,14 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "audio/testing/AudioFixtureDirectory.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>
+#include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>

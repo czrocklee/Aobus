@@ -22,15 +22,22 @@ step belongs in the repository at all.
 Place every test at the lowest layer that expresses its contract without duplicating lower-layer
 policy above it:
 
-| Layer and path                  | Owns                                                                                                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lib` (`test/<module>/`)        | Pure algorithms, binary layouts, LMDB/TrackStore CRUD, parsers, serializers, query compilation/evaluation, codecs, audio graph primitives, utilities.                          |
-| `runtime` (`test/runtime/`)     | Service state machines, snapshots/revisions, projections, notifications, workspace/view/playback coordination, library scan/YAML flows, async lifetimes.                       |
-| `uimodel` (`test/uimodel/`)     | Preferred layer for UI behavior (`input state -> view state`): projections, menu/editor/keymap/layout models, field formatting, validation, signals.                           |
-| `systemmedia`                   | Frontend-independent OS media adapters (`app/systemmedia`, such as Linux MPRIS); frontend composition tests stay in `tui` or `linux-gtk`.                                      |
-| `linux-gtk` (`test/linux-gtk/`) | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
-| `cli` / `tui`                   | CLI argument/output contracts and TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                         |
-| `winui` (`test/winui/`)         | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
+| Layer and path                   | Owns                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audio` (`core/audio/test/`)     | Codecs, audio graph primitives, device backends, and platform audio contracts.                                                                                                 |
+| `media` (`core/media/test/`)     | Container layouts, metadata parsing, payload ranges, and demuxing. Tests of ingestion into a library belong in `test/runtime/`.                                                |
+| `library` (`core/library/test/`) | Library record layouts, store operations, admission, and logical writes.                                                                                                       |
+| `lmdb` (`core/lmdb/test/`)       | Environment, transaction, database, and cursor contracts.                                                                                                                      |
+| `utility` (`core/utility/test/`) | Core contracts, compatibility shims, text and file utilities, and YAML primitives.                                                                                             |
+| `async` (`core/async/test/`)     | Executor, cancellation, and signal contracts.                                                                                                                                  |
+| `query` (`core/query/test/`)     | Expression parsing, predicate and format compilation and evaluation, and completion analysis.                                                                                  |
+| `runtime` (`test/runtime/`)      | Service state machines, snapshots/revisions, projections, notifications, workspace/view/playback coordination, library scan/YAML flows, async lifetimes.                       |
+| `uimodel` (`test/uimodel/`)      | Preferred layer for UI behavior (`input state -> view state`): projections, menu/editor/keymap/layout models, field formatting, validation, signals.                           |
+| `systemmedia`                    | Frontend-independent OS media adapters (`app/systemmedia`, such as Linux MPRIS); frontend composition tests stay in `tui` or `linux-gtk`.                                      |
+| `linux-gtk` (`test/linux-gtk/`)  | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
+| `cli` (`frontend/cli/test/`)     | CLI argument/output contracts.                                                                                                                                                 |
+| `tui` (`test/tui/`)              | TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                                                           |
+| `winui` (`test/winui/`)          | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
 
 Distinguish **controlled-collaborator contracts** (focused unit or store tests using owned temp
 directories, builders, or fake backends) from **production-boundary scenarios** (export-to-import
@@ -70,7 +77,7 @@ Catch2 treats unescaped commas in `--test_filter` as OR separators even inside s
 escape literal commas in test names as `\,`.
 
 `./ao check lint` and `test_audit` scan all `.cpp`, `.mm`, `.h`, `.hpp`, and `.def` files under
-`test/` (excluding `test/lint/fixture/`):
+[recognized test directories](linting.md#scope-behavior) (excluding `test/lint/fixture/`):
 
 - Only `TEST_CASE` and `TEMPLATE_TEST_CASE` with string-literal name/tag arguments are allowed;
   other Catch2 registration macros, macro/concatenated strings, comments inside the macro head,
@@ -114,7 +121,8 @@ CHECK(optView->metadata().year() == 2025);
 Integrate bug reproducers beside related behavior cases rather than creating standalone
 `RegressionTest.cpp` files.
 Reuse narrow `*TestSupport.h` headers ([naming conventions](naming-convention.md)) in the owning
-layer (`test/TestFixtureSupport.h`, `test/runtime/`, `test/linux-gtk/`, `test/audio/`) before
+layer (`test/TestFixtureSupport.h`, `core/async/testing/`, `core/audio/testing/`,
+`core/library/testing/`, `core/lmdb/testing/`, `core/media/testing/`, `test/runtime/`, `test/linux-gtk/`) before
 adding helpers, keep concrete fixture setup/I/O/event-driving implementations in paired `.cpp`
 files per [coding style](coding-style.md#formatting-and-source-layout), and use non-trivial
 fixture defaults (`rating = 5`, `"Before"` -> `"After"`) rather than all-zero/empty placeholders.
@@ -159,14 +167,14 @@ banned). When behavior is difficult to observe, prefer in order:
 another requires updating this table, its owning `system/` contract, and a positive/negative
 guardrail test in the same change:
 
-| Seam                                                  | Permitted evidence                                                                                     | Enforced boundary                                                                                                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `library::detail::PhysicalStoreAccess`                | Malformed record bytes, isolated Store state, and capture/finish ordering on prevalidated Track data.  | Source-private header; forbidden across production roots outside `lib/library/PhysicalStoreAccess.h`.                           |
-| `WriteTransaction::Options::optInjectedCommitFailure` | Rollback and publication behavior on native commit failures that cannot be induced portably.           | Data-only field; forbidden in production roots outside `WriteTransaction`, invoking no callbacks under locks.                   |
-| `library::detail::OpenValidationMetrics`              | Exact named-DBI-open and row/manifest read counts proving linear open-validation scaling.              | Source-private counters; only `MusicLibrary` may record/reset, forbidden in other production roots.                             |
-| `lmdb::detail::ReadFaultInjection`                    | Admission, live-read, and writer-read fault handling without corrupting a mapped LMDB environment.     | Source-private, single-use, same-thread scope asserting consumption on teardown; forbidden outside `lib/lmdb/detail/`.          |
-| `lmdb::detail::DatabaseOpenAdmissionProbe`            | Deterministic observation that a second writer reached the contended DBI-open gate after native begin. | Source-private, same-thread observer that never alters gate behavior; forbidden outside `Transaction.cpp`.                      |
-| `gtk::layout::detail::TrackFieldGridOperationProbe`   | Admitted-to-terminal field-grid metadata workflow settlement before negative GTK assertions.           | Source-private GTK-executor observer; forbidden in production outside `TrackFieldGridComponent.cpp`, never scheduling/mutating. |
+| Seam                                                  | Permitted evidence                                                                                     | Enforced boundary                                                                                                                         |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `library::detail::PhysicalStoreAccess`                | Malformed record bytes, isolated Store state, and capture/finish ordering on prevalidated Track data.  | Source-private header; forbidden across production roots outside `core/library/src/PhysicalStoreAccess.h`.                                |
+| `WriteTransaction::Options::optInjectedCommitFailure` | Rollback and publication behavior on native commit failures that cannot be induced portably.           | Data-only field; forbidden in production roots outside `WriteTransaction`, invoking no callbacks under locks.                             |
+| `library::detail::OpenValidationMetrics`              | Exact named-DBI-open and row/manifest read counts proving linear open-validation scaling.              | Source-private counters; only `MusicLibrary` may record/reset, forbidden in other production roots.                                       |
+| `lmdb::detail::ReadFaultInjection`                    | Admission, live-read, and writer-read fault handling without corrupting a mapped LMDB environment.     | Source-private, single-use, same-thread scope asserting consumption on teardown; forbidden in production outside `core/lmdb/src/detail/`. |
+| `lmdb::detail::DatabaseOpenAdmissionProbe`            | Deterministic observation that a second writer reached the contended DBI-open gate after native begin. | Source-private, same-thread observer that never alters gate behavior; forbidden outside `Transaction.cpp`.                                |
+| `gtk::layout::detail::TrackFieldGridOperationProbe`   | Admitted-to-terminal field-grid metadata workflow settlement before negative GTK assertions.           | Source-private GTK-executor observer; forbidden in production outside `TrackFieldGridComponent.cpp`, never scheduling/mutating.           |
 
 ## Deterministic async and Runtime tests
 

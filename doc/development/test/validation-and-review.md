@@ -7,10 +7,12 @@ change, or reviewing test suites.
 
 When adding a new C++, Objective-C++, or Python test file:
 
-1. Place it under the matching layer directory (`test/library/`, `test/query/`, `test/audio/`,
-   `test/utility/`, `test/runtime/`, `test/uimodel/`, `test/linux-gtk/`, `test/cli/`,
-   `test/tui/`, `test/winui/`, `test/macos-appkit/`, or `test/script/`).
-2. Register C++/Objective-C++ cases in `test/BUILD.bazel` on their owning executable (declaring
+1. Place it under the matching layer directory (`core/library/test/`, `core/lmdb/test/`,
+   `core/media/test/`, `core/utility/test/`, `core/async/test/`, `core/query/test/`,
+   `core/audio/test/`, `test/runtime/`, `test/uimodel/`, `test/linux-gtk/`,
+   `frontend/cli/test/`, `test/tui/`, `test/winui/`, `test/macos-appkit/`, or `test/script/`).
+   Use `core/audio/test/linux/` for Linux-only audio tests without a platform-specific filename.
+2. Register C++/Objective-C++ cases in the owning executable's `BUILD.bazel` (declaring
    platform- or frontend-conditional targets once with explicit `target_compatible_with` rules).
    Keep all `TEST_CASE` and `TEMPLATE_TEST_CASE` registrations in lowercase `*Test.cpp`,
    `*Test.mm`, or `*Benchmark.cpp` files ([testing](../test.md)).
@@ -54,7 +56,7 @@ boundaries, or abstractions:
 - **Memory-safety and concurrency fixes:** run [fresh uncached ASan](concurrency-and-sanitizer.md#sanitizer-findings)
   for memory-safety fixes, and run `--test_filter='[concurrency]~[.]'` plus uncached
   `--config=tsan` on affected hosts for C++ concurrency changes ([concurrency validation](concurrency-and-sanitizer.md#validation)).
-- **Focused iteration:** filter the owning executable (`bazel test //test:query_test --test_filter='Component - behavior*'`),
+- **Focused iteration:** filter the owning executable (`bazel test //core/query:query_test --test_filter='FieldCatalog - *'`),
   letting the Linux wrapper start declared [private fixtures](../bazel.md#direct-bazel-without-the-portal)
   automatically. Reuse passing full-gate results only while all inputs, configs, and scopes stay
   unchanged; report any unrun host check explicitly when handing back work.

@@ -831,7 +831,7 @@ class BazelActionEnvironmentTest(unittest.TestCase):
     def document():
         # This is the real artifact-free shape: no artifact/input tables or IDs.
         return {
-            "targets": [{"id": 1, "label": "//lib/utility:utility"}],
+            "targets": [{"id": 1, "label": "//core/utility:utility"}],
             "actions": [
                 {
                     "mnemonic": "CppCompile",
@@ -847,7 +847,7 @@ class BazelActionEnvironmentTest(unittest.TestCase):
             extract_compile_actions(self.document()),
             [
                 CompileAction(
-                    "//lib/utility:utility",
+                    "//core/utility:utility",
                     ("clang++", "source.cpp"),
                     environment=(("CPATH", ""), ("POLICY", "captured")),
                 )

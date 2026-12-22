@@ -42,13 +42,13 @@ ao.bat setup prettier
 Run everyday builds, tests, and checks with pinned `bazel` and `ao.bat`:
 
 ```bat
-bazel build //app/cli:aobus //app/tui:aobus-tui //app/windows-winui:aobus-winui
+bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/windows-winui:aobus-winui
 bazel build --config=release //app/windows-winui:aobus-winui
-bazel run //app/cli:aobus -- --help
+bazel run //frontend/cli:aobus -- --help
 bazel run //app/tui:aobus-tui
 
 bazel test //:tests
-bazel test --config=asan --nocache_test_results //test:utility_test
+bazel test --config=asan --nocache_test_results //core/utility:utility_test
 bazel test //test/lint:lint_test --nocache_test_results
 
 ao.bat check format
@@ -209,7 +209,7 @@ host with an active render endpoint and confirm in `test.xml` that the case ran
 without skipping:
 
 ```bat
-bazel test //test:backend_test --test_filter="WasapiProvider - enumerates and renders through real endpoints" --test_output=all
+bazel test //core/audio:backend_test --test_filter="WasapiProvider - enumerates and renders through real endpoints" --test_output=all
 ```
 
 ## LLVM SDK and native lint tools
@@ -250,6 +250,6 @@ SDK runtime set on `PATH`.
 - **`llvm-<version>.lock` timeout:** Check for another active `setup deps` or
   `setup llvm-sdk` process before retrying; never delete lock or cache files
   while a writer may be running.
-- **Passing `//test:backend_test` with zero cases:** Both Windows backend probes
+- **Passing `//core/audio:backend_test` with zero cases:** Both Windows backend probes
   are tagged `[.manual]`; always inspect `test.xml` or `--test_output=all` to
   confirm the named `WasapiProvider` case executed without skipping.

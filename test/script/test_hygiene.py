@@ -336,7 +336,9 @@ class SourceLintTest(unittest.TestCase):
             stage.assert_not_called()
 
     def test_cpp_test_and_objective_cpp_support_files_reach_audits_without_production_files(self):
-        scope = self.scope("test/audio/FooTest.cpp", "test/audio/FooSupport.h", "test/media/FooTest.mm", "lib/Foo.h")
+        scope = self.scope(
+            "test/audio/FooTest.cpp", "core/media/testing/FooSupport.h", "core/media/test/FooTest.mm", "lib/Foo.h"
+        )
         self.assertEqual(source_lint.run(scope, LintRequest()), 0)
         self.tests.assert_called_once_with(list(scope.files[:3]), report_only=False, sink=None)
         self.names.assert_called_once_with(scope.files, report_only=False, sink=None)

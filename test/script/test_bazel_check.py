@@ -22,7 +22,7 @@ UNIT_TEST = "//test:unit"
 REPOSITORY_SUITE = "//test/script:standalone_repository_checks"
 PRODUCTION_LINT = "//test/lint:production_lint"
 LINT_BASE = "b" * 40
-LINT_FILE = "lib/query/Parser.cpp"
+LINT_FILE = "core/query/src/Parser.cpp"
 
 
 class CheckCommandTest(unittest.TestCase):
@@ -344,8 +344,8 @@ class RequiredScopeTest(unittest.TestCase):
     def test_losing_a_published_check_from_its_suite_does_not_remove_the_requirement(self):
         scope = completion._selection("linux", completion.Request())
         for label in (
-            "//test:backend_test",
-            "//test:media_test",
+            "//core/audio:backend_test",
+            "//core/media:media_test",
             "//test/script:ruff",
             "//:instrumentation_tests_coverage",
         ):
@@ -433,9 +433,9 @@ class CompletionEvidenceTest(unittest.TestCase):
     """One expanded suite, one permitted skip and one independently required test."""
 
     LINUX_INTERPOSED_TESTS = (
-        "//test:dictionary_publication_test",
+        "//core/library:dictionary_publication_test",
         "//test:library_import_apply_cancellation_test",
-        "//test:lmdb_max_key_cursor_test",
+        "//core/lmdb:lmdb_max_key_cursor_test",
     )
 
     def setUp(self):

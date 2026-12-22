@@ -46,14 +46,14 @@ packages plus host tools. Bare `bazel` commands require the binary printed by
 ## Build, run, and check
 
 ```bash
-bazel build //app/cli:aobus //app/tui:aobus-tui //app/macos-appkit:aobus-appkit
+bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/macos-appkit:aobus-appkit
 bazel build --config=release //app/macos-appkit:aobus-appkit  # C++ ThinLTO
 bazel build --config=profile //app/tui:aobus-tui              # -O2 -g with frame pointers
-bazel run //app/cli:aobus -- --help
+bazel run //frontend/cli:aobus -- --help
 bazel run //app/tui:aobus-tui
 
 bazel test //:tests
-bazel test --config=asan --nocache_test_results //test:utility_test
+bazel test --config=asan --nocache_test_results //core/utility:utility_test
 bazel test --config=tsan --nocache_test_results //:tsan_tests
 bazel test //test/lint:lint_test --nocache_test_results
 
@@ -183,7 +183,7 @@ automated Core Audio tests and `desktop` missing-device recovery:
 ```bash
 AOBUS_TEST_COREAUDIO_DEVICE_UID="$testOutputUid" ./ao check --extend --config release --fresh
 AOBUS_TEST_COREAUDIO_DEVICE_UID="$testOutputUid" \
-  bazel test --config=release --nocache_test_results //test:backend_test \
+  bazel test --config=release --nocache_test_results //core/audio:backend_test \
   --test_filter='"CoreAudioBackend*"~[.]'
 ```
 
@@ -191,13 +191,13 @@ Empty, unknown, or ambiguous UIDs fail closed instead of skipping or falling
 back. Confirm in Catch2's `test.xml` that
 `CoreAudioBackend - native AUHAL open confirms the exact lossless client stream`
 passed rather than skipped. To test default-route enumeration without the
-override, run `env -u AOBUS_TEST_COREAUDIO_DEVICE_UID bazel test //test:backend_test --test_filter='CoreAudioBackend*'`.
+override, run `env -u AOBUS_TEST_COREAUDIO_DEVICE_UID bazel test //core/audio:backend_test --test_filter='CoreAudioBackend*'`.
 
 For audio-backend changes, also run the opt-in audible hardware probe (which
 ignores `AOBUS_TEST_COREAUDIO_DEVICE_UID`) on a host where a short tone is
 acceptable:
 
 ```bash
-bazel test //test:backend_test \
+bazel test //core/audio:backend_test \
   --test_filter='CoreAudioProvider - enumerates and renders through a real output'
 ```

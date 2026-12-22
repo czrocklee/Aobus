@@ -32,6 +32,6 @@ cc_library(
     ],
     deps = [
         "//app/include:desktop_headers",
-        "//lib/utility",
+        "//core/utility",
     ],
 )

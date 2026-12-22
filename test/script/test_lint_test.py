@@ -592,7 +592,7 @@ int unexpected;
         self.assertIn("--tidy-arg=--extra-arg=-Wno-error", args)
         self.assertIn("--tidy-arg=--extra-arg=-Wno-unused-variable", args)
         self.assertIn(
-            f"--tidy-arg=--extra-arg=-I{lint_test.PROJECT_ROOT / 'include'}",
+            f"--tidy-arg=--extra-arg=-I{lint_test.PROJECT_ROOT / 'core/utility/include'}",
             args,
         )
         self.assertIn(f"--tidy-arg=--extra-arg=-I{include_dir}", args)
@@ -1191,6 +1191,7 @@ class WindowsLintFixtureTest(unittest.TestCase):
         self.assertIn("--extra-arg=-std=c++26", command)
         assert_no_fix_arguments(self, command)
         self.assertIn("--extra-arg=/clang:-std=c++26", command)
+        self.assertIn(f"--extra-arg=/I{lint_test.PROJECT_ROOT / 'core/utility/include'}", command)
         self.assertIn("--extra-arg=/WX-", command)
         self.assertIn(f"-config={tidy_config.config_for(tidy_config.checks_for('STRICT', 'aobus-example'))}", command)
         self.assertFalse(any("load=" in argument or "tidy-arg=" in argument for argument in command))

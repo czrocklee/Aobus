@@ -2,9 +2,10 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "audio/testing/AudioFixtureDirectory.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "lmdb/testing/LmdbTestSupport.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"

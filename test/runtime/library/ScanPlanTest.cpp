@@ -4,9 +4,9 @@
 #include <ao/rt/library/ScanPlan.h>
 
 #include "audio/testing/AudioFixtureSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>

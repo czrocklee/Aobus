@@ -55,7 +55,7 @@ class VerifyParserTests(unittest.TestCase):
     def test_verify_rejects_targets_forwarded_options_and_remote_cache(self):
         for arguments in (
             ["//..."],
-            ["--", "//test:query_test"],
+            ["--", "//core/query:query_test"],
             ["--", "--output=jsonproto"],
             ["--remote-cache", "https://cache.example"],
             ["--", "--remote_cache=https://cache.example"],

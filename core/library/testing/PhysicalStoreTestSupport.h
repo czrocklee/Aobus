@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Aobus Contributors
+
+#pragma once
+
+#include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/library/DictionaryStore.h>
+#include <ao/library/ListStore.h>
+
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+namespace ao::library
+{
+  class LibraryWrite;
+  class ResourceStore;
+  class TrackBuilder;
+  class TrackStore;
+  class WriteTransaction;
+}
+
+namespace ao::library::test
+{
+  ListStore::Writer physicalWriter(ListStore const& store, LibraryWrite& write);
+  DictionaryStore::Writer& physicalDictionary(WriteTransaction& transaction);
+  DictionaryStore::Writer& physicalDictionary(LibraryWrite& write);
+
+  Result<std::pair<std::vector<std::byte>, std::vector<std::byte>>>
+  physicalSerializeTrack(TrackBuilder const& builder, WriteTransaction& transaction, ResourceStore const& resources);
+  Result<std::vector<std::byte>> physicalSerializeHotTrack(TrackBuilder const& builder, WriteTransaction& transaction);
+  Result<std::vector<std::byte>> physicalSerializeColdTrack(TrackBuilder const& builder,
+                                                            WriteTransaction& transaction,
+                                                            ResourceStore const& resources);
+  bool tryRemoveColdTrackRecord(TrackStore const& store, WriteTransaction& transaction, TrackId id);
+} // namespace ao::library::test

@@ -13,7 +13,7 @@ fi
 
 if [[ -z $AOBUS ]]; then
     PROJECT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-    AOBUS="$PROJECT_DIR/bazel-bin/app/cli/aobus"
+    AOBUS="$PROJECT_DIR/bazel-bin/frontend/cli/aobus"
     if [[ ! -x $AOBUS ]]; then
         AOBUS=aobus
     fi

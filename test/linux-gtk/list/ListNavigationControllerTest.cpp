@@ -4,8 +4,8 @@
 #include "linux-gtk/list/ListNavigationController.h"
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "linux-gtk/app/AppDialog.h"
 #include "linux-gtk/app/ThemeCoordinator.h"
 #include "linux-gtk/list/ListNavigationPanel.h"

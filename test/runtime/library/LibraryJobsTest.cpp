@@ -6,7 +6,6 @@
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/testing/AudioFixtureSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/library/LibraryYamlImporter.h"
 #include "runtime/library/ScanApplyOperation.h"

@@ -9,9 +9,9 @@
 // and read from the test log.
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "linux-gtk/app/GtkMainContextExecutor.h"
 #include "linux-gtk/completion/EntryCompletionController.h"
 #include "linux-gtk/image/ImageCache.h"

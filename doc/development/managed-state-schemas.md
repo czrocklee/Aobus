@@ -13,7 +13,7 @@ The schema must make these choices explicit in C++ source:
 - required fields, owner-seeded optional defaults, and version dispatch before version-specific siblings
 - structural and cross-field validation returning a complete candidate without mutating live caller state on failure
 
-Core [`Serialization.h`](../../include/ao/yaml/Serialization.h) and [`RymlAdapter.h`](../../include/ao/yaml/RymlAdapter.h) stay domain-neutral (`guardrails.py` rejects `CoreIds.h`, `ao/rt/`, `ao/uimodel/`, and logging includes under `include/ao/yaml/`, as well as `namespace ao::yaml` or `Reflect.h` in application roots).
+Core [`Serialization.h`](../../core/utility/include/ao/yaml/Serialization.h) and [`RymlAdapter.h`](../../core/utility/include/ao/yaml/RymlAdapter.h) stay domain-neutral (`guardrails.py` rejects `CoreIds.h`, `ao/rt/`, `ao/uimodel/`, and logging includes under `core/utility/include/ao/yaml/`, as well as `namespace ao::yaml` or `Reflect.h` in application roots).
 
 ## Authoring workflow
 

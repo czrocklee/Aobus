@@ -35,8 +35,8 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/windows-winui",
                 "app/tui",
                 "app/cli",
-                "include/ao/yaml",
-                "lib",
+                "core/audio/include/ao/audio",
+                "core/utility/include/ao/yaml",
                 "test",
             ):
                 (source_root / relative_dir).mkdir(parents=True, exist_ok=True)
@@ -45,7 +45,6 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/include/ao/rt/TrackField.h",
                 "app/include/ao/rt/TrackPresentation.h",
                 "app/include/ao/rt/completion/CompletionItem.h",
-                "include/ao/audio/OutputCatalog.h",
                 "app/tui/input/EventController.h",
                 "app/systemmedia/input/EventController.h",
             ):
@@ -93,6 +92,10 @@ class ArchitectureAuditTest(unittest.TestCase):
             (source_root / "app/include/ao/uimodel/Reverse.h").write_text(
                 "#include <ao/systemmedia/macos/MediaPlayerAdapter.h>\n", encoding="utf-8"
             )
+            descriptor = "core/audio/include/ao/audio/OutputCatalog.h"
+            (source_root / descriptor).write_text("std::string description{};\n", encoding="utf-8")
+            yaml_header = "core/utility/include/ao/yaml/Reflect.h"
+            (source_root / yaml_header).write_text("#include <spdlog/spdlog.h>\n", encoding="utf-8")
             managed_state_violation = source_root / "app/tui/ManagedState.def"
             managed_state_violation.write_text("#include <ao/yaml/Reflect.h>\n", encoding="utf-8")
             suffix_violation = source_root / "app/tui/Unsupported.cc"
@@ -155,7 +158,9 @@ class ArchitectureAuditTest(unittest.TestCase):
             result = guardrails.audit_architecture_rules(source_root)
 
         findings = {(finding.rule, finding.path) for finding in result.errors}
-        self.assertEqual(len(result.errors), 21 + len(uimodel_core_rejections))
+        self.assertEqual(len(result.errors), 23 + len(uimodel_core_rejections))
+        self.assertIn(("backend_descriptor_copy", descriptor), findings)
+        self.assertIn(("core_yaml_domain", yaml_header), findings)
         for relative_file in ("app/include/ao/uimodel/CoreValues.h", "app/uimodel/CoreValues.cpp"):
             self.assertNotIn(relative_file, {path for _, path in findings})
         for name in uimodel_core_rejections:

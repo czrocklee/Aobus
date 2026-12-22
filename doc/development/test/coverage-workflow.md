@@ -19,8 +19,8 @@ Key options and measurement invariants ([build guide](../build.md), [Bazel guide
 - **Suites and `--scope`:** `--suite default` (implicit) runs `core`, `application`, and
   `backend`; `--suite all` adds `cli`, `tui`, and `gtk`; or select a single named suite
   (`systemmedia`, `perf`, `tooling`, and `lint` are excluded). Repeatable
-  `--scope <repo-relative-prefix>` narrows only the reported production lines under `lib/`,
-  `include/`, `core/`, `app/`, or `frontend/`, without narrowing instrumentation or executed tests.
+  `--scope <repo-relative-prefix>` narrows only the reported production lines under `core/`,
+  `app/`, or `frontend/`, without narrowing instrumentation or executed tests.
   Coverage excludes [recognized test directories](../linting.md#scope-behavior) from the denominator
   and rejects scopes targeting those directories or containing no measurable lines.
   Catch2 `--test_filter` is rejected because partial case runs invalidate module coverage denominators.

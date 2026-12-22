@@ -18,7 +18,7 @@ Missing explicit paths fail closed before preparation; empty stage subsets skip 
 
 The tools recognize `test/` and `testing/` as test directories at the repository root or directly under `core/<component>/`, `app/<component>/`, or `frontend/<component>/`. A deeper path such as `core/audio/src/test/` does not qualify.
 
-- **`STRICT` mode** covers production C++/Objective-C++ under `lib/`, `include/`, `core/`, `app/`, `frontend/`, and `tool/`.
+- **`STRICT` mode** covers production C++/Objective-C++ under `core/`, `app/`, `frontend/`, and `tool/`.
 - **`RELAXED` mode** covers recognized test directories with the same baseline minus test-noisy rules (unchecked optional access, discarded returns, positional table initializers, cognitive complexity, identifier length, magic numbers, C arrays/varargs, and test casts).
 - **`test/lint/` exclusions:** normal tidy runs ignore non-fixture C++ under `test/lint/`, skip `test/lint/fixture/` in batch scans, and fail with `no native lint owner covers selected path(s)` if a fixture is passed explicitly (`//test/lint:lint_test` owns fixture diagnostics).
 - **Frontend contexts:** GTK disables `cppcoreguidelines-owning-memory` and nonliteral-format warnings for widget trees and printf-style GLib APIs; WinUI scopes warnings to the selected source or header and accepts generated C++/WinRT include casing on Windows.
@@ -27,7 +27,7 @@ The tools recognize `test/` and `testing/` as test directories at the repository
 
 The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actions on Linux, macOS, and Windows using pinned LLVM 23 `clang-tidy` (replaying actual compile flags, generated headers, and SDKs — including GCC flags when GCC is the Linux target compiler — with `-Wno-error` appended on Unix and `/WX` stripped on Windows so Clang-only warnings never become compiler hard errors):
 
-- Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //lib/utility:utility include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
+- Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //core/utility:utility core/utility/include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
 - Unpaired headers and include fragments replay through an observed consuming translation unit; compatible files without a compile owner or consumer fail closed, while host-incompatible files defer in batch scans (Linux owns PipeWire, ALSA, POSIX, and GTK; macOS owns Darwin; Windows owns WASAPI, Win32, and WinUI; shared units run on every host).
 - Whole-graph lint rejects different include names for the same authored header, even when the declaring targets have no common consumer. Reuse the owner's header target through `implementation_deps` and a test-only dependency rather than declaring a second name for white-box tests.
 - Scoped and whole-graph lint reject competing headers with the same name in one compile context. `aobus-include-convention` checks [literal includes](coding-style.md#formatting-and-source-layout) against the resolved header's declared name. An inactive branch needs a configuration that compiles it; a macro expansion is not a literal.

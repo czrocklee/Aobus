@@ -25,7 +25,7 @@ Treat English `root.txt` and maintained locale files as user-visible contracts: 
 
 ### 2. Add the canonical identity
 
-Add new governed messages to [`MessageInventory.def`](../../app/include/ao/i18n/MessageInventory.def) with one typed `MessageId` and stable key (`MessageCatalog.h` and `MessageIds.h` consume it directly). Retain existing IDs and keys for wording-only refinements.
+Add new governed messages to [`MessageInventory.def`](../../app/i18n/include/ao/i18n/MessageInventory.def) with one typed `MessageId` and stable key (`MessageCatalog.h` and `MessageIds.h` consume it directly). Retain existing IDs and keys for wording-only refinements.
 
 ### 3. Author the English pattern
 

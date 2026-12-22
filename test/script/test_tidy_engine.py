@@ -75,7 +75,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/linux/MprisBusSession.cpp",
             "test/linux-gtk/GtkTest.cpp",
             "test/systemmedia/linux/TuiMprisProcessTest.cpp",
-            "lib/utility/Path.cpp",
+            "core/utility/src/Path.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
@@ -87,7 +87,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "lib/audio/backend/PipewireBackend.cpp",
             "frontend/linux-gtk/src/MainWindow.cpp",
             "app/systemmedia/test/linux/MprisBusSessionTest.cpp",
-            "lib/utility/AtomicFilePosix.cpp",
+            "core/utility/src/AtomicFilePosix.cpp",
             "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -97,7 +97,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
         for relative in (
             "app/windows-winui/MainWindow.xaml.cpp",
             "test/winui/ThemeTest.cpp",
-            "lib/utility/AtomicFileWindows.cpp",
+            "core/utility/src/AtomicFileWindows.cpp",
             "lib/audio/backend/WasapiProvider.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/windows/SmtcBridge.cpp",
@@ -130,8 +130,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_shared_posix_sources_stay_compatible_with_the_macos_native_graph(self):
         for relative in (
-            "lib/utility/AtomicFilePosix.cpp",
-            "lib/utility/FileAllocationPosix.cpp",
+            "core/utility/src/AtomicFilePosix.cpp",
+            "core/utility/src/FileAllocationPosix.cpp",
             "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -154,7 +154,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 class ComponentMappingTest(unittest.TestCase):
     def test_public_include_roots_map_to_their_implementation_components(self):
         cases = (
-            (("include", "ao", "utility", "Path.h"), ("lib", "utility", "Path.h")),
+            (("core", "utility", "include", "ao", "utility", "Path.h"), ("core", "utility", "Path.h")),
             (("include", "ao", "library", "MusicLibrary.h"), ("lib", "library", "MusicLibrary.h")),
             (("app", "include", "ao", "rt", "Signal.h"), ("app", "runtime", "Signal.h")),
             (("app", "include", "ao", "uimodel", "Field.h"), ("app", "uimodel", "Field.h")),

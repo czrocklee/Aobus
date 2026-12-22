@@ -59,10 +59,10 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
       <label value="//lib/other:Other.cpp"/>
     </list>
   </rule>
-  <rule class="cc_library" name="//lib/utility:utility">
+  <rule class="cc_library" name="//core/utility:utility">
     <list name="srcs">
-      <label value="//lib/utility:AtomicFile.cpp"/>
-      <label value="//lib/utility:AtomicFileWindows.cpp"/>
+      <label value="//core/utility:src/AtomicFilePosix.cpp"/>
+      <label value="//core/utility:src/AtomicFileWindows.cpp"/>
     </list>
   </rule>
   <rule class="cc_library" name="//lib/sample:header_only">
@@ -327,8 +327,8 @@ class _OrchestrationHarness:
             "lib/sample/Grouped.cpp",
             "lib/sample/Aliased.cpp",
             "lib/other/Other.cpp",
-            "lib/utility/AtomicFile.cpp",
-            "lib/utility/AtomicFileWindows.cpp",
+            "core/utility/src/AtomicFilePosix.cpp",
+            "core/utility/src/AtomicFileWindows.cpp",
             "include/ao/sample/Sample.h",
             "include/ao/sample/Unpaired.h",
             "app/macos-appkit/Foo.mm",
@@ -1201,19 +1201,21 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         )
 
     def test_batch_platform_incompatible_source_omitted_from_actual_configured_srcs_is_deferred(self):
-        owner = "@@//lib/utility:utility"
-        self.cquery_text = "@@//lib/utility:utility|False\n"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/utility/AtomicFile.cpp")),)
+        owner = "@@//core/utility:utility"
+        self.cquery_text = f"{owner}|False\n"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/utility/src/AtomicFilePosix.cpp")),)
         with patch.object(bazel_lint, "_platform_incompatible", return_value=True):
             self.assertEqual(
-                self.run_quiet(SourceScope(("lib/utility/AtomicFileWindows.cpp",))),
+                self.run_quiet(SourceScope(("core/utility/src/AtomicFileWindows.cpp",))),
                 0,
             )
         self.assertEqual(self.read_calls[0][1], [owner])
-        self.assert_report_groups(("build", {_INDEX_GROUP, "aobus_lint_main_lib_sutility_sAtomicFileWindows_dcpp"}))
+        self.assert_report_groups(
+            ("build", {_INDEX_GROUP, "aobus_lint_main_core_sutility_ssrc_sAtomicFileWindows_dcpp"})
+        )
         receipt = json.loads((self.tree / "lint").glob("run-*/run.receipt.json").__next__().read_text(encoding="utf-8"))
         self.assertEqual(receipt["selected"], [])
-        self.assertEqual(receipt["deferred"], ["lib/utility/AtomicFileWindows.cpp"])
+        self.assertEqual(receipt["deferred"], ["core/utility/src/AtomicFileWindows.cpp"])
         self.assertEqual(receipt["input_pruned"], [])
 
     def _excluded_foreign_inputs_fixture(self):

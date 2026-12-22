@@ -161,7 +161,7 @@ class NativeSourceAuditTest(unittest.TestCase):
                 self.assertEqual(validation.authored_cpp_audit([document], host), (host, {}))
 
     def test_linux_regression_requires_an_owner_even_without_frontends(self):
-        source = self.registration("test/linux/library/DictionaryPublicationTest.cpp")
+        source = self.registration("core/library/test/linux/DictionaryPublicationTest.cpp")
         for platform in ("linux", "macos", "windows"):
             with self.subTest(platform=platform):
                 document = _document(platform=platform, gtk=False, system_media=False)

@@ -12,8 +12,15 @@ context stay ordinary ``cc_test`` declarations.
 load("@aobus_native_tools//:test_tools.bzl", "TEST_TOOLS")
 load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_cc//cc:defs.bzl", "cc_library", _cc_binary = "cc_binary", _cc_test = "cc_test")
+load("//bazel:compiler_policy.bzl", "UNIX_TEST_COPTS")
 load("//bazel:testing.bzl", "CONTEXT_ENV", "context_environment", "native_context_test")
 load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
+
+# Test-only compiler warning suppression; this is not a dependency ABI contract.
+TEST_WARNING_COPTS = select({
+    "@platforms//os:windows": [],
+    "//conditions:default": UNIX_TEST_COPTS,
+})
 
 _INNER_SUFFIX = ".native"
 _SCHEDULING_ATTRIBUTES = ("size", "timeout", "flaky", "shard_count", "exec_properties")

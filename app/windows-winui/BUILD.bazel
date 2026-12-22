@@ -176,8 +176,8 @@ cc_library(
     hdrs = MODEL_HEADERS,
     implementation_deps = [
         "//app/i18n",
-        "//include:yaml_headers",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
+        "//core/utility:yaml_headers",
     ],
     includes = ["include"],
     linkstatic = True,
@@ -279,7 +279,7 @@ cc_library(
     visibility = ["//test/winui/projection:__pkg__"],
     deps = [
         ":generated",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -299,8 +299,8 @@ cc_library(
     hdrs = ["theme/ThemeCoordinator.h"],
     implementation_deps = [
         ":string_resources",
-        "//include:yaml_headers",
-        "//lib/utility:path",
+        "//core/utility:path",
+        "//core/utility:yaml_headers",
     ],
     includes = ["."],
     linkstatic = True,
@@ -345,7 +345,7 @@ cc_library(
     deps = [
         ":generated",
         "//app/systemmedia:windows",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -375,14 +375,14 @@ cc_library(
     srcs = ["layout/ShellPresetSource.cpp"],
     hdrs = ["layout/ShellPresetSource.h"],
     copts = MSVC_WINUI_COPTS,
-    implementation_deps = ["//lib/utility:path"],
+    implementation_deps = ["//core/utility:path"],
     includes = ["."],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         ":model",
         "//app/uimodel",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -393,7 +393,7 @@ cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         ":generated",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -464,7 +464,7 @@ cc_library(
         ":layout_shell_inputs",
         ":model",
         "//app/uimodel",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:boost",
     ],
 )
@@ -550,7 +550,7 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
@@ -573,7 +573,7 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
@@ -599,7 +599,7 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
@@ -671,7 +671,7 @@ winui_probe(
     console = True,
     deps = [
         "//app/i18n",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
 )
 
@@ -692,8 +692,8 @@ winui_probe(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//lib/audio:test_headers",
-        "//lib/utility:unicode_text",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
         "//test:winui_probe_headers",
     ],
 )
@@ -706,8 +706,8 @@ winui_probe(
         "//app/i18n",
         "//app/runtime",
         "//app/uimodel",
-        "//lib/audio:test_headers",
-        "//lib/utility:unicode_text",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
     ],
 )
 
@@ -726,9 +726,10 @@ winui_probe(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//lib/audio:test_headers",
-        "//lib/utility:unicode_text",
-        "//test:media_test_support",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
+    ] + [
+        "//core/media:media_test_support",
         "//test:winui_probe_headers",
         "//test:winui_selection_event_headers",
         "@aobus_native_deps//:icu_uc",
@@ -742,7 +743,7 @@ winui_probe(
     deps = [
         ":layout_build_context",
         "//app/i18n",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
 )
 
@@ -751,7 +752,7 @@ winui_probe(
     srcs = ["//test:winui/probe/WinUiCreditsProbe.cpp"],
     deps = [
         "//app/i18n",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
     ],
 )
 

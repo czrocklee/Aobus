@@ -4,9 +4,10 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 
 #include "async/testing/ExecutorTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/LibraryOwner.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/FilesystemTestSupport.h"
@@ -19,6 +20,7 @@
 #include <ao/PictureType.h>
 #include <ao/async/Runtime.h>
 #include <ao/library/Credits.h>
+#include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/FileStatus.h>

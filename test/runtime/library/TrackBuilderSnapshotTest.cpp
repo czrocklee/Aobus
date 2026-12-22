@@ -3,8 +3,8 @@
 
 #include "runtime/library/TrackBuilderSnapshot.h"
 
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/test/library/ScanApplyTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/AudioScalars.h>

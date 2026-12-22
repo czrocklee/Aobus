@@ -1,0 +1,988 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_binary", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# PipeWire's SPA headers require both flags on each compiling consumer;
+# source-less dependency wrappers cannot propagate cc_library copts.
+PIPEWIRE_HEADER_COPTS = select({
+    "@platforms//os:linux": PIPEWIRE_SPA_COPTS,
+    "//conditions:default": [],
+})
+
+cc_library(
+    name = "audio_headers",
+    hdrs = glob(["include/ao/audio/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = [
+        "//app/include:__pkg__",
+        "//app/runtime:__pkg__",
+    ],
+    deps = ["//core/utility:utility_headers"],
+)
+
+# Add new private headers to this shared Linux selection only after verifying
+# that all consumers (including tests) are Linux-only. A filename glob cannot
+# establish that there are no cross-platform consumers.
+LINUX_BACKEND_HEADERS = [
+    "src/backend/AlsaExclusiveBackend.h",
+    "src/backend/AlsaProvider.h",
+    "src/backend/PipeWireBackend.h",
+    "src/backend/PipeWireMonitor.h",
+    "src/backend/PipeWireProvider.h",
+    "src/backend/detail/AlsaChannelMap.h",
+    "src/backend/detail/AlsaModeSelector.h",
+    "src/backend/detail/AlsaPcmError.h",
+    "src/backend/detail/AlsaPcmFormat.h",
+    "src/backend/detail/AlsaPcmVolume.h",
+    "src/backend/detail/AlsaPrewarmCache.h",
+    "src/backend/detail/AlsaProviderMonitorHooks.h",
+    "src/backend/detail/PipeWireFormatParsing.h",
+    "src/backend/detail/PipeWireMonitorHooks.h",
+    "src/backend/detail/PipeWireMonitorParsing.h",
+    "src/backend/detail/PipeWireRuntime.h",
+    "src/backend/detail/PipeWireTargetLookup.h",
+]
+
+ALSA_DISCOVERY_HEADERS = [
+    "src/backend/detail/AlsaDeviceDiscovery.h",
+    "src/backend/detail/AlsaNativeMonitor.h",
+    "src/backend/detail/AlsaPcmLookup.h",
+]
+
+ALSA_MIXER_HEADERS = [
+    "src/backend/detail/AlsaGraphRegistry.h",
+    "src/backend/detail/AlsaMixerSession.h",
+]
+
+OBSERVER_HEADERS = ["src/backend/detail/BackendObserverDispatcher.h"]
+
+NULL_BACKEND_HEADERS = ["src/NullBackend.h"]
+
+DECODER_FACTORY_HEADERS = ["src/DecoderFactory.h"]
+
+DECODER_OUTPUT_HEADERS = ["src/detail/DecoderOutput.h"]
+
+ALAC_SESSION_HEADERS = [
+    "src/AlacDecoderSession.h",
+    "src/detail/DecoderSessionBase.h",
+]
+
+# Share one spelling with the narrow white-box interfaces below. The observer
+# dispatcher also serves non-ALSA backends, so it is present on every host.
+cc_library(
+    name = "mixer_headers",
+    hdrs = OBSERVER_HEADERS + select({
+        "@platforms//os:linux": ALSA_MIXER_HEADERS,
+        "//conditions:default": [],
+    }),
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "null_backend_headers",
+    hdrs = NULL_BACKEND_HEADERS,
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "decoder_factory_headers",
+    hdrs = DECODER_FACTORY_HEADERS,
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "decoder_output_headers",
+    hdrs = DECODER_OUTPUT_HEADERS,
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "alac_session_headers",
+    hdrs = ALAC_SESSION_HEADERS,
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "private_headers",
+    hdrs = glob(
+        ["src/**/*.h"],
+        exclude = LINUX_BACKEND_HEADERS + ALSA_DISCOVERY_HEADERS + ALSA_MIXER_HEADERS +
+                  OBSERVER_HEADERS + NULL_BACKEND_HEADERS + DECODER_FACTORY_HEADERS +
+                  DECODER_OUTPUT_HEADERS + ALAC_SESSION_HEADERS,
+    ) + select({
+        "@platforms//os:linux": LINUX_BACKEND_HEADERS,
+        "//conditions:default": [],
+    }),
+    include_prefix = "audio",
+    strip_include_prefix = "src",
+    deps = [
+        ":alac_session_headers",
+        ":decoder_factory_headers",
+        ":decoder_output_headers",
+        ":mixer_headers",
+        ":null_backend_headers",
+    ],
+)
+
+# Share the native scan and monitor setup without linking the audio pipeline.
+cc_library(
+    name = "alsa_discovery",
+    srcs = [
+        "src/backend/detail/AlsaDeviceDiscovery.cpp",
+        "src/backend/detail/AlsaNativeMonitor.cpp",
+    ],
+    hdrs = ALSA_DISCOVERY_HEADERS,
+    implementation_deps = [
+        "//core/utility",
+        "@aobus_native_deps//:alsa",
+        "@aobus_native_deps//:udev",
+    ],
+    include_prefix = "audio",
+    linkstatic = True,
+    strip_include_prefix = "src",
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//tool/audio:__pkg__"],
+    deps = [
+        ":audio_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+# Audio pipeline, DSP, and device backend sources, including every native backend
+# for the selected host. NullBackend is an additional sink, not a replacement
+# platform provider. SDK compilation does not prove physical playback.
+cc_library(
+    name = "audio",
+    srcs = [
+        "src/AacDecoderSession.cpp",
+        "src/AlacDecoderSession.cpp",
+        "src/Backend.cpp",
+        "src/DecoderFactory.cpp",
+        "src/DecoderOutput.cpp",
+        "src/Engine.cpp",
+        "src/FlacDecoderSession.cpp",
+        "src/Mp3DecoderSession.cpp",
+        "src/NodeFormat.cpp",
+        "src/NullBackend.cpp",
+        "src/OpenedModeValidation.cpp",
+        "src/OpusDecoderSession.cpp",
+        "src/PcmConversion.cpp",
+        "src/PcmFrameRing.cpp",
+        "src/Player.cpp",
+        "src/QualityAnalyzer.cpp",
+        "src/SegmentDecoderSession.cpp",
+        "src/StreamingSource.cpp",
+        "src/WavDecoderSession.cpp",
+        "src/backend/detail/AudioBackendDrainTail.cpp",
+        "src/backend/detail/AudioBackendRenderBuffer.cpp",
+        "src/backend/detail/BackendDeviceRegistry.cpp",
+        "src/backend/detail/BackendGraphRegistry.cpp",
+        "src/backend/detail/BackendObserverDispatcher.cpp",
+        "src/backend/detail/BackendObserverSlot.cpp",
+        "src/backend/detail/CallbackFence.cpp",
+        "src/detail/AlacPacketDecoder.cpp",
+        "src/detail/DecoderError.cpp",
+        "src/detail/DecoderOutputAdapter.cpp",
+        "src/detail/EngineEventQueueInvariants.cpp",
+        "src/detail/MappedFileCursor.cpp",
+        "src/detail/Mp4PacketSource.cpp",
+        "src/detail/Mpg123Runtime.cpp",
+        "src/detail/OggPacketSource.cpp",
+        "src/detail/PlaybackFlow.cpp",
+        "src/detail/RenderPath.cpp",
+        "src/detail/RenderTimeline.cpp",
+        "src/detail/RouteTracker.cpp",
+        "src/detail/StreamingBufferPolicy.cpp",
+        "src/detail/TimeConversion.cpp",
+        "src/detail/TrackSession.cpp",
+    ] + select({
+        "@platforms//os:linux": [
+            "src/PlatformBackendProvidersLinux.cpp",
+            "src/backend/AlsaExclusiveBackend.cpp",
+            "src/backend/AlsaProvider.cpp",
+            "src/backend/PipeWireBackend.cpp",
+            "src/backend/PipeWireMonitor.cpp",
+            "src/backend/PipeWireProvider.cpp",
+            "src/backend/detail/AlsaChannelMap.cpp",
+            "src/backend/detail/AlsaGraphRegistry.cpp",
+            "src/backend/detail/AlsaMixerSession.cpp",
+            "src/backend/detail/AlsaModeSelector.cpp",
+            "src/backend/detail/AlsaPcmError.cpp",
+            "src/backend/detail/AlsaPcmFormat.cpp",
+            "src/backend/detail/AlsaPcmVolume.cpp",
+            "src/backend/detail/AlsaPrewarmCache.cpp",
+            "src/backend/detail/PipeWireFormatParsing.cpp",
+            "src/backend/detail/PipeWireMonitorParsing.cpp",
+            "src/backend/detail/PipeWireRuntime.cpp",
+            "src/backend/detail/PipeWireTargetLookup.cpp",
+        ],
+        "@platforms//os:windows": [
+            "src/PlatformBackendProvidersWindows.cpp",
+            "src/backend/WasapiProvider.cpp",
+            "src/backend/WasapiSharedBackend.cpp",
+            "src/backend/detail/WasapiGraphRegistry.cpp",
+            "src/backend/detail/WasapiRenderBuffer.cpp",
+            "src/backend/detail/WasapiStrings.cpp",
+        ],
+        "@platforms//os:macos": [
+            "src/PlatformBackendProvidersMacos.cpp",
+            "src/backend/CoreAudioBackend.cpp",
+            "src/backend/CoreAudioProvider.cpp",
+            "src/backend/detail/CoreAudioChannelLayout.cpp",
+            "src/backend/detail/CoreAudioControlMailbox.cpp",
+            "src/backend/detail/CoreAudioDeviceDiscovery.cpp",
+            "src/backend/detail/CoreAudioError.cpp",
+            "src/backend/detail/CoreAudioFormat.cpp",
+            "src/backend/detail/CoreAudioGraph.cpp",
+            "src/backend/detail/CoreAudioLatency.cpp",
+            "src/backend/detail/CoreAudioRenderAdmission.cpp",
+            "src/backend/detail/CoreAudioRenderBuffer.cpp",
+            "src/backend/detail/CoreAudioRunControl.cpp",
+            "src/backend/detail/CoreAudioUnitRun.cpp",
+            "src/backend/detail/CoreFoundationString.cpp",
+        ],
+    }),
+    copts = PIPEWIRE_HEADER_COPTS,
+    implementation_deps = [
+        ":private_headers",
+        "//core/media:mpeg_decoder_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:fdk_aac",
+        "@aobus_native_deps//:flac",
+        "@aobus_native_deps//:mpg123",
+        "@aobus_native_deps//:opus",
+    ] + select({
+        "@platforms//os:linux": [
+            ":alsa_discovery",
+            "@aobus_native_deps//:alsa",
+            "@aobus_native_deps//:dbus",
+            "@aobus_native_deps//:gsl_lite",
+            "@aobus_native_deps//:pipewire",
+            "@aobus_native_deps//:udev",
+        ],
+        "//conditions:default": [],
+    }),
+    linkopts = select({
+        "@platforms//os:windows": [
+            "avrt.lib",
+            "ole32.lib",
+        ],
+        "@platforms//os:macos": [
+            "-framework AudioToolbox",
+            "-framework CoreAudio",
+            "-framework CoreFoundation",
+        ],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    visibility = [
+        "//app:__subpackages__",
+        "//core:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":audio_headers",
+        "//core/async",
+        "//core/utility",
+    ] + ["//core/media"],
+)
+
+# Keep discovery ahead of the SDK libraries without exporting its private headers.
+cc_library(
+    name = "discovery_test_link",
+    testonly = True,
+    implementation_deps = [":alsa_discovery"],
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+# Shared fakes and white-box clients inherit the native SDK definitions, not
+# the pipeline's implementation headers.
+cc_library(
+    name = "test_backend_deps",
+    testonly = True,
+    deps = [
+        ":audio_headers",
+        "//core/media",
+        "@aobus_native_deps//:boost",
+    ] + select({
+        "@platforms//os:linux": [
+            ":discovery_test_link",
+            "@aobus_native_deps//:alsa",
+            "@aobus_native_deps//:pipewire",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+cc_library(
+    name = "null_backend_test_headers",
+    testonly = True,
+    visibility = [
+        "//app/windows-winui:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":audio_headers",
+        ":null_backend_headers",
+    ],
+)
+
+cc_library(
+    name = "decoder_factory_test_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":decoder_factory_headers",
+        ":test_backend_deps",
+    ],
+)
+
+cc_library(
+    name = "decoder_output_test_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":audio_headers",
+        ":decoder_output_headers",
+    ],
+)
+
+cc_library(
+    name = "perf_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":alac_session_headers",
+        ":test_backend_deps",
+    ],
+)
+
+cc_library(
+    name = "test_headers",
+    testonly = True,
+    deps = [":private_headers"] + select({
+        "@platforms//os:linux": [":alsa_discovery"],
+        "//conditions:default": [],
+    }) + [":test_backend_deps"],
+)
+
+AUDIO_TEST_COPTS = TEST_WARNING_COPTS + PIPEWIRE_HEADER_COPTS
+
+# Fixture consumers need runfiles (including manifest-only Windows), not the pipeline.
+cc_library(
+    name = "audio_fixture_support",
+    testonly = True,
+    srcs = ["testing/AudioFixtureSupport.cpp"],
+    hdrs = [
+        "testing/AudioFixtureDirectory.h",
+        "testing/AudioFixtureSupport.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "audio/testing",
+    linkstatic = True,
+    local_defines = ["AOBUS_BAZEL_AUDIO_FIXTURES"],
+    strip_include_prefix = "testing",
+    visibility = [
+        "//core/media:__pkg__",
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        "//core/utility",
+        "//test:common_test_support",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_library(
+    name = "capturing_backend_headers",
+    testonly = True,
+    hdrs = ["test/FakeCapturingBackend.h"],
+    include_prefix = "audio/test",
+    strip_include_prefix = "test",
+)
+
+# Audio support keeps the Catch-independent engine fakes separate from fixture
+# assertions. The minimal self-reentering fatal child links only this subset.
+cc_library(
+    name = "audio_engine_test_support",
+    testonly = True,
+    srcs = [
+        "test/FakeCapturingBackend.cpp",
+        "testing/EngineTestSupport.cpp",
+        "testing/ScriptedDecoderSession.cpp",
+    ],
+    hdrs = [
+        "testing/EngineTestSupport.h",
+        "testing/ScriptedDecoderSession.h",
+    ],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        ":capturing_backend_headers",
+        ":private_headers",
+    ],
+    include_prefix = "audio/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":audio",
+        ":null_backend_headers",
+        ":test_backend_deps",
+    ],
+)
+
+cc_library(
+    name = "audio_backend_test_support",
+    testonly = True,
+    srcs = ["testing/BackendTestSupport.cpp"],
+    hdrs = ["testing/BackendTestSupport.h"],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    include_prefix = "audio/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":audio",
+        ":null_backend_headers",
+        ":test_backend_deps",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
+cc_library(
+    name = "audio_test_support",
+    testonly = True,
+    srcs = [
+        "test/AlacBitstreamTestSupport.cpp",
+        "test/AlacFrameTestSupport.cpp",
+        "test/DecoderTestSupport.cpp",
+        "test/EngineFailureTestSupport.cpp",
+        "test/FlacFrameTestSupport.cpp",
+    ],
+    hdrs = [
+        "test/AlacBitstreamTestSupport.h",
+        "test/AlacFrameTestSupport.h",
+        "test/DecoderTestSupport.h",
+        "test/EngineFailureTestSupport.h",
+        "test/FlacFrameTestSupport.h",
+    ],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    include_prefix = "audio/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    # do not sort: keep the Media builders ahead of the fixture archive.
+    deps = [
+        ":audio_backend_test_support",
+        ":audio_engine_test_support",
+        ":capturing_backend_headers",
+        "//core/media:media_test_support",
+        ":audio_fixture_support",
+        "//test:common_test_support",
+        ":audio",
+        ":test_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
+# AppKit shares the device helpers, not the private Core Audio discovery interface.
+cc_library(
+    name = "coreaudio_test_support",
+    testonly = True,
+    srcs = select({
+        "@platforms//os:macos": ["testing/backend/CoreAudioTestSupport.cpp"],
+        "//conditions:default": [],
+    }),
+    hdrs = ["testing/backend/CoreAudioTestSupport.h"],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [":private_headers"],
+    include_prefix = "audio/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = ["//app/macos-appkit:__pkg__"],
+    deps = [":audio"],
+)
+
+cc_library(
+    name = "fatal_probe_support",
+    testonly = True,
+    srcs = ["test/fatal/AudioFatalProbeProtocol.cpp"],
+    hdrs = [
+        "test/fatal/AudioFatalProbeProtocol.h",
+        "test/fatal/AudioFatalProbeScenario.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "audio/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    deps = ["//test:probe_process"],
+)
+
+# siblingProbeExecutablePath requires the original name beside the test binary.
+# No application runtime, Catch2 main, or live-output test entry.
+cc_binary(
+    name = "ao_audio_fatal_probe",
+    testonly = True,
+    srcs = [
+        "test/fatal/AudioFatalProbeMain.cpp",
+        "test/fatal/AudioFatalProbeScenario.cpp",
+    ] + select({
+        "@platforms//os:macos": ["test/fatal/AudioFatalProbeScenarioMacos.cpp"],
+        "//conditions:default": [],
+    }),
+    copts = AUDIO_TEST_COPTS,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":audio_engine_test_support",
+        ":capturing_backend_headers",
+        ":fatal_probe_support",
+    ] + [
+        ":audio",
+        ":test_headers",
+        "@aobus_native_deps//:boost",
+    ] + select({
+        "@platforms//os:macos": [":coreaudio_test_support"],
+        "//conditions:default": [],
+    }),
+)
+
+cc_library(
+    name = "audio_decoder_test_headers",
+    testonly = True,
+    hdrs = [
+        "test/AacNativeTestSupport.h",
+        "test/detail/AlacPacketDecoderFuzzEntry.h",
+    ],
+    include_prefix = "audio/test",
+    strip_include_prefix = "test",
+)
+
+# Portable Core audio decoder, engine, player, and DSP test cases. Real codecs
+# use declared fixtures; Engine/Player use controlled backends. Platform-provider
+# enumeration smoke behavior is retained, but this binary does not run live
+# backend cases. Native provider construction is in this closure; cached results
+# do not establish the current host state. This is Bazel policy, not a Catch case tag.
+cc_test(
+    name = "audio_test",
+    srcs = [
+        "test/AacDecoderChannelLayoutTest.cpp",
+        "test/AacDecoderMalformedMp4Test.cpp",
+        "test/AacDecoderSessionTest.cpp",
+        "test/AacImplicitSbrTest.cpp",
+        "test/AacNativeTestSupport.cpp",
+        "test/AacPresentationDrainTest.cpp",
+        "test/AacPresentationTest.cpp",
+        "test/AlacChannelMetadataTest.cpp",
+        "test/AlacDecoderChannelLayoutTest.cpp",
+        "test/AlacDecoderCorpusTest.cpp",
+        "test/AlacDecoderMalformedMp4Test.cpp",
+        "test/AlacDecoderPacketTest.cpp",
+        "test/AlacDecoderSessionTest.cpp",
+        "test/AudioTimeTest.cpp",
+        "test/ChannelLayoutEvidenceTest.cpp",
+        "test/ChannelQualityTest.cpp",
+        "test/DecoderErrorTest.cpp",
+        "test/DecoderFactoryTest.cpp",
+        "test/DecoderIntegrationTest.cpp",
+        "test/DecoderOutputTest.cpp",
+        "test/EngineAlacChannelLayoutTest.cpp",
+        "test/EngineBackendFailureTest.cpp",
+        "test/EngineBackendSwapTest.cpp",
+        "test/EngineCallbackTest.cpp",
+        "test/EngineChannelLayoutTest.cpp",
+        "test/EngineConcurrencyTest.cpp",
+        "test/EngineControlErrorTest.cpp",
+        "test/EngineDrainTest.cpp",
+        "test/EngineEndpointPrecisionTest.cpp",
+        "test/EngineErrorTest.cpp",
+        "test/EngineFatalProbeTest.cpp",
+        "test/EngineFlacChannelLayoutTest.cpp",
+        "test/EngineFlacTransitionTest.cpp",
+        "test/EngineGaplessTest.cpp",
+        "test/EnginePropertyTest.cpp",
+        "test/EngineRtSignalRingTest.cpp",
+        "test/EngineSeekErrorTest.cpp",
+        "test/EngineStereoIdentityTest.cpp",
+        "test/EngineStereoReuseTest.cpp",
+        "test/EngineTest.cpp",
+        "test/EngineTransportTest.cpp",
+        "test/EngineWavChannelLayoutTest.cpp",
+        "test/FlacCommentCompatibilityTest.cpp",
+        "test/FlacDecoderChannelLayoutTest.cpp",
+        "test/FlacDecoderFormatStabilityTest.cpp",
+        "test/FlacDecoderMalformedTest.cpp",
+        "test/FlacDecoderSessionTest.cpp",
+        "test/FlacDecoderTrailingTagTest.cpp",
+        "test/FlacMetadataInitializationTest.cpp",
+        "test/FlacWavMaskCompatibilityTest.cpp",
+        "test/FormatTest.cpp",
+        "test/GraphIntegrityTest.cpp",
+        "test/Mp3DecoderChannelLayoutTest.cpp",
+        "test/Mp3DecoderMalformedTest.cpp",
+        "test/Mp3DecoderSessionTest.cpp",
+        "test/Mp3DecoderTrailingTagTest.cpp",
+        "test/NullBackendTest.cpp",
+        "test/OpenedModeValidationTest.cpp",
+        "test/OpusDecoderChannelLayoutTest.cpp",
+        "test/OpusDecoderMalformedTest.cpp",
+        "test/OpusDecoderSessionTest.cpp",
+        "test/PcmConversionTest.cpp",
+        "test/PcmFrameRingTest.cpp",
+        "test/PlatformBackendProvidersTest.cpp",
+        "test/PlayerGraphObservationTest.cpp",
+        "test/PlayerTest.cpp",
+        "test/QualityAnalyzerTest.cpp",
+        "test/SegmentDecoderSessionTest.cpp",
+        "test/StreamingPrerollTest.cpp",
+        "test/StreamingRenderAlignmentTest.cpp",
+        "test/StreamingSourceTest.cpp",
+        "test/WavDecoderChannelLayoutTest.cpp",
+        "test/WavDecoderSessionTest.cpp",
+        "test/backend/detail/AudioBackendDrainTailTest.cpp",
+        "test/backend/detail/AudioBackendRenderBufferTest.cpp",
+        "test/backend/detail/AudioBackendRenderProgressTest.cpp",
+        "test/backend/detail/BackendDeviceRegistryTest.cpp",
+        "test/backend/detail/BackendGraphRegistryTest.cpp",
+        "test/backend/detail/CallbackFenceTest.cpp",
+        "test/detail/AlacPacketDecoderCompressedTest.cpp",
+        "test/detail/AlacPacketDecoderFuzzEntry.cpp",
+        "test/detail/AlacPacketDecoderFuzzReplayTest.cpp",
+        "test/detail/AlacPacketDecoderRejectionTest.cpp",
+        "test/detail/AlacPacketDecoderTest.cpp",
+        "test/detail/DecoderOutputAdapterTest.cpp",
+        "test/detail/MappedFileCursorTest.cpp",
+        "test/detail/Mp4PacketSourceTest.cpp",
+        "test/detail/StreamingBufferPolicyTest.cpp",
+        "test/detail/TimeConversionTest.cpp",
+        "test/detail/TrackSessionTest.cpp",
+    ],
+    context = ["audio"],
+    copts = AUDIO_TEST_COPTS,
+    data = [
+        ":ao_audio_fatal_probe",
+        "//test/data/audio:audio_fixtures",
+        "//test/data/audio/aac-presentation:fixtures",
+        "//test/data/audio/alac:corpus",
+        "//test/data/audio/alac:seeds",
+    ],
+    env = {"AOBUS_ALAC_FUZZ_SEEDS": "$(rlocationpaths //test/data/audio/alac:seeds)"},
+    tags = ["external"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = ["//core/async:async_test_support"] + [
+        ":audio_decoder_test_headers",
+        ":audio_test_support",
+        ":fatal_probe_support",
+    ] + [
+        ":audio",
+        ":test_headers",
+        "//core/media:audio_test_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:fdk_aac",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
+cc_library(
+    name = "alsa_mixer_test_support",
+    testonly = True,
+    srcs = ["testing/backend/AlsaMixerTestSupport.cpp"],
+    hdrs = ["testing/backend/AlsaMixerTestSupport.h"],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        ":test_headers",
+        "@aobus_test_deps//:catch2",
+    ],
+    include_prefix = "audio/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":audio",
+        ":mixer_headers",
+        "@aobus_native_deps//:alsa",
+        "@aobus_native_deps//:pipewire",
+    ],
+)
+
+cc_library(
+    name = "wasapi_format_test_support",
+    testonly = True,
+    srcs = ["test/backend/WasapiFormatTestSupport.cpp"],
+    hdrs = ["test/backend/WasapiFormatTestSupport.h"],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    include_prefix = "audio/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = ["//bazel:compile_contract"],
+)
+
+# Complete host-specific Core SDK/detail/discovery cases. Live endpoint and
+# link-interposition coverage retains the separate backend executable below.
+cc_test(
+    name = "audio_platform_test",
+    srcs = select({
+        "@platforms//os:linux": [
+            "test/backend/AacAlsaChannelLayoutTest.cpp",
+            "test/backend/AlsaBackendReuseTest.cpp",
+            "test/backend/AlsaEnginePropertyTest.cpp",
+            "test/backend/AlsaExclusiveBackendTest.cpp",
+            "test/backend/AlsaProviderTest.cpp",
+            "test/backend/FlacAlsaPipeWireRouteTest.cpp",
+            "test/backend/OpusAlsaChannelLayoutTest.cpp",
+            "test/backend/PipeWireBackendTest.cpp",
+            "test/backend/PipeWireMonitorTest.cpp",
+            "test/backend/detail/AlsaChannelMapTest.cpp",
+            "test/backend/detail/AlsaDeviceDiscoveryTest.cpp",
+            "test/backend/detail/AlsaGraphRegistryTest.cpp",
+            "test/backend/detail/AlsaLegacyChannelMapTest.cpp",
+            "test/backend/detail/AlsaMixerSessionTest.cpp",
+            "test/backend/detail/AlsaModeSelectorTest.cpp",
+            "test/backend/detail/AlsaPcmErrorTest.cpp",
+            "test/backend/detail/AlsaPcmFormatTest.cpp",
+            "test/backend/detail/AlsaPcmVolumeTest.cpp",
+            "test/backend/detail/AlsaPrewarmCacheTest.cpp",
+            "test/backend/detail/PipeWireFormatParsingTest.cpp",
+            "test/backend/detail/PipeWireMonitorParsingTest.cpp",
+            "test/backend/detail/PipeWireTargetLookupTest.cpp",
+        ],
+        "@platforms//os:macos": [
+            "test/backend/CoreAudioBackendFatalProbeTest.cpp",
+            "test/backend/CoreAudioBackendTest.cpp",
+            "test/backend/CoreAudioProviderTest.cpp",
+            "test/backend/CoreAudioTestOutputTest.cpp",
+            "test/backend/detail/CoreAudioChannelLayoutTest.cpp",
+            "test/backend/detail/CoreAudioControlMailboxTest.cpp",
+            "test/backend/detail/CoreAudioDeviceDiscoveryTest.cpp",
+            "test/backend/detail/CoreAudioErrorTest.cpp",
+            "test/backend/detail/CoreAudioFormatTest.cpp",
+            "test/backend/detail/CoreAudioGraphTest.cpp",
+            "test/backend/detail/CoreAudioLatencyTest.cpp",
+            "test/backend/detail/CoreAudioRenderAdmissionTest.cpp",
+            "test/backend/detail/CoreAudioRenderBufferTest.cpp",
+            "test/backend/detail/CoreAudioRunControlTest.cpp",
+            "test/backend/detail/CoreAudioUnitRunTest.cpp",
+            "test/backend/detail/CoreFoundationStringTest.cpp",
+        ],
+        "@platforms//os:windows": [
+            "test/backend/WasapiBackendReuseTest.cpp",
+            "test/backend/WasapiProviderTest.cpp",
+            "test/backend/WasapiSharedBackendTest.cpp",
+            "test/backend/detail/WasapiGraphRegistryTest.cpp",
+            "test/backend/detail/WasapiMixFormatTest.cpp",
+            "test/backend/detail/WasapiStringsTest.cpp",
+        ],
+    }),
+    context = ["audio"],
+    copts = AUDIO_TEST_COPTS,
+    data = [
+        ":ao_audio_fatal_probe",
+        "//test/data/audio:audio_fixtures",
+    ] + select({
+        "@platforms//os:macos": [":ao_coreaudio_output_probe"],
+        "//conditions:default": [],
+    }),
+    tags = ["external"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = ["//core/async:async_test_support"] + select({
+        "@platforms//os:linux": [":alsa_mixer_test_support"],
+        "@platforms//os:windows": [":wasapi_format_test_support"],
+        "//conditions:default": [],
+    }) + [
+        ":audio_test_support",
+        ":fatal_probe_support",
+    ] + [
+        ":audio",
+        ":test_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ] + select({
+        "@platforms//os:linux": [
+            "@aobus_native_deps//:alsa",
+            "@aobus_native_deps//:pipewire",
+        ],
+        "@platforms//os:macos": [":coreaudio_test_support"],
+        "//conditions:default": [],
+    }),
+)
+
+cc_binary(
+    name = "ao_coreaudio_output_probe",
+    testonly = True,
+    srcs = ["test/helper/CoreAudioOutputProbeMain.cpp"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":coreaudio_test_support",
+        "//test:probe_process",
+    ],
+)
+
+cc_library(
+    name = "alsa_discovery_test_headers",
+    testonly = True,
+    hdrs = ["test/backend/detail/AlsaDiscoveryScanTestSupport.h"],
+    include_prefix = "audio/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+# Native services, real endpoints and executable-local link interposition have
+# one opt-in platform boundary, separate from the Core SDK/detail contracts.
+cc_test(
+    name = "backend_test",
+    srcs = select({
+        "@platforms//os:linux": [
+            "test/backend/AlsaChannelObservationTest.cpp",
+            "test/backend/AlsaExclusiveBackendRestartTest.cpp",
+            "test/backend/PipeWireBackendAdmissionTest.cpp",
+            "test/backend/PipeWireChannelObservationTest.cpp",
+            "test/backend/PipeWireProviderDaemonTest.cpp",
+            "test/backend/detail/AlsaCardIdentityTest.cpp",
+            "test/backend/detail/AlsaMixerAdmissionTest.cpp",
+            "test/linux/AacDecoderWorkerSeekTest.cpp",
+        ],
+        "@platforms//os:macos": [
+            "test/backend/CoreAudioBackendNativeFatalProbeTest.cpp",
+            "test/backend/CoreAudioBackendNativeTest.cpp",
+            "test/backend/CoreAudioBackendRunStateTest.cpp",
+            "test/backend/CoreAudioChannelObservationTest.cpp",
+            "test/backend/CoreAudioProviderHardwareTest.cpp",
+            "test/backend/detail/CoreAudioDeviceDiscoveryNativeTest.cpp",
+        ],
+        "@platforms//os:windows": [
+            "test/backend/WasapiChannelObservationTest.cpp",
+            "test/backend/WasapiProviderHardwareTest.cpp",
+        ],
+    }),
+    # Every current Windows case is a hidden hardware observation, so an
+    # unattended run selects none. Other hosts keep Catch2's empty-run failure.
+    args = select({
+        "@platforms//os:windows": ["--allow-running-no-tests"],
+        "//conditions:default": [],
+    }),
+    context = ["audio"],
+    copts = AUDIO_TEST_COPTS,
+    data = [
+        ":ao_audio_fatal_probe",
+        "//test/data/audio:audio_fixtures",
+    ] + select({
+        "@platforms//os:linux": ["//test/data/audio/aac-presentation:fixtures"],
+        "//conditions:default": [],
+    }),
+    env_inherit = select({
+        "@platforms//os:macos": ["AOBUS_TEST_COREAUDIO_DEVICE_UID"],
+        "//conditions:default": [],
+    }),
+    linkopts = select({
+        "@platforms//os:linux": [
+            "-Wl,--wrap=aacDecoder_DecodeFrame",
+            "-Wl,--wrap=aacDecoder_GetStreamInfo",
+            "-Wl,--wrap=pw_stream_add_listener",
+            "-Wl,--wrap=pw_stream_connect",
+            "-Wl,--wrap=pw_stream_set_active",
+            "-Wl,--wrap=pw_stream_dequeue_buffer",
+            "-Wl,--wrap=pw_stream_queue_buffer",
+            "-Wl,--wrap=snd_card_next",
+            "-Wl,--wrap=snd_ctl_card_info",
+            "-Wl,--wrap=snd_ctl_card_info_get_card",
+            "-Wl,--wrap=snd_ctl_card_info_get_name",
+            "-Wl,--wrap=snd_ctl_close",
+            "-Wl,--wrap=snd_ctl_open",
+            "-Wl,--wrap=snd_ctl_pcm_info",
+            "-Wl,--wrap=snd_ctl_pcm_next_device",
+            "-Wl,--wrap=snd_ctl_type",
+            "-Wl,--wrap=snd_hctl_ctl",
+            "-Wl,--wrap=snd_mixer_attach",
+            "-Wl,--wrap=snd_mixer_close",
+            "-Wl,--wrap=snd_mixer_get_hctl",
+            "-Wl,--wrap=snd_mixer_load",
+            "-Wl,--wrap=snd_mixer_open",
+            "-Wl,--wrap=snd_mixer_selem_register",
+            "-Wl,--wrap=snd_pcm_avail_update",
+            "-Wl,--wrap=snd_pcm_hw_params_any",
+            "-Wl,--wrap=snd_pcm_hw_params_set_rate",
+            "-Wl,--wrap=snd_pcm_info",
+            "-Wl,--wrap=snd_pcm_info_get_card",
+            "-Wl,--wrap=snd_pcm_info_get_id",
+            "-Wl,--wrap=snd_pcm_mmap_commit",
+            "-Wl,--wrap=snd_pcm_open",
+            "-Wl,--wrap=snd_pcm_pause",
+            "-Wl,--wrap=snd_pcm_prepare",
+            "-Wl,--wrap=snd_pcm_resume",
+            "-Wl,--wrap=snd_pcm_start",
+            "-Wl,--wrap=snd_pcm_state",
+            "-Wl,--wrap=snd_pcm_type",
+            "-Wl,--wrap=snd_pcm_wait",
+            "-Wl,--wrap=udev_device_get_devtype",
+            "-Wl,--wrap=udev_device_get_parent",
+            "-Wl,--wrap=udev_device_get_parent_with_subsystem_devtype",
+            "-Wl,--wrap=udev_device_get_property_value",
+            "-Wl,--wrap=udev_device_get_subsystem",
+            "-Wl,--wrap=udev_device_get_sysattr_value",
+            "-Wl,--wrap=udev_device_get_sysname",
+            "-Wl,--wrap=udev_device_new_from_subsystem_sysname",
+            "-Wl,--wrap=udev_device_unref",
+        ],
+        "//conditions:default": [],
+    }),
+    local = True,
+    tags = [
+        "external",
+        "manual",
+    ],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":fatal_probe_support",
+        "@aobus_test_deps//:catch2",
+    ] + select({
+        "@platforms//os:linux": [
+            ":alsa_discovery_test_headers",
+            ":alsa_mixer_test_support",
+        ],
+        "//conditions:default": [],
+    }) + [":audio_test_support"] + select({
+        "@platforms//os:linux": [
+            ":audio",
+            ":test_headers",
+            "@aobus_native_deps//:alsa",
+            "@aobus_native_deps//:fdk_aac",
+            "@aobus_native_deps//:pipewire",
+            "@aobus_native_deps//:udev",
+        ],
+        "@platforms//os:macos": [
+            ":coreaudio_test_support",
+            "//core/async:async_test_support",
+        ],
+        "//conditions:default": [],
+    }),
+)

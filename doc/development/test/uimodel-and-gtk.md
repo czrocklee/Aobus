@@ -54,7 +54,7 @@ observable state:
 3. `g_signal_emit_by_name(...)` reflection only as a last resort when no public hook exists.
 
 Reuse the narrow support headers compiled once in `//test:gtk_test_support` (promoting helpers
-shared by two or more files there, and sharing audio fakes from `test/audio/BackendTestSupport.h`):
+shared by two or more files there, and sharing audio fakes from `core/audio/testing/BackendTestSupport.h`):
 
 - `GtkApplicationTestSupport.h`: `ensureRegisteredGtkApplication()`, `drainGtkEvents()`, event
   pumping, and `GtkWindowFixture`.

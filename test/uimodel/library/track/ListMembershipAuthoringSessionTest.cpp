@@ -4,7 +4,7 @@
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>

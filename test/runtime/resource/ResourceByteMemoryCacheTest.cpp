@@ -5,9 +5,10 @@
 
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "runtime/resource/ResourceByteReader.h"
 #include "testing/TestFixtureSupport.h"

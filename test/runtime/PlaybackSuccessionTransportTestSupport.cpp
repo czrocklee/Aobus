@@ -4,9 +4,9 @@
 #include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
 
 #include "async/testing/AsyncTestSupport.h"
-#include "audio/test/EngineTestSupport.h"
-#include "audio/test/ScriptedDecoderSession.h"
 #include "audio/testing/AudioFixtureSupport.h"
+#include "audio/testing/EngineTestSupport.h"
+#include "audio/testing/ScriptedDecoderSession.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/test/PlaybackSuccessionBaseTestSupport.h"

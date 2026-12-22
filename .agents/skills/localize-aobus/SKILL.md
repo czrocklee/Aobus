@@ -7,7 +7,7 @@ description: Translate, add, or review UI copy, i18n catalogs (zh_Hans, zh_Hant,
 
 **What does the user see in this state, and which words are ours to translate?**
 
-Trace the UI through its [message ID](../../../app/include/ao/i18n/MessageInventory.def)
+Trace the UI through its [message ID](../../../app/i18n/include/ao/i18n/MessageInventory.def)
 and any formatter to the [English pattern](../../../app/i18n/catalog/root.txt).
 Translate the meaning, not the key: `gtk_shell_preferences` displays `Settings…`.
 Check [music terminology](references/music-audio-terminology.md)

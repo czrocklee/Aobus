@@ -18,10 +18,11 @@ from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 RAW_SUFFIXES = frozenset((".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".mm", ".inl", ".ipp", ".def"))
 NARROW_SUFFIXES = frozenset((".h", ".hpp", ".cpp"))
 PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "include", "lib", "tool")
-OPTIONAL_ROOTS = ("core", "frontend", "testing")
+OPTIONAL_ROOTS = ("frontend", "testing", "include", "lib", "include/ao/audio/OutputCatalog.h")
 RELOCATED_ROOTS = {
     "app/cli": "frontend/cli/src",
     "app/include/ao/i18n": "app/i18n/include/ao/i18n",
+    "include/ao/yaml": "core/utility/include/ao/yaml",
 }
 
 
@@ -113,6 +114,11 @@ def _rule_roots(root: Path, roots: tuple[str, ...]) -> Iterable[Path]:
                 raise AuditInputError(f"root does not exist: {path} or {replacement}")
             yield from existing
         elif relative not in OPTIONAL_ROOTS or path.exists():
+            if relative.endswith(".h"):
+                if not path.is_file():
+                    raise AuditInputError(f"root is not a file: {path}")
+            elif not path.is_dir():
+                raise AuditInputError(f"root is not a directory: {path}")
             yield path
 
 
@@ -345,6 +351,9 @@ def _production_rule(name: str, forbidden: str, *, exclude: str = "", allowed: s
 
 
 def _boundary_audits(root: Path) -> tuple[Audit, ...]:
+    core = "^" + re.escape((root / "core").as_posix()) + "/"
+    library_src = core + "library/src/"
+    lmdb_src = core + "lmdb/src/"
     return (
         Audit("ao_no_c_assert_check", (_production_rule("c_assert", r"(^|[^A-Za-z0-9_])assert[ \t\r\n]*\("),)),
         Audit(
@@ -379,7 +388,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     "raw_fatal_primitive",
                     r"(^|[^A-Za-z0-9_])(std::(terminate|abort|quick_exit|_Exit)|"
                     r"::(terminate|abort|quick_exit|_Exit)|_Exit)[ \t\r\n]*\(",
-                    exclude=r".*/lib/utility/Fatal\.cpp$",
+                    exclude="^" + re.escape((root / "core/utility/src/Fatal.cpp").as_posix()) + "$",
                 ),
             ),
         ),
@@ -388,7 +397,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
             (
                 Rule(
                     "media",
-                    ("include/ao/media", "lib/media"),
+                    ("core/media/include/ao/media", "core/media/src"),
                     r'#[ \t]*include[ \t]*[<"](ao/(audio|library|rt|uimodel)/|runtime/|gtkmm/|gdkmm/|giomm/|glibmm/)',
                 ),
             ),
@@ -398,7 +407,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
             (
                 Rule(
                     "library_media_file",
-                    ("include/ao/library", "lib/library"),
+                    ("core/library/include/ao/library", "core/library/src"),
                     r'#[ \t]*include[ \t]*[<"]ao/media/file/',
                 ),
             ),
@@ -412,18 +421,18 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     r"(^|[^A-Za-z0-9_])(class|struct)[ \t\r\n]+([A-Za-z_][A-Za-z0-9_]*::)*"
                     r"PhysicalStoreAccess([ \t\r\n]+final)?[ \t\r\n]*\{|"
                     r"(^|[^A-Za-z0-9_])PhysicalStoreAccess[ \t\r\n]*::",
-                    exclude=r"/lib/library/PhysicalStoreAccess\.h$",
+                    exclude=library_src + r"PhysicalStoreAccess\.h\Z",
                 ),
                 _production_rule(
                     "track_encoding",
                     r'#[ \t]*include[ \t]*[<"][^">]*TrackWrite\.h[>"]|'
                     r"(^|[^A-Za-z0-9_])(createPreparedTrackRecord|updatePrepared(Hot|Cold)?TrackRecord)[ \t\r\n]*\(",
-                    exclude=r"/lib/library/(TrackWrite\.(h|cpp)|TrackWriter\.cpp)$",
+                    exclude=library_src + r"(TrackWrite\.(h|cpp)|TrackWriter\.cpp)\Z",
                 ),
                 _production_rule(
                     "commit_failure_injection",
                     r"(^|[^A-Za-z0-9_])optInjectedCommitFailure([^A-Za-z0-9_]|$)",
-                    exclude=r"/(include/ao/library/WriteTransaction\.h|lib/library/WriteTransaction\.cpp)$",
+                    exclude=core + r"library/(include/ao/library/WriteTransaction\.h|src/WriteTransaction\.cpp)\Z",
                 ),
                 _production_rule(
                     "open_validation_metrics",
@@ -431,12 +440,11 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     r"(^|[^A-Za-z0-9_])(OpenValidationMetrics|resetOpenValidationMetrics|"
                     r"recordOpenValidationNamedDatabaseOpen|recordOpenValidationTrackRow|"
                     r"recordOpenValidationManifestPointRead|openValidationMetrics)([^A-Za-z0-9_]|$)",
-                    exclude=r"/lib/library/(MusicLibrary|OpenValidationMetrics)\.(h|cpp)$",
+                    exclude=library_src + r"(MusicLibrary\.cpp|OpenValidationMetrics\.(h|cpp))\Z",
                 ),
                 # Tests can alias this definition through PhysicalStoreAccess.h,
                 # so match the identifier after removing legal forward/friend
-                # declarations. Anchor owners to this checkout: a test fixture's
-                # lib/library directory is not an implementation owner.
+                # declarations.
                 _production_rule(
                     "write_transaction_access",
                     r"(^|[^A-Za-z0-9_])WriteTransactionAccess([^A-Za-z0-9_]|$)",
@@ -444,7 +452,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                         r"(friend[ \t\r\n]+)?class[ \t\r\n]+(::)?([A-Za-z_][A-Za-z0-9_]*::)*"
                         r"WriteTransactionAccess[ \t\r\n]*;"
                     ),
-                    exclude="^" + re.escape((root / "lib/library").as_posix()) + r"/(detail/)?[^/]+\.(h|cpp)$",
+                    exclude=library_src + r"(detail/)?[^/]+\.(h|cpp)\Z",
                     tests=True,
                 ),
             ),
@@ -456,7 +464,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     "read_fault_injection",
                     r'#[ \t]*include[ \t]*[<"][^">]*ReadFaultInjection\.h[>"]|'
                     r"(^|[^A-Za-z0-9_])ReadFaultInjection([^A-Za-z0-9_]|$)",
-                    exclude=r"/lib/lmdb/detail/(ReadFaultInjection\.h|ThrowError\.cpp)$",
+                    exclude=lmdb_src + r"detail/(ReadFaultInjection\.h|ThrowError\.cpp)\Z",
                 ),
             ),
         ),
@@ -467,7 +475,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     "database_open_admission_probe",
                     r'#[ \t]*include[ \t]*[<"][^">]*DatabaseOpenAdmissionProbe\.h[>"]|'
                     r"(^|[^A-Za-z0-9_])DatabaseOpenAdmissionProbe([^A-Za-z0-9_]|$)",
-                    exclude=r"/lib/lmdb/(Transaction\.cpp|detail/DatabaseOpenAdmissionProbe\.h)$",
+                    exclude=lmdb_src + r"(Transaction\.cpp|detail/DatabaseOpenAdmissionProbe\.h)\Z",
                 ),
             ),
         ),
@@ -478,7 +486,8 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     "unvalidated_database",
                     r'#[ \t]*include[ \t]*[<"][^">]*UnvalidatedDatabase\.h[>"]|'
                     r"(^|[^A-Za-z0-9_])UnvalidatedDatabase([^A-Za-z0-9_]|$)",
-                    exclude=r"/lib/(lmdb/(Database\.cpp|detail/UnvalidatedDatabase\.h)|library/MusicLibrary\.cpp)$",
+                    exclude=core
+                    + r"(lmdb/src/(Database\.cpp|detail/UnvalidatedDatabase\.h)|library/src/MusicLibrary\.cpp)\Z",
                 ),
             ),
         ),
@@ -576,7 +585,7 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "backend_descriptor_copy",
-            ("include/ao/audio/OutputCatalog.h",),
+            ("core/audio/include/ao/audio/OutputCatalog.h", "include/ao/audio/OutputCatalog.h"),
             r"std::string[ \t]+(name|description|iconName)[ \t]*[;{]",
         ),
         Rule(

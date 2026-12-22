@@ -5,7 +5,7 @@
 
 #include "audio/NullBackend.h"
 #include "audio/detail/DecoderOutput.h"
-#include "audio/test/BackendTestSupport.h"
+#include "audio/testing/BackendTestSupport.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackTransport.h"
 #include <ao/CoreIds.h>

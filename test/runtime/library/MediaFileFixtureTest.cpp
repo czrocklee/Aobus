@@ -2,8 +2,10 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "audio/testing/AudioFixtureDirectory.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/PhysicalStoreTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/MediaTrack.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>

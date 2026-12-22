@@ -4,7 +4,7 @@
 #include <ao/rt/library/LibraryScan.h>
 
 #include "audio/testing/AudioFixtureSupport.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/ScanApplyOperation.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/Error.h>

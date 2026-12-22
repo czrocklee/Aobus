@@ -7,7 +7,7 @@ cc_library(
     name = "prepared_next_contract",
     srcs = ["playback/PreparedNextContract.cpp"],
     hdrs = ["playback/PreparedNextContract.h"],
-    implementation_deps = ["//lib/utility"],
+    implementation_deps = ["//core/utility"],
     include_prefix = "runtime",
     linkstatic = True,
     strip_include_prefix = ".",
@@ -30,12 +30,12 @@ cc_library(
     deps = [
         ":prepared_next_contract",
         "//app/include:runtime_headers",
-        "//include:async_headers",
-        "//include:audio_headers",
-        "//include:library_headers",
-        "//include:media_headers",
-        "//include:query_headers",
-        "//include:utility_headers",
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
+        "//core/media:media_headers",
+        "//core/query:query_headers",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:boost",
     ],
 )
@@ -126,20 +126,23 @@ cc_library(
     implementation_deps = [
         ":prepared_next_contract",
         ":private_headers",
-        "//lib/query",
-        "//lib/utility:unicode_text",
+        "//core/query",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:boost",
     ],
     linkstatic = True,
     visibility = [
         "//app:__subpackages__",
         "//bazel/gcc_asio_warning:__pkg__",
+        "//frontend/cli:__pkg__",
         "//test:__pkg__",
     ],
+    # Keep the Core aggregate ahead of Async in the native link order.
     deps = [
         "//app/include:runtime_headers",
-        "//lib:ao",
-        "//lib/async",
+        "//core:ao",
+    ] + [
+        "//core/async",
         "@aobus_native_deps//:rapidyaml",
         "@aobus_native_deps//:spdlog",
     ],
@@ -148,7 +151,10 @@ cc_library(
 cc_library(
     name = "test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = [
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
     deps = [
         ":private_headers",
         ":runtime",

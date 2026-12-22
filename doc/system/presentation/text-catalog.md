@@ -1,6 +1,6 @@
 # Presentation text semantics
 
-Presentation code separates governed localized copy ([`MessageInventory.def`](../../../app/include/ao/i18n/MessageInventory.def) and [`root.txt`](../../../app/i18n/catalog/root.txt), packaged via [`package.lst`](../../../app/i18n/catalog/package.lst)) from external user data and machine identities. Catalog construction, locale fallback, and MRT projection belong to [interactive localization](localization.md); asset maintenance belongs to the [localization workflow](../../development/localization.md).
+Presentation code separates governed localized copy ([`MessageInventory.def`](../../../app/i18n/include/ao/i18n/MessageInventory.def) and [`root.txt`](../../../app/i18n/catalog/root.txt), packaged via [`package.lst`](../../../app/i18n/catalog/package.lst)) from external user data and machine identities. Catalog construction, locale fallback, and MRT projection belong to [interactive localization](localization.md); asset maintenance belongs to the [localization workflow](../../development/localization.md).
 
 ## Text ownership boundary
 

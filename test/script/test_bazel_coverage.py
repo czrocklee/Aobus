@@ -110,7 +110,7 @@ class StrictCollectionTests(unittest.TestCase):
 
     def test_generated_gperf_locations_do_not_count_as_authored_lines(self):
         # GCC attributed generated lookup code outside the DSL's line bounds.
-        dsl = "lib/media/file/mp4/AtomDispatch.gperf"
+        dsl = "core/media/src/file/mp4/AtomDispatch.gperf"
         _file(self.fixture.root, dsl, "entry\n" * 32)
         document = {
             "format_version": "2",
@@ -549,20 +549,18 @@ class CoverageGraphTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported virtual header Symlink source namespace"):
             bazel_coverage._action_mappings(self._symlink("coreutils/Value.h", alias))
 
-    def test_test_header_alias_cannot_prove_private_implementation_mapping(self):
-        document = self._symlink("core/lmdb/testing/Value.h", "bazel-out/dbg/bin/_virtual_includes/private/Value.h")
-        mappings = bazel_coverage._action_mappings(document)
-        with self.assertRaisesRegex(ValueError, "unexpected private implementation header source"):
-            bazel_coverage._analysis_proof(document, frozenset(), mappings, {}, {}, {})
+    def test_private_header_alias_requires_lmdb_implementation_source(self):
+        for source in ("core/lmdb/testing/Value.h", "core/lmdb/include/ao/lmdb/Value.h", "core/library/src/Value.h"):
+            with self.subTest(source=source):
+                document = self._symlink(source, "bazel-out/dbg/bin/_virtual_includes/private/Value.h")
+                mappings = bazel_coverage._action_mappings(document)
+                with self.assertRaisesRegex(ValueError, "unexpected private implementation header source"):
+                    bazel_coverage._analysis_proof(document, frozenset(), mappings, {}, {}, {})
 
-    def test_library_requires_private_header_aliases_after_either_move(self):
-        for group in ("lib", "core"):
-            document = self._actions(f"//{group}/library:library", f"{group}/library/Library.cpp")
-            with (
-                self.subTest(group=group),
-                self.assertRaisesRegex(ValueError, "lacks private implementation header aliases"),
-            ):
-                bazel_coverage._analysis_proof(document, frozenset(), {}, {}, {}, {})
+    def test_library_requires_private_header_aliases(self):
+        document = self._actions("//core/library:library", "core/library/src/MusicLibrary.cpp")
+        with self.assertRaisesRegex(ValueError, "lacks private implementation header aliases"):
+            bazel_coverage._analysis_proof(document, frozenset(), {}, {}, {}, {})
 
 
 class CoverageAdmissionTests(unittest.TestCase):

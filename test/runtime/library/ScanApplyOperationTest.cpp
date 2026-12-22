@@ -5,10 +5,10 @@
 
 #include "audio/testing/AudioFixtureSupport.h"
 #include "library/FileManifestValidation.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackStoreTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "lmdb/testing/LmdbTestSupport.h"
 #include "media/testing/file/TestFile.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
@@ -19,6 +19,7 @@
 #include <ao/FileTimestamp.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/FileStatus.h>

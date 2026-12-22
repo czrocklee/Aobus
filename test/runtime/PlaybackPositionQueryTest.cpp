@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "async/testing/AsyncTestSupport.h"
-#include "audio/test/EngineTestSupport.h"
+#include "audio/testing/EngineTestSupport.h"
 #include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
 #include <ao/audio/Device.h>
 #include <ao/audio/RenderTarget.h>

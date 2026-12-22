@@ -3,7 +3,8 @@
 
 #include "linux-gtk/test/image/ImageTestSupport.h"
 
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "runtime/resource/ResourceByteReader.h"
 #include <ao/CoreIds.h>

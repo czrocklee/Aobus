@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "async/testing/ExecutorTestSupport.h"
-#include "audio/test/ScriptedDecoderSession.h"
+#include "audio/testing/ScriptedDecoderSession.h"
 #include "library/testing/TrackTestSupport.h"
 #include "media/testing/wav/TestWav.h"
 #include "runtime/playback/PlaybackTransport.h"

@@ -43,8 +43,8 @@ cc_library(
     include_prefix = "i18n",
     linkstatic = True,
     deps = [
-        "//app/include:catalog_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:catalog_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -61,8 +61,8 @@ cc_library(
     linkstatic = True,
     visibility = ["//tool/catalog:__pkg__"],
     deps = [
-        "//app/include:catalog_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:catalog_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -111,7 +111,7 @@ cc_library(
     hdrs = ["EmbeddedCatalogData.h"],
     include_prefix = "i18n",
     visibility = ["//visibility:private"],
-    deps = ["//include:utility_headers"],
+    deps = ["//core/utility:utility_headers"],
 )
 
 cc_library(
@@ -128,7 +128,7 @@ cc_library(
     hdrs = [":catalog_tags"],
     strip_include_prefix = "catalog_codegen",
     visibility = ["//visibility:private"],
-    deps = ["//include:utility_headers"],
+    deps = ["//core/utility:utility_headers"],
 )
 
 cc_library(
@@ -143,8 +143,8 @@ cc_library(
         ":catalog_locale_tags",
         ":catalog_pattern",
         ":locale_headers",
-        "//lib/utility",
-        "//lib/utility:unicode_text",
+        "//core/utility",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:icu",
     ],
     linkopts = select({
@@ -153,8 +153,8 @@ cc_library(
     }),
     linkstatic = True,
     deps = [
-        "//app/include:i18n_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:i18n_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -163,13 +163,13 @@ cc_library(
     srcs = ["IcuTextOrdering.cpp"],
     implementation_deps = [
         ":ordering_headers",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:icu",
     ],
     linkstatic = True,
     deps = [
-        "//app/include:i18n_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:i18n_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -177,13 +177,13 @@ cc_library(
     name = "completion",
     srcs = ["IcuCompletionAliases.cpp"],
     implementation_deps = [
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:icu",
     ],
     linkstatic = True,
     deps = [
-        "//app/include:i18n_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:i18n_headers",
+        "//core/utility:utility_headers",
     ],
 )
 

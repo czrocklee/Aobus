@@ -6,8 +6,8 @@
 #include "async/testing/AsyncTestSupport.h"
 #include "library/OpenValidationMetrics.h"
 #include "library/TextAdmission.h"
-#include "library/test/WritableLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/source/ListOrderSource.h"
 #include "runtime/source/SmartListEvaluator.h"
@@ -18,6 +18,7 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>

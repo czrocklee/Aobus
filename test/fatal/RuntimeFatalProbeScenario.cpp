@@ -4,7 +4,7 @@
 #include "test/fatal/RuntimeFatalProbeScenario.h"
 
 #include "audio/NullBackend.h"
-#include "library/PhysicalStoreAccess.h"
+#include "library/testing/ResourceStoreTestSupport.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/playback/PlaybackTransport.h"
@@ -460,7 +460,7 @@ namespace ao::rt::test
 
       auto transaction = writableRes->writeTransaction();
       auto const resourceBytes = std::array{std::byte{1}, std::byte{2}, std::byte{3}};
-      auto resourceIdRes = library::detail::PhysicalStoreAccess::writer(musicLibrary.resources(), transaction)
+      auto resourceIdRes = library::test::physicalWriter(musicLibrary.resources(), transaction)
                              .create(std::span<std::byte const>{resourceBytes});
 
       if (!resourceIdRes)
@@ -476,8 +476,7 @@ namespace ao::rt::test
                           { return write.tracks().create(track, library::FileManifestBuilder::makeEmpty()); });
 
       if (!createRes ||
-          !library::detail::PhysicalStoreAccess::writer(musicLibrary.resources(), transaction)
-             .tryRemove(*resourceIdRes) ||
+          !library::test::physicalWriter(musicLibrary.resources(), transaction).tryRemove(*resourceIdRes) ||
           !transaction.commit())
       {
         return 3;

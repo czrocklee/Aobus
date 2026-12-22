@@ -15,7 +15,7 @@ def component_parts(parent: tuple[str, ...]) -> tuple[str, ...] | None:
     if parent[:3] == ("app", "include", "ao"):
         return ("app", *parent[3:])
     if parent and parent[0] in COMPONENT_GROUPS:
-        if len(parent) >= 5 and parent[2:4] == ("include", "ao"):
+        if parent[2:4] == ("include", "ao"):
             return parent[:2] + parent[5:]
         if parent[2:3] == ("src",):
             return parent[:2] + parent[3:]
@@ -76,6 +76,7 @@ def platform_incompatible(path: str, platform: str) -> bool:
         raise ValueError(f"unsupported native platform: {platform}")
     parts = tuple(part.casefold() for part in PurePosixPath(path).parts)
     joined = "/".join(parts)
+    test_root = parts[2:4] if parts and parts[0] in COMPONENT_GROUPS else parts[:2]
     directory = component_parts(parts[:-1]) or ()
     if len(directory) > 2 and directory[:2] == ("app", "systemmedia") and directory[2] in TEST_ROOTS:
         directory = directory[:2] + directory[3:]
@@ -85,7 +86,7 @@ def platform_incompatible(path: str, platform: str) -> bool:
     owned_by_windows = (
         parts[:2] in {("app", "windows"), ("app", "windows-winui"), ("frontend", "windows-winui")}
         or directory[:3] == ("app", "systemmedia", "windows")
-        or parts[:2] == ("test", "windows")
+        or test_root == ("test", "windows")
         or parts[:2] == ("test", "winui")
         or "wasapi" in joined
         or "win32" in joined
@@ -95,7 +96,7 @@ def platform_incompatible(path: str, platform: str) -> bool:
     )
     owned_by_linux = (
         joined.startswith(GTK_PREFIXES + SYSTEM_MEDIA_LINUX_PREFIXES)
-        or parts[:2] == ("test", "linux")
+        or test_root == ("test", "linux")
         or "alsa" in joined
         or "pipewire" in joined
         or stem.endswith("linux")
@@ -103,7 +104,7 @@ def platform_incompatible(path: str, platform: str) -> bool:
     owned_by_macos = (
         parts[:2] in {("app", "macos-appkit"), ("frontend", "macos-appkit")}
         or directory[:3] == ("app", "systemmedia", "macos")
-        or parts[:2] == ("test", "macos")
+        or test_root == ("test", "macos")
         or parts[:2] == ("test", "macos-appkit")
         or "coreaudio" in joined
         or "corefoundation" in joined

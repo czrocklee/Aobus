@@ -131,6 +131,7 @@ class ReplayModeTest(unittest.TestCase):
         self.assertEqual(tuple(aspect["TEST_ROOTS"]), source_layout.TEST_ROOTS)
         for expected, paths in (
             ("core/async/detail", ("core/async/include/ao/async/detail", "core/async/src/detail")),
+            ("core/utility", ("core/utility/include/ao", "core/utility/include/ao/yaml", "core/utility/src")),
             ("app/runtime", ("app/runtime/include/ao/rt", "app/runtime/src")),
             ("frontend/cli", ("frontend/cli/src",)),
             ("frontend/cli/test", ("frontend/cli/test",)),

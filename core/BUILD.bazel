@@ -1,0 +1,20 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# Core services shared by application composition roots. Consumers of query
+# syntax depend on //core/query explicitly, not through this umbrella.
+cc_library(
+    name = "ao",
+    visibility = [
+        "//app:__subpackages__",
+        "//frontend/cli:__pkg__",
+    ],
+    # Keep Media's ICU dependency ahead of Utility's xxHash in the link search path.
+    deps = [
+        "//core/async",
+        "//core/audio",
+        "//core/library",
+        "//core/lmdb",
+        "//core/media",
+        "//core/utility",
+    ],
+)

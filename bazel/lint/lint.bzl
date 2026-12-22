@@ -190,7 +190,7 @@ def _component(file):
     if parts[:3] == ["app", "include", "ao"]:
         return "/".join(["app"] + parts[3:])
     if parts and parts[0] in COMPONENT_GROUPS:
-        if len(parts) >= 5 and parts[2:4] == ["include", "ao"]:
+        if parts[2:4] == ["include", "ao"]:
             return "/".join(parts[:2] + parts[5:])
         if parts[2:3] == ["src"]:
             return "/".join(parts[:2] + parts[3:])

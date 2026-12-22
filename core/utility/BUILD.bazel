@@ -1,0 +1,265 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_python//python:defs.bzl", "py_test")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_binary", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# CoreIds.h and AudioScalars.h need StrongType.h, while utility headers need
+# Error.h and Contract.h. Keep these directions in one compile interface.
+cc_library(
+    name = "utility_headers",
+    hdrs = glob([
+        "include/ao/*.h",
+        "include/ao/utility/*.h",
+    ]) + ["include/ao/compat/MoveOnlyFunction.h"],
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = ["//bazel:compile_contract"],
+)
+
+exports_files(
+    ["include/ao/Error.h"],
+    visibility = ["//test/lint:__pkg__"],
+)
+
+cc_library(
+    name = "runtime_compat_headers",
+    hdrs = ["include/ao/compat/AtomicSharedPtr.h"],
+    strip_include_prefix = "include",
+    visibility = [
+        "//app/include:__pkg__",
+        "//app/tui:__pkg__",
+    ],
+    deps = [":utility_headers"],
+)
+
+cc_library(
+    name = "yaml_headers",
+    hdrs = glob(["include/ao/yaml/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":utility_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:rapidyaml",
+    ],
+)
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = ["src/Hex.h"],
+    include_prefix = "utility",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = ["src/AtomicFileTransaction.h"],
+    include_prefix = "utility",
+    strip_include_prefix = "src",
+)
+
+# Keep ICU headers private to the implementation so public utility headers do not leak ICU.
+cc_library(
+    name = "unicode_text",
+    srcs = ["src/UnicodeText.cpp"],
+    implementation_deps = ["@aobus_native_deps//:icu_uc"],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [":utility_headers"],
+)
+
+# The catalog compiler needs Path.cpp without the full utility runtime closure.
+cc_library(
+    name = "path",
+    srcs = ["src/Path.cpp"],
+    linkstatic = True,
+    visibility = [
+        "//app/windows-winui:__pkg__",
+        "//tool/catalog:__pkg__",
+    ],
+    deps = [":utility_headers"],
+)
+
+# The TUI signal and fatal probes need fatal handling without the full utility runtime closure.
+cc_library(
+    name = "fatal",
+    srcs = ["src/Fatal.cpp"],
+    linkstatic = True,
+    visibility = ["//app/tui:__pkg__"],
+    deps = [":utility_headers"],
+)
+
+cc_library(
+    name = "utility",
+    srcs = [
+        "src/AudioCodecText.cpp",
+        "src/Base64.cpp",
+        "src/ByteView.cpp",
+        "src/CallbackStackScope.cpp",
+        "src/FileAccessPath.cpp",
+        "src/FromChars.cpp",
+        "src/Hash128.cpp",
+        "src/Hex.cpp",
+        "src/MappedFile.cpp",
+        "src/Reflect.cpp",
+        "src/RymlAdapter.cpp",
+        "src/ScopedRegistration.cpp",
+        "src/Serialization.cpp",
+        "src/Sha256.cpp",
+        "src/String.cpp",
+        "src/ThreadName.cpp",
+        "src/Uuid.cpp",
+        "src/Xxh3.cpp",
+    ] + select({
+        "@platforms//os:windows": [
+            "src/AtomicFileWindows.cpp",
+            "src/FileAllocationWindows.cpp",
+            "src/PlatformDirectoriesWindows.cpp",
+        ],
+        "//conditions:default": [
+            "src/AtomicFilePosix.cpp",
+            "src/FileAllocationPosix.cpp",
+            "src/PlatformDirectoriesPosix.cpp",
+        ],
+    }),
+    implementation_deps = [
+        ":implementation_headers",
+        ":shared_headers",
+        "@aobus_native_deps//:fast_float",
+        "@aobus_native_deps//:xxhash",
+    ],
+    linkopts = select({
+        "@platforms//os:windows": ["Advapi32.lib"],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":fatal",
+        ":path",
+        ":utility_headers",
+        ":yaml_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_native_deps//:rapidyaml",
+    ],
+)
+
+cc_library(
+    name = "fatal_probe_protocol",
+    testonly = True,
+    srcs = ["test/fatal/FatalProbeProtocol.cpp"],
+    hdrs = [
+        "test/fatal/FatalProbeProtocol.h",
+        "test/fatal/FatalProbeScenario.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "utility/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    deps = ["//bazel:compile_contract"],
+)
+
+# fatalProbeExecutablePath requires this child beside utility_test.
+cc_binary(
+    name = "ao_fatal_probe",
+    testonly = True,
+    srcs = [
+        "test/fatal/FatalProbeMain.cpp",
+        "test/fatal/FatalProbeScenario.cpp",
+    ],
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":fatal_probe_protocol",
+        "//test:probe_process",
+    ] + [":fatal"],
+)
+
+cc_test(
+    name = "utility_test",
+    # do not sort: Catch2 registers tests in link order.
+    srcs = [
+        "test/AtomicSharedPtrTest.cpp",
+        "test/MoveOnlyFunctionTest.cpp",
+        "test/AudioCodecTest.cpp",
+        "test/ErrorTest.cpp",
+        "test/FatalProbeTest.cpp",
+        "test/FatalTest.cpp",
+        "test/AtomicFileTest.cpp",
+        "test/Base64Test.cpp",
+        "test/ByteViewTest.cpp",
+        "test/CacheLineIsolatedTest.cpp",
+        "test/CallbackStackScopeTest.cpp",
+        "test/FileAccessPathTest.cpp",
+        "test/FileAllocationTest.cpp",
+        "test/FromCharsTest.cpp",
+        "test/MappedFileTest.cpp",
+        "test/PathTest.cpp",
+        "test/PlatformDirectoriesTest.cpp",
+        "test/RaiiTest.cpp",
+        "test/RymlAdapterTest.cpp",
+        "test/ScopedRegistrationTest.cpp",
+        "test/Sha256Test.cpp",
+        "test/StringTest.cpp",
+        "test/StrongTypeTest.cpp",
+        "//test:TestFixtureSupportTest.cpp",
+        "test/TransparentStringHashTest.cpp",
+        "test/UnicodeTextTest.cpp",
+        "test/UuidTest.cpp",
+        "test/Xxh3Test.cpp",
+        "test/YamlReflectTest.cpp",
+        "test/YamlSerializationTest.cpp",
+        "test/CoreTestMain.cpp",
+    ],
+    copts = TEST_WARNING_COPTS,
+    data = [":ao_fatal_probe"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: keep the probe archives before Utility and ICU.
+    deps = [
+        "//test:common_test_support",
+        ":fatal_probe_protocol",
+        "//test:probe_process",
+        ":runtime_compat_headers",
+        ":yaml_headers",
+        ":utility",
+        ":shared_headers",
+        ":unicode_text",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_native_deps//:icu_uc",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_binary(
+    name = "ao_yaml_emission_probe",
+    testonly = True,
+    srcs = ["test/YamlEmissionProbe.cpp"],
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":utility",
+        ":yaml_headers",
+        "@aobus_native_deps//:rapidyaml",
+    ],
+)
+
+py_test(
+    name = "yaml_emission_test",
+    size = "small",
+    srcs = ["test/yaml_emission_test.py"],
+    args = ["$(rlocationpath :ao_yaml_emission_probe)"],
+    data = [":ao_yaml_emission_probe"],
+    main = "test/yaml_emission_test.py",
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        "@aobus_test_pyyaml//:parser",
+        "@rules_python//python/runfiles",
+    ],
+)

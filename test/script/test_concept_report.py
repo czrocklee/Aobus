@@ -63,7 +63,7 @@ def _namespace(name: str, *inner: dict[str, object], file: str = "/tmp/root/incl
 
 class ConceptScopeTest(unittest.TestCase):
     def test_component_headers_coexist_with_legacy_roots_without_promoting_private_or_test_headers(self):
-        core = ["core/async/include/ao/async/Executor.h", "include/ao/utility/Keep.h"]
+        core = ["core/async/include/ao/async/Executor.h", "core/utility/include/ao/Error.h", "include/ao/query/Keep.h"]
         application = ["app/i18n/include/ao/i18n/Catalog.h", "app/include/ao/rt/App.h"]
         private = [
             "app/windows/include/ao/windows/Window.h",
@@ -88,7 +88,7 @@ class ConceptScopeTest(unittest.TestCase):
             self.assertEqual(headers["core"], tuple(root / name for name in core))
             self.assertEqual(headers["application"], tuple(root / name for name in application))
             manifest = concept_scope.scope_manifest(root)
-            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "include/ao"])
+            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "core/utility/include/ao", "include/ao"])
             self.assertEqual(manifest["applicationRoots"], ["app/i18n/include/ao", "app/include/ao"])
             self.assertEqual(
                 concept_report.aggregate_headers(root),
@@ -98,8 +98,8 @@ class ConceptScopeTest(unittest.TestCase):
     def test_header_discovery_stays_inside_the_frozen_roots(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            keep = root / "include" / "ao" / "utility" / "Keep.h"
-            skip = root / "lib" / "utility" / "Skip.h"
+            keep = root / "core" / "utility" / "include" / "ao" / "utility" / "Keep.h"
+            skip = root / "core" / "utility" / "src" / "Skip.h"
             app = root / "app" / "include" / "ao" / "rt" / "App.h"
             private = root / "app" / "runtime" / "Hidden.h"
             for path in (keep, skip, app, private):
@@ -110,7 +110,7 @@ class ConceptScopeTest(unittest.TestCase):
 
         self.assertEqual(
             [path.relative_to(root).as_posix() for path in headers["core"]],
-            ["include/ao/utility/Keep.h"],
+            ["core/utility/include/ao/utility/Keep.h"],
         )
         self.assertEqual(
             [path.relative_to(root).as_posix() for path in headers["application"]],

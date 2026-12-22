@@ -1,0 +1,35 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The catalog compiler needs only typed messages, not runtime services or their
+# target-configuration native imports in its execution configuration.
+cc_library(
+    name = "catalog_headers",
+    hdrs = [
+        "ao/i18n/MessageCatalog.h",
+        "ao/i18n/MessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app:__subpackages__",
+        "//test:__pkg__",
+        "//tool/catalog:__pkg__",
+    ],
+    deps = ["//core/utility:utility_headers"],
+)
+
+cc_library(
+    name = "i18n_headers",
+    hdrs = glob(
+        ["ao/i18n/*.h"],
+        exclude = ["ao/i18n/MessageCatalog.h"],
+    ),
+    strip_include_prefix = ".",
+    visibility = [
+        "//app:__subpackages__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":catalog_headers",
+        "//app/include:runtime_headers",
+    ],
+)

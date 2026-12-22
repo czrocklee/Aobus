@@ -1,6 +1,6 @@
 # Library structure and storage ownership
 
-The library pipeline separates Core LMDB storage (`include/ao/library/`, `lib/library/`) from runtime command sequencing, change publication, track sources, and interactive projections (`app/include/ao/rt/`, `app/runtime/`).
+The library pipeline separates Core LMDB storage (`core/library/`, `core/lmdb/`) from runtime command sequencing, change publication, track sources, and interactive projections (`app/include/ao/rt/`, `app/runtime/`).
 Persisted table schemas, record encodings, lock files, and compatibility rules belong to the [library database reference](../../reference/library/storage/database.md), [Track model](../../reference/library/model/track.md), and [List model](../../reference/library/model/list.md).
 
 ## Layer composition
@@ -17,12 +17,12 @@ AppRuntimeOwner (interactive sessions only)
     -> TrackListProjection / TrackDetailProjection
 ```
 
-| Stage                                  | Layer                      | Public headers                  | Implementation            |
-| -------------------------------------- | -------------------------- | ------------------------------- | ------------------------- |
-| Physical storage & logical writers     | Core (`ao_library`)        | `include/ao/library/`           | `lib/library/`            |
-| Runtime reads, commands, jobs, changes | Runtime (`ao_app_runtime`) | `app/include/ao/rt/library/`    | `app/runtime/library/`    |
-| Leased ordered track sources           | Runtime (`ao_app_runtime`) | `app/include/ao/rt/source/`     | `app/runtime/source/`     |
-| Live list and detail projections       | Runtime (`ao_app_runtime`) | `app/include/ao/rt/projection/` | `app/runtime/projection/` |
+| Stage                                  | Layer                      | Public headers                     | Implementation            |
+| -------------------------------------- | -------------------------- | ---------------------------------- | ------------------------- |
+| Physical storage & logical writers     | Core (`//core/library`)    | `core/library/include/ao/library/` | `core/library/src/`       |
+| Runtime reads, commands, jobs, changes | Runtime (`ao_app_runtime`) | `app/include/ao/rt/library/`       | `app/runtime/library/`    |
+| Leased ordered track sources           | Runtime (`ao_app_runtime`) | `app/include/ao/rt/source/`        | `app/runtime/source/`     |
+| Live list and detail projections       | Runtime (`ao_app_runtime`) | `app/include/ao/rt/projection/`    | `app/runtime/projection/` |
 
 `CoreRuntime` constructs storage, library roles, completion, and `TrackSourceCache` without interactive views; CLI commands use `CoreRuntime` and may inspect `const MusicLibrary&` for low-level diagnostics without write authority. `AppRuntimeOwner` adds interactive views and projections while keeping `LibraryOwner` and `WritableMusicLibrary` private ([system overview](../overview.md), [session lifecycle](../session-lifecycle.md)).
 
@@ -55,7 +55,7 @@ On native begin, `WriteTransaction` reads the snapshot's metadata header, revisi
 
 ### `LibraryUri` containment
 
-`LibraryUri` (`include/ao/library/LibraryUri.h`) is a canonical, non-empty, `/`‑separated music-root-relative path up to `1,976` bytes, kept byte-exact without Unicode normalization or case folding. Every file-opening boundary (`resolveUnder`, `resolveFileUnder`, `resolveOptionalFileUnder`) resolves the URI beneath the weakly canonical music root, following valid internal symlinks while rejecting targets escaping the root or unresolved symlinks.
+`LibraryUri` (`core/library/include/ao/library/LibraryUri.h`) is a canonical, non-empty, `/`‑separated music-root-relative path up to `1,976` bytes, kept byte-exact without Unicode normalization or case folding. Every file-opening boundary (`resolveUnder`, `resolveFileUnder`, `resolveOptionalFileUnder`) resolves the URI beneath the weakly canonical music root, following valid internal symlinks while rejecting targets escaping the root or unresolved symlinks.
 
 ## `LibraryWriteLane`, `Maintenance`, and coordinated `Closing`
 

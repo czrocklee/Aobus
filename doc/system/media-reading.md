@@ -1,29 +1,29 @@
 # Media reading
 
-Core `ao_media` (`include/ao/media/`) is the read-only boundary between encoded audio files on disk and the library-ingestion, audio-identity, and playback-decoding paths that consume them.
+Core Media (`core/media/include/ao/media/`) is the read-only boundary between encoded audio files on disk and the library-ingestion, audio-identity, and playback-decoding paths that consume them.
 Supported file extensions, tag-to-field mappings, cover-picture roles, callback order, and payload byte ranges belong to the [audio file reference](../reference/media/audio-file.md); filesystem reconciliation belongs to [library scan and identity](library/scan-and-identity.md), and sample output belongs to [decoding and PCM](playback/decoding-and-pcm.md).
 
 ## Layer boundary and consumers
 
-`ao_media` exposes two cooperating surfaces without depending on audio, library, runtime, UIModel, or frontend targets:
+`//core/media` exposes two cooperating surfaces without depending on audio, library, runtime, UIModel, or frontend targets:
 
 ```text
 encoded filesystem bytes
           |
           v
-ao_media
+//core/media
   |-- media::file::File -> Visitor / PayloadView
-  |              |              `-> runtime audio-identity hashing -> ao_library
+  |              |              `-> runtime audio-identity hashing -> //core/library
   |              `-> runtime readMediaTrack -> MediaTrack (File + TrackBuilder)
   |
   `-- MP4 / Ogg / Opus-timeline / WAVE container primitives
                  |                         |
-                 +-> media file readers    `-> ao_audio decoders -> PCM
+                 +-> media file readers    `-> //core/audio decoders -> PCM
 ```
 
-- `media::file::File` (`include/ao/media/file/`) owns a read-only file mapping, dispatches by extension to a private format reader under `lib/media/file/`, and exposes interpreted visitor callbacks plus the encoded audio payload range.
-- Reusable container primitives (`include/ao/media/`) expose validated MP4, Ogg, Opus-timeline, and RIFF/WAVE structure to both file readers and `ao_audio` decoders. Sharing a parser primitive shares no mapping, cache, cancellation source, or lifetime; FLAC metadata-block traversal stays private to its file reader.
-- `ao_library` hashes caller-supplied payload spans without opening media files. Application runtime (`ao::rt::readMediaTrack` in `app/runtime/library/MediaTrack.h`) is the lowest layer that combines `ao_media` with `ao::library::TrackBuilder`; UIModel and frontends never parse containers or hold mapped-file views.
+- `media::file::File` (`core/media/include/ao/media/file/`) owns a read-only file mapping, dispatches by extension to a private format reader under `core/media/src/file/`, and exposes interpreted visitor callbacks plus the encoded audio payload range.
+- Reusable container primitives (`core/media/include/ao/media/`) expose validated MP4, Ogg, Opus-timeline, and RIFF/WAVE structure to both file readers and `//core/audio` decoders. Sharing a parser primitive shares no mapping, cache, cancellation source, or lifetime; FLAC metadata-block traversal stays private to its file reader.
+- `//core/library` hashes caller-supplied payload spans without opening media files. Application runtime (`ao::rt::readMediaTrack` in `app/runtime/library/MediaTrack.h`) is the lowest layer that combines `//core/media` with `ao::library::TrackBuilder`; UIModel and frontends never parse containers or hold mapped-file views.
 
 ## Recognition, lazy caching, and mapped-input lifetime
 

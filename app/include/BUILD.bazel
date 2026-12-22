@@ -9,47 +9,13 @@ cc_library(
         "//test:__pkg__",
     ],
     deps = [
-        "//include:async_headers",
-        "//include:audio_headers",
-        "//include:library_headers",
-        "//include:runtime_compat_headers",
-        "//include:yaml_headers",
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
+        "//core/utility:runtime_compat_headers",
+        "//core/utility:yaml_headers",
         "@aobus_native_deps//:boost",
         "@aobus_native_deps//:spdlog",
-    ],
-)
-
-# The catalog compiler needs only typed messages, not runtime services or their
-# target-configuration native imports in its execution configuration.
-cc_library(
-    name = "catalog_headers",
-    hdrs = [
-        "ao/i18n/MessageCatalog.h",
-        "ao/i18n/MessageInventory.def",
-    ],
-    includes = ["."],
-    visibility = [
-        "//app:__subpackages__",
-        "//test:__pkg__",
-        "//tool/catalog:__pkg__",
-    ],
-    deps = ["//include:utility_headers"],
-)
-
-cc_library(
-    name = "i18n_headers",
-    hdrs = glob(
-        ["ao/i18n/*.h"],
-        exclude = ["ao/i18n/MessageCatalog.h"],
-    ),
-    includes = ["."],
-    visibility = [
-        "//app:__subpackages__",
-        "//test:__pkg__",
-    ],
-    deps = [
-        ":catalog_headers",
-        ":runtime_headers",
     ],
 )
 
@@ -62,11 +28,12 @@ cc_library(
     includes = ["."],
     visibility = [
         "//app:__subpackages__",
+        "//frontend/cli:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
-        ":i18n_headers",
         ":runtime_headers",
+        "//app/i18n/include:i18n_headers",
     ],
 )
 
@@ -76,7 +43,7 @@ cc_library(
     includes = ["."],
     visibility = ["//app/uimodel:__pkg__"],
     deps = [
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:boost",
         "@aobus_native_deps//:rapidyaml",
     ],
@@ -93,7 +60,7 @@ cc_library(
         "//app/windows-winui:__pkg__",
         "//test:__pkg__",
     ],
-    deps = ["//include:utility_headers"],
+    deps = ["//core/utility:utility_headers"],
 )
 
 cc_library(
@@ -110,7 +77,7 @@ cc_library(
     includes = ["."],
     target_compatible_with = ["@platforms//os:windows"],
     visibility = ["//app/systemmedia:__pkg__"],
-    deps = ["//include:utility_headers"],
+    deps = ["//core/utility:utility_headers"],
 )
 
 cc_library(

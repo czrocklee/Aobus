@@ -18,6 +18,6 @@ Use [design review](../../doc/development/design-review.md) for change review.
 Repository consumers depend on `//app/runtime:runtime`, whose public include directory is `app/include/` and whose API lives under `ao/rt/`.
 Implementation-private headers remain under `app/`; focused tests may include those through their private test include path.
 These are application interfaces, not an installed or independently versioned Core SDK.
-Core headers remain under `include/ao/`; application dependencies must not leak back into Core.
+Public Core headers live under `core/<component>/include/ao/`; application dependencies must not leak back into Core.
 
 [`BUILD.bazel`](BUILD.bazel) owns sources and target visibility; the shared [architecture audit](../../script/ao/portal/guardrails.py) checks layer boundaries across sources and tests.

@@ -4,7 +4,7 @@
 #include "tui/playback/OutputDeviceController.h"
 
 #include "async/testing/ExecutorTestSupport.h"
-#include "audio/test/BackendTestSupport.h"
+#include "audio/testing/BackendTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackSuccession.h"

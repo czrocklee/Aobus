@@ -3,9 +3,9 @@
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/NullBackend.h"
-#include "audio/test/BackendTestSupport.h"
-#include "audio/test/ScriptedDecoderSession.h"
 #include "audio/testing/AudioFixtureSupport.h"
+#include "audio/testing/BackendTestSupport.h"
+#include "audio/testing/ScriptedDecoderSession.h"
 #include "runtime/test/PlaybackTransportTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/CoreIds.h>

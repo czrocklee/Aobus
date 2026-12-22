@@ -20,5 +20,10 @@ filegroup(
         "**/*.mp3",
         "**/*.opus",
     ]),
-    visibility = ["//test:__pkg__"],
+    visibility = [
+        "//core/audio:__pkg__",
+        "//core/media:__pkg__",
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
 )

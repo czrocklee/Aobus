@@ -1,6 +1,6 @@
 # Interactive localization
 
-Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` instances at their composition roots (`app/include/ao/i18n/`, implemented in `app/i18n/` and compiled by `tool/catalog/`). Core, application runtime, UIModel, and the CLI link closure (`//app/cli:link_closure`) never link `app/i18n` or the ICU i18n library; CLI output and diagnostics remain English. Catalog output is in-process display text and must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
+Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` instances at their composition roots (`app/i18n/include/ao/i18n/`, implemented in `app/i18n/` and compiled by `tool/catalog/`). Core, application runtime, UIModel, and the CLI link closure (`//frontend/cli:link_closure`) never link `app/i18n` or the ICU i18n library; CLI output and diagnostics remain English. Catalog output is in-process display text and must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
 
 ## Locale model and inventory
 
@@ -10,7 +10,7 @@ Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` inst
 
 [`package.lst`](../../../app/i18n/catalog/package.lst) is the single packaged-locale inventory. From each non-pseudo entry, the build derives the authored `.txt` table, compiled `.res`, embedded `.dat`, WinUI `.resw` and MRT language qualifier, and `availableCatalogLocales()` metadata (`root` maps to public `en`; underscores map to BCP 47 hyphens). Maintained locales are `en`, `de`, `zh-Hans`, `zh-Hant`, `ja`, `es`, and `fr`, with `en` listed first in `availableCatalogLocales()` followed by stable tag order using ICU native display names. Generated `qps-ploc` (`qps_Ploc`) expands literal spans for diagnostic layout checks and is excluded from user-selectable locale metadata.
 
-[`MessageInventory.def`](../../../app/include/ao/i18n/MessageInventory.def) defines the canonical typed `MessageId`-to-key map, and [`root.txt`](../../../app/i18n/catalog/root.txt) must define every key exactly once. Maintained locale files are sparse override tables whose omitted keys fall back rather than duplicating English; generated `.res`, `.dat`, and `.resw` outputs must not be hand-edited. See the [localization workflow](../../development/localization.md) for asset maintenance.
+[`MessageInventory.def`](../../../app/i18n/include/ao/i18n/MessageInventory.def) defines the canonical typed `MessageId`-to-key map, and [`root.txt`](../../../app/i18n/catalog/root.txt) must define every key exactly once. Maintained locale files are sparse override tables whose omitted keys fall back rather than duplicating English; generated `.res`, `.dat`, and `.resw` outputs must not be hand-edited. See the [localization workflow](../../development/localization.md) for asset maintenance.
 
 ## Catalog lifecycle and ownership
 

@@ -1,11 +1,11 @@
 # Query evaluation
 
-Core `ao_query` (`include/ao/query/`) parses track expressions over one typed field catalog (`FieldCatalog.h`) into boolean `ExecutionPlan` predicates, scalar `FormatPlan` string formatters, or tolerant cursor-completion contexts.
+Core Query (`core/query/include/ao/query/`) parses track expressions over one typed field catalog (`FieldCatalog.h`) into boolean `ExecutionPlan` predicates, scalar `FormatPlan` string formatters, or tolerant cursor-completion contexts.
 Exact expression syntax, variable names, aliases, operators, units, and compatibility rules belong to the [predicate language reference](../reference/query/predicate-language.md) and [format language reference](../reference/query/format-language.md); runtime source ordering belongs to [library sources and projections](library/sources-and-projections.md), and interactive quick-filter/completion UI policy belongs to [filtering and completion](presentation/filtering-and-completion.md).
 
 ## Shared expression boundary
 
-`ao_query` depends on `ao_library` read views and `ao_utility`, never on runtime, UIModel, or frontends:
+`//core/query` depends on `//core/library` read views and `//core/utility`, never on runtime, UIModel, or frontends:
 
 ```text
 expression text -> shared parser + complexity limits
@@ -55,7 +55,7 @@ Supplying every `TrackView` storage tier named by the plan's `AccessProfile` is 
 
 ## Tolerant cursor-context completion
 
-`analyzeQueryCompletion(text, cursor)` (`include/ao/query/Completion.h`) analyzes incomplete predicate text at UTF-8 byte offset `cursor` without requiring a complete AST or touching `MusicLibrary`. It shares complete-token lexical rules with the parser, scans only incomplete trailing tokens tolerantly, blocks inside string literals or triggers glued to preceding identifiers, and returns `std::nullopt` or one `QueryCompletionAnalysis` variant carrying a half-open UTF-8 byte replacement range `[replaceBegin, replaceEnd)`:
+`analyzeQueryCompletion(text, cursor)` ([`<ao/query/Completion.h>`](../../core/query/include/ao/query/Completion.h)) analyzes incomplete predicate text at UTF-8 byte offset `cursor` without requiring a complete AST or touching `MusicLibrary`. It shares complete-token lexical rules with the parser, scans only incomplete trailing tokens tolerantly, blocks inside string literals or triggers glued to preceding identifiers, and returns `std::nullopt` or one `QueryCompletionAnalysis` variant carrying a half-open UTF-8 byte replacement range `[replaceBegin, replaceEnd)`:
 
 | Context                          | Trigger & eligibility                                                                     | Suggestions & insertion                                                                                                                                                                                                                                                                   |
 | -------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

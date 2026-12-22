@@ -4,8 +4,8 @@
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include "library/PhysicalStoreAccess.h"
-#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/PhysicalStoreTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>
@@ -761,8 +761,7 @@ namespace ao::uimodel::test
 
     {
       auto transaction = library::test::writeTransaction(storage.library());
-      REQUIRE(library::detail::PhysicalStoreAccess::tryRemoveColdTrackRecordForTest(
-        storage.library().tracks(), transaction, id));
+      REQUIRE(library::test::tryRemoveColdTrackRecord(storage.library().tracks(), transaction, id));
       REQUIRE(transaction.commit());
     }
 
