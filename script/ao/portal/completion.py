@@ -119,10 +119,10 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     # The ordinary suite expands these Linux-only tests on every host.
     linux_only = {
         "//bazel/header_share:sparse_headers_test",
+        "//app/runtime:library_import_apply_cancellation_test",
+        "//app/runtime:scan_directory_spelling_fallback_test",
         "//core/library:dictionary_publication_test",
-        "//test:library_import_apply_cancellation_test",
         "//core/lmdb:lmdb_max_key_cursor_test",
-        "//test:scan_directory_spelling_fallback_test",
     }
     if platform == "linux":
         required.update(linux_only)
@@ -155,7 +155,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
         )
     else:
         optional.update(appkit_tests)
-    for feature, label in (("gtk", "//test:gtk_test"), ("system_media", "//test:systemmedia_test")):
+    for feature, label in (("gtk", "//test:gtk_test"), ("system_media", "//app/systemmedia:systemmedia_test")):
         if platform == "linux" and bazel_workflows.feature_enabled(getattr(request, feature), feature):
             required.add(label)
         else:

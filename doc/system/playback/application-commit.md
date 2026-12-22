@@ -1,6 +1,6 @@
 # Playback application commits
 
-`PlaybackService` (`app/include/ao/rt/playback/`) is the callback-executor-affine commit
+`PlaybackService` (`app/runtime/include/ao/rt/playback/`) is the callback-executor-affine commit
 boundary over `PlaybackTransport` and `PlaybackSuccession`. It serializes public commands,
 coalesces lower-layer audio and library observations, and publishes coherent
 `PlaybackSnapshot` transitions without exposing internal transport or succession owners.
@@ -68,7 +68,7 @@ automatic succession (failure recovery walks or natural-Idle resolution).
 
 ## Primary Play
 
-`PlaybackActions` (`app/include/ao/uimodel/playback/command/PlaybackActions.h`) applies one
+`PlaybackActions` (`app/uimodel/include/ao/uimodel/playback/command/PlaybackActions.h`) applies one
 target policy across local UI controls and system-media endpoints
 ([MPRIS](../../reference/linux/mpris.md) `PlayPause` selects `Play` or `Pause` from the
 advertised status before dispatch):
@@ -180,7 +180,7 @@ library track active.
 ## Seek correlation and preview
 
 Runtime and UIModel (`SeekInteraction` and `PlaybackPositionViewModel` in
-`app/include/ao/uimodel/playback/seek/`) bind every interactive gesture and relative step to
+`app/uimodel/include/ao/uimodel/playback/seek/`) bind every interactive gesture and relative step to
 a `PlaybackOccurrenceId`:
 
 - **Pointer drag ownership:** `beginPointerSeek(occurrenceId)` allocates a gesture identity

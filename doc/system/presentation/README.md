@@ -1,6 +1,6 @@
 # Presentation
 
-Presentation is the boundary where runtime state becomes platform-neutral view state and interactive user intent becomes runtime commands. Public UIModel interfaces live under [`app/include/ao/uimodel/`](../../../app/include/ao/uimodel) with implementations under [`app/uimodel/`](../../../app/uimodel), sitting between [`app/include/ao/rt/`](../../../app/include/ao/rt) and the GTK, WinUI, TUI, and AppKit adapters.
+Presentation is the boundary where runtime state becomes platform-neutral view state and interactive user intent becomes runtime commands. Public UIModel interfaces live under [`app/uimodel/include/ao/uimodel/`](../../../app/uimodel/include/ao/uimodel) with implementations under [`app/uimodel/src/`](../../../app/uimodel/src), sitting between [`app/runtime/include/ao/rt/`](../../../app/runtime/include/ao/rt) and the GTK, WinUI, TUI, and AppKit adapters.
 
 ## Layer and dependency boundary
 
@@ -16,7 +16,7 @@ Platform-neutral UIModel (ao::uimodel)
 GTK / WinUI / TUI / AppKit adapters
 ```
 
-The CLI invokes `CoreRuntime` directly for non-interactive commands without constructing UIModel state or an interactive `MessageCatalog`.
+The CLI invokes `CoreRuntime` directly for non-interactive commands without constructing UIModel state or an interactive `MessageCatalog`. It uses the header-only tag formatter in [`TagText.h`](../../../app/uimodel/include/ao/uimodel/field/TagText.h), not the layout interface or either UIModel implementation.
 
 - **Runtime** owns canonical identities, library and workspace state, track-source membership, playback, notifications, and mutations, exposing typed snapshots and signals without toolkit vocabulary.
 - **UIModel** owns deterministic presentation policy: combining snapshots, deriving semantic view state, formatting display values, retaining transient edit drafts or gestures, and emitting runtime commands or typed authoring requests. It never owns storage transactions, playback succession, audio-device control, retry policy, or native object lifetimes.

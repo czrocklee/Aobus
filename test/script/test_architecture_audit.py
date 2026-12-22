@@ -19,18 +19,22 @@ class ArchitectureAuditTest(unittest.TestCase):
     def test_audit_reports_all_violations_from_a_governed_source_tree(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             source_root = Path(temp_dir)
+            public_field = "app/uimodel/include/ao/uimodel/field"
+            source_field = "app/uimodel/src/field"
+            media_public = "app/systemmedia/include/ao/systemmedia/linux"
+            media_src = "app/systemmedia/src/linux"
             for relative_dir in (
-                "app/include/ao/desktop",
-                "app/include/ao/i18n",
-                "app/include/ao/rt",
-                "app/include/ao/systemmedia",
-                "app/include/ao/uimodel",
-                "app/uimodel",
-                "app/desktop",
-                "app/i18n",
-                "app/runtime",
+                "app/desktop/include/ao/desktop",
+                "app/i18n/include/ao/i18n",
+                "app/runtime/include/ao/rt",
+                media_public,
+                public_field,
+                source_field,
+                "app/desktop/src",
+                "app/i18n/src",
+                "app/runtime/src",
                 "app/linux-gtk",
-                "app/systemmedia",
+                media_src,
                 "app/macos-appkit",
                 "app/windows-winui",
                 "app/tui",
@@ -42,11 +46,11 @@ class ArchitectureAuditTest(unittest.TestCase):
                 (source_root / relative_dir).mkdir(parents=True, exist_ok=True)
 
             for relative_file in (
-                "app/include/ao/rt/TrackField.h",
-                "app/include/ao/rt/TrackPresentation.h",
-                "app/include/ao/rt/completion/CompletionItem.h",
+                "app/runtime/include/ao/rt/TrackField.h",
+                "app/runtime/include/ao/rt/TrackPresentation.h",
+                "app/runtime/include/ao/rt/completion/CompletionItem.h",
                 "app/tui/input/EventController.h",
-                "app/systemmedia/input/EventController.h",
+                f"{media_src}/input/EventController.h",
             ):
                 path = source_root / relative_file
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -55,41 +59,34 @@ class ArchitectureAuditTest(unittest.TestCase):
             violation = source_root / "app/tui/Violation.cpp"
             violation.write_text("#include <ao/rt/CoreRuntime.h>\n", encoding="utf-8")
             violation.with_suffix(".mm").write_text("#include <ao/rt/CoreRuntime.h>\n", encoding="utf-8")
-            (source_root / "app/systemmedia/Gui.cpp").write_text("#include <gtkmm/widget.h>\n", encoding="utf-8")
-            (source_root / "app/systemmedia/Native.cpp").write_text("#include <giomm/file.h>\n", encoding="utf-8")
-            (source_root / "app/systemmedia/Umbrella.cpp").write_text("#include <gtkmm.h>\n", encoding="utf-8")
-            (source_root / "app/systemmedia/GdkUmbrella.mm").write_text('#import "gdkmm.h"\n', encoding="utf-8")
-            (source_root / "app/systemmedia/TuiComponent.cpp").write_text(
-                "#include <ftxui/component/component.hpp>\n", encoding="utf-8"
-            )
-            (source_root / "app/systemmedia/TuiDom.mm").write_text(
-                '#import "ftxui/dom/elements.hpp"\n', encoding="utf-8"
-            )
-            (source_root / "app/systemmedia/Documented.h").write_text(
+            media = source_root / media_src
+            (media / "Gui.cpp").write_text("#include <gtkmm/widget.h>\n", encoding="utf-8")
+            (media / "Native.cpp").write_text("#include <giomm/file.h>\n", encoding="utf-8")
+            (media / "Umbrella.cpp").write_text("#include <gtkmm.h>\n", encoding="utf-8")
+            (media / "GdkUmbrella.mm").write_text('#import "gdkmm.h"\n', encoding="utf-8")
+            (media / "TuiComponent.cpp").write_text("#include <ftxui/component/component.hpp>\n", encoding="utf-8")
+            (media / "TuiDom.mm").write_text('#import "ftxui/dom/elements.hpp"\n', encoding="utf-8")
+            (media / "Documented.h").write_text(
                 "// #include <gtkmm.h>\n// #include <ftxui/component/component.hpp>\n"
                 '/*\n#include <gdkmm.h>\n#include <gtk/gtk.h>\n#import "ftxui/dom/elements.hpp"\n*/\n'
                 "#include <giomm.h>\n#include <glibmm.h>\n",
                 encoding="utf-8",
             )
-            (source_root / "app/systemmedia/WinUi.cpp").write_text(
-                "#include <winrt/Microsoft.UI.Dispatching.h>\n", encoding="utf-8"
+            (media / "WinUi.cpp").write_text("#include <winrt/Microsoft.UI.Dispatching.h>\n", encoding="utf-8")
+            (source_root / media_public / "Frontend.h").write_text(
+                '#include "tui/input/EventController.h"\n#include <ao/yaml/Reflect.h>\n', encoding="utf-8"
             )
-            (source_root / "app/include/ao/systemmedia/Frontend.h").write_text(
-                '#include "tui/input/EventController.h"\n', encoding="utf-8"
-            )
-            (source_root / "app/systemmedia/Input.cpp").write_text(
-                '#include "input/EventController.h"\n', encoding="utf-8"
-            )
-            (source_root / "app/systemmedia/Os.cpp").write_text(
+            (media / "Input.cpp").write_text('#include "input/EventController.h"\n', encoding="utf-8")
+            (media / "Os.cpp").write_text(
                 "#include <winrt/Windows.Media.h>\n#import <MediaPlayer/MediaPlayer.h>\n", encoding="utf-8"
             )
-            (source_root / "app/runtime/Reverse.cpp").write_text(
+            (source_root / "app/runtime/src/Reverse.cpp").write_text(
                 '#include "systemmedia/linux/MprisBusSession.h"\n', encoding="utf-8"
             )
             (source_root / "app/cli/Reverse.cpp").write_text(
                 '#include "ao/systemmedia/linux/MprisBridge.h"\n', encoding="utf-8"
             )
-            (source_root / "app/include/ao/uimodel/Reverse.h").write_text(
+            (source_root / public_field / "Reverse.h").write_text(
                 "#include <ao/systemmedia/macos/MediaPlayerAdapter.h>\n", encoding="utf-8"
             )
             descriptor = "core/audio/include/ao/audio/OutputCatalog.h"
@@ -101,9 +98,11 @@ class ArchitectureAuditTest(unittest.TestCase):
             suffix_violation = source_root / "app/tui/Unsupported.cc"
             suffix_violation.write_text("// unsupported suffix\n", encoding="utf-8")
             suffix_violation.with_suffix(".m").write_text("// unsupported suffix\n", encoding="utf-8")
-            (source_root / "app/uimodel/Native.mm").write_text("#import <AppKit/AppKit.h>\n", encoding="utf-8")
-            (source_root / "app/uimodel/NativeModule.h").write_text("@import Foundation.NSString;\n", encoding="utf-8")
-            (source_root / "app/uimodel/Documented.h").write_text(
+            (source_root / source_field / "Native.mm").write_text("#import <AppKit/AppKit.h>\n", encoding="utf-8")
+            (source_root / source_field / "NativeModule.h").write_text(
+                "@import Foundation.NSString;\n", encoding="utf-8"
+            )
+            (source_root / source_field / "Documented.h").write_text(
                 "// @import AppKit;\n/*\n@import Foundation;\n*/\n", encoding="utf-8"
             )
             core_value_includes = (
@@ -112,7 +111,8 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "#include <ao/library/Credits.h>\n"
                 '#include "ao/library/Credits.h"\n'
             )
-            for relative_file in ("app/include/ao/uimodel/CoreValues.h", "app/uimodel/CoreValues.cpp"):
+            core_values = (f"{public_field}/CoreValues.h", f"{source_field}/CoreValues.cpp")
+            for relative_file in core_values:
                 (source_root / relative_file).write_text(core_value_includes, encoding="utf-8")
 
             uimodel_core_rejections = {
@@ -145,7 +145,7 @@ class ArchitectureAuditTest(unittest.TestCase):
             # Each file starts with all four allowed forms: filtering them must
             # not swallow a later forbidden include or write-authority reference.
             for name, forbidden_source in uimodel_core_rejections.items():
-                (source_root / f"app/uimodel/CoreValuesThen{name}.cpp").write_text(
+                (source_root / source_field / f"CoreValuesThen{name}.cpp").write_text(
                     core_value_includes + "\n" + forbidden_source, encoding="utf-8"
                 )
 
@@ -158,37 +158,29 @@ class ArchitectureAuditTest(unittest.TestCase):
             result = guardrails.audit_architecture_rules(source_root)
 
         findings = {(finding.rule, finding.path) for finding in result.errors}
-        self.assertEqual(len(result.errors), 23 + len(uimodel_core_rejections))
+        self.assertEqual(len(result.errors), 24 + len(uimodel_core_rejections))
         self.assertIn(("backend_descriptor_copy", descriptor), findings)
         self.assertIn(("core_yaml_domain", yaml_header), findings)
-        for relative_file in ("app/include/ao/uimodel/CoreValues.h", "app/uimodel/CoreValues.cpp"):
+        for relative_file in core_values:
             self.assertNotIn(relative_file, {path for _, path in findings})
         for name in uimodel_core_rejections:
-            self.assertIn(("uimodel_core", f"app/uimodel/CoreValuesThen{name}.cpp"), findings)
-        for relative in (
-            "app/systemmedia/Gui.cpp",
-            "app/systemmedia/Umbrella.cpp",
-            "app/systemmedia/GdkUmbrella.mm",
-            "app/systemmedia/TuiComponent.cpp",
-            "app/systemmedia/TuiDom.mm",
-            "app/systemmedia/WinUi.cpp",
-            "app/include/ao/systemmedia/Frontend.h",
-        ):
-            self.assertIn(("system_media_frontend", relative), findings)
-        self.assertNotIn(("system_media_frontend", "app/systemmedia/Native.cpp"), findings)
-        self.assertNotIn(("system_media_frontend", "app/systemmedia/Documented.h"), findings)
-        self.assertNotIn(("system_media_frontend", "app/systemmedia/Os.cpp"), findings)
-        self.assertNotIn(("system_media_frontend", "app/systemmedia/Input.cpp"), findings)
-        for reverse in ("app/runtime/Reverse.cpp", "app/cli/Reverse.cpp", "app/include/ao/uimodel/Reverse.h"):
+            self.assertIn(("uimodel_core", f"{source_field}/CoreValuesThen{name}.cpp"), findings)
+        self.assertIn(("system_media_frontend", f"{media_public}/Frontend.h"), findings)
+        for name in ("Gui.cpp", "Umbrella.cpp", "GdkUmbrella.mm", "TuiComponent.cpp", "TuiDom.mm", "WinUi.cpp"):
+            self.assertIn(("system_media_frontend", f"{media_src}/{name}"), findings)
+        for name in ("Native.cpp", "Documented.h", "Os.cpp", "Input.cpp"):
+            self.assertNotIn(("system_media_frontend", f"{media_src}/{name}"), findings)
+        for reverse in ("app/runtime/src/Reverse.cpp", "app/cli/Reverse.cpp", f"{public_field}/Reverse.h"):
             self.assertIn(("system_media_reverse", reverse), findings)
         self.assertIn(("frontend_core", "app/tui/Violation.cpp"), findings)
         self.assertIn(("frontend_core", "app/tui/Violation.mm"), findings)
         self.assertIn(("managed_state_mechanism", "app/tui/ManagedState.def"), findings)
+        self.assertIn(("managed_state_mechanism", f"{media_public}/Frontend.h"), findings)
         self.assertIn(("unsupported_cpp_suffix", "app/tui/Unsupported.cc"), findings)
         self.assertIn(("unsupported_cpp_suffix", "app/tui/Unsupported.m"), findings)
-        self.assertIn(("uimodel_platform", "app/uimodel/Native.mm"), findings)
-        self.assertIn(("uimodel_platform", "app/uimodel/NativeModule.h"), findings)
-        self.assertNotIn(("uimodel_platform", "app/uimodel/Documented.h"), findings)
+        self.assertIn(("uimodel_platform", f"{source_field}/Native.mm"), findings)
+        self.assertIn(("uimodel_platform", f"{source_field}/NativeModule.h"), findings)
+        self.assertNotIn(("uimodel_platform", f"{source_field}/Documented.h"), findings)
         for rule in ("frontend_core", "managed_state_mechanism", "playback_internal", "frontend_library_path"):
             self.assertIn((rule, "app/macos-appkit/Violation.mm"), findings)
         self.assertTrue(any("use .cpp, .mm, .h, .hpp, or .def" in finding.detail for finding in result.errors))
@@ -208,7 +200,7 @@ class ForbiddenIncludeGuardrailTest(unittest.TestCase):
         for directive, include, rejected in (
             (directive, include, rejected)
             for directive in ("include", "import")
-            for include, rejected in (("gtkmm/widget.h", True), ("ao/uimodel/Track.h", False))
+            for include, rejected in (("gtkmm/widget.h", True), ("ao/uimodel/field/TrackRowField.h", False))
         ):
             with self.subTest(directive=directive, include=include), tempfile.TemporaryDirectory() as temp_dir:
                 root = Path(temp_dir)

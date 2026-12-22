@@ -105,8 +105,8 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
         "//core/library:__pkg__",
-        "//test:__pkg__",
     ],
     # do not sort: keep Catch2 before the runfiles library in storage executables.
     deps = [

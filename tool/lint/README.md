@@ -27,7 +27,7 @@ Bazel supplies `aobus-include-convention.SpellingMap` for each lint context with
 
 The checker looks up the **resolved file** relative to the longest matching root, then compares the literal include name with the declared value, without delimiters. Use absolute roots or `.` for the map's directory. The producer must map each verified alias of the same file to the same value and reject competing providers. Unmapped files and macro-generated names do not acquire a spelling rule.
 
-Without a map the existing delimiter and declaration-order rules still apply. Set `aobus-include-convention.SpellingOnly` to `true` with a map to run just the spelling rule. In fixtures, use a sibling `<stem>.includes.json` or `<stem>.spelling-only.json`, respectively.
+The delimiter and declaration-order rules apply with or without a map. To test spelling in a fixture, place `<stem>.includes.json` beside the source file.
 
 ## Native tool boundary
 

@@ -41,7 +41,7 @@ def _compile(*, source="lib/Use.cpp", output="bazel-out/target/bin/Use.o", owner
     argv = [
         "clang++",
         "-Iinclude",
-        "-Iapp/include",
+        "-Iapp/systemmedia/include",
         "-std=c++26",
         "-Werror",
         "-flto=thin",
@@ -336,7 +336,7 @@ class ConceptConsumerTest(unittest.TestCase):
     source = "lib/Use.cpp"
     extra_sources = ()
     core = "include/ao/Used.h"
-    application = "app/include/ao/Unused.h"
+    application = "app/systemmedia/include/ao/systemmedia/linux/Unused.h"
     script = "script/smoke.py"
     wrapper = "bazel-out/target/bin/wrapper"
     inner = "bazel-out/target/bin/fixture.native"

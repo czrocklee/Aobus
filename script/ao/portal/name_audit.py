@@ -15,8 +15,8 @@ AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
 ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
-    "ViewModel": ("app/include/ao/uimodel/", "app/uimodel/", "test/uimodel/"),
-    "Service": ("app/include/ao/rt/", "app/runtime/", "test/runtime/"),
+    "ViewModel": ("app/uimodel/include/ao/uimodel/", "app/uimodel/src/", "app/uimodel/test/", "app/uimodel/testing/"),
+    "Service": ("app/runtime/include/ao/rt/", "app/runtime/src/", "app/runtime/test/", "app/runtime/testing/"),
     "Component": (
         "app/linux-gtk/layout/",
         "app/windows-winui/layout/",
@@ -30,9 +30,11 @@ ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "Coordinator": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
     "Host": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
     "Bridge": (
-        "app/include/ao/systemmedia/",
         "app/linux-gtk/",
-        "app/systemmedia/",
+        "app/systemmedia/include/ao/systemmedia/",
+        "app/systemmedia/src/",
+        "app/systemmedia/test/",
+        "app/systemmedia/testing/",
         "app/tui/",
         "app/windows-winui/",
         "test/linux-gtk/",

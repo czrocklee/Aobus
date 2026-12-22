@@ -19,8 +19,8 @@ namespace ao::i18n
 {
   enum class MessageId : std::uint16_t
   {
-#define AO_I18N_MESSAGE(id, key) id,    // NOLINT(cppcoreguidelines-macro-usage)
-#include <ao/i18n/MessageInventory.def> // NOLINT(aobus-include-convention)
+#define AO_I18N_MESSAGE(id, key) id, // NOLINT(cppcoreguidelines-macro-usage)
+#include <ao/i18n/MessageInventory.def>
 #undef AO_I18N_MESSAGE
     Count,
   };

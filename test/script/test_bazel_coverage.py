@@ -50,7 +50,7 @@ class CollectionFixture:
         self.output.mkdir(parents=True)
         self.tool = _file(root, "llvm-cov", "selected LLVM reader")
         self.manifest = self.root / "manifest.txt"
-        self.source = _file(self.root, "app/runtime/Value.cpp", "int value() {\n  return 3;\n}\n")
+        self.source = _file(self.root, "app/runtime/src/Value.cpp", "int value() {\n  return 3;\n}\n")
         self.environment = {
             "AOBUS_COVERAGE_ATTEMPT": "run-fixture",
             "AOBUS_COVERAGE_COMPILER": "clang",
@@ -65,7 +65,7 @@ class CollectionFixture:
         notes.parent.mkdir(parents=True, exist_ok=True)
         notes.write_bytes(b"oncg408*samenotes")
         self.notes.append(relative.as_posix())
-        self.manifest.write_text("\n".join(["app/runtime/Value.cpp", *self.notes]) + "\n", encoding="utf-8")
+        self.manifest.write_text("\n".join(["app/runtime/src/Value.cpp", *self.notes]) + "\n", encoding="utf-8")
         profile = self.coverage / self.root.relative_to(self.root.anchor) / relative.with_suffix(".gcda")
         if data:
             profile.parent.mkdir(parents=True, exist_ok=True)
@@ -81,7 +81,7 @@ class CollectionFixture:
         _file(
             pair,
             "Value.cpp.gcov",
-            f"file:app/runtime/Value.cpp\nfunction:1,2,value\nlcount:1,0\nlcount:2,{self.line_hits}\n",
+            f"file:app/runtime/src/Value.cpp\nfunction:1,2,value\nlcount:1,0\nlcount:2,{self.line_hits}\n",
         )
         return subprocess.CompletedProcess(argv, 0, "", "")
 
@@ -116,12 +116,13 @@ class StrictCollectionTests(unittest.TestCase):
             "format_version": "2",
             "files": [
                 {"file": dsl, "lines": [{"line_number": 64, "count": 0}]},
-                {"file": "app/runtime/Value.cpp", "lines": [{"line_number": 2, "count": 3}]},
+                {"file": "app/runtime/src/Value.cpp", "lines": [{"line_number": 2, "count": 3}]},
             ],
         }
         data, identities = collector.gcov_json(json.dumps(document), self.fixture.root, {})
         self.assertEqual(
-            bazel_coverage.production_report([data], identities, self.fixture.root), {"app/runtime/Value.cpp": {2: 3}}
+            bazel_coverage.production_report([data], identities, self.fixture.root),
+            {"app/runtime/src/Value.cpp": {2: 3}},
         )
 
     def test_gcc_and_llvm_keep_test_counters_but_hash_only_authored_production_sources(self):
@@ -162,9 +163,8 @@ class StrictCollectionTests(unittest.TestCase):
             collector.intermediate("file:app/runtime/test/Case.cpp\nlcount:1,-1\n", self.fixture.root, {})
 
     def test_gcc_parent_relative_header_spelling_keeps_the_authored_line(self):
-        # CompletionService includes completion/../TrackField.h; gcov kept that spelling.
-        reported = "app/include/ao/rt/completion/../TrackField.h"
-        canonical = "app/include/ao/rt/TrackField.h"
+        reported = "app/runtime/include/ao/rt/completion/../TrackField.h"
+        canonical = "app/runtime/include/ao/rt/TrackField.h"
         _file(self.fixture.root, canonical, "inline int field() { return 0; }\n")
         document = {"format_version": "2", "files": [{"file": reported, "lines": [{"line_number": 1, "count": 0}]}]}
         strict, identities = collector.gcov_json(json.dumps(document), self.fixture.root, {})
@@ -206,7 +206,7 @@ class StrictCollectionTests(unittest.TestCase):
     def test_unlinked_archive_notes_do_not_block_an_observed_profile(self):
         self.fixture.add("linked")
         self.fixture.add("unlinked", data=False)
-        self.assertEqual(self.fixture.collect(), {"app/runtime/Value.cpp": {1: 0, 2: 3}})
+        self.assertEqual(self.fixture.collect(), {"app/runtime/src/Value.cpp": {1: 0, 2: 3}})
 
     def test_zero_function_profile_does_not_discard_the_measured_profile(self):
         fixture = self.fixture
@@ -221,7 +221,7 @@ class StrictCollectionTests(unittest.TestCase):
                 (Path(kwargs["cwd"]) / "Value.cpp.gcov").write_bytes(b"")
             return result
 
-        self.assertEqual(fixture.collect(reader), {"app/runtime/Value.cpp": {1: 0, 2: 3}})
+        self.assertEqual(fixture.collect(reader), {"app/runtime/src/Value.cpp": {1: 0, 2: 3}})
         self.assertEqual(
             json.loads((fixture.output / "receipt.json").read_text(encoding="utf-8"))["consumed_profiles"], 2
         )
@@ -255,9 +255,9 @@ class StrictCollectionTests(unittest.TestCase):
         self.assertFalse((self.fixture.output / "coverage.lcov").exists())
 
     def test_synthetic_function_location_zero_is_not_an_executable_line(self):
-        text = "file:app/runtime/Value.cpp\nfunction:0,1,__cxx_global_var_init\nlcount:2,3\n"
+        text = "file:app/runtime/src/Value.cpp\nfunction:0,1,__cxx_global_var_init\nlcount:2,3\n"
         data, _ = collector.intermediate(text, self.fixture.root, {})
-        self.assertEqual(data, {"app/runtime/Value.cpp": {2: 3}})
+        self.assertEqual(data, {"app/runtime/src/Value.cpp": {2: 3}})
 
     def test_standard_map_keeps_two_same_named_headers_separate(self):
         fixture = self.fixture
@@ -370,19 +370,19 @@ class ProductionReportTests(unittest.TestCase):
     def test_scope_retains_zero_hits_and_does_not_match_a_sibling_prefix(self):
         with tempfile.TemporaryDirectory(prefix="aobus-coverage-") as temporary:
             root = Path(temporary)
-            report = {"app/runtime/Foo.cpp": {1: 1, 2: 0}, "app/runtime-tools/Bar.cpp": {1: 2}}
+            report = {"app/runtime/src/Foo.cpp": {1: 1, 2: 0}, "app/runtime-tools/Bar.cpp": {1: 2}}
             for name in report:
                 _file(root, name, "one\ntwo\n")
             identities = bazel_coverage._source_identity(root)
             selected = bazel_coverage.production_report([report], identities, root, ["app/runtime/"])
-            self.assertEqual(selected, {"app/runtime/Foo.cpp": {1: 1, 2: 0}})
+            self.assertEqual(selected, {"app/runtime/src/Foo.cpp": {1: 1, 2: 0}})
 
     def test_mixed_layout_keeps_production_identities_and_zero_hit_headers_only(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="aobus-coverage-")))
         production = {
             "lib/audio/Player.cpp": {1: 3},
             "include/ao/audio/Player.h": {1: 0},
-            "app/include/ao/rt/Runtime.h": {1: 1},
+            "app/runtime/include/ao/rt/Runtime.h": {1: 1},
             "app/runtime/src/Runtime.cpp": {1: 0},
             "core/async/src/Executor.cpp": {1: 4},
             "core/async/include/ao/async/Executor.h": {1: 0},
@@ -405,6 +405,10 @@ class ProductionReportTests(unittest.TestCase):
         report = [production | tests]
         self.assertEqual(
             bazel_coverage.production_report(report, identities, root, require_application=True), production
+        )
+        self.assertEqual(
+            bazel_coverage.production_report(report, identities, root, ["app/runtime"]),
+            {"app/runtime/include/ao/rt/Runtime.h": {1: 1}, "app/runtime/src/Runtime.cpp": {1: 0}},
         )
         self.assertEqual(
             bazel_coverage.production_report(report, identities, root, ["core/async/include/", "frontend"]),
@@ -493,7 +497,8 @@ class CoverageGraphTests(unittest.TestCase):
             "//core/async:async",
             "//core/async/test:probe",
             "//app/runtime:runtime",
-            "//app/runtime/testing:helper",
+            "//app/runtime:runtime_test",
+            "//app/runtime:runtime_test_support",
             "//frontend/cli:cli",
             "//frontend/cli:test",
         )
@@ -712,7 +717,7 @@ class CoverageCommandTests(unittest.TestCase):
         self.fixture.line_hits = hits
         self.fixture.collect()
         self.fixture.archive(self.output_archive)
-        report = f"SF:app/runtime/Value.cpp\nDA:1,0\nDA:2,{hits}\nend_of_record\n"
+        report = f"SF:app/runtime/src/Value.cpp\nDA:1,0\nDA:2,{hits}\nend_of_record\n"
         stock = _file(self.tree, "testlogs/test.lcov", report)
         relative = "bazel-out/_coverage/_coverage_report.dat"
         combined = _file(self.fixture.root, relative, report)
@@ -801,7 +806,7 @@ class CoverageCommandTests(unittest.TestCase):
         report = Path(success["report"])
         self.assertEqual(report.parent, successful_receipt.parent)
         saved_report = report.read_bytes()
-        self.assertEqual(bazel_coverage.parse_lcov(saved_report.decode()), {"app/runtime/Value.cpp": {1: 0, 2: 3}})
+        self.assertEqual(bazel_coverage.parse_lcov(saved_report.decode()), {"app/runtime/src/Value.cpp": {1: 0, 2: 3}})
         self.assertEqual(self._path_markers(stdout, "report"), [report])
 
         for truncated, bep_exit in ((False, 0), (True, 23)):
@@ -870,7 +875,7 @@ class CoverageCommandTests(unittest.TestCase):
         self.assertEqual(self._path_markers(stderr, "receipt"), [receipt_path])
         report = receipt_path.with_name("coverage.lcov")
         self.assertEqual(
-            bazel_coverage.parse_lcov(report.read_text(encoding="utf-8")), {"app/runtime/Value.cpp": {1: 0, 2: 3}}
+            bazel_coverage.parse_lcov(report.read_text(encoding="utf-8")), {"app/runtime/src/Value.cpp": {1: 0, 2: 3}}
         )
         self._assert_no_published_report(stdout, receipt)
 

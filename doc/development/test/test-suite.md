@@ -10,7 +10,7 @@ For test authoring, layer placement, tags, and helpers, see [testing](../test.md
 ```bash
 bazel test //:tests
 bazel test //core/library:library_test --test_filter='TrackStore*'
-bazel test //test:uimodel_test --test_filter='Component - behavior*'
+bazel test //app/uimodel:uimodel_test --test_filter='TrackFieldFormatter*'
 bazel test --config=release //:tests
 ```
 
@@ -26,15 +26,17 @@ bazel test --config=release //:tests
   the child by sibling path. On Linux, `//core/lmdb:lmdb_max_key_cursor_test` and
   `//core/library:dictionary_publication_test` isolate `--wrap` linker interposition from ordinary
   storage and product binaries.
-- **Application tests** cover Runtime services, UIModel, `i18n`, desktop launch, the portable
-  WinUI model (`//test:winui_test`), Runtime media ingestion (`//test:media_fixture_test`),
-  performance reporting, and fatal-probe scenarios. Linux isolates `--wrap` interposition in
-  `//test:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
-  and `//test:scan_directory_spelling_fallback_test`; macOS runs headless
+- **Application tests** cover Runtime services, UIModel, localization (`//app/i18n:i18n_test`),
+  desktop launch, and the portable WinUI model (`//test:winui_test`).
+  `//app/runtime:runtime_test` also runs the performance
+  report cases and re-enters itself for fatal probes. Runtime media ingestion runs separately
+  in `//app/runtime:media_fixture_test`. Linux isolates `--wrap` interposition in
+  `//app/runtime:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
+  and `//app/runtime:scan_directory_spelling_fallback_test`; macOS runs headless
   `//test:appkit_editor_test` alongside [AppKit smoke scenarios](../macos.md#native-desktop-development-slice).
-- **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `tui_test`, and Linux
-  `//test:systemmedia_test` (MPRIS adapter contracts plus real-TUI PTY/private-bus cases, run
-  normally, under ASan, and under TSan).
+- **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//test:tui_test`, and
+  `//app/systemmedia:systemmedia_test`. The latter runs MPRIS adapter contracts and real-TUI
+  PTY/private-bus cases together in one Linux wrapper, normally, under ASan, and under TSan.
 
 Test executables group sources by runtime and link requirements rather than directory
 ([Decision 0021](../../decision/0021-own-test-executables-by-runtime-needs.md)).
@@ -49,7 +51,8 @@ bazel test //core/query:query_test --test_filter="$filter" --test_output=all
 
 All three `//core/audio` suites look up `//core/audio:ao_audio_fatal_probe` beside the
 native test executable. On macOS, `audio_platform_test` also needs the sibling
-`//core/audio:ao_coreaudio_output_probe`.
+`//core/audio:ao_coreaudio_output_probe`. Keep `//app/uimodel:ao_track_field_local_time_probe`
+beside `//app/uimodel:uimodel_test` on macOS for [time-zone checks](../macos-portability.md#removable-deviations).
 
 Most test binaries fail on an empty filter match (`//core/audio:backend_test` on Windows permits
 empty unattended runs because all current Windows cases are `[.manual]` hardware probes; see

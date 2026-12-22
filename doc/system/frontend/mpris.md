@@ -1,6 +1,6 @@
 # Linux MPRIS system-media integration
 
-`//app/systemmedia:linux` (`app/systemmedia/linux/`, public headers under `app/include/ao/systemmedia/linux/`) implements the shared Linux D-Bus MPRIS adapter for [GTK](gtk.md) and [TUI](tui.md) over `rt::PlaybackService`, `uimodel::PlaybackActions`, GIO, and host callbacks, with no GTK or FTXUI dependency. Exact D-Bus interfaces, properties, and metadata mappings belong to the [MPRIS reference](../../reference/linux/mpris.md).
+`//app/systemmedia:linux` (`app/systemmedia/src/linux/`, public headers under `app/systemmedia/include/ao/systemmedia/linux/`) implements the shared Linux D-Bus MPRIS adapter for [GTK](gtk.md) and [TUI](tui.md) over `rt::PlaybackService`, `uimodel::PlaybackActions`, GIO, and host callbacks, with no GTK or FTXUI dependency. Exact D-Bus interfaces, properties, and metadata mappings belong to the [MPRIS reference](../../reference/linux/mpris.md).
 
 ## Bus session and executor transfer
 

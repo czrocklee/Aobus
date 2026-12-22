@@ -246,7 +246,6 @@ cc_library(
     deps = [
         "//app/desktop:desktop_launch",
         "//app/i18n/include:i18n_headers",
-        "//app/include:desktop_headers",
         "//app/runtime",
         "//app/uimodel",
         "//app/uimodel:layout",

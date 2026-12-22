@@ -1,6 +1,6 @@
 # Desktop successor protocol
 
-This page defines the private post-`argv[0]` command-line arguments passed from an Aobus GTK, WinUI, or AppKit process to its library-switch successor process (`app/include/ao/desktop/LibrarySuccessorProtocol.h`).
+This page defines the private post-`argv[0]` command-line arguments passed from an Aobus GTK, WinUI, or AppKit process to its library-switch successor process (`app/desktop/include/ao/desktop/LibrarySuccessorProtocol.h`).
 The protocol coordinates two processes from the same installed build without an external version; restart orchestration belongs to the [desktop library lifecycle](../../system/desktop-library-lifecycle.md).
 
 ## Arguments and remainder handling

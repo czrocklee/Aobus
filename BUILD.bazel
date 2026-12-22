@@ -96,6 +96,14 @@ native_validation_tests(python = "ao_python_validation")
 test_suite(
     name = "tests",
     tests = [
+        "//app/desktop:desktop_test",
+        "//app/i18n:i18n_test",
+        "//app/runtime:library_import_apply_cancellation_test",
+        "//app/runtime:media_fixture_test",
+        "//app/runtime:runtime_test",
+        "//app/runtime:scan_directory_spelling_fallback_test",
+        "//app/systemmedia:systemmedia_test",
+        "//app/uimodel:uimodel_test",
         "//bazel/header_share:sparse_headers_test",
         "//core/async:async_test",
         "//core/audio:audio_platform_test",
@@ -107,16 +115,8 @@ test_suite(
         "//core/query:query_test",
         "//core/utility:utility_test",
         "//frontend/cli:cli_test",
-        "//test:desktop_test",
-        "//test:i18n_test",
-        "//test:library_import_apply_cancellation_test",
-        "//test:media_fixture_test",
         "//test:native_process_tests",
-        "//test:runtime_test",
-        "//test:scan_directory_spelling_fallback_test",
-        "//test:systemmedia_test",
         "//test:tui_test",
-        "//test:uimodel_test",
         "//test:winui_test",
     ],
 )
@@ -146,11 +146,11 @@ test_suite(
 test_suite(
     name = "portable_application_tests",
     tests = [
-        "//test:desktop_test",
-        "//test:i18n_test",
-        "//test:media_fixture_test",
-        "//test:runtime_test",
-        "//test:uimodel_test",
+        "//app/desktop:desktop_test",
+        "//app/i18n:i18n_test",
+        "//app/runtime:media_fixture_test",
+        "//app/runtime:runtime_test",
+        "//app/uimodel:uimodel_test",
         "//test:winui_test",
     ],
 )
@@ -159,7 +159,7 @@ test_suite(
     name = "application_tests",
     tests = [
         ":portable_application_tests",
-        "//test:library_import_apply_cancellation_test",
+        "//app/runtime:library_import_apply_cancellation_test",
     ],
 )
 
@@ -169,10 +169,10 @@ test_suite(
     tests = [
         ":application_tests",
         ":core_tests",
+        "//app/systemmedia:systemmedia_test",
         "//core/audio:backend_test",
         "//frontend/cli:cli_test",
         "//test:gtk_test",
-        "//test:systemmedia_test",
         "//test:tui_test",
     ],
 )
@@ -182,9 +182,9 @@ test_suite(
     tests = [
         ":application_tests",
         ":core_tests",
+        "//app/systemmedia:systemmedia_test",
         "//core/audio:backend_test",
         "//test:gtk_test",
-        "//test:systemmedia_test",
     ],
 )
 
@@ -264,7 +264,7 @@ test_suite(
 
 test_suite(
     name = "uimodel_tests",
-    tests = ["//test:uimodel_test"],
+    tests = ["//app/uimodel:uimodel_test"],
 )
 
 test_suite(
@@ -282,7 +282,7 @@ test_suite(
 
 test_suite(
     name = "tui_system_media_tests",
-    tests = ["//test:systemmedia_test"],
+    tests = ["//app/systemmedia:systemmedia_test"],
 )
 
 test_suite(
@@ -296,8 +296,8 @@ test_suite(
 test_suite(
     name = "media_tests",
     tests = [
+        "//app/runtime:media_fixture_test",
         "//core/media:media_test",
-        "//test:media_fixture_test",
     ],
 )
 
@@ -380,11 +380,11 @@ filegroup(
         "//test:tui_test",
     ] + select({
         "@platforms//os:linux": [
+            "//app/runtime:library_import_apply_cancellation_test",
+            "//app/runtime:scan_directory_spelling_fallback_test",
             "//bazel/header_share:sparse_headers_test",
             "//core/library:dictionary_publication_test",
             "//core/lmdb:lmdb_max_key_cursor_test",
-            "//test:library_import_apply_cancellation_test",
-            "//test:scan_directory_spelling_fallback_test",
         ],
         "@platforms//os:macos": ["//test:appkit_editor_test"],
         "//conditions:default": [],
@@ -392,7 +392,7 @@ filegroup(
         "//bazel:linux_gtk_enabled": ["//test:gtk_test"],
         "//conditions:default": [],
     }) + select({
-        "//bazel:linux_system_media_enabled": ["//test:systemmedia_test"],
+        "//bazel:linux_system_media_enabled": ["//app/systemmedia:systemmedia_test"],
         "//conditions:default": [],
     }),
 )

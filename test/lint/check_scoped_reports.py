@@ -64,6 +64,7 @@ def check(bep: Path, bazel_build: list[str]) -> None:
     expected = [
         f"use the declared include path 'WerrorReplay.h' instead of '{header}'",
         "use the declared include path 'aobus-scoped-fixture/ReplayValue.h' instead of 'detail/ReplayValue.h'",
+        "use the declared include path 'aobus-scoped-fixture/ReplayEntry.def' instead of 'detail/ReplayEntry.def'",
     ]
     if not source_inventory.reports:
         raise ValueError(f"Missing source report for {source}")

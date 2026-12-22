@@ -10,10 +10,6 @@ def component_parts(parent: tuple[str, ...]) -> tuple[str, ...] | None:
     """Map a public/private source directory to its actual implementation component."""
     if parent[:2] == ("include", "ao"):
         return ("lib", *parent[2:])
-    if parent[:4] == ("app", "include", "ao", "rt"):
-        return ("app", "runtime", *parent[4:])
-    if parent[:3] == ("app", "include", "ao"):
-        return ("app", *parent[3:])
     if parent and parent[0] in COMPONENT_GROUPS:
         if parent[2:4] == ("include", "ao"):
             return parent[:2] + parent[5:]
@@ -54,9 +50,6 @@ def consumer_rank(item: str, owner: str, source: str) -> tuple[bool, int, str, s
 NATIVE_PLATFORMS = ("linux", "macos", "windows")
 GTK_PREFIXES = ("app/linux-gtk/", "test/linux-gtk/", "frontend/linux-gtk/")
 SYSTEM_MEDIA_LINUX_PREFIXES = (
-    "app/systemmedia/linux/",
-    "app/include/ao/systemmedia/linux/",
-    "test/systemmedia/linux/",
     "app/systemmedia/include/ao/systemmedia/linux/",
     "app/systemmedia/src/linux/",
     "app/systemmedia/test/linux/",

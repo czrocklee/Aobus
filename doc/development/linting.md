@@ -30,7 +30,7 @@ The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actio
 - Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //core/utility:utility core/utility/include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
 - Unpaired headers and include fragments replay through an observed consuming translation unit; compatible files without a compile owner or consumer fail closed, while host-incompatible files defer in batch scans (Linux owns PipeWire, ALSA, POSIX, and GTK; macOS owns Darwin; Windows owns WASAPI, Win32, and WinUI; shared units run on every host).
 - Whole-graph lint rejects different include names for the same authored header, even when the declaring targets have no common consumer. Reuse the owner's header target through `implementation_deps` and a test-only dependency rather than declaring a second name for white-box tests.
-- Scoped and whole-graph lint reject competing headers with the same name in one compile context. `aobus-include-convention` checks [literal includes](coding-style.md#formatting-and-source-layout) against the resolved header's declared name. An inactive branch needs a configuration that compiles it; a macro expansion is not a literal.
+- Scoped and whole-graph lint reject competing include names in one compile context, even when they differ only in ASCII case. `aobus-include-convention` checks [literal includes](coding-style.md#formatting-and-source-layout) against the exact declared spelling. An X-macro `.def` fragment can appear after a declaration but follows the same spelling rule. An inactive branch needs a configuration that compiles it; a macro expansion is not a literal.
 - Exit codes are `0` (clean), `1` (warnings), and `2` (selected compiler errors or incomplete attempts).
 - `--tidy-check <alias>` runs only the selected native diagnostics. It skips `test-audit`, `name-audit`, and all non-native lint stages. File-mode exclusions still apply, so selecting a rule disabled in `RELAXED` mode does not enable it on test files.
 - `./ao check lint` and `./ao check analyzer` are strictly diagnostic-only: `--tidy-arg` accepts only the diagnostic allowlist, rejecting `-fix`, `-fix-errors`, `-fix-notes`, `-export-fixes`, and standalone `@responsefile` tidy flags (while `--extra-arg=@responsefile` compiler responses remain valid).
@@ -43,7 +43,7 @@ Custom checker changes must distinguish Objective-C methods and ivars from C++ m
 `./ao check analyzer` runs a dedicated `ANALYZER` profile including `clang-analyzer-osx.*` Cocoa and Core Foundation path checks:
 
 ```bash
-./ao check analyzer app/systemmedia/macos/MediaPlayerAdapter.mm --path /path/to/native/build
+./ao check analyzer app/systemmedia/src/macos/MediaPlayerAdapter.mm --path /path/to/native/build
 ```
 
 Batch scopes report incompatible `.mm` files as not analyzed; explicit selection without an exact compile command fails. Runtime Main Thread Checker validation stays separate; see [macOS development](macos.md).

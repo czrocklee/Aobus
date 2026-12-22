@@ -3,7 +3,7 @@
 Audio quality evaluation spans Core audio route-graph composition and pure path analysis
 (`core/audio/include/ao/audio/` and `core/audio/src/`), coherent snapshot publication in
 application runtime, and shared UIModel presentation (`AudioQualityFormatter` and
-`AobusSoulViewModel` under `app/include/ao/uimodel/playback/`).
+`AobusSoulViewModel` under `app/uimodel/include/ao/uimodel/playback/`).
 
 ## Route graph ownership and publication
 

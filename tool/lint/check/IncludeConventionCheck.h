@@ -44,7 +44,6 @@ namespace clang::tidy::readability
 
   private:
     std::string _mapFilename;
-    bool _spellingOnly;
     IncludeSpellingMap _spellings;
     std::vector<SourceLocation> _mainFileIncludeLocs;
     SourceLocation _firstMainFileDeclarationLoc;

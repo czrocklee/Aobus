@@ -81,11 +81,11 @@ objc_library(
         "//app/i18n:completion",
         "//app/i18n:ordering",
         "//app/i18n/include:i18n_headers",
-        "//app/include:runtime_headers",
-        "//app/include:uimodel_headers",
         "//app/runtime",
+        "//app/runtime:runtime_headers",
         "//app/systemmedia:macos",
         "//app/uimodel",
+        "//app/uimodel:uimodel_headers",
         "//core/async:async_headers",
         "//core/audio",
         "//core/library:library_headers",
@@ -163,7 +163,7 @@ objc_library(
         # Reuse the existing media fixture owner; the smoke main keeps
         # Catch2Main unextracted while the WAV/TestId3v2 objects are pulled.
         "//core/media:media_test_support",
-        "//test:runtime_test_support",
+        "//app/runtime:runtime_test_support",
     ],
     alwayslink = True,
 )

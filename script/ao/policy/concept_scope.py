@@ -18,9 +18,8 @@ REPORT_NAME = "concept-report.json"
 
 CORE_ROOTS = ("include/ao", "core/*/include/ao")
 # Platform adapters also have private include/ao trees under app/.
-APPLICATION_ROOTS = (
-    "app/include/ao",
-    *(f"app/{component}/include/ao" for component in ("desktop", "i18n", "runtime", "systemmedia", "uimodel")),
+APPLICATION_ROOTS = tuple(
+    f"app/{component}/include/ao" for component in ("desktop", "i18n", "runtime", "systemmedia", "uimodel")
 )
 HEADER_SUFFIXES: tuple[str, ...] = (".h", ".hh", ".hpp", ".hxx")
 
@@ -100,12 +99,12 @@ CONSTRUCTION_CHAINS: tuple[ConstructionChain, ...] = (
     ),
     ConstructionChain(
         leaf="rt.ResourceByteMemoryCache",
-        path="app/include/ao/rt/resource/ResourceByteMemoryCache.h",
+        path="app/runtime/include/ao/rt/resource/ResourceByteMemoryCache.h",
         steps=("ResourceByteMemoryCache(async::Runtime&, ReadBytes)",),
     ),
     ConstructionChain(
         leaf="uimodel.ActivityStatusFeedProjection",
-        path="app/uimodel/status/activity/ActivityStatusFeedProjection.h",
+        path="app/uimodel/src/status/activity/ActivityStatusFeedProjection.h",
         steps=("ActivityStatusFeedProjection(MessageCatalog, NotificationFeedState)",),
     ),
     ConstructionChain(
@@ -115,7 +114,7 @@ CONSTRUCTION_CHAINS: tuple[ConstructionChain, ...] = (
     ),
     ConstructionChain(
         leaf="systemmedia.SmtcBridge",
-        path="app/include/ao/systemmedia/windows/SmtcBridge.h",
+        path="app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
         steps=(
             "SmtcBridge::create(HWND, PlaybackService&, PlaybackActions&, ResourceByteMemoryCache&, async::Runtime&)",
         ),

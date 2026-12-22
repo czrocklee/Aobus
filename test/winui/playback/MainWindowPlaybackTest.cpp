@@ -8,7 +8,7 @@
 #include "playback/MainWindowPlayback.h"
 
 #include "async/testing/ExecutorTestSupport.h"
-#include "runtime/test/PlaybackUiTestSupport.h"
+#include "runtime/testing/PlaybackUiTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>

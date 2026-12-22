@@ -68,15 +68,9 @@ namespace clang::tidy::readability
   } // namespace
 
   IncludeConventionCheck::IncludeConventionCheck(StringRef name, ClangTidyContext* context)
-    : ClangTidyCheck{name, context}
-    , _mapFilename{Options.get("SpellingMap", "").str()}
-    , _spellingOnly{Options.get("SpellingOnly", false)}
+    : ClangTidyCheck{name, context}, _mapFilename{Options.get("SpellingMap", "").str()}
   {
-    if (_mapFilename.empty() && _spellingOnly)
-    {
-      configurationDiag("SpellingOnly requires a SpellingMap", DiagnosticIDs::Error);
-    }
-    else if (!_mapFilename.empty() && !_spellings.tryLoad(_mapFilename))
+    if (!_mapFilename.empty() && !_spellings.tryLoad(_mapFilename))
     {
       configurationDiag("cannot load include spelling map %0", DiagnosticIDs::Error) << _mapFilename;
     }
@@ -85,7 +79,6 @@ namespace clang::tidy::readability
   void IncludeConventionCheck::storeOptions(ClangTidyOptions::OptionMap& options)
   {
     Options.store(options, "SpellingMap", _mapFilename);
-    Options.store(options, "SpellingOnly", _spellingOnly);
   }
 
   void IncludeConventionCheck::registerPPCallbacks(SourceManager const& sm,
@@ -99,10 +92,7 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    if (!_spellingOnly)
-    {
-      finder->addMatcher(decl(isExpansionInMainFile()).bind("decl"), this);
-    }
+    finder->addMatcher(decl(isExpansionInMainFile()).bind("decl"), this);
   }
 
   void IncludeConventionCheck::check(MatchFinder::MatchResult const& result)
@@ -158,7 +148,7 @@ namespace clang::tidy::readability
   {
     SourceLocation const includeLoc = sm.getExpansionLoc(hashLoc);
 
-    if (!_spellingOnly && includeLoc.isValid() && sm.isWrittenInMainFile(includeLoc) &&
+    if (includeLoc.isValid() && sm.isWrittenInMainFile(includeLoc) && !resolvedPath.ends_with(".def") &&
         !isGeneratedDispatchHeader(fileName))
     {
       _mainFileIncludeLocs.push_back(includeLoc);
@@ -181,11 +171,6 @@ namespace clang::tidy::readability
     if (!expected.empty() && fileName != expected)
     {
       diag(loc, "use the declared include path '%0' instead of '%1'") << expected << fileName;
-      return;
-    }
-
-    if (_spellingOnly)
-    {
       return;
     }
 

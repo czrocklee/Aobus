@@ -1,6 +1,6 @@
 # Interactive localization
 
-Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` instances at their composition roots (`app/i18n/include/ao/i18n/`, implemented in `app/i18n/` and compiled by `tool/catalog/`). Core, application runtime, UIModel, and the CLI link closure (`//frontend/cli:link_closure`) never link `app/i18n` or the ICU i18n library; CLI output and diagnostics remain English. Catalog output is in-process display text and must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
+Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` instances at their composition roots (public headers in `app/i18n/include/ao/i18n/`, implementation in `app/i18n/src/`). `tool/catalog/` compiles the catalog resources. `//app/uimodel` uses `//app/i18n` to format display text, but `//app/uimodel:uimodel_headers` depends only on the catalog interface for localization. Core, application runtime, and the CLI link closure (`//frontend/cli:link_closure`) never link `//app/i18n` or the ICU i18n library; CLI output and diagnostics remain English. Catalog output is in-process display text and must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
 
 ## Locale model and inventory
 
@@ -71,7 +71,7 @@ Sparse maintained bundles fall back to `en` per omitted message:
 
 GTK, TUI, and AppKit resolve typed `MessageId`s directly from the injected `MessageCatalog` (GTK copies borrowed `text(id)` views when widget APIs take ownership; AppKit converts UTF-8 at its `NSString` boundary and declares selectable locales in `CFBundleLocalizations` for macOS system menus and panels).
 
-WinUI binds its MRT `ResourceContext` `Language` qualifier from the catalog's requested locale rather than ambient `ResourceLoader` defaults. Generated `.resw` files preserve canonical keys except where [`WinUiResourceProjection.h`](../../../app/i18n/WinUiResourceProjection.h) applies a bounded projection:
+WinUI binds its MRT `ResourceContext` `Language` qualifier from the catalog's requested locale rather than ambient `ResourceLoader` defaults. Generated `.resw` files preserve canonical keys except where [`WinUiResourceProjection.h`](../../../app/i18n/src/WinUiResourceProjection.h) applies a bounded projection:
 
 - replacing one plain named argument with `{0}` for `std::vformat` (rejecting plural/select syntax, multi-argument patterns, mismatched names, or unsafe ICU apostrophe quoting); or
 - emitting a property-qualified XAML `x:Uid` alias (such as `.Text`).

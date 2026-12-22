@@ -58,10 +58,10 @@ GCC15_TEST_COPTS = ["-Wno-mismatched-new-delete"]
 GCC_ASIO_FRAME_WARNING_VERSION = "16.2.0"
 GCC_ASIO_FRAME_WARNING = "mismatched-new-delete"
 GCC_ASIO_FRAME_WARNING_SOURCES = [
-    "app/runtime/library/LibraryCommands.cpp",
-    "app/runtime/library/LibraryCommandsTrackAuthoring.cpp",
-    "app/runtime/library/LibraryCommandsTrackLifecycle.cpp",
-    "app/runtime/library/LibraryJobs.cpp",
+    "app/runtime/src/library/LibraryCommands.cpp",
+    "app/runtime/src/library/LibraryCommandsTrackAuthoring.cpp",
+    "app/runtime/src/library/LibraryCommandsTrackLifecycle.cpp",
+    "app/runtime/src/library/LibraryJobs.cpp",
 ]
 
 POLICY = struct(

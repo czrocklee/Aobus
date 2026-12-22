@@ -280,13 +280,7 @@ def _tidy_command(fixture: Fixture, build_dir: Path, *extra: str, tools: Fixture
     # check policy as the portal; build_dir is not a tool or compile DB source.
     checks = tidy_config.checks_for("STRICT", fixture.check)
     spelling_map = fixture.path.with_suffix(".includes.json")
-    spelling_only_map = fixture.path.with_suffix(".spelling-only.json")
-    if spelling_only_map.is_file():
-        if spelling_map.is_file():
-            raise ValueError(f"multiple include spelling maps for {fixture.path}")
-        config = tidy_config.config_for(checks, spelling_map=spelling_only_map, spelling_only=True)
-    else:
-        config = tidy_config.config_for(checks, spelling_map=spelling_map if spelling_map.is_file() else None)
+    config = tidy_config.config_for(checks, spelling_map=spelling_map if spelling_map.is_file() else None)
     # FixedCompilationDatabase appends the input after these flags. A .h
     # defaults to C unless -x precedes it; --extra-arg appends too late.
     flags = tools.flags

@@ -1,6 +1,6 @@
 # Library YAML transfer
 
-`LibraryJobs` (`prepareLibraryImportAsync`, `applyLibraryImportPlanAsync`, `exportLibraryAsync`) and the source-private `LibraryYamlExporter` / `LibraryYamlImporter` (`app/runtime/library/`) translate between `MusicLibrary` and portable version-1 YAML interchange documents.
+`LibraryJobs` (`prepareLibraryImportAsync`, `applyLibraryImportPlanAsync`, `exportLibraryAsync`) and the source-private `LibraryYamlExporter` / `LibraryYamlImporter` (`app/runtime/src/library/`) translate between `MusicLibrary` and portable version-1 YAML interchange documents.
 Exact document syntax, closed-schema validation rules, and scalar grammars belong to the [library YAML format reference](../../reference/library/format/yaml.md); CLI flags belong to the [CLI command reference](../../reference/cli/command.md).
 
 ## Execution model and preview-bound authorization

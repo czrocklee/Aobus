@@ -27,7 +27,7 @@ cc_library(
     hdrs = ["include/ao/compat/AtomicSharedPtr.h"],
     strip_include_prefix = "include",
     visibility = [
-        "//app/include:__pkg__",
+        "//app/runtime:__pkg__",
         "//app/tui:__pkg__",
     ],
     deps = [":utility_headers"],

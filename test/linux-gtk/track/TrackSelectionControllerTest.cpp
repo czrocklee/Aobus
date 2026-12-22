@@ -13,7 +13,7 @@
 #include "linux-gtk/track/TrackListModel.h"
 #include "linux-gtk/track/TrackRowBinding.h"
 #include "linux-gtk/track/TrackRowCache.h"
-#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackField.h>

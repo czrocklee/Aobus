@@ -19,6 +19,8 @@ class ComponentTestPlatformTest(unittest.TestCase):
             ("core", "library", "linux", "DictionaryPublicationTest.cpp"),
             ("core", "lmdb", "linux", "DatabaseMaxKeyCursorTest.cpp"),
             ("core", "lmdb", "macos", "LmdbProbeScratchTest.cpp"),
+            ("app", "runtime", "linux", "LibraryImportApplyCancellationTest.cpp"),
+            ("app", "runtime", "linux", "ScanDirectorySpellingFallbackTest.cpp"),
             ("app", "runtime", "windows", "LibraryLongPathTest.cpp"),
             ("frontend", "tui", "macos", "support/Probe.h"),
         ):
@@ -77,7 +79,8 @@ class LintScopeTest(GitCheckoutTestCase):
                 "app/macos-appkit/Window.mm": "// implementation\n",
                 "include/Detail.def": "// fragment\n",
                 "shared/Native.hpp": "// header outside the traditional source roots\n",
-                "test/uimodel/WindowTest.cpp": "// test\n",
+                "app/uimodel/test/field/TrackRowFieldTest.cpp": "// test\n",
+                "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h": "// helper\n",
                 "tool/lint/AobusLintModule.cpp": "// checker module\n",
                 "test/lint/fixture/case.cpp": "// negative fixture\n",
                 "test/lint/Infrastructure.h": "// fixture infrastructure\n",
@@ -88,11 +91,12 @@ class LintScopeTest(GitCheckoutTestCase):
             base,
             (
                 "app/macos-appkit/Window.mm",
+                "app/uimodel/test/field/TrackRowFieldTest.cpp",
+                "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
                 "include/Api.hxx",
                 "include/Detail.def",
                 "lib/Input.cc",
                 "shared/Native.hpp",
-                "test/uimodel/WindowTest.cpp",
                 "tool/lint/AobusLintModule.cpp",
             ),
         )
@@ -226,7 +230,7 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_verified_comparisons_include_existing_xaml_and_catalog_tool_headers(self):
         headers = (
-            "app/i18n/MessageIds.h",
+            "app/i18n/src/MessageIds.h",
             "app/windows-winui/MainWindow.xaml.h",
             "core/utility/include/ao/Contract.h",
             "core/utility/include/ao/utility/Path.h",

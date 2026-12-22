@@ -62,8 +62,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/windows-winui/MainWindow.xaml.cpp",
             "app/windows/Platform.cpp",
-            "app/include/ao/systemmedia/windows/SmtcBridge.h",
-            "app/systemmedia/windows/SmtcBridge.cpp",
+            "app/systemmedia/src/windows/SmtcBridge.cpp",
             "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -72,9 +71,10 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_linux_sources_stay_compatible_with_the_linux_native_graph(self):
         for relative in (
             "app/linux-gtk/MainWindow.cpp",
-            "app/systemmedia/linux/MprisBusSession.cpp",
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBusSession.cpp",
             "test/linux-gtk/GtkTest.cpp",
-            "test/systemmedia/linux/TuiMprisProcessTest.cpp",
+            "app/systemmedia/test/linux/TuiMprisProcessTest.cpp",
             "core/utility/src/Path.cpp",
         ):
             with self.subTest(relative=relative):
@@ -83,7 +83,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_posix_and_linux_sources_are_incompatible_with_the_windows_native_graph(self):
         for relative in (
             "app/linux-gtk/MainWindow.cpp",
-            "app/systemmedia/linux/MprisBusSession.cpp",
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
             "frontend/linux-gtk/src/MainWindow.cpp",
             "app/systemmedia/test/linux/MprisBusSessionTest.cpp",
@@ -99,8 +100,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "test/winui/ThemeTest.cpp",
             "core/utility/src/AtomicFileWindows.cpp",
             "lib/audio/backend/WasapiProvider.cpp",
-            "app/include/ao/systemmedia/windows/SmtcBridge.h",
-            "app/systemmedia/windows/SmtcBridge.cpp",
+            "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
+            "app/systemmedia/src/windows/SmtcBridge.cpp",
             "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -111,10 +112,10 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/macos-appkit/AppKitAdapter.mm",
             "frontend/macos-appkit/src/AppKitAdapter.mm",
             "app/systemmedia/src/macos/MediaPlayerAdapter.mm",
-            "app/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
-            "app/systemmedia/macos/MediaPlayerAdapter.mm",
+            "app/systemmedia/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
             "test/macos/CoreAudioOutputTest.cpp",
             "test/macos-appkit/AppKitSmokeMain.mm",
+            "app/uimodel/test/field/TrackFieldLocalTimeProbeMacos.cpp",
             "test/tui/platform/MainLoopWaitMacosTest.cpp",
             "lib/audio/backend/CoreAudioProvider.cpp",
         ):
@@ -156,9 +157,12 @@ class ComponentMappingTest(unittest.TestCase):
         cases = (
             (("core", "utility", "include", "ao", "utility", "Path.h"), ("core", "utility", "Path.h")),
             (("include", "ao", "library", "MusicLibrary.h"), ("lib", "library", "MusicLibrary.h")),
-            (("app", "include", "ao", "rt", "Signal.h"), ("app", "runtime", "Signal.h")),
-            (("app", "include", "ao", "uimodel", "Field.h"), ("app", "uimodel", "Field.h")),
-            (("app", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
+            (("app", "runtime", "include", "ao", "rt", "library"), ("app", "runtime", "library")),
+            (("app", "runtime", "src", "library"), ("app", "runtime", "library")),
+            (("app", "uimodel", "include", "ao", "uimodel", "field"), ("app", "uimodel", "field")),
+            (("app", "uimodel", "src", "field"), ("app", "uimodel", "field")),
+            (("app", "systemmedia", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
+            (("app", "systemmedia", "src", "macos"), ("app", "systemmedia", "macos")),
             (("app", "linux-gtk", "include", "ao", "gtk", "Leaf.h"), ("app", "linux-gtk", "Leaf.h")),
         )
         for parent, expected in cases:

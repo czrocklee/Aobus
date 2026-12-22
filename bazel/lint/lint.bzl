@@ -38,6 +38,7 @@ LintGraphInfo = provider(
 
 _SOURCE_SUFFIXES = ["c", "cc", "cpp", "cxx", "mm"]
 _HEADER_SUFFIXES = ["h", "hh", "hpp", "hxx"]
+_INCLUDE_SUFFIXES = _HEADER_SUFFIXES + ["def"]
 _COMPILE_MNEMONICS = ["CppCompile", "ObjcCompile"]
 
 # Only profiles whose producer inputs are known here are admitted. The portal
@@ -173,11 +174,11 @@ def _header_inputs(target, ctx):
                     own.extend(dependency[CcInfo].compilation_context.headers.to_list())
     headers = {}
     for file in own:
-        if file.is_source and not file.short_path.startswith("../") and file.extension in _HEADER_SUFFIXES + ["def"]:
+        if file.is_source and not file.short_path.startswith("../") and file.extension in _INCLUDE_SUFFIXES:
             headers[file.path] = file
     roots = [c.includes for c in contexts] + [c.system_includes for c in contexts]
     if CcInfo in target:
-        roots.append(target[CcInfo].compilation_context.local_includes)
+        roots.append(target[CcInfo].compilation_context.local_includes or depset())
     return depset(own, transitive = [c.headers for c in contexts]), headers, depset(transitive = roots)
 
 def _component(file):
@@ -185,10 +186,6 @@ def _component(file):
     parts = file.short_path.split("/")[:-1]
     if parts[:2] == ["include", "ao"]:
         return "/".join(["lib"] + parts[2:])
-    if parts[:4] == ["app", "include", "ao", "rt"]:
-        return "/".join(["app", "runtime"] + parts[4:])
-    if parts[:3] == ["app", "include", "ao"]:
-        return "/".join(["app"] + parts[3:])
     if parts and parts[0] in COMPONENT_GROUPS:
         if parts[2:4] == ["include", "ao"]:
             return "/".join(parts[:2] + parts[5:])
@@ -298,7 +295,7 @@ def _header_origin_impl(target, ctx):
                 # only the verified source File identifies its repository.
                 path = _source_input_path(original) if original.is_source else ""
                 if path != None:
-                    candidate_origins.append(virtual + "\n" + path)
+                    candidate_origins.append((virtual, path))
         if not external:
             declarations = _declared_spellings(context, origins)
     return [HeaderOriginInfo(
@@ -347,8 +344,7 @@ def _candidate_inputs(header_files, native, origin_entries):
                 return None
 
     origins = {}
-    for entry in origin_entries.to_list():
-        virtual, _, original = entry.partition("\n")
+    for virtual, original in origin_entries.to_list():
         if virtual in origins and origins[virtual] != original:
             return None
         origins[virtual] = original
@@ -438,7 +434,7 @@ def _lint_owner(target, ctx, profile = "lint", cli_groups = False, input_index =
     virtual_headers = {f.path: origins.get(f.path) for f in header_files if not f.is_source and "/_virtual_includes/" in f.path}
     spellings = []
     if native and profile == "lint":
-        visible = {f.path: True for f in header_files if f.extension in _HEADER_SUFFIXES}
+        visible = {f.path: True for f in header_files if f.extension in _INCLUDE_SUFFIXES}
 
         # CcInfo carries a dependency's private headers but not its local search roots.
         search = {root: True for root in roots.to_list()}
@@ -702,7 +698,7 @@ def _has_authored_lint_input(ctx):
     # mains; their generated style is not project source policy.
     for attribute in ["srcs", "hdrs", "textual_hdrs", "additional_compiler_inputs"]:
         for file in getattr(ctx.rule.files, attribute, []):
-            if file.is_source and not file.path.startswith("external/") and file.extension in _SOURCE_SUFFIXES + _HEADER_SUFFIXES + ["def"]:
+            if file.is_source and not file.path.startswith("external/") and file.extension in _SOURCE_SUFFIXES + _INCLUDE_SUFFIXES:
                 return True
     return False
 
@@ -711,7 +707,7 @@ def _declared_spellings(context, virtual_headers):
     direct = context.direct_public_headers + context.direct_textual_headers + context.direct_private_headers
     aliases = {f.path: virtual_headers[f.path] for f in direct if virtual_headers.get(f.path) and not _non_checkout_path(virtual_headers[f.path])}
     originals = {path: True for path in aliases.values()}
-    roots = depset(transitive = [context.includes, context.system_includes, context.local_includes]).to_list()
+    roots = depset(transitive = [context.includes, context.system_includes, context.local_includes or depset()]).to_list()
     physical_roots = [root + "/" for root in roots if root and root != "." and not _non_checkout_path(root)]
 
     # rules_cc adds a generated counterpart to each physical search root.
@@ -719,7 +715,7 @@ def _declared_spellings(context, virtual_headers):
     alias_roots = [root + "/" for root in roots if "/_virtual_includes/" in root]
     declarations = []
     for file in direct:
-        if file.extension not in _HEADER_SUFFIXES:
+        if file.extension not in _INCLUDE_SUFFIXES:
             continue
         if file.path in aliases:
             prefixes = alias_roots

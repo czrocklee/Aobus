@@ -1,26 +1,29 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//bazel:catalog.bzl", "catalog")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_test")
 
 package(default_visibility = ["//visibility:public"])
 
 cc_library(
     name = "ordering_headers",
-    hdrs = ["IcuTextOrderingDetail.h"],
+    hdrs = ["src/IcuTextOrderingDetail.h"],
     include_prefix = "i18n",
+    strip_include_prefix = "src",
     visibility = ["//visibility:private"],
 )
 
 cc_library(
     name = "locale_headers",
-    hdrs = ["SystemLocale.h"],
+    hdrs = ["src/SystemLocale.h"],
     include_prefix = "i18n",
+    strip_include_prefix = "src",
     visibility = ["//visibility:private"],
 )
 
 cc_library(
     name = "test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = ["//visibility:private"],
     deps = [
         ":i18n",
         ":locale_headers",
@@ -33,15 +36,17 @@ cc_library(
 # Only the ICU import differs between the product and native compiler closures.
 cc_library(
     name = "catalog_pattern",
-    srcs = ["CatalogPattern.cpp"],
+    srcs = ["src/CatalogPattern.cpp"],
     hdrs = [
-        "CatalogPattern.h",
-        "MessageIds.h",
-        "WinUiResourceProjection.h",
+        "src/CatalogPattern.h",
+        "src/MessageIds.h",
+        "src/WinUiResourceProjection.h",
     ],
     implementation_deps = ["@aobus_native_deps//:icu"],
     include_prefix = "i18n",
     linkstatic = True,
+    strip_include_prefix = "src",
+    visibility = ["//test:__pkg__"],
     deps = [
         "//app/i18n/include:catalog_headers",
         "//core/utility:utility_headers",
@@ -50,15 +55,16 @@ cc_library(
 
 cc_library(
     name = "catalog_compiler_pattern",
-    srcs = ["CatalogPattern.cpp"],
+    srcs = ["src/CatalogPattern.cpp"],
     hdrs = [
-        "CatalogPattern.h",
-        "MessageIds.h",
-        "WinUiResourceProjection.h",
+        "src/CatalogPattern.h",
+        "src/MessageIds.h",
+        "src/WinUiResourceProjection.h",
     ],
     implementation_deps = ["@aobus_native_tools//:catalog_icu"],
     include_prefix = "i18n",
     linkstatic = True,
+    strip_include_prefix = "src",
     visibility = ["//tool/catalog:__pkg__"],
     deps = [
         "//app/i18n/include:catalog_headers",
@@ -108,8 +114,9 @@ filegroup(
 
 cc_library(
     name = "embedded_catalog_header",
-    hdrs = ["EmbeddedCatalogData.h"],
+    hdrs = ["src/EmbeddedCatalogData.h"],
     include_prefix = "i18n",
+    strip_include_prefix = "src",
     visibility = ["//visibility:private"],
     deps = ["//core/utility:utility_headers"],
 )
@@ -133,10 +140,10 @@ cc_library(
 
 cc_library(
     name = "i18n",
-    srcs = ["MessageCatalog.cpp"] + select({
-        "@platforms//os:windows": ["SystemLocaleWindows.cpp"],
-        "@platforms//os:macos": ["SystemLocaleMacos.cpp"],
-        "//conditions:default": ["SystemLocaleLinux.cpp"],
+    srcs = ["src/MessageCatalog.cpp"] + select({
+        "@platforms//os:windows": ["src/SystemLocaleWindows.cpp"],
+        "@platforms//os:macos": ["src/SystemLocaleMacos.cpp"],
+        "//conditions:default": ["src/SystemLocaleLinux.cpp"],
     }),
     implementation_deps = [
         ":catalog_data",
@@ -160,7 +167,7 @@ cc_library(
 
 cc_library(
     name = "ordering",
-    srcs = ["IcuTextOrdering.cpp"],
+    srcs = ["src/IcuTextOrdering.cpp"],
     implementation_deps = [
         ":ordering_headers",
         "//core/utility:unicode_text",
@@ -175,7 +182,7 @@ cc_library(
 
 cc_library(
     name = "completion",
-    srcs = ["IcuCompletionAliases.cpp"],
+    srcs = ["src/IcuCompletionAliases.cpp"],
     implementation_deps = [
         "//core/utility:unicode_text",
         "@aobus_native_deps//:icu",
@@ -184,6 +191,47 @@ cc_library(
     deps = [
         "//app/i18n/include:i18n_headers",
         "//core/utility:utility_headers",
+    ],
+)
+
+cc_library(
+    name = "message_catalog_test_support",
+    testonly = True,
+    srcs = ["testing/MessageCatalogTestSupport.cpp"],
+    hdrs = ["testing/MessageCatalogTestSupport.h"],
+    features = ["aobus_test_warnings"],
+    include_prefix = "i18n/testing",
+    strip_include_prefix = "testing",
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":i18n",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_test(
+    name = "i18n_test",
+    srcs = glob(["test/*Test.cpp"]),
+    copts = TEST_WARNING_COPTS,
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: keep the fixture ahead of the catalog archives.
+    deps = [
+        ":message_catalog_test_support",
+        ":catalog_pattern",
+        ":completion",
+        ":ordering",
+        ":test_headers",
+        "//core/utility",
+        "//core/utility:unicode_text",
+        "@aobus_native_deps//:icu",
+        "@aobus_test_deps//:catch2",
     ],
 )
 

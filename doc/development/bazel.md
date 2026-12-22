@@ -35,9 +35,9 @@ until watched `shell.nix` or pin inputs change).
 `pipewire`, `wireplumber`, `pw-cli`, and `Xvfb`) from the pinned Nix SDK:
 
 - Context-bearing targets (`//core/audio:backend_test`, `//test:gtk_test`,
-  `//test:systemmedia_test`) launch isolated per-test/per-shard buses, PipeWire
-  daemons, and headless Xvfb displays automatically. Never attach a personal
-  desktop session or hand-started daemon.
+  `//app/systemmedia:systemmedia_test`) launch isolated buses and PipeWire
+  daemons per test or shard. GTK also starts a headless Xvfb display. Never
+  attach a personal desktop session or hand-started daemon.
 - Fixture binaries load plugins and shared libraries from `/nix/store` at
   runtime even when build outputs come from a cache.
 - The `rules_python` test wrapper starts via `#!/usr/bin/env python3`. Keep
@@ -163,7 +163,8 @@ and lint fixtures exempt.
 
 `//core/audio:test_headers` is private to Audio. Other tests use the narrow
 `testonly` targets in `//core/audio` for fixtures, fakes and white-box access.
-Tests needing private Runtime headers depend on `//app/runtime:test_headers`.
+`//app/runtime:test_headers` is private to Runtime. Other tests use the narrow
+`testonly` targets in `//app/runtime` for shared fixtures and white-box access.
 In `//core/utility`, tests and implementation share the package-private
 `:shared_headers` target.
 Linux targets compiling PipeWire SPA headers or

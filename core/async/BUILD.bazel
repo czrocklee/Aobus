@@ -72,6 +72,7 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
         "//core/audio:__pkg__",
         "//test:__pkg__",
     ],

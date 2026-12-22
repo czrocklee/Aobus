@@ -1,6 +1,6 @@
 # Interactive session lifecycle
 
-`AppRuntimeOwner` (`app/include/ao/rt/AppRuntime.h`) is the lifetime root for every interactive session across GTK, WinUI, AppKit, and TUI. Each composition root places the owner in final storage before wiring providers or borrowers, binds one runtime graph to one music root for its entire lifetime, and proves that callbacks and producers quiesce before their targets are destroyed.
+`AppRuntimeOwner` (`app/runtime/include/ao/rt/AppRuntime.h`) is the lifetime root for every interactive session across GTK, WinUI, AppKit, and TUI. Each composition root places the owner in final storage before wiring providers or borrowers, binds one runtime graph to one music root for its entire lifetime, and proves that callbacks and producers quiesce before their targets are destroyed.
 
 ## Interactive runtime composition
 

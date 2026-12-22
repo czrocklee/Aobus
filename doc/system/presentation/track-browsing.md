@@ -4,7 +4,7 @@ Interactive browsing projects library Lists and track sources into navigable tre
 
 ## List-navigation tree
 
-`buildListTreeProjection(snapshot)` (`ListTreeProjection` under `app/include/ao/uimodel/library/list/`) synchronously converts a runtime `rt::ListNode` snapshot into a disposable hierarchy consumed by GTK, WinUI, and TUI without frontend-specific parent traversal or cycle risks:
+`buildListTreeProjection(snapshot)` (`ListTreeProjection` under `app/uimodel/include/ao/uimodel/library/list/`) synchronously converts a runtime `rt::ListNode` snapshot into a disposable hierarchy consumed by GTK, WinUI, and TUI without frontend-specific parent traversal or cycle risks:
 
 - **System root and saved roots:** every projection starts with one independent `All Tracks` system root (`rt::kAllTracksListId`) with an invalid parent and no saved-List children, followed by saved roots in ascending `ListId` order. Saved Lists share one node shape; hierarchy comes solely from `parentId`, not a separate Folder kind.
 - **Parent validation and cycle breaking:** a snapshot `parentId` becomes the effective navigation parent only when it names another retained saved List and is not self. Missing, invalid, virtual, or self parents become invalid effective parents (promoting the List to a saved root while its runtime track source still derives from `All Tracks`). Every parent cycle is broken deterministically by promoting the lowest `ListId` in that cycle to a saved root while preserving the remaining cycle edges.

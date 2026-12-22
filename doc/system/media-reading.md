@@ -23,7 +23,7 @@ encoded filesystem bytes
 
 - `media::file::File` (`core/media/include/ao/media/file/`) owns a read-only file mapping, dispatches by extension to a private format reader under `core/media/src/file/`, and exposes interpreted visitor callbacks plus the encoded audio payload range.
 - Reusable container primitives (`core/media/include/ao/media/`) expose validated MP4, Ogg, Opus-timeline, and RIFF/WAVE structure to both file readers and `//core/audio` decoders. Sharing a parser primitive shares no mapping, cache, cancellation source, or lifetime; FLAC metadata-block traversal stays private to its file reader.
-- `//core/library` hashes caller-supplied payload spans without opening media files. Application runtime (`ao::rt::readMediaTrack` in `app/runtime/library/MediaTrack.h`) is the lowest layer that combines `//core/media` with `ao::library::TrackBuilder`; UIModel and frontends never parse containers or hold mapped-file views.
+- `//core/library` hashes caller-supplied payload spans without opening media files. Application runtime (`ao::rt::readMediaTrack` in `app/runtime/src/library/MediaTrack.h`) is the lowest layer that combines `//core/media` with `ao::library::TrackBuilder`; UIModel and frontends never parse containers or hold mapped-file views.
 
 ## Recognition, lazy caching, and mapped-input lifetime
 

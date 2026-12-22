@@ -13,15 +13,21 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from ao.core.paths import PROJECT_ROOT
 from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 
 RAW_SUFFIXES = frozenset((".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".mm", ".inl", ".ipp", ".def"))
 NARROW_SUFFIXES = frozenset((".h", ".hpp", ".cpp"))
 PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "include", "lib", "tool")
+I18N_PUBLIC = "app/i18n/include/ao/i18n"
+I18N_SOURCE = "app/i18n/src"
+RUNTIME_PUBLIC = "app/runtime/include/ao/rt"
+RUNTIME_SOURCE = "app/runtime/src"
+UIMODEL_PUBLIC = "app/uimodel/include/ao/uimodel"
+UIMODEL_SOURCE = "app/uimodel/src"
 OPTIONAL_ROOTS = ("frontend", "testing", "include", "lib", "include/ao/audio/OutputCatalog.h")
 RELOCATED_ROOTS = {
-    "app/cli": "frontend/cli/src",
-    "app/include/ao/i18n": "app/i18n/include/ao/i18n",
+    "app/cli": "frontend/cli",
     "include/ao/yaml": "core/utility/include/ao/yaml",
 }
 
@@ -310,21 +316,27 @@ FRONTEND_VOCABULARY = (
 
 
 def audit_uimodel(
-    kind: str, public: Path | str | None, source: Path | str | None, test: Path | str | None
+    kind: str,
+    public: Path | str | None,
+    source: Path | str | None,
+    test: Path | str | None,
+    testing: Path | str | None = None,
 ) -> AuditResult:
     if kind not in ("uimodel-neutrality", "uimodel-organization"):
         raise AuditInputError(f"unknown UIModel audit: {kind}")
-    roots = tuple(
-        _directory(path, name)
-        for path, name in zip((public, source, test), ("PUBLIC_ROOT", "SOURCE_ROOT", "TEST_ROOT"), strict=True)
-    )
+    roots = {
+        "public": _directory(public, "PUBLIC_ROOT"),
+        "source": _directory(source, "SOURCE_ROOT"),
+        "test": _directory(test, "TEST_ROOT"),
+    }
+    sibling = roots["test"].parent / "testing"
+    if testing is not None or sibling.exists():
+        roots["testing"] = _directory(testing if testing is not None else sibling, "TESTING_ROOT")
     findings = []
-    for root, label in zip(roots, ("public", "source", "test"), strict=True):
-        suffixes = NARROW_SUFFIXES | {".mm"} if kind == "uimodel-neutrality" else NARROW_SUFFIXES
-        for path in source_files(root, frozenset(suffixes)):
+    suffixes = NARROW_SUFFIXES | {".mm"} if kind == "uimodel-neutrality" else NARROW_SUFFIXES
+    for label, root in roots.items():
+        for path in source_files(root, suffixes):
             relative = path.relative_to(root).as_posix()
-            if label == "source" and relative.partition("/")[0] in TEST_ROOTS:
-                continue
             message = ""
             if kind == "uimodel-neutrality":
                 if re.search(FRONTEND_NAME, path.name):
@@ -334,11 +346,11 @@ def audit_uimodel(
             elif kind == "uimodel-organization":
                 if not re.search(UIMODEL_LAYOUT, relative):
                     message = f"{label} file is outside the final UIModel folder layout"
-                elif label == "test" or (label == "public" and path.suffix in (".h", ".hpp")):
+                elif label in TEST_ROOTS or (label == "public" and path.suffix in (".h", ".hpp")):
                     for line in _text(path).splitlines():
                         code = re.sub(r"//.*$", "", line)
                         match = re.search(r"^[ \t]*namespace[ \t]+ao::uimodel::([^ \t{;]+)", code)
-                        if match and match[1] != ("test" if label == "test" else "detail"):
+                        if match and match[1] != ("test" if label in TEST_ROOTS else "detail"):
                             message = f"{label} UIModel file declares a feature namespace: {line}"
                             break
             if message:
@@ -506,7 +518,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
     )
 
 
-def architecture_rules() -> tuple[Rule, ...]:
+def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
     audio = r"ao/audio/(Player|Backend[.]h|BackendProvider[.]h|Engine|NullBackend|backend/|detail/)"
     write = r"(^|[^A-Za-z0-9_])(WriteTransaction|WritableMusicLibrary)([^A-Za-z0-9_]|$)"
     commands = r"(\.|->)[ \t\r\n]*commands[ \t\r\n]*\("
@@ -521,11 +533,9 @@ def architecture_rules() -> tuple[Rule, ...]:
         r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|macos-appkit)/"
     )
     frontends = (
-        "app/include/ao/desktop",
-        "app/include/ao/systemmedia",
         "app/desktop",
-        "app/linux-gtk",
         "app/systemmedia",
+        "app/linux-gtk",
         "app/macos-appkit",
         "app/windows-winui",
         "app/tui",
@@ -541,24 +551,13 @@ def architecture_rules() -> tuple[Rule, ...]:
             "runtime_write_transaction",
             ("app/runtime",),
             r"(^|[^A-Za-z0-9_])writeTransaction[ \t\r\n]*\(",
-            exclude=r"/app/runtime/library/(LibraryWriteLane|LibraryYamlImporter|ScanApplyOperation)[.]cpp$",
+            exclude="^"
+            + re.escape((root / RUNTIME_SOURCE).as_posix())
+            + r"/library/(LibraryWriteLane|LibraryYamlImporter|ScanApplyOperation)[.]cpp\Z",
         ),
         Rule(
             "playback_internal",
-            (
-                "app/include/ao/rt",
-                "app/include/ao/uimodel",
-                "app/include/ao/desktop",
-                "app/include/ao/systemmedia",
-                "app/uimodel",
-                "app/desktop",
-                "app/linux-gtk",
-                "app/systemmedia",
-                "app/macos-appkit",
-                "app/tui",
-                "app/windows-winui",
-                "app/cli",
-            ),
+            (RUNTIME_PUBLIC, "app/uimodel", *frontends, "app/cli"),
             r"(^|[^A-Za-z0-9_])(PlaybackTransport|PlaybackSuccession)([^A-Za-z0-9_]|$)",
         ),
         Rule(
@@ -570,17 +569,17 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "lower_presentation_vocabulary",
-            (*core, "app/include/ao/rt", "app/runtime"),
+            (*core, "app/runtime"),
             r'"(ao-activity-status[A-Za-z0-9_.-]*|[A-Za-z0-9_.-]+-symbolic|'
             r"Unknown (Artist|Album|Year|Genre|Composer|Conductor|Ensemble|Work)|"
             r"Modern Linux audio server with low latency|"
             r"Advanced Linux Sound Architecture [(]Direct Hardware Access[)]|"
             r'Windows Audio Session API|WASAPI render endpoint|Shared Mode|Exclusive Mode|logical operator)"',
         ),
-        Rule("track_field_copy", ("app/include/ao/rt/TrackField.h",), r"std::string_view[ \t]+label[ \t]*[;{]"),
+        Rule("track_field_copy", (f"{RUNTIME_PUBLIC}/TrackField.h",), r"std::string_view[ \t]+label[ \t]*[;{]"),
         Rule(
             "track_preset_copy",
-            ("app/include/ao/rt/TrackPresentation.h",),
+            (f"{RUNTIME_PUBLIC}/TrackPresentation.h",),
             r"std::string_view[ \t]+(label|description)[ \t]*[;{]",
         ),
         Rule(
@@ -590,23 +589,12 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "completion_detail_copy",
-            ("app/include/ao/rt/completion/CompletionItem.h",),
+            (f"{RUNTIME_PUBLIC}/completion/CompletionItem.h",),
             r"std::string[ \t]+detail[ \t]*[;{]",
         ),
         Rule(
             "managed_state_mechanism",
-            (
-                "app/include",
-                "app/include/ao/i18n",
-                "app/runtime",
-                "app/uimodel",
-                "app/desktop",
-                "app/linux-gtk",
-                "app/systemmedia",
-                "app/macos-appkit",
-                "app/tui",
-                "app/windows-winui",
-            ),
+            (I18N_PUBLIC, "app/runtime", "app/uimodel", *frontends),
             r"ao/yaml/Reflect[.]h|namespace[ \t\r\n]+ao::yaml",
         ),
         Rule(
@@ -616,19 +604,19 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "runtime_public",
-            ("app/include/ao/rt",),
+            (RUNTIME_PUBLIC,),
             r'(#[ \t]*include[ \t]*[<"](runtime/|ao/(lmdb/|'
             r"library/(MusicLibrary|TrackStore|ListStore|ResourceStore|DictionaryStore|FileManifestStore|TrackView|ListView)|"
             r"audio/(Player|Backend[.]h|BackendProvider[.]h|Engine|NullBackend|backend/|detail/))))|" + write,
         ),
         Rule(
             "runtime_mechanism_surface",
-            ("app/include/ao/rt",),
+            (RUNTIME_PUBLIC,),
             r"(^|[^A-Za-z0-9_])(AllTracksSource|IndexedTrackSequence|ListOrderSource|SmartListEvaluator|SmartListSource|LibraryYamlExporter|LibraryYamlImporter)([^A-Za-z0-9_]|$)",
         ),
         Rule(
             "uimodel_platform",
-            ("app/include/ao/uimodel", "app/uimodel"),
+            ("app/uimodel",),
             r'(#[ \t]*(include|import)[ \t]*[<"]'
             r"(gtkmm|gdkmm|giomm|glibmm|gtk|gdk|gio|glib|AppKit|Cocoa|Foundation|CoreGraphics)/)|"
             r"(@[ \t\r\n]*import[ \t\r\n]+(AppKit|Cocoa|Foundation|CoreGraphics)[ \t\r\n]*([.]|;))|"
@@ -637,7 +625,7 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "uimodel_core",
-            ("app/include/ao/uimodel", "app/uimodel"),
+            ("app/uimodel",),
             r"(#[ \t]*include[ \t]*[<\"](ao/(lmdb/|library/)|" + audio + r"))|" + write,
             allowed=(
                 r"#[ \t]*include[ \t]*(<ao/library/(RecordingDate|Credits)[.]h>|"
@@ -646,23 +634,13 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "system_media_frontend",
-            ("app/include/ao/systemmedia", "app/systemmedia"),
+            ("app/systemmedia",),
             r'#[ \t]*(include|import)[ \t]*[<"](' + frontend_headers + r")",
             allowed=comments,
         ),
         Rule(
             "system_media_reverse",
-            (
-                "app/include/ao/rt",
-                "app/include/ao/uimodel",
-                "app/include/ao/desktop",
-                "app/include/ao/i18n",
-                "app/runtime",
-                "app/uimodel",
-                "app/desktop",
-                "app/i18n",
-                "app/cli",
-            ),
+            ("app/runtime", "app/uimodel", "app/desktop", "app/i18n", "app/cli"),
             r'#[ \t]*(include|import)[ \t]*[<"](ao/)?systemmedia/',
             allowed=comments,
         ),
@@ -697,7 +675,7 @@ def architecture_self_test() -> None:
         "core_yaml_domain": ("#include <ao/CoreIds.h>", "#include <ao/utility/Path.h>"),
         "runtime_public": ("#include <ao/library/MusicLibrary.h>", "#include <ao/rt/LibrarySnapshot.h>"),
         "runtime_mechanism_surface": ("class SmartListEvaluator;", "class TrackSourceCache;"),
-        "uimodel_platform": ("#include <gtkmm/widget.h>", "#include <ao/uimodel/layout/LayoutSchema.h>"),
+        "uimodel_platform": ("#include <gtkmm/widget.h>", "#include <ao/uimodel/layout/component/LayoutSchema.h>"),
         "uimodel_core": ("#include <ao/library/MusicLibrary.h>", "#include <ao/library/RecordingDate.h>"),
         "system_media_frontend": ("#include <gtkmm/widget.h>", "#include <giomm/file.h>"),
         "system_media_reverse": ("#include <ao/systemmedia/linux/MprisBridge.h>", "#include <ao/rt/AppRuntime.h>"),
@@ -718,16 +696,36 @@ def architecture_self_test() -> None:
 def audit_architecture_rules(root: Path) -> AuditResult:
     root = _directory(root, "AOBUS_SOURCE_DIR")
     name = "ao_application_architecture_audit"
-    findings = _scan_rules(root, name, architecture_rules(), deduplicate=True)
-    for legacy in (
-        "app/include/ao/yaml/ConfigTraits.h",
-        "app/include/ao/rt/Signal.h",
-        "app/include/ao/rt/Subscription.h",
-        "app/include/ao/rt/PlaybackService.h",
-        "app/include/ao/rt/PlaybackSequenceService.h",
+    for required in (
+        RUNTIME_SOURCE,
+        UIMODEL_PUBLIC,
+        UIMODEL_SOURCE,
+        I18N_SOURCE,
+        "app/desktop/include/ao/desktop",
+        "app/desktop/src",
+        "app/systemmedia/include/ao/systemmedia",
+        "app/systemmedia/src",
     ):
-        if (root / legacy).exists():
-            findings.append(Finding(name, "removed_surface", legacy, "file must remain absent"))
+        _directory(root / required, required)
+    if not (root / "app/cli").is_dir() and not (root / "frontend/cli/src").is_dir():
+        raise AuditInputError(f"root does not exist: {root / 'app/cli'} or {root / 'frontend/cli/src'}")
+    findings = _scan_rules(root, name, architecture_rules(root), deduplicate=True)
+    includes = [root / "include", root / "app/include"]
+    for group in COMPONENT_GROUPS:
+        includes.extend(sorted(root.glob(f"{group}/*/include")))
+    for include in includes:
+        for header in (
+            "ao/yaml/ConfigTraits.h",
+            "ao/rt/Signal.h",
+            "ao/rt/Subscription.h",
+            "ao/rt/PlaybackService.h",
+            "ao/rt/PlaybackSequenceService.h",
+        ):
+            path = include / header
+            if path.exists():
+                findings.append(
+                    Finding(name, "removed_surface", path.relative_to(root).as_posix(), "file must remain absent")
+                )
     unsupported = frozenset((".c", ".cc", ".cxx", ".c++", ".hh", ".hxx", ".m", ".inl", ".ipp"))
     for relative in (*PRODUCTION_ROOTS, *TEST_ROOTS):
         directory = root / relative
@@ -758,9 +756,16 @@ def _run_audit(root: Path, audit: Audit) -> AuditResult:
     if audit.name != "ao_application_architecture_audit":
         return AuditResult(errors=tuple(_scan_rules(root, audit.name, audit.rules)))
     results = [audit_architecture_rules(root)]
-    public, source, test = (root / relative for relative in ("app/include/ao/uimodel", "app/uimodel", "test/uimodel"))
     for kind in ("uimodel-organization", "uimodel-neutrality"):
-        results.append(audit_uimodel(kind, public, source, test))
+        results.append(
+            audit_uimodel(
+                kind,
+                root / UIMODEL_PUBLIC,
+                root / UIMODEL_SOURCE,
+                root / "app/uimodel/test",
+                root / "app/uimodel/testing",
+            )
+        )
     # These source contracts are not conditional on enabled binaries.
     for kind, relative in (
         ("winui-events", "app/windows-winui"),

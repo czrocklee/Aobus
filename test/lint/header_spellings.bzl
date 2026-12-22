@@ -1,5 +1,21 @@
 """Analysis controls for header publications in independent lint roots."""
 
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+
+def _custom_headers_impl(ctx):
+    # WinUI codegen publishes a CcInfo without local include directories.
+    return [CcInfo(compilation_context = cc_common.create_compilation_context(
+        headers = depset(ctx.files.hdrs),
+        includes = depset([ctx.label.package]),
+    ))]
+
+custom_headers = rule(
+    implementation = _custom_headers_impl,
+    attrs = {"hdrs": attr.label_list(allow_files = [".h"])},
+    provides = [CcInfo],
+)
+
 def _header_spellings_test_impl(ctx):
     rejected = ctx.attr.rejected[0]
     causes = rejected[AnalysisFailureInfo].causes.to_list() if AnalysisFailureInfo in rejected else []

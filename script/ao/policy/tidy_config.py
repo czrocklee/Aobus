@@ -177,7 +177,6 @@ def config_for(
     *,
     source_roots: tuple[Path, ...] | None = None,
     spelling_map: Path | None = None,
-    spelling_only: bool = False,
 ) -> str:
     """Serialize check policy and the caller's nonempty validated source roots."""
     config = " ".join(CONFIG_BASE.replace("PLACEHOLDER", checks).split())
@@ -190,8 +189,6 @@ def config_for(
     if spelling_map is not None:
         path = json.dumps(spelling_map.absolute().as_posix())
         options += ", {key: 'aobus-include-convention.SpellingMap', value: " + path + "}"
-    if spelling_only:
-        options += ", {key: 'aobus-include-convention.SpellingOnly', value: 'true'}"
     return config.replace("SOURCE_OPTIONS", options)
 
 

@@ -85,9 +85,10 @@ class GitFilesTest(unittest.TestCase):
         self.assertEqual(git_files.CPP_TRANSLATION_UNIT_SUFFIXES, (".cpp", ".mm"))
         self.assertIn(".def", git_files.CPP_INCLUDE_FRAGMENT_SUFFIXES)
         self.assertNotIn(".def", git_files.CPP_TRANSLATION_UNIT_SUFFIXES)
-        self.assertTrue("app/include/ao/i18n/MessageInventory.def".endswith(git_files.CPP_SUFFIXES))
-        self.assertTrue("app/include/ao/i18n/MessageInventory.def".endswith(git_files.SOURCE_SUFFIXES))
-        self.assertFalse("app/include/ao/i18n/MessageInventory.def".endswith(git_files.CPP_TRANSLATION_UNIT_SUFFIXES))
+        inventory = "app/i18n/include/ao/i18n/MessageInventory.def"
+        self.assertTrue(inventory.endswith(git_files.CPP_SUFFIXES))
+        self.assertTrue(inventory.endswith(git_files.SOURCE_SUFFIXES))
+        self.assertFalse(inventory.endswith(git_files.CPP_TRANSLATION_UNIT_SUFFIXES))
 
     def test_bazel_file_predicate_matches_only_supported_suffixes_and_exact_basenames(self):
         for name in (
@@ -261,12 +262,12 @@ class GitFilesTest(unittest.TestCase):
     def test_changed_files_selects_def_include_fragments(self):
         def git_lines(*args: str, null_terminated: bool = False) -> list[str]:
             if args[:2] == ("diff", "--name-only"):
-                return ["app/include/ao/i18n/MessageInventory.def", "README.md"]
+                return ["app/i18n/include/ao/i18n/MessageInventory.def", "README.md"]
             return []
 
         with (
             mock.patch.object(git_files, "diff_base", return_value="main"),
-            mock.patch.object(git_files, "_git_worktree_files", return_value=["app/i18n/MessageCatalog.cpp"]),
+            mock.patch.object(git_files, "_git_worktree_files", return_value=["app/i18n/src/MessageCatalog.cpp"]),
         ):
             with mock.patch.object(git_files, "_git_lines", side_effect=git_lines):
                 files = git_files.changed_files()
@@ -274,8 +275,8 @@ class GitFilesTest(unittest.TestCase):
         self.assertEqual(
             files,
             [
-                "app/i18n/MessageCatalog.cpp",
-                "app/include/ao/i18n/MessageInventory.def",
+                "app/i18n/include/ao/i18n/MessageInventory.def",
+                "app/i18n/src/MessageCatalog.cpp",
             ],
         )
 
@@ -677,8 +678,10 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
         (self.root / unchanged).touch()
         base = self.commit("base")
         changed = (
-            "app/runtime/test/Runtime.cpp",
-            "app/runtime/testing/Fixture.h",
+            "app/runtime/include/ao/rt/AppRuntime.h",
+            "app/runtime/src/AppRuntime.cpp",
+            "app/runtime/test/AppRuntimeTest.cpp",
+            "app/runtime/testing/AppRuntimeTestSupport.h",
             "core/audio/src/Player.cpp",
             "core/audio/README.md",
             "frontend/gtk/BUILD.bazel",
@@ -1194,7 +1197,8 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("tool/lint/nested/README.md", "true"),
             ("tool/lint/check.py", "false"),
             ("app/runtime/nested/README.md", "true"),
-            ("app/runtime/Runtime.cpp", "false"),
+            ("app/runtime/src/AppRuntime.cpp", "false"),
+            ("app/runtime/test/AppRuntimeTest.cpp", "false"),
             ("core/audio/README.md", "true"),
             ("core/audio/src/Player.cpp", "false"),
             ("frontend/gtk/README.md", "true"),

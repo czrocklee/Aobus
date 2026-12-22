@@ -41,6 +41,7 @@ cc_library(
         "src/TrackSelection.h",
     ],
     implementation_deps = [
+        "//app/uimodel:tag_text",
         "//app/version:app_version_header",
         "//core/query",
         "@aobus_native_deps//:rapidyaml",
@@ -49,7 +50,6 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "src",
     deps = [
-        "//app/include:uimodel_headers",
         "//app/runtime",
         "//core:ao",
         "@aobus_native_deps//:boost",
@@ -131,7 +131,7 @@ cc_test(
         "//core/media:media_test_support",
         "//core/audio:audio_fixture_support",
     ] + [
-        "//app/runtime:test_headers",
+        "//app/runtime:disk_cache_test_headers",
         "//app/version:app_version_header",
         "@aobus_test_deps//:catch2",
     ],

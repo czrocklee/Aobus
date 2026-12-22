@@ -10,7 +10,7 @@
 #include "linux-gtk/track/TrackListItem.h"
 #include "linux-gtk/track/TrackRowCache.h"
 #include "linux-gtk/track/TrackRowObject.h"
-#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/source/TrackSourceTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>

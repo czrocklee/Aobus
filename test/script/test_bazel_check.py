@@ -352,14 +352,18 @@ class RequiredScopeTest(unittest.TestCase):
             self.assertIn(label, scope.required)
 
     def test_gtk_and_system_media_can_be_disabled_independently(self):
+        media_test = "//app/systemmedia:systemmedia_test"
         for gtk, media, enabled, disabled in (
-            ("off", "on", "//test:systemmedia_test", "//test:gtk_test"),
-            ("on", "off", "//test:gtk_test", "//test:systemmedia_test"),
+            ("off", "on", media_test, "//test:gtk_test"),
+            ("on", "off", "//test:gtk_test", media_test),
         ):
             scope = completion._selection("linux", completion.Request(gtk=gtk, system_media=media))
             self.assertIn(enabled, scope.required - scope.optional)
             self.assertIn(disabled, scope.optional)
-        self.assertIn("//test:gtk_test", completion._selection("linux", completion.Request()).required)
+        default = completion._selection("linux", completion.Request())
+        self.assertLessEqual({"//test:gtk_test", media_test}, default.required - default.optional)
+        for platform in ("macos", "windows"):
+            self.assertIn(media_test, completion._selection(platform, completion.Request()).optional)
 
     def test_header_sharing_and_spelling_checks_require_evidence_only_on_linux(self):
         sparse_headers = "//bazel/header_share:sparse_headers_test"
@@ -433,8 +437,9 @@ class CompletionEvidenceTest(unittest.TestCase):
     """One expanded suite, one permitted skip and one independently required test."""
 
     LINUX_INTERPOSED_TESTS = (
+        "//app/runtime:library_import_apply_cancellation_test",
+        "//app/runtime:scan_directory_spelling_fallback_test",
         "//core/library:dictionary_publication_test",
-        "//test:library_import_apply_cancellation_test",
         "//core/lmdb:lmdb_max_key_cursor_test",
     )
 

@@ -191,6 +191,14 @@ cc_library(
     ],
 )
 
+# Runtime's Windows fatal scenarios exercise destructive restart through the portable model.
+cc_library(
+    name = "restart_probe_support",
+    testonly = True,
+    visibility = ["//app/runtime:__pkg__"],
+    deps = [":model"],
+)
+
 # Native diagnostic handling is also consumed by core tests. Share the
 # product's governed projection, not the full frontend or a second WinRT ABI.
 cc_library(

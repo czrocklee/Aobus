@@ -92,7 +92,7 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   across all three hosts: verify scalar NUL/key escaping with
   `//core/utility:yaml_emission_test` (using independent JSON/PyYAML parsing) and
   bounded alias budgets in `core/utility/src/RymlAdapter.cpp` with
-  `//core/utility:utility_test` and `//test:runtime_test`.
+  `//core/utility:utility_test` and `//app/runtime:runtime_test`.
 - **`config/vcpkg/ports/ftxui`:** Applies two patches, matching `shell.nix`.
   `idle-timeout.patch` reports each idle millisecond to the terminal input
   parser once. FTXUI 7.0.3 passes the whole idle time on every poll and the

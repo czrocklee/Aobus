@@ -141,7 +141,7 @@ cc_library(
 cc_library(
     name = "runtime_test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = ["//app/runtime:__pkg__"],
     deps = [":runtime_headers"],
 )
 
@@ -166,6 +166,7 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
         "//frontend/cli:__pkg__",
         "//test:__pkg__",
     ],
@@ -183,6 +184,8 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
         "//core/query:__pkg__",
         "//test:__pkg__",
     ],
@@ -209,8 +212,6 @@ cc_library(
     name = "library_test_support",
     testonly = True,
     srcs = [
-        "test/LibraryStoreTestSupport.cpp",
-        "test/TrackBuilderTestSupport.cpp",
         "testing/LibraryBinaryTestSupport.cpp",
         "testing/MusicLibraryTestSupport.cpp",
         "testing/TrackStoreTestSupport.cpp",
@@ -236,6 +237,7 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
         "//core/query:__pkg__",
         "//frontend/cli:__pkg__",
         "//test:__pkg__",
@@ -304,6 +306,7 @@ cc_test(
         "test/IdSpaceTest.cpp",
         "test/LibraryErrorTest.cpp",
         "test/LibraryProbeTest.cpp",
+        "test/LibraryStoreTestSupport.cpp",
         "test/LibraryUriTest.cpp",
         "test/ListBuilderTest.cpp",
         "test/ListStoreTest.cpp",
@@ -319,6 +322,7 @@ cc_test(
         "test/TrackBuilderSerializationTest.cpp",
         "test/TrackBuilderTagTest.cpp",
         "test/TrackBuilderTest.cpp",
+        "test/TrackBuilderTestSupport.cpp",
         "test/TrackPerformanceTest.cpp",
         "test/TrackPerformanceValidationTest.cpp",
         "test/TrackPreparationTest.cpp",

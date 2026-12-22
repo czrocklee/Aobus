@@ -5,12 +5,12 @@ Application-managed configuration files follow [managed-state schemas](managed-s
 
 ## Version constants
 
-Each format tracks its active version alongside the latest shipped release (`0` before the first release, enforced at compile time by [`LibraryFormatFixtureTest.cpp`](../../test/runtime/library/LibraryFormatFixtureTest.cpp)):
+Each format tracks its active version alongside the latest shipped release (`0` before the first release, enforced at compile time by [`LibraryFormatFixtureTest.cpp`](../../app/runtime/test/library/LibraryFormatFixtureTest.cpp)):
 
-| Format           | Current version                                                                                   | Last released version            |
-| ---------------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Library database | `kLibraryVersion` in [`MetadataLayout.h`](../../core/library/include/ao/library/MetadataLayout.h) | `kLastReleasedLibraryVersion`    |
-| Library YAML     | `kYamlFormatVersion` in [`LibraryTransfer.h`](../../app/include/ao/rt/library/LibraryTransfer.h)  | `kLastReleasedYamlFormatVersion` |
+| Format           | Current version                                                                                          | Last released version            |
+| ---------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Library database | `kLibraryVersion` in [`MetadataLayout.h`](../../core/library/include/ao/library/MetadataLayout.h)        | `kLastReleasedLibraryVersion`    |
+| Library YAML     | `kYamlFormatVersion` in [`LibraryTransfer.h`](../../app/runtime/include/ao/rt/library/LibraryTransfer.h) | `kLastReleasedYamlFormatVersion` |
 
 After a release, the current version equals the last released version until the first incompatible change in the next cycle increments it by one; subsequent incompatible changes in the same unreleased cycle amend that version without incrementing again. Any predicate-language change that alters evaluation of previously valid filter text is incompatible for both formats.
 
@@ -20,11 +20,11 @@ While `kLibraryVersion > kLastReleasedLibraryVersion` (including version `1` pri
 
 1. Update the binary layout or YAML schema together with its admission/validation checks.
 2. Update the owning [database](../reference/library/storage/database.md) or [YAML](../reference/library/format/yaml.md) reference to match exact read/write behavior.
-3. Regenerate affected fixtures per [`LibraryFormatFixtureTest.cpp`](../../test/runtime/library/LibraryFormatFixtureTest.cpp), generating each platform's LMDB fixture natively on that platform.
+3. Regenerate affected fixtures per [`LibraryFormatFixtureTest.cpp`](../../app/runtime/test/library/LibraryFormatFixtureTest.cpp), generating each platform's LMDB fixture natively on that platform.
 
 ## Increment after a release
 
-The first incompatible change after a release increments `kLibraryVersion` or `kYamlFormatVersion` by one. [`MusicLibrary.cpp`](../../core/library/src/MusicLibrary.cpp) and [`LibraryYamlImporter.cpp`](../../app/runtime/library/LibraryYamlImporter.cpp) fail compilation at their version-1 static assertions until replaced with the upgrade path from the prior version:
+The first incompatible change after a release increments `kLibraryVersion` or `kYamlFormatVersion` by one. [`MusicLibrary.cpp`](../../core/library/src/MusicLibrary.cpp) and [`LibraryYamlImporter.cpp`](../../app/runtime/src/library/LibraryYamlImporter.cpp) fail compilation at their version-1 static assertions until replaced with the upgrade path from the prior version:
 
 - **Database:** add an upgrade step with its own frozen decoder (the first post-release increment also introduces the step runner, pre-upgrade backup, rollback, confirmations, and an internal environment-open path reusing the exclusive open lock held throughout upgrade/rollback rather than conflicting with `MusicLibrary::open`'s shared lock). Never relocate the database directory or its sibling lock files.
 - **YAML:** add a YAML tree-transformation step from the prior version that never opens audio files.

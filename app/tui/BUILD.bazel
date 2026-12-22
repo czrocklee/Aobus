@@ -186,8 +186,8 @@ TUI_PRIVATE_HEADERS = [
 
 TUI_HEADER_DEPS = [
     "//app/i18n/include:catalog_headers",
-    "//app/include:runtime_headers",
-    "//app/include:uimodel_headers",
+    "//app/runtime:runtime_headers",
+    "//app/uimodel:uimodel_headers",
     "//core/async:async_headers",
     "//core/utility:utility_headers",
     "@aobus_native_deps//:ftxui",
@@ -356,7 +356,7 @@ cc_library(
         ":cover_art",
         ":tui_headers",
         "//app/i18n/include:catalog_headers",
-        "//app/include:runtime_headers",
+        "//app/runtime:runtime_headers",
         "//core/utility:utility_headers",
     ],
 )

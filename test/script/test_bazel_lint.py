@@ -73,10 +73,10 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
   <rule class="cc_binary" name="//app/sample:app">
     <list name="srcs">
       <label value="//app/sample:Main.cpp"/>
-      <label value="//app/foo:BarWindows.cpp"/>
+      <label value="//app/foo:src/BarWindows.cpp"/>
     </list>
     <list name="hdrs">
-      <label value="//app/include/ao/foo:Bar.h"/>
+      <label value="//app/foo:include/ao/foo/Bar.h"/>
     </list>
   </rule>
   <rule class="cc_library" name="//lib/foo:foo">
@@ -242,10 +242,29 @@ class QueryGraphTest(unittest.TestCase):
 
     def test_header_ownership_requires_a_same_component_companion_source(self):
         self.assertEqual(self.graph.header_owners("include/ao/sample/Sample.h"), ("//lib/sample:sample",))
-        self.assertEqual(self.graph.header_owners("app/include/ao/foo/Bar.h"), ("//app/sample:app",))
+        self.assertEqual(self.graph.header_owners("app/foo/include/ao/foo/Bar.h"), ("//app/sample:app",))
         self.assertEqual(self.graph.header_owners("include/ao/foo/Bar.h"), ("//lib/foo:foo",))
         self.assertEqual(self.graph.header_owners("include/ao/sample/Unpaired.h"), ())
         self.assertEqual(self.graph.header_owners("lib/sample/Only.h"), ())
+
+    def test_runtime_public_header_pairs_with_implementation_not_same_package_test_support(self):
+        self.path.write_text(
+            '<query><rule class="cc_library" name="//app/runtime:runtime_headers">'
+            '<list name="hdrs"><label value="//app/runtime:include/ao/rt/AppRuntime.h"/></list></rule>'
+            '<rule class="cc_library" name="//app/runtime:runtime">'
+            '<list name="srcs"><label value="//app/runtime:src/AppRuntime.cpp"/></list>'
+            '<list name="deps"><label value="//app/runtime:runtime_headers"/></list></rule>'
+            '<rule class="cc_library" name="//app/runtime:app_runtime_test_support">'
+            '<list name="srcs"><label value="//app/runtime:testing/AppRuntime.cpp"/></list>'
+            '<list name="deps"><label value="//app/runtime:runtime"/></list></rule></query>',
+            encoding="utf-8",
+        )
+        graph = bazel_lint.parse_query_xml(self.path)
+        header = "app/runtime/include/ao/rt/AppRuntime.h"
+        self.assertEqual(graph.header_owners(header), ("//app/runtime:runtime",))
+        self.assertEqual(
+            graph.consumer_owners(header), ("//app/runtime:app_runtime_test_support", "//app/runtime:runtime")
+        )
 
     def test_all_header_declarations_reach_consumer_owners(self):
         for path in ("include/ao/sample/Sample.h", "lib/sample/Internal.h", "lib/sample/Sample.h"):
@@ -299,14 +318,14 @@ class ConsumerSelectionTest(unittest.TestCase):
         inventories = (
             self.inventory("@@//test/unit:unit", "test/unit/SpanTest.cpp", includes=(SPAN, INVENTORY)),
             self.inventory("@@//lib/util:util", "lib/util/Zeta.cpp", "lib/util/Clock.cpp", includes=(SPAN,)),
-            self.inventory("@@//app/runtime:runtime", "app/runtime/Player.cpp", includes=(INVENTORY,)),
+            self.inventory("@@//app/runtime:runtime", "app/runtime/src/AppRuntime.cpp", includes=(INVENTORY,)),
             self.inventory("@@//tool/catalog:compiler", "tool/catalog/Main.cpp", includes=(INVENTORY,)),
         )
         self.assertEqual(
             bazel_lint._choose_consumers([SPAN, INVENTORY, "include/ao/util/Unused.h"], inventories),
             {
                 SPAN: ("@@//lib/util:util", "lib/util/Clock.cpp"),
-                INVENTORY: ("@@//app/runtime:runtime", "app/runtime/Player.cpp"),
+                INVENTORY: ("@@//app/runtime:runtime", "app/runtime/src/AppRuntime.cpp"),
             },
         )
 
@@ -335,8 +354,8 @@ class _OrchestrationHarness:
             "app/macos-appkit/Foo.h",
             "app/macos-appkit/Unmapped.mm",
             "test/winui/ThemeTest.cpp",
-            "app/include/ao/foo/Bar.h",
-            "app/foo/BarWindows.cpp",
+            "app/foo/include/ao/foo/Bar.h",
+            "app/foo/src/BarWindows.cpp",
             "include/ao/foo/Bar.h",
             "lib/foo/BarPosix.cpp",
             "lib/sample/Foo.def",
@@ -707,16 +726,27 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def system_media_test_files(self):
         files = (
-            "test/systemmedia/linux/MprisArtUrlSessionTest.cpp",
-            "test/systemmedia/linux/MprisTestSupport.cpp",
-            "test/systemmedia/linux/MprisTestSupport.h",
+            "app/systemmedia/test/linux/MprisArtUrlSessionTest.cpp",
+            "app/systemmedia/test/linux/MprisTestSupport.cpp",
+            "app/systemmedia/test/linux/MprisTestSupport.h",
         )
         self.touch(*files)
         self.query_xml = QUERY_XML.replace(
             "</query>",
-            '<rule class="cc_test" name="//test:systemmedia_test.native"><list name="srcs">'
-            + "".join(f'<label value="//test:{path.removeprefix("test/")}"/>' for path in files)
-            + "</list></rule></query>",
+            """<rule class="cc_library" name="//app/systemmedia:systemmedia_test_headers">
+              <list name="hdrs"><label value="//app/systemmedia:test/linux/MprisTestSupport.h"/></list>
+            </rule>
+            <rule class="cc_test" name="//app/systemmedia:systemmedia_test.native">
+              <list name="srcs">
+                <label value="//app/systemmedia:test/linux/MprisArtUrlSessionTest.cpp"/>
+                <label value="//app/systemmedia:test/linux/MprisTestSupport.cpp"/>
+              </list>
+              <list name="deps">
+                <label value="//app/systemmedia:systemmedia_test_headers"/>
+                <label value="//app/systemmedia:linux"/>
+                <label value="//app/systemmedia:private_headers"/>
+              </list>
+            </rule></query>""",
         )
         return files
 
@@ -725,7 +755,8 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         foreign = "app/macos-appkit/Foo.mm"
         media_files = self.system_media_test_files()
         self.cquery_text = (
-            "@@//app/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n@@//test:systemmedia_test.native|True\n"
+            "@@//app/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
+            "@@//app/systemmedia:systemmedia_test.native|True\n"
         )
         self.inventories = self.inventory(
             "lint", outcome="warning", log=f"{local}:1:1: warning: scoped finding [aobus-test]\n"
@@ -753,8 +784,8 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_system_media_off_defers_folder_but_not_an_explicit_configured_out_file(self):
         media_test, *_ = self.system_media_test_files()
-        self.cquery_text = "@@//test:systemmedia_test.native|True\n"
-        folder = "test/systemmedia/linux"
+        self.cquery_text = "@@//app/systemmedia:systemmedia_test.native|True\n"
+        folder = "app/systemmedia/test/linux"
         for paths, expected in (((folder,), 0), ((media_test, folder), 2)):
             with self.subTest(paths=paths):
                 scope = source_scope.resolve(source_scope.Selection(paths=paths))
@@ -765,23 +796,33 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         self.assertFalse(self.execute_calls)
 
     def test_system_media_off_keeps_compatible_adapter_and_does_not_defer_unowned_file(self):
-        self.system_media_test_files()
-        adapter = "app/systemmedia/linux/MprisBridge.cpp"
-        unowned = "test/systemmedia/linux/UnownedTest.cpp"
-        self.touch(adapter, unowned)
+        media_files = self.system_media_test_files()
+        adapter = "app/systemmedia/src/linux/MprisBusSession.cpp"
+        header = "app/systemmedia/src/linux/MprisBusSession.h"
+        unowned = "app/systemmedia/test/linux/UnownedTest.cpp"
+        self.touch(adapter, header, unowned)
         self.query_xml = self.query_xml.replace(
             "</query>",
-            '<rule class="cc_library" name="//app/systemmedia:linux">'
-            '<list name="srcs"><label value="//app/systemmedia:linux/MprisBridge.cpp"/></list></rule></query>',
+            """<rule class="cc_library" name="//app/systemmedia:private_headers">
+              <list name="hdrs"><label value="//app/systemmedia:src/linux/MprisBusSession.h"/></list>
+            </rule>
+            <rule class="cc_library" name="//app/systemmedia:linux">
+              <list name="srcs"><label value="//app/systemmedia:src/linux/MprisBusSession.cpp"/></list>
+              <list name="implementation_deps"><label value="//app/systemmedia:private_headers"/></list>
+            </rule></query>""",
         )
-        self.cquery_text = "@@//app/systemmedia:linux|False\n@@//test:systemmedia_test.native|True\n"
-        self.inventories = self.inventory("lint", main=adapter, owner="@@//app/systemmedia:linux")
-        scope = source_scope.resolve(source_scope.Selection(paths=("app/systemmedia", "test/systemmedia")))
+        owner = "@@//app/systemmedia:linux"
+        self.cquery_text = f"{owner}|False\n@@//app/systemmedia:systemmedia_test.native|True\n"
+        self.inventories = (
+            self.owner_inventory(owner, self.report(owner, adapter), self.report(owner, adapter, header=header)),
+        )
+        scope = source_scope.resolve(source_scope.Selection(paths=("app/systemmedia",)))
         status, _output, diagnostics = self.run_service("lint", scope, system_media="off")
         self.assertEqual(status, 2, diagnostics)
         self.assertIn(unowned, diagnostics)
         receipt = json.loads(next((self.tree / "lint").glob("run-*/run.receipt.json")).read_text(encoding="utf-8"))
-        self.assertCountEqual(receipt["selected"], [adapter, unowned])
+        self.assertCountEqual(receipt["selected"], [adapter, header, unowned])
+        self.assertCountEqual(receipt["deferred"], media_files)
 
     def gtk_scope(self):
         gtk_test = "test/linux-gtk/list/ListTest.cpp"

@@ -1,6 +1,6 @@
 # Playback session persistence
 
-`PlaybackSessionPersistence` (`app/runtime/PlaybackSessionPersistence.h`) coordinates
+`PlaybackSessionPersistence` (`app/runtime/src/PlaybackSessionPersistence.h`) coordinates
 composite capture, validation, deferred restoration, event-driven checkpointing, write
 sealing, and library-switch retirement for the `playback-session` group (`schemaVersion: 1`,
 defined in [playback session state](../../reference/playback/session-state.md)). It persists

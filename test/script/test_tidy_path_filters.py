@@ -137,8 +137,8 @@ class TidyPathLineFilterTest(unittest.TestCase):
         virtual = "bazel-out/native/bin/lib/_virtual_includes/headers/ao/Player.h"
         generated = "bazel-out/native/bin/lib/_virtual_includes/headers/ao/Generated.h"
         for mode, accepted, rejected in (
-            ("STRICT", "APP/runtime/A.h", "TEST/unit/A.h"),
-            ("RELAXED", "TEST/unit/A.h", "APP/runtime/A.h"),
+            ("STRICT", "APP/runtime/src/A.h", "TEST/unit/A.h"),
+            ("RELAXED", "APP/runtime/TEST/A.h", "APP/runtime/src/A.h"),
             ("ANALYZER", "TEST/unit/A.h", "TOOL/other/A.h"),
         ):
             with self.subTest(mode=mode):

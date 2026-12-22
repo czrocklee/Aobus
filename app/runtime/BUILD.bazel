@@ -1,35 +1,142 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_test")
 
 package(default_visibility = ["//visibility:private"])
+
+cc_library(
+    name = "runtime_headers",
+    hdrs = glob(["include/ao/rt/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//app:__subpackages__"],
+    deps = [
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
+        "//core/utility:runtime_compat_headers",
+        "//core/utility:yaml_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:spdlog",
+    ],
+)
 
 # Keep the diagnostic object separate for application runtime and its fatal probes.
 cc_library(
     name = "prepared_next_contract",
-    srcs = ["playback/PreparedNextContract.cpp"],
-    hdrs = ["playback/PreparedNextContract.h"],
+    srcs = ["src/playback/PreparedNextContract.cpp"],
+    hdrs = ["src/playback/PreparedNextContract.h"],
     implementation_deps = ["//core/utility"],
     include_prefix = "runtime",
     linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = [
-        "//app/runtime:__pkg__",
-        "//test:__pkg__",
-    ],
+    strip_include_prefix = "src",
 )
 
-# Declared virtual runtime/... paths serve implementation and test consumers
-# without exporting app/ as a broad include root or depending on the archive.
+# Private providers are shared with the corresponding white-box tests only.
+DISK_CACHE_HEADERS = ["src/resource/ResourceByteDiskCache.h"]
+
+SESSION_HEADERS = [
+    "src/PlaybackSessionState.h",
+    "src/PlaybackSessionYamlSchema.h",
+    "src/resource/ResourceByteReader.h",
+]
+
+PLAYBACK_HEADERS = [
+    "src/playback/PlaybackBootstrap.h",
+    "src/playback/PlaybackSuccession.h",
+    "src/playback/PlaybackTransport.h",
+    "src/playback/ShuffleHistory.h",
+]
+
+WRITE_LANE_HEADERS = ["src/library/LibraryWriteLane.h"]
+
+SCAN_HEADERS = [
+    "src/library/CueBinding.h",
+    "src/library/LibraryOwner.h",
+    "src/library/MediaTrack.h",
+    "src/library/ScanApplyOperation.h",
+]
+
+SMART_LIST_HEADERS = [
+    "src/source/IndexedTrackSequence.h",
+    "src/source/SmartListEvaluator.h",
+    "src/source/SmartListSource.h",
+]
+
+PERF_HEADERS = [
+    "src/RuntimeOperationProbe.h",
+    "src/projection/StringArena.h",
+    "src/source/ListOrderSource.h",
+]
+
+cc_library(
+    name = "disk_cache_headers",
+    hdrs = DISK_CACHE_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "session_headers",
+    hdrs = SESSION_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+    deps = [":disk_cache_headers"],
+)
+
+cc_library(
+    name = "playback_headers",
+    hdrs = PLAYBACK_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "write_lane_headers",
+    hdrs = WRITE_LANE_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "scan_headers",
+    hdrs = SCAN_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+    deps = [":write_lane_headers"],
+)
+
+cc_library(
+    name = "smart_list_headers",
+    hdrs = SMART_LIST_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+    deps = ["//core/query:query_headers"],
+)
+
+cc_library(
+    name = "perf_headers",
+    hdrs = PERF_HEADERS,
+    include_prefix = "runtime",
+    strip_include_prefix = "src",
+    deps = [":smart_list_headers"],
+)
+
 cc_library(
     name = "private_headers",
     hdrs = glob(
-        ["**/*.h"],
-        exclude = ["playback/PreparedNextContract.h"],
+        ["src/**/*.h"],
+        exclude = DISK_CACHE_HEADERS + SESSION_HEADERS + PLAYBACK_HEADERS + WRITE_LANE_HEADERS +
+                  SCAN_HEADERS + SMART_LIST_HEADERS + PERF_HEADERS + ["src/playback/PreparedNextContract.h"],
     ),
     include_prefix = "runtime",
-    strip_include_prefix = ".",
+    strip_include_prefix = "src",
     deps = [
+        ":perf_headers",
+        ":playback_headers",
         ":prepared_next_contract",
-        "//app/include:runtime_headers",
+        ":runtime_headers",
+        ":scan_headers",
+        ":session_headers",
         "//core/async:async_headers",
         "//core/audio:audio_headers",
         "//core/library:library_headers",
@@ -40,88 +147,87 @@ cc_library(
     ],
 )
 
-# Application runtime implementation with a single ordinary source owner.
 cc_library(
     name = "runtime",
     srcs = [
-        "AppRuntime.cpp",
-        "AppState.cpp",
-        "ConfigStore.cpp",
-        "CoreRuntime.cpp",
-        "Log.cpp",
-        "NavigationHistory.cpp",
-        "NotificationService.cpp",
-        "PlaybackSessionPersistence.cpp",
-        "PlaybackSessionState.cpp",
-        "PlaybackSessionYamlSchema.cpp",
-        "ScopedTimer.cpp",
-        "TrackEditScript.cpp",
-        "TrackField.cpp",
-        "TrackFieldReader.cpp",
-        "TrackPresentation.cpp",
-        "ViewService.cpp",
-        "WorkspaceService.cpp",
-        "WorkspaceSessionYamlSchema.cpp",
-        "WritableTagList.cpp",
-        "completion/CompletionService.cpp",
-        "completion/CompletionText.cpp",
-        "completion/CompletionVocabulary.cpp",
-        "completion/MetadataValueCompleter.cpp",
-        "completion/QueryExpressionCompleter.cpp",
-        "completion/QuickFilterMatcher.cpp",
-        "completion/QuickFilterPreparation.cpp",
-        "completion/QuickFilterRows.cpp",
-        "library/AudioFingerprintVerification.cpp",
-        "library/AudioIdentityBatchWriter.cpp",
-        "library/AudioIdentityIndexer.cpp",
-        "library/CueBinding.cpp",
-        "library/Library.cpp",
-        "library/LibraryChanges.cpp",
-        "library/LibraryCommands.cpp",
-        "library/LibraryCommandsListAuthoring.cpp",
-        "library/LibraryCommandsListMembership.cpp",
-        "library/LibraryCommandsTrackAuthoring.cpp",
-        "library/LibraryCommandsTrackLifecycle.cpp",
-        "library/LibraryJobs.cpp",
-        "library/LibraryPaths.cpp",
-        "library/LibraryScan.cpp",
-        "library/LibrarySnapshot.cpp",
-        "library/LibraryWriteLane.cpp",
-        "library/LibraryYamlExporter.cpp",
-        "library/LibraryYamlImporter.cpp",
-        "library/MediaTrack.cpp",
-        "library/ScanApplyOperation.cpp",
-        "library/ScanPlan.cpp",
-        "library/ScanSpelling.cpp",
-        "library/TrackBuilderSnapshot.cpp",
-        "playback/PlaybackCursor.cpp",
-        "playback/PlaybackCursorSession.cpp",
-        "playback/PlaybackRestartDeadline.cpp",
-        "playback/PlaybackService.cpp",
-        "playback/PlaybackSuccession.cpp",
-        "playback/PlaybackTransport.cpp",
-        "playback/PreparedNextRegistry.cpp",
-        "playback/ProjectionAnchor.cpp",
-        "playback/ShuffleHistory.cpp",
-        "projection/StringArena.cpp",
-        "projection/TrackDetailProjection.cpp",
-        "projection/TrackListProjection.cpp",
-        "projection/TrackProjectionEditScript.cpp",
-        "resource/ResourceByteDiskCache.cpp",
-        "resource/ResourceByteMemoryCache.cpp",
-        "resource/ResourceByteReader.cpp",
-        "resource/ResourceCarrierIndex.cpp",
-        "source/AllTracksSource.cpp",
-        "source/CachedListSource.cpp",
-        "source/IndexedTrackSequence.cpp",
-        "source/ListOrderSource.cpp",
-        "source/SmartListEvaluator.cpp",
-        "source/SmartListSource.cpp",
-        "source/TrackSource.cpp",
-        "source/TrackSourceCache.cpp",
-        "source/TrackSourceDelta.cpp",
-        "source/TrackSourceDeltaBuilder.cpp",
-        "source/TrackSourceLease.cpp",
+        "src/AppRuntime.cpp",
+        "src/AppState.cpp",
+        "src/ConfigStore.cpp",
+        "src/CoreRuntime.cpp",
+        "src/Log.cpp",
+        "src/NavigationHistory.cpp",
+        "src/NotificationService.cpp",
+        "src/PlaybackSessionPersistence.cpp",
+        "src/PlaybackSessionState.cpp",
+        "src/PlaybackSessionYamlSchema.cpp",
+        "src/ScopedTimer.cpp",
+        "src/TrackEditScript.cpp",
+        "src/TrackField.cpp",
+        "src/TrackFieldReader.cpp",
+        "src/TrackPresentation.cpp",
+        "src/ViewService.cpp",
+        "src/WorkspaceService.cpp",
+        "src/WorkspaceSessionYamlSchema.cpp",
+        "src/WritableTagList.cpp",
+        "src/completion/CompletionService.cpp",
+        "src/completion/CompletionText.cpp",
+        "src/completion/CompletionVocabulary.cpp",
+        "src/completion/MetadataValueCompleter.cpp",
+        "src/completion/QueryExpressionCompleter.cpp",
+        "src/completion/QuickFilterMatcher.cpp",
+        "src/completion/QuickFilterPreparation.cpp",
+        "src/completion/QuickFilterRows.cpp",
+        "src/library/AudioFingerprintVerification.cpp",
+        "src/library/AudioIdentityBatchWriter.cpp",
+        "src/library/AudioIdentityIndexer.cpp",
+        "src/library/CueBinding.cpp",
+        "src/library/Library.cpp",
+        "src/library/LibraryChanges.cpp",
+        "src/library/LibraryCommands.cpp",
+        "src/library/LibraryCommandsListAuthoring.cpp",
+        "src/library/LibraryCommandsListMembership.cpp",
+        "src/library/LibraryCommandsTrackAuthoring.cpp",
+        "src/library/LibraryCommandsTrackLifecycle.cpp",
+        "src/library/LibraryJobs.cpp",
+        "src/library/LibraryPaths.cpp",
+        "src/library/LibraryScan.cpp",
+        "src/library/LibrarySnapshot.cpp",
+        "src/library/LibraryWriteLane.cpp",
+        "src/library/LibraryYamlExporter.cpp",
+        "src/library/LibraryYamlImporter.cpp",
+        "src/library/MediaTrack.cpp",
+        "src/library/ScanApplyOperation.cpp",
+        "src/library/ScanPlan.cpp",
+        "src/library/ScanSpelling.cpp",
+        "src/library/TrackBuilderSnapshot.cpp",
+        "src/playback/PlaybackCursor.cpp",
+        "src/playback/PlaybackCursorSession.cpp",
+        "src/playback/PlaybackRestartDeadline.cpp",
+        "src/playback/PlaybackService.cpp",
+        "src/playback/PlaybackSuccession.cpp",
+        "src/playback/PlaybackTransport.cpp",
+        "src/playback/PreparedNextRegistry.cpp",
+        "src/playback/ProjectionAnchor.cpp",
+        "src/playback/ShuffleHistory.cpp",
+        "src/projection/StringArena.cpp",
+        "src/projection/TrackDetailProjection.cpp",
+        "src/projection/TrackListProjection.cpp",
+        "src/projection/TrackProjectionEditScript.cpp",
+        "src/resource/ResourceByteDiskCache.cpp",
+        "src/resource/ResourceByteMemoryCache.cpp",
+        "src/resource/ResourceByteReader.cpp",
+        "src/resource/ResourceCarrierIndex.cpp",
+        "src/source/AllTracksSource.cpp",
+        "src/source/CachedListSource.cpp",
+        "src/source/IndexedTrackSequence.cpp",
+        "src/source/ListOrderSource.cpp",
+        "src/source/SmartListEvaluator.cpp",
+        "src/source/SmartListSource.cpp",
+        "src/source/TrackSource.cpp",
+        "src/source/TrackSourceCache.cpp",
+        "src/source/TrackSourceDelta.cpp",
+        "src/source/TrackSourceDeltaBuilder.cpp",
+        "src/source/TrackSourceLease.cpp",
     ],
     implementation_deps = [
         ":prepared_next_contract",
@@ -139,7 +245,7 @@ cc_library(
     ],
     # Keep the Core aggregate ahead of Async in the native link order.
     deps = [
-        "//app/include:runtime_headers",
+        ":runtime_headers",
         "//core:ao",
     ] + [
         "//core/async",
@@ -149,14 +255,350 @@ cc_library(
 )
 
 cc_library(
+    name = "disk_cache_test_headers",
+    testonly = True,
+    visibility = ["//frontend/cli:__pkg__"],
+    deps = [
+        ":disk_cache_headers",
+        ":runtime",
+    ],
+)
+
+cc_library(
+    name = "session_test_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [":session_headers"],
+)
+
+TRANSPORT_FIXTURES = [
+    "test/PlaybackTestSupport.h",
+    "test/PlaybackTransportTestSupport.h",
+]
+
+SUCCESSION_FIXTURES = ["test/PlaybackSuccessionTransportTestSupport.h"]
+
+UIMODEL_FIXTURES = [
+    "test/ApplicationPlaybackTestSupport.h",
+    "test/projection/TrackListProjectionTestSupport.h",
+]
+
+WRITE_LANE_FIXTURES = ["test/library/LibraryWriteLaneTestSupport.h"]
+
+cc_library(
+    name = "transport_test_headers",
+    testonly = True,
+    hdrs = TRANSPORT_FIXTURES,
+    include_prefix = "runtime/test",
+    strip_include_prefix = "test",
+    visibility = ["//test:__pkg__"],
+    deps = [":playback_headers"],
+)
+
+cc_library(
+    name = "succession_test_headers",
+    testonly = True,
+    hdrs = SUCCESSION_FIXTURES,
+    include_prefix = "runtime/test",
+    strip_include_prefix = "test",
+    visibility = [
+        "//app/systemmedia:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [":transport_test_headers"],
+)
+
+cc_library(
+    name = "uimodel_test_headers",
+    testonly = True,
+    hdrs = UIMODEL_FIXTURES,
+    include_prefix = "runtime/test",
+    strip_include_prefix = "test",
+    visibility = ["//app/uimodel:__pkg__"],
+    deps = [
+        ":scan_headers",
+        ":smart_list_headers",
+        ":succession_test_headers",
+    ],
+)
+
+cc_library(
+    name = "write_lane_test_headers",
+    testonly = True,
+    hdrs = WRITE_LANE_FIXTURES,
+    include_prefix = "runtime/test",
+    strip_include_prefix = "test",
+    deps = [":write_lane_headers"],
+)
+
+cc_library(
+    name = "perf_test_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":perf_headers",
+        ":write_lane_test_headers",
+    ],
+)
+
+cc_library(
     name = "test_headers",
     testonly = True,
+    hdrs = glob(
+        ["test/**/*.h"],
+        exclude = TRANSPORT_FIXTURES + SUCCESSION_FIXTURES + UIMODEL_FIXTURES + WRITE_LANE_FIXTURES + ["test/fatal/*.h"],
+    ),
+    include_prefix = "runtime/test",
+    strip_include_prefix = "test",
+    deps = [
+        ":private_headers",
+        ":uimodel_test_headers",
+        ":write_lane_test_headers",
+    ],
+)
+
+AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
+    "@platforms//os:linux": PIPEWIRE_SPA_COPTS,
+    "//conditions:default": [],
+})
+
+cc_library(
+    name = "app_runtime_test_support",
+    testonly = True,
+    # do not sort: keep fixture objects in link order across the two source roots.
+    srcs = [
+        "testing/AppRuntimeTestSupport.cpp",
+        "test/PlaybackTestSupport.cpp",
+        "test/PlaybackTransportTestSupport.cpp",
+        "testing/RuntimeLibraryTestSupport.cpp",
+    ],
+    hdrs = [
+        "testing/AppRuntimeTestSupport.h",
+        "testing/RuntimeLibraryTestSupport.h",
+    ],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        ":private_headers",
+        ":transport_test_headers",
+        ":write_lane_test_headers",
+        "//core/audio:decoder_output_test_headers",
+    ],
+    include_prefix = "runtime/testing",
+    strip_include_prefix = "testing",
     visibility = [
-        "//frontend/cli:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve fixture archive order in the application tests.
+    deps = [
+        "//core/async:async_test_support",
+        "//core/audio:audio_backend_test_support",
+        "//core/audio:audio_fixture_support",
+        "//test:common_test_support",
+        "//core/library:library_test_support",
+        ":runtime",
+        "//core/audio:null_backend_test_headers",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
+cc_library(
+    name = "runtime_test_support",
+    testonly = True,
+    # do not sort: keep fixture objects in link order across the two source roots.
+    srcs = [
+        "test/CueYamlTestSupport.cpp",
+        "test/PlaybackSuccessionBaseTestSupport.cpp",
+        "test/PlaybackSuccessionSeekTestSupport.cpp",
+        "test/PlaybackSuccessionTransportTestSupport.cpp",
+        "testing/PlaybackUiTestSupport.cpp",
+        "testing/ViewServiceTestSupport.cpp",
+        "test/WorkspaceTestSupport.cpp",
+        "test/completion/CompletionTestSupport.cpp",
+        "test/library/LibraryYamlTestSupport.cpp",
+        "test/library/ScanApplyTestSupport.cpp",
+        "test/projection/TrackListProjectionTestSupport.cpp",
+        "test/source/ListOrderSourceTestSupport.cpp",
+        "test/source/SmartListEvaluatorTestSupport.cpp",
+        "testing/source/TrackSourceTestSupport.cpp",
+    ],
+    hdrs = [
+        "testing/PlaybackUiTestSupport.h",
+        "testing/ViewServiceTestSupport.h",
+        "testing/library/LibraryChangesTestAccess.h",
+        "testing/source/TrackSourceTestSupport.h",
+    ],
+    copts = AUDIO_TEST_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [":test_headers"],
+    include_prefix = "runtime/testing",
+    strip_include_prefix = "testing",
+    visibility = [
+        "//app/macos-appkit:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
-        ":private_headers",
+        ":app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/audio:audio_engine_test_support",
+        "//core/audio:audio_fixture_support",
+        "//core/library:library_test_support",
+        "//core/utility",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_library(
+    name = "fatal_probe_support",
+    testonly = True,
+    srcs = ["test/fatal/RuntimeFatalProbeProtocol.cpp"],
+    hdrs = [
+        "test/fatal/RuntimeFatalProbeProtocol.h",
+        "test/fatal/RuntimeFatalProbeScenario.h",
+    ],
+    features = ["aobus_test_warnings"],
+    include_prefix = "runtime/test",
+    linkstatic = True,
+    strip_include_prefix = "test",
+    deps = ["//test:probe_process"],
+)
+
+STORAGE_TEST_DEPS = [
+    "//core/library",
+    "//core/lmdb",
+    "//core/utility",
+    "@aobus_native_deps//:boost",
+    "@aobus_native_deps//:lmdb",
+    "@aobus_test_deps//:catch2",
+]
+
+# Ingestion exercises the real Runtime rather than the encoded-media test builders.
+cc_test(
+    name = "media_fixture_test",
+    srcs = ["test/library/MediaFileFixtureTest.cpp"],
+    data = ["//test/data/audio:audio_fixtures"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve fixture archive order.
+    deps = STORAGE_TEST_DEPS + [
+        "//test:common_test_support",
+        "//core/library:library_test_support",
+        "//core/audio:audio_fixture_support",
+        ":runtime",
+        ":scan_headers",
+        "//core/library:physical_store_test_support",
+        "//core/library:resource_store_test_support",
+        "//core/media",
+    ],
+)
+
+# Keep native LMDB interposition out of the ordinary runtime and product binaries.
+cc_test(
+    name = "library_import_apply_cancellation_test",
+    size = "small",
+    srcs = ["test/linux/LibraryImportApplyCancellationTest.cpp"],
+    # The callers are in the //core/lmdb static archive linked into this executable.
+    # --wrap redirects those references at this link; the native LMDB provider may be shared.
+    linkopts = [
+        "-Wl,--wrap=mdb_drop",
+        "-Wl,--wrap=mdb_txn_begin",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//:__pkg__"],
+    # do not sort: keep fixtures ahead of the Runtime archive.
+    deps = [
+        "//core/async:async_test_support",
+        "//core/library:library_test_support",
+        ":runtime_test_support",
+        ":runtime",
+        "//core/async",
+        "//core/library",
+        "//core/utility",
+        "@aobus_native_deps//:lmdb",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+# Linux-only: direct lstat emulation must not enter the ordinary Runtime executable.
+cc_test(
+    name = "scan_directory_spelling_fallback_test",
+    size = "small",
+    srcs = ["test/linux/ScanDirectorySpellingFallbackTest.cpp"],
+    linkopts = ["-Wl,--wrap=lstat"],
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//:__pkg__"],
+    # do not sort: keep fixtures ahead of the Runtime archive.
+    deps = STORAGE_TEST_DEPS + [
+        "//test:common_test_support",
+        "//core/library:library_test_support",
+        ":runtime_test_support",
+        ":test_headers",
         ":runtime",
     ],
+)
+
+# ApplicationTestMain re-enters this executable to run the fatal scenarios.
+cc_test(
+    name = "runtime_test",
+    srcs = glob(
+        ["test/**/*Test.cpp"],
+        exclude = [
+            "test/PlaybackSessionAlsaMuteTest.cpp",
+            "test/library/MediaFileFixtureTest.cpp",
+            "test/linux/**",
+            "test/windows/**",
+        ],
+    ) + [
+        "test/ApplicationTestMain.cpp",
+        "test/fatal/RuntimeFatalProbeScenario.cpp",
+        "//test:perf/report/PerformanceReportTest.cpp",
+    ] + select({
+        "@platforms//os:linux": ["test/PlaybackSessionAlsaMuteTest.cpp"],
+        "@platforms//os:windows": ["test/windows/LibraryLongPathTest.cpp"],
+        "//conditions:default": [],
+    }),
+    copts = AUDIO_TEST_COPTS,
+    data = [
+        "//test:library_fixtures",
+        "//test/data/audio:audio_fixtures",
+    ],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve fixture archive order across the platform selections.
+    deps = [
+        "//core/library:physical_store_test_support",
+        "//core/library:resource_store_test_support",
+        "//core/lmdb:lmdb_test_support",
+    ] + STORAGE_TEST_DEPS + select({
+        "@platforms//os:linux": ["//core/audio:alsa_mixer_test_support"],
+        "//conditions:default": [],
+    }) + [
+        "//test:common_test_support",
+        ":fatal_probe_support",
+        "//core/media:media_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//test:performance_report_support",
+        ":runtime_test_support",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        ":prepared_next_contract",
+        ":test_headers",
+        "//app/uimodel",
+        "//core/library:runtime_test_headers",
+        "//core/query:query_headers",
+        "//core/audio:decoder_factory_test_headers",
+        "@aobus_test_deps//:fakeit",
+    ] + select({
+        "@platforms//os:linux": ["@aobus_native_deps//:alsa"],
+        "@platforms//os:windows": ["//app/windows-winui:restart_probe_support"],
+        "//conditions:default": [],
+    }),
 )

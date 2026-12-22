@@ -534,10 +534,8 @@ def _spelling_map(
     roots: tuple[Path, ...],
     declarations: list[list[str]],
     virtual_headers: dict[str, str | None],
-    *,
-    windows: bool,
 ) -> Path | None:
-    """Bind visible declarations and their verified aliases, independent of search order."""
+    """Reject nonportable collisions while preserving exact names for literal includes."""
     paths: dict[str, str] = {}
     owners: dict[str, str] = {}
     for path, name in declarations:
@@ -546,8 +544,7 @@ def _spelling_map(
         source = virtual_headers.get(artifact, artifact)
         if source is None:
             raise ValueError(f"include declaration has no checkout origin: {artifact}")
-        key = _ascii_lower(spelling) if windows else spelling
-        owner = owners.setdefault(key, source)
+        owner = owners.setdefault(_ascii_lower(spelling), source)
         if owner != source:
             raise ValueError(f"ambiguous include spelling {spelling}: {owner} and {source}")
         previous = paths.setdefault(source, spelling)
@@ -773,7 +770,7 @@ def analyze(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix=".db-", dir=args.report.parent) as temporary:
         work = Path(temporary)
         if not analyzer:
-            mapping = _spelling_map(work, roots, context["header_spellings"], virtual_headers, windows=windows)
+            mapping = _spelling_map(work, roots, context["header_spellings"], virtual_headers)
             config = tidy_config.config_for(checks, source_roots=roots, spelling_map=mapping)
         if identity.platform == "linux":
             # The wrapper replay keeps the native argv as the context identity;

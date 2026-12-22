@@ -1,6 +1,6 @@
 # Desktop library lifecycle
 
-GTK, WinUI, and AppKit share pure root-selection, startup-planning, successor-protocol, and detached-launch rules through `ao::desktop` (`//app/desktop:desktop_launch`, under `app/include/ao/desktop/` and `app/desktop/`). Each desktop process hosts at most one library-bound runtime graph and switches libraries by retiring the parent graph and launching a successor process; TUI and CLI do not consume this lifecycle.
+GTK, WinUI, and AppKit share pure root-selection, startup-planning, successor-protocol, and detached-launch rules through `ao::desktop` (`//app/desktop:desktop_launch`, under `app/desktop/include/ao/desktop/` and `app/desktop/src/`). Each desktop process hosts at most one library-bound runtime graph and switches libraries by retiring the parent graph and launching a successor process; TUI and CLI do not consume this lifecycle.
 
 ## Invariants
 

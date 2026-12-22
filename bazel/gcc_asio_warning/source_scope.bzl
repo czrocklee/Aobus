@@ -1,6 +1,6 @@
 """Check the GCC 16.2.0 Asio workaround on expanded compile actions."""
 
-MATCHED_SOURCE = "app/runtime/library/LibraryCommands.cpp"
+MATCHED_SOURCE = "app/runtime/src/library/LibraryCommands.cpp"
 
 _CompileArgsInfo = provider("Expanded CppCompile arguments for one library.", fields = ["argv"])
 
@@ -15,7 +15,7 @@ def _source_scope_impl(ctx):
         # On a GCC upgrade, rebuild in non-IPO opt without the demotion,
         # then update or remove this test along with the workaround.
         MATCHED_SOURCE: 1,
-        "app/runtime/library/LibraryCommandsListAuthoring.cpp": 0,
+        "app/runtime/src/library/LibraryCommandsListAuthoring.cpp": 0,
         ctx.file.twin_source.path: 0,
     }
     seen = {}

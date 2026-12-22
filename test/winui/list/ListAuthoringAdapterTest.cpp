@@ -3,7 +3,7 @@
 
 #include <ao/winui/list/ListAuthoringAdapter.h>
 
-#include "uimodel/test/library/presentation/TrackPresentationTestSupport.h"
+#include "uimodel/testing/library/presentation/TrackPresentationTestSupport.h"
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryChanges.h>

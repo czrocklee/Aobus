@@ -30,6 +30,6 @@ cc_library(
     ],
     deps = [
         ":catalog_headers",
-        "//app/include:runtime_headers",
+        "//app/runtime:runtime_headers",
     ],
 )

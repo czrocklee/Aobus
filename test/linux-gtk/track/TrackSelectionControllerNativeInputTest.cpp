@@ -12,7 +12,7 @@
 #include "linux-gtk/track/TrackListModel.h"
 #include "linux-gtk/track/TrackRowCache.h"
 #include "linux-gtk/track/TrackSelectionController.h"
-#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ViewService.h>

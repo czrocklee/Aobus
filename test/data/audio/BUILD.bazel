@@ -21,6 +21,9 @@ filegroup(
         "**/*.opus",
     ]),
     visibility = [
+        "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
         "//core/audio:__pkg__",
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",

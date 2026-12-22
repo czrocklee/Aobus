@@ -15,10 +15,7 @@ cc_library(
     name = "audio_headers",
     hdrs = glob(["include/ao/audio/**/*.h"]),
     strip_include_prefix = "include",
-    visibility = [
-        "//app/include:__pkg__",
-        "//app/runtime:__pkg__",
-    ],
+    visibility = ["//app/runtime:__pkg__"],
     deps = ["//core/utility:utility_headers"],
 )
 
@@ -325,8 +322,9 @@ cc_library(
     name = "null_backend_test_headers",
     testonly = True,
     visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
         "//app/windows-winui:__pkg__",
-        "//test:__pkg__",
     ],
     deps = [
         ":audio_headers",
@@ -337,7 +335,10 @@ cc_library(
 cc_library(
     name = "decoder_factory_test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
+    ],
     deps = [
         ":decoder_factory_headers",
         ":test_backend_deps",
@@ -347,7 +348,7 @@ cc_library(
 cc_library(
     name = "decoder_output_test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = ["//app/runtime:__pkg__"],
     deps = [
         ":audio_headers",
         ":decoder_output_headers",
@@ -390,6 +391,9 @@ cc_library(
     local_defines = ["AOBUS_BAZEL_AUDIO_FIXTURES"],
     strip_include_prefix = "testing",
     visibility = [
+        "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",
         "//test:__pkg__",
@@ -432,7 +436,10 @@ cc_library(
     include_prefix = "audio/testing",
     linkstatic = True,
     strip_include_prefix = "testing",
-    visibility = ["//test:__pkg__"],
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//test:__pkg__",
+    ],
     deps = [
         ":audio",
         ":null_backend_headers",
@@ -450,7 +457,7 @@ cc_library(
     include_prefix = "audio/testing",
     linkstatic = True,
     strip_include_prefix = "testing",
-    visibility = ["//test:__pkg__"],
+    visibility = ["//app/runtime:__pkg__"],
     deps = [
         ":audio",
         ":null_backend_headers",
@@ -716,7 +723,7 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     target_compatible_with = ["@platforms//os:linux"],
-    visibility = ["//test:__pkg__"],
+    visibility = ["//app/runtime:__pkg__"],
     deps = [
         ":audio",
         ":mixer_headers",

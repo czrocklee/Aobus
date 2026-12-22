@@ -299,18 +299,19 @@ class LintActionTest(unittest.TestCase):
 
     def test_distinct_sources_cannot_compete_for_one_spelling_in_either_order(self):
         first = "bazel-out/x/bin/_virtual_includes/blue/audio/Value.h"
-        second = "bazel-out/x/bin/_virtual_includes/green/audio/Value.h"
-        self.context["virtual_headers"] = {first: "blue/private/Value.h", second: "green/private/Value.h"}
-        entries = [[first, "audio/Value.h"], [second, "audio/Value.h"]]
         self.verified()
-        for ordered in (entries, entries[::-1]):
-            with self.subTest(ordered=ordered):
-                self.context["header_spellings"] = ordered
-                self.write_inputs()
-                self.assertEqual(self.run_phase("analyze"), 2)
-                self.assertIn("ambiguous include spelling audio/Value.h", self.stderr.getvalue())
-                self.assertEqual(self.calls, [])
-                self.assertFalse(Path("result.report.json").exists())
+        for name in ("audio/Value.h", "audio/value.h"):
+            second = f"bazel-out/x/bin/_virtual_includes/green/{name}"
+            self.context["virtual_headers"] = {first: "blue/private/Value.h", second: "green/private/Value.h"}
+            entries = [[first, "audio/Value.h"], [second, name]]
+            for ordered in (entries, entries[::-1]):
+                with self.subTest(ordered=ordered):
+                    self.context["header_spellings"] = ordered
+                    self.write_inputs()
+                    self.assertEqual(self.run_phase("analyze"), 2)
+                    self.assertIn(f"ambiguous include spelling {ordered[-1][1]}:", self.stderr.getvalue())
+                    self.assertEqual(self.calls, [])
+                    self.assertFalse(Path("result.report.json").exists())
 
     def test_windows_detects_case_only_conflicts_between_physical_and_virtual_roots(self):
         self.use_windows_sdk()
@@ -335,9 +336,9 @@ class LintActionTest(unittest.TestCase):
         private = "bazel-out/k8-dbg/bin/app/runtime/_virtual_includes/private_headers/runtime/"
         shortened = "bazel-out/k8-dbg/bin/_virtual_includes/1a2b/"
         self.context["virtual_headers"] = {
-            private + "A.h": "app/runtime/A.h",
-            private + "detail/B.h": "app/runtime/detail/B.h",
-            shortened + "runtime/C.h": "app/runtime/C.h",
+            private + "A.h": "app/runtime/src/A.h",
+            private + "detail/B.h": "app/runtime/src/detail/B.h",
+            shortened + "runtime/C.h": "app/runtime/src/C.h",
             shortened + "CatalogTags.h": None,
             "bazel-out/k8-dbg/bin/test/_virtual_includes/test_headers/fixture/T.h": "test/fixture/T.h",
         }
@@ -348,7 +349,8 @@ class LintActionTest(unittest.TestCase):
             "core/sample/src/Detail.h",
             "frontend/cli/src/Command.h",
             f"{self.root.as_posix()}/lib/sample/Detail.h",
-            (PROJECT_ROOT / "app/runtime/A.h").as_posix(),
+            (PROJECT_ROOT / "app/runtime/src/A.h").as_posix(),
+            "app/runtime/include/ao/rt/AppRuntime.h",
             "tool/lint/Probe.h",
             private + "A.h",
             private + "detail/B.h",
@@ -375,9 +377,11 @@ class LintActionTest(unittest.TestCase):
                     "testing/Fixture.h",
                     "core/sample/include/ao/sample/Sample.h",
                     "frontend/cli/test/Support.h",
+                    "app/runtime/include/ao/rt/AppRuntime.h",
+                    "app/runtime/test/fatal/RuntimeFatalProbeScenario.h",
                     "app/runtime/testing/Fake.h",
                 ),
-                ("app/runtime/A.h", private + "A.h", "core/sample/src/Detail.h", "frontend/cli/src/test/Support.h"),
+                ("app/runtime/src/A.h", private + "A.h", "core/sample/src/Detail.h", "frontend/cli/src/test/Support.h"),
             ),
         ):
             with self.subTest(mode=mode):
@@ -425,7 +429,7 @@ class LintActionTest(unittest.TestCase):
 
     def test_reports_name_locations_relative_to_the_execution_root_through_virtual_includes(self):
         virtual = "bazel-out/k8-dbg/bin/app/runtime/_virtual_includes/private_headers/runtime/A.h"
-        self.context["virtual_headers"] = {virtual: "app/runtime/A.h"}
+        self.context["virtual_headers"] = {virtual: "app/runtime/src/A.h"}
         self.verified()
         self.analysis_output = (
             f"{self.root.as_posix()}/lib/sample/Sample.cpp:1:2: warning: main [aobus-example]\n"
@@ -442,7 +446,7 @@ class LintActionTest(unittest.TestCase):
             "lib/sample/Sample.cpp:1:2: warning: main [aobus-example]\n"
             "   12 | int value; // ./lib/sample//Quoted.h:1:1: warning: quoted\n"
             "lib/sample/Detail.h:3:4: note: declared here\n"
-            "app/runtime/A.h:5:6: warning: through a virtual include [aobus-example]\n"
+            "app/runtime/src/A.h:5:6: warning: through a virtual include [aobus-example]\n"
             "In file included from ./lib/sample/Detail.h:1:\n"
             "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-gcc/include/vector:7:8: note: system\n"
             "external/dependency/Header.h:9:1: note: external",
@@ -598,7 +602,7 @@ class LintActionTest(unittest.TestCase):
                 action._runtime_roots(),
                 {},
             )
-        for spelling in (alias.as_posix() + "/app/runtime/A.h", physical.as_posix() + "/app/runtime/A.h"):
+        for spelling in (alias.as_posix() + "/app/runtime/src/A.h", physical.as_posix() + "/app/runtime/src/A.h"):
             self.assertIsNotNone(re.search(expression, spelling), spelling)
 
     def test_runtime_roots_admit_native_windows_helper_casing_but_only_the_declared_location(self):

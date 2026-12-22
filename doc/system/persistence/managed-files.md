@@ -4,7 +4,7 @@ Managed application files combine three layers: `ao::rt::ConfigStore` caches and
 
 ## Grouped configuration store (`ao::rt::ConfigStore`)
 
-`ConfigStore` (`app/include/ao/rt/ConfigStore.h`, `app/runtime/ConfigStore.cpp`) owns one lazily loaded top-level YAML mapping and is non-copyable, non-movable, synchronous, and unsynchronized (callers confine an instance to one executor or external lock). Two instances targeting the same path do not coordinate and will overwrite each other from cached whole-file snapshots.
+`ConfigStore` (`app/runtime/include/ao/rt/ConfigStore.h`, `app/runtime/src/ConfigStore.cpp`) owns one lazily loaded top-level YAML mapping and is non-copyable, non-movable, synchronous, and unsynchronized (callers confine an instance to one executor or external lock). Two instances targeting the same path do not coordinate and will overwrite each other from cached whole-file snapshots.
 
 ### Open modes and lazy initialization
 

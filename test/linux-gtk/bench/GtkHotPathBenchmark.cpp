@@ -25,8 +25,8 @@
 #include "linux-gtk/track/TrackRowCache.h"
 #include "linux-gtk/track/TrackRowObject.h"
 #include "linux-gtk/track/TrackViewPage.h"
-#include "runtime/test/library/LibraryChangesTestAccess.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "runtime/testing/library/LibraryChangesTestAccess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
