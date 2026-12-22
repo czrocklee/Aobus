@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       r2:
-        description: Use existing writer credentials for trusted isolated R2 validation
+        description: Require an isolated R2 snapshot round trip on a trusted checkout
         type: boolean
         default: false
 
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -140,75 +140,37 @@ jobs:
       - name: Show initial disk usage
         run: df -h
 
-      # Persist only content-addressed disk actions, never workspace/server,
-      # repository, provider or Nix state. The pin-contract prefix selects
-      # candidates; Bazel action keys still decide reuse. PRs may restore main's
-      # cache but must never promote writes into the trusted main archive pool.
-      - name: Restore Bazel disk cache
-        id: bazel-cache
-        continue-on-error: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.AOBUS_BAZEL_DISK_CACHE }}/ac
-            ${{ env.AOBUS_BAZEL_DISK_CACHE }}/cas
-          key: >-
-            bazel-disk-v2-trusted-main-${{ runner.os }}-${{ runner.arch }}-${{
-              hashFiles('.bazelversion', 'script/ao/bazel-toolchain.json', 'config/nixpkgs.json', 'shell.nix',
-                        'config/vcpkg/ports/ryml/escape-scalar-nul.patch',
-                        'config/vcpkg/ports/ryml/limit-alias-expansion.patch', 'MODULE.bazel')
-            }}-${{ github.sha }}
-          restore-keys: >-
-            bazel-disk-v2-trusted-main-${{ runner.os }}-${{ runner.arch }}-${{
-              hashFiles('.bazelversion', 'script/ao/bazel-toolchain.json', 'config/nixpkgs.json', 'shell.nix',
-                        'config/vcpkg/ports/ryml/escape-scalar-nul.patch',
-                        'config/vcpkg/ports/ryml/limit-alias-expansion.patch', 'MODULE.bazel')
-            }}-
-
-      # Mark restored entries after restore, outside the archived directory.
-      - name: Mark restored Bazel disk cache
-        id: bazel-cache-marker
-        continue-on-error: true
-        shell: bash
-        env:
-          AOBUS_BAZEL_CACHE_MARKER: ${{ runner.temp }}/aobus-bazel-cache-restored.marker
-        run: touch "$AOBUS_BAZEL_CACHE_MARKER"
-
-      # Same-repository PRs consume main's R2 cache without proxy uploaders;
-      # fork PRs never receive these credentials. Main and manual runs retain
-      # writer mode. Disabling uploaders is not backend authorization.
-      - name: Start Bazel remote cache
-        id: bazel-remote
-        if: >-
+      # All native jobs share these gates and bind R2 credentials only for transfers.
+      - name: Restore Bazel snapshot
+        id: snapshot-restore
+        if: &restore-snapshot >-
           ${{ (github.event_name == 'workflow_dispatch' && inputs.r2) ||
               (vars.AOBUS_BAZEL_R2_CACHE_AUTHORIZED == 'true' &&
                ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
                 (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
+        timeout-minutes: &restore-timeout 20
+        continue-on-error: &optional-snapshot ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
         shell: bash
-        env:
-          R2_ENDPOINT: ${{ secrets.R2_SCCACHE_ENDPOINT }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_SCCACHE_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SCCACHE_SECRET_ACCESS_KEY }}
-          CACHE_PREFIX: ${{ github.event_name == 'workflow_dispatch' && format('bazel-ci-validation/{0}/{1}/linux', github.run_id, github.run_attempt) || 'bazel-v1' }}
-          CACHE_UPLOAD: ${{ github.event_name != 'pull_request' }}
-        run: |
-          # Expand variables inside the Nix child, not the runner's host shell.
-          # shellcheck disable=SC2016
-          script/ao/pinned-nix-shell.sh ./shell.nix --run 'python3 script/ao/portal/bazel_remote_cache.py start --state "$RUNNER_TEMP/aobus-bazel-remote" --github-output "$GITHUB_OUTPUT" --runner-os "$RUNNER_OS" --runner-arch "$RUNNER_ARCH" --trusted-writer "$CACHE_UPLOAD" --key-prefix "$CACHE_PREFIX"'
+        env: &snapshot-credentials
+          R2_ENDPOINT: ${{ secrets.R2_BAZEL_ENDPOINT }}
+          # Unlike && / ||, case keeps a missing reader empty instead of selecting the writer.
+          R2_ACCESS_KEY_ID: ${{ case(github.event_name == 'pull_request', secrets.R2_BAZEL_READ_ACCESS_KEY_ID, secrets.R2_BAZEL_WRITE_ACCESS_KEY_ID) }}
+          R2_SECRET_ACCESS_KEY: ${{ case(github.event_name == 'pull_request', secrets.R2_BAZEL_READ_SECRET_ACCESS_KEY, secrets.R2_BAZEL_WRITE_SECRET_ACCESS_KEY) }}
+        run: script/ao/pinned-nix-shell.sh ./shell.nix --run 'python3 -I -S -B script/ao/portal/bazel_snapshot.py restore'
 
-      - name: Require requested R2 cache
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.r2 }}
-        env:
-          CACHE_URL: ${{ steps.bazel-remote.outputs.url }}
-        run: test -n "$CACHE_URL"
+      # A timed-out restore may leave no receipt. Mark the cutoff independently before Bazel touches the cache.
+      - &snapshot-cutoff
+        name: Mark Bazel snapshot cutoff
+        if: ${{ github.event_name != 'pull_request' && steps.snapshot-restore.outcome != 'skipped' }}
+        continue-on-error: *optional-snapshot
+        shell: bash
+        run: touch "$RUNNER_TEMP/bazel-snapshot-cutoff"
 
       - name: Check Bazel completion
         id: bazel-check
         shell: bash
         env:
           AOBUS_STATE_ROOT: ${{ runner.temp }}/aobus-state
-          AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
           LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
         run: |
           ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "$LINT_ARG" \
@@ -229,24 +191,10 @@ jobs:
       - name: Test native checker reports
         if: ${{ needs.changes.outputs.checker-reports == 'true' }}
         shell: bash
-        env:
-          AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
         run: |
           # Expand runner paths inside the pinned Python environment.
           # shellcheck disable=SC2016
           script/ao/pinned-nix-shell.sh ./shell.nix --run 'PYTHONPATH=script "$AO_NIX_PORTAL_PYTHON" -S -B -X utf8 test/lint/check_checker_reports.py "$RUNNER_TEMP/aobus-bazel-fastbuild"'
-
-      # Drain acknowledged uploads before stopping the owned proxy. A requested
-      # manual cache must also finish its drain successfully.
-      - name: Stop Bazel remote cache
-        id: bazel-remote-stop
-        if: ${{ always() && steps.bazel-remote.outcome == 'success' }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
-        shell: bash
-        run: |
-          # Expand variables inside the Nix child, not the runner's host shell.
-          # shellcheck disable=SC2016
-          script/ao/pinned-nix-shell.sh ./shell.nix --run 'python3 script/ao/portal/bazel_remote_cache.py stop --state "$RUNNER_TEMP/aobus-bazel-remote" --report "$RUNNER_TEMP/bazel-r2-stop.json"'
 
       # Only look up tools in Nix. Bare Bazel must discover the SDK without the portal.
       - name: Test direct Bazel entry
@@ -266,66 +214,31 @@ jobs:
             build --jobs="$AOBUS_CI_JOBS" --lockfile_mode=error \
             --symlink_prefix="$bare/bazel-" --disk_cache="$AOBUS_BAZEL_DISK_CACHE" 2>&1 | tee "$bare/scoped-lint.log"
 
+      - name: Save Bazel snapshot
+        id: snapshot-save
+        if: &save-snapshot >-
+          ${{ success() && steps.bazel-check.outcome == 'success' &&
+              ((github.event_name == 'workflow_dispatch' && inputs.r2) ||
+               (vars.AOBUS_BAZEL_R2_CACHE_AUTHORIZED == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+        # Manual validation also downloads and extracts the published object.
+        timeout-minutes: &save-timeout ${{ case(github.event_name == 'workflow_dispatch', 40, 20) }}
+        continue-on-error: *optional-snapshot
+        shell: bash
+        env: *snapshot-credentials
+        run: script/ao/pinned-nix-shell.sh ./shell.nix --run 'python3 -I -S -B script/ao/portal/bazel_snapshot.py save'
+
       - name: Summarize native validation
         if: ${{ always() }}
         continue-on-error: true
         shell: bash
-        env:
-          BAZEL_REMOTE_START: ${{ steps.bazel-remote.outcome }}
-          BAZEL_REMOTE_BOUND: ${{ steps.bazel-remote.outputs.url != '' }}
-          BAZEL_REMOTE_STOP: ${{ steps.bazel-remote-stop.outcome }}
         run: |
           # Expand runner paths inside the pinned Python environment.
           # shellcheck disable=SC2016
           script/ao/pinned-nix-shell.sh ./shell.nix --run 'python script/ao/portal/bazel_ci_summary.py \
             --tree "$RUNNER_TEMP/aobus-bazel-fastbuild" \
-            --remote-start "$BAZEL_REMOTE_START" --remote-bound "$BAZEL_REMOTE_BOUND" \
-            --remote-stop-outcome "$BAZEL_REMOTE_STOP" \
-            --remote-report "$RUNNER_TEMP/bazel-r2-stop.json" \
+            --snapshot-dir "$RUNNER_TEMP/bazel-snapshot" \
+            --restore-outcome "${{ steps.snapshot-restore.outcome }}" --save-outcome "${{ steps.snapshot-save.outcome }}" \
             --github-summary "$GITHUB_STEP_SUMMARY"'
-
-      # Keep only AC/CAS entries newer than the post-restore marker. Missing markers
-      # and failed trims block promotion, without making cache transport a gate.
-      # Exact archive hits need neither trimming nor saving.
-      - name: Trim restored Bazel disk cache
-        id: bazel-cache-trim
-        if: ${{ steps.bazel-cache-marker.outcome == 'success' && steps.bazel-cache.outcome == 'success' && steps.bazel-cache.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        shell: bash
-        env:
-          AOBUS_BAZEL_CACHE_MARKER: ${{ runner.temp }}/aobus-bazel-cache-restored.marker
-        run: |
-          if [[ ! -f "$AOBUS_BAZEL_CACHE_MARKER" ]]; then
-            echo "::error::Bazel cache restore marker '$AOBUS_BAZEL_CACHE_MARKER' is missing; not saving." >&2
-            exit 1
-          fi
-          if [[ ! -d "$AOBUS_BAZEL_DISK_CACHE" ]]; then
-            echo 'Bazel cache directory is absent; nothing to trim.'
-            exit 0
-          fi
-          # Bazel servers may still hold gc/lock or be publishing files from tmp/.
-          for store in ac cas; do
-            dir="$AOBUS_BAZEL_DISK_CACHE/$store"
-            [[ -d "$dir" ]] || continue
-            removed="$(find "$dir" -type f ! -newer "$AOBUS_BAZEL_CACHE_MARKER" -delete -printf . | wc -c)"
-            echo "Trimmed $removed untouched $store file(s)."
-          done
-          du -sh "$AOBUS_BAZEL_DISK_CACHE"
-          df -h "$AOBUS_BAZEL_DISK_CACHE"
-
-      - name: Save Bazel disk cache
-        if: >-
-          ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-              steps.bazel-check.outcome == 'success' &&
-              steps.bazel-cache.outcome == 'success' && steps.bazel-cache.outputs.cache-hit != 'true' &&
-              steps.bazel-cache-trim.outcome == 'success' }}
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.AOBUS_BAZEL_DISK_CACHE }}/ac
-            ${{ env.AOBUS_BAZEL_DISK_CACHE }}/cas
-          key: ${{ steps.bazel-cache.outputs.cache-primary-key }}
 
       - name: Preserve Bazel completion evidence
         if: ${{ always() }}
@@ -343,7 +256,7 @@ jobs:
             ${{ runner.temp }}/aobus-bazel-fastbuild/checker-reports.bep.json
             ${{ runner.temp }}/aobus-bare/scoped-lint.bep.json
             ${{ runner.temp }}/aobus-bare/scoped-lint.log
-            ${{ runner.temp }}/bazel-r2-stop.json
+            ${{ runner.temp }}/bazel-snapshot/*.json
           if-no-files-found: warn
 
       - name: Show final disk usage
@@ -377,7 +290,8 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.docs-only == 'false' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 240
+    # Intel can spend an hour building Homebrew tools before a cold Bazel run.
+    timeout-minutes: ${{ case(matrix.cache_arch == 'x64', 360, 240) }}
     strategy:
       fail-fast: false
       matrix:
@@ -413,6 +327,7 @@ jobs:
           state_root="$RUNNER_TEMP/aobus-state"
           mkdir -p "$state_root"
           printf 'AOBUS_STATE_ROOT=%s\n' "$state_root" >> "$GITHUB_ENV"
+          printf 'AOBUS_BAZEL_DISK_CACHE=%s/cache/bazel\n' "$state_root" >> "$GITHUB_ENV"
 
       # vcpkg port builds still need CMake, Ninja and autotools; Aobus itself
       # is not configured or compiled with CMake in this workflow.
@@ -584,70 +499,45 @@ jobs:
           path: ${{ runner.temp }}/aobus-state/cache/vcpkg/binaries
           key: ${{ steps.vcpkg-cache-ready.outputs.key }}
 
-      # Same-repository PRs download from main's prefix without uploaders.
-      # Manual validation still trusts its checkout and writes an isolated prefix.
-      - name: Start Bazel remote cache
-        id: bazel-remote
-        if: >-
-          ${{ (github.event_name == 'workflow_dispatch' && inputs.r2) ||
-              (vars.AOBUS_BAZEL_R2_CACHE_AUTHORIZED == 'true' &&
-               ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-                (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
+      - name: Restore Bazel snapshot
+        id: snapshot-restore
+        if: *restore-snapshot
+        timeout-minutes: *restore-timeout
+        continue-on-error: *optional-snapshot
         shell: bash
-        env:
-          R2_ENDPOINT: ${{ secrets.R2_SCCACHE_ENDPOINT }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_SCCACHE_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SCCACHE_SECRET_ACCESS_KEY }}
-          CACHE_PREFIX: ${{ github.event_name == 'workflow_dispatch' && format('bazel-ci-validation/{0}/{1}/macos-{2}', github.run_id, github.run_attempt, matrix.cache_arch) || 'bazel-v1' }}
-          CACHE_UPLOAD: ${{ github.event_name != 'pull_request' }}
-        run: >-
-          "$(brew --prefix python@3.14)/bin/python3.14" script/ao/portal/bazel_remote_cache.py start
-          --state "$RUNNER_TEMP/aobus-bazel-remote"
-          --github-output "$GITHUB_OUTPUT"
-          --runner-os "$RUNNER_OS"
-          --runner-arch "$RUNNER_ARCH"
-          --trusted-writer "$CACHE_UPLOAD" --key-prefix "$CACHE_PREFIX"
+        env: *snapshot-credentials
+        run: '"$(brew --prefix python@3.14)/bin/python3.14" -I -S -B script/ao/portal/bazel_snapshot.py restore'
 
-      - name: Require requested R2 cache
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.r2 }}
-        env:
-          CACHE_URL: ${{ steps.bazel-remote.outputs.url }}
-        run: test -n "$CACHE_URL"
+      - *snapshot-cutoff
 
       # Reuse matching passing test results; diagnostics can request --fresh.
       - name: Check Bazel completion
+        id: bazel-check
         shell: bash
         env:
-          AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
           LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
         run: |
           ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "$LINT_ARG" \
             2>&1 | tee "$RUNNER_TEMP/aobus-completion.log"
 
-      - name: Stop Bazel remote cache
-        id: bazel-remote-stop
-        if: ${{ always() && steps.bazel-remote.outcome == 'success' }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
+      - name: Save Bazel snapshot
+        id: snapshot-save
+        if: *save-snapshot
+        timeout-minutes: *save-timeout
+        continue-on-error: *optional-snapshot
         shell: bash
-        run: >-
-          "$(brew --prefix python@3.14)/bin/python3.14" script/ao/portal/bazel_remote_cache.py stop --state "$RUNNER_TEMP/aobus-bazel-remote"
-          --report "$RUNNER_TEMP/bazel-r2-stop.json"
+        env: *snapshot-credentials
+        run: '"$(brew --prefix python@3.14)/bin/python3.14" -I -S -B script/ao/portal/bazel_snapshot.py save'
 
       - name: Summarize native validation
         if: ${{ always() }}
         continue-on-error: true
         shell: bash
-        env:
-          BAZEL_REMOTE_START: ${{ steps.bazel-remote.outcome }}
-          BAZEL_REMOTE_BOUND: ${{ steps.bazel-remote.outputs.url != '' }}
-          BAZEL_REMOTE_STOP: ${{ steps.bazel-remote-stop.outcome }}
         run: |
           "$(brew --prefix python@3.14)/bin/python3.14" script/ao/portal/bazel_ci_summary.py \
             --tree "$RUNNER_TEMP/aobus-bazel-fastbuild" \
-            --remote-start "$BAZEL_REMOTE_START" --remote-bound "$BAZEL_REMOTE_BOUND" \
-            --remote-stop-outcome "$BAZEL_REMOTE_STOP" \
-            --remote-report "$RUNNER_TEMP/bazel-r2-stop.json" \
+            --snapshot-dir "$RUNNER_TEMP/bazel-snapshot" \
+            --restore-outcome "${{ steps.snapshot-restore.outcome }}" --save-outcome "${{ steps.snapshot-save.outcome }}" \
             --github-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve Bazel evidence
@@ -663,7 +553,7 @@ jobs:
             ${{ runner.temp }}/aobus-bazel-fastbuild/lint/run-*/*.log
             ${{ runner.temp }}/aobus-bazel-fastbuild/lint/run-*/*.bep.json
             ${{ runner.temp }}/aobus-bazel-fastbuild/state/output/execroot/_main/bazel-out/*/testlogs/**
-            ${{ runner.temp }}/bazel-r2-stop.json
+            ${{ runner.temp }}/bazel-snapshot/*.json
           if-no-files-found: warn
 
       - name: Show final disk usage
@@ -681,7 +571,7 @@ jobs:
       # restored tools contain the same absolute paths used when created.
       AOBUS_STATE_ROOT: C:\aobus-state
       # Bazel product and tooling outputs exceed the system drive's free space.
-      # Keep build trees and the job-local Bazel action cache on D:. Restored
+      # Keep build trees and the Bazel disk cache on D:. Restored
       # tools and vcpkg archives keep their existing paths on C:.
       AOBUS_BUILD_ROOT: D:\aobus-build
       AOBUS_BAZEL_DISK_CACHE: D:\aobus-bazel-cache
@@ -864,50 +754,26 @@ jobs:
           .\ao.bat setup prettier
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # bazel-remote has no Windows build: the helper hosts the pinned Linux
-      # binary in WSL2 and publishes its HTTP endpoint. Same-repository PRs
-      # consume main's cache without uploaders; fork PRs receive no binding.
-      # Manual runs retain isolated writer prefixes.
-      - name: Start Bazel remote cache
-        id: bazel-remote
-        if: >-
-          ${{ (github.event_name == 'workflow_dispatch' && inputs.r2) ||
-              (vars.AOBUS_BAZEL_R2_CACHE_AUTHORIZED == 'true' &&
-               ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-                (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))) }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
+      - name: Restore Bazel snapshot
+        id: snapshot-restore
+        if: *restore-snapshot
+        timeout-minutes: *restore-timeout
+        continue-on-error: *optional-snapshot
         shell: pwsh
-        env:
-          R2_ENDPOINT: ${{ secrets.R2_SCCACHE_ENDPOINT }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_SCCACHE_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SCCACHE_SECRET_ACCESS_KEY }}
-          CACHE_PREFIX: ${{ github.event_name == 'workflow_dispatch' && format('bazel-ci-validation/{0}/{1}/windows', github.run_id, github.run_attempt) || 'bazel-v1' }}
-          CACHE_UPLOAD: ${{ github.event_name != 'pull_request' }}
+        env: *snapshot-credentials
         run: |
           $contract = Get-Content script/ao/toolchain.json -Raw | ConvertFrom-Json
           $python = Join-Path $env:AOBUS_STATE_ROOT "tools\python\$($contract.python)\python.exe"
-          if (-not (Test-Path $python)) { throw "Governed Python is missing: $python" }
-          & $python -I -S -B -X utf8 script/ao/portal/bazel_remote_cache.py start `
-            --state "$env:RUNNER_TEMP\aobus-bazel-remote" `
-            --github-output $env:GITHUB_OUTPUT `
-            --runner-os $env:RUNNER_OS `
-            --runner-arch $env:RUNNER_ARCH `
-            --trusted-writer $env:CACHE_UPLOAD `
-            --key-prefix $env:CACHE_PREFIX
+          & $python -I -S -B -X utf8 script/ao/portal/bazel_snapshot.py restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Require requested R2 cache
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.r2 }}
-        shell: bash
-        env:
-          CACHE_URL: ${{ steps.bazel-remote.outputs.url }}
-        run: test -n "$CACHE_URL"
+      - *snapshot-cutoff
 
       # Reuse matching passing test results; diagnostics can request --fresh.
       - name: Check Bazel completion
+        id: bazel-check
         shell: pwsh
         env:
-          AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
           LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
           CHECK_TREE: D:\aobus-bazel-fastbuild
           AOBUS_WINDOWS_COMPLETION_DIAGNOSTICS: "1"
@@ -921,7 +787,6 @@ jobs:
         if: ${{ needs.changes.outputs.checker-reports == 'true' }}
         shell: pwsh
         env:
-          AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
           PYTHONPATH: script
         run: |
           $contract = Get-Content script/ao/toolchain.json -Raw | ConvertFrom-Json
@@ -929,36 +794,30 @@ jobs:
           & $python -S -B -X utf8 test/lint/check_checker_reports.py D:\aobus-bazel-fastbuild
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Stop Bazel remote cache
-        id: bazel-remote-stop
-        if: ${{ always() && steps.bazel-remote.outcome != 'skipped' }}
-        continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !inputs.r2 }}
+      - name: Save Bazel snapshot
+        id: snapshot-save
+        if: *save-snapshot
+        timeout-minutes: *save-timeout
+        continue-on-error: *optional-snapshot
         shell: pwsh
+        env: *snapshot-credentials
         run: |
           $contract = Get-Content script/ao/toolchain.json -Raw | ConvertFrom-Json
           $python = Join-Path $env:AOBUS_STATE_ROOT "tools\python\$($contract.python)\python.exe"
-          if (-not (Test-Path $python)) { throw "Governed Python is missing: $python" }
-          & $python -I -S -B -X utf8 script/ao/portal/bazel_remote_cache.py stop `
-            --state "$env:RUNNER_TEMP\aobus-bazel-remote" `
-            --report "$env:RUNNER_TEMP\bazel-r2-stop.json"
+          & $python -I -S -B -X utf8 script/ao/portal/bazel_snapshot.py save
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Summarize native validation
         if: ${{ always() }}
         continue-on-error: true
         shell: pwsh
-        env:
-          BAZEL_REMOTE_START: ${{ steps.bazel-remote.outcome }}
-          BAZEL_REMOTE_BOUND: ${{ steps.bazel-remote.outputs.url != '' }}
-          BAZEL_REMOTE_STOP: ${{ steps.bazel-remote-stop.outcome }}
         run: |
           $contract = Get-Content script/ao/toolchain.json -Raw | ConvertFrom-Json
           $python = Join-Path $env:AOBUS_STATE_ROOT "tools\python\$($contract.python)\python.exe"
           & $python -I -S -B -X utf8 script/ao/portal/bazel_ci_summary.py `
             --tree D:\aobus-bazel-fastbuild --expect-wasapi `
-            --remote-start $env:BAZEL_REMOTE_START --remote-bound $env:BAZEL_REMOTE_BOUND `
-            --remote-stop-outcome $env:BAZEL_REMOTE_STOP `
-            --remote-report "$env:RUNNER_TEMP\bazel-r2-stop.json" `
+            --snapshot-dir "$env:RUNNER_TEMP\bazel-snapshot" `
+            --restore-outcome "${{ steps.snapshot-restore.outcome }}" --save-outcome "${{ steps.snapshot-save.outcome }}" `
             --github-summary $env:GITHUB_STEP_SUMMARY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -1027,15 +886,14 @@ jobs:
             D:\aobus-bazel-fastbuild\state\output\execroot\_main\bazel-out\*\testlogs\**
           if-no-files-found: warn
 
-      # The receipt lives under the runner's temporary root, a different
-      # drive-root child than the build trees above.
-      - name: Preserve R2 stop receipt
-        if: ${{ always() && steps.bazel-remote.outcome != 'skipped' }}
+      # The receipts live under the runner's temporary root, outside the build tree.
+      - name: Preserve snapshot receipts
+        if: ${{ always() }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bazel-windows-r2-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/bazel-r2-stop.json
+          path: ${{ runner.temp }}/bazel-snapshot/*.json
           if-no-files-found: warn
 
       - name: Show final disk usage

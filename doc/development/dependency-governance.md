@@ -20,7 +20,6 @@ and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
 | macOS LLVM toolchain archive pins, deployment target, and vcpkg source archive | `script/ao/macos-toolchain.json`                                                             |
 | macOS LLVM toolchain archive source, revision, and build recipe                | `script/ao/macos-llvm-toolchain.json`, `script/ao/macos-llvm-build.sh`                       |
 | Windows LLVM SDK archive, SHA-256, and required files                          | `script/ao/windows-llvm-sdk.json`                                                            |
-| CI `bazel-remote` proxy and Windows WSL2 rootfs digests                        | `script/ao/bazel-remote.json`                                                                |
 | Buildifier and Prettier/Node runtime versions and digests                      | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |
 | WinUI NuGet closure, signer fingerprints, and source mapping                   | `app/windows-winui/packages.config`, `app/windows-winui/NuGet.Config`                        |
 | Python, Ruff, mypy, and Markdown-parser versions and wheel digests             | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |

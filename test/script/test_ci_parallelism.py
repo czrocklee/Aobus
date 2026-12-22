@@ -28,7 +28,8 @@ def _job(name: str, workflow: Path = WORKFLOW) -> str:
 
 
 def _step(job: str, name: str) -> str:
-    remainder = job.split(f"      - name: {name}\n", 1)[1]
+    # An anchored step puts its name on the line following the list marker.
+    remainder = re.split(rf"(?m)^      (?:- |  )name: {re.escape(name)}\n", job, maxsplit=1)[1]
     return re.split(r"(?m)^      - ", remainder, maxsplit=1)[0]
 
 
@@ -39,9 +40,11 @@ def _field(block: str, indent: int, key: str) -> str:
 
 
 def _run_script(step: str) -> str:
-    style, _, body = _field(step, 8, "run").partition("\n")
+    style, newline, body = _field(step, 8, "run").partition("\n")
+    if not newline and style and style[0] not in "'\"|>":
+        return style
     if style not in ("|", "|-", "|+"):
-        raise AssertionError("Expected a literal workflow run block")
+        raise AssertionError("Expected a plain command or literal workflow run block")
     return textwrap.dedent(body)
 
 
@@ -207,7 +210,7 @@ class GateRoutingTest(unittest.TestCase):
                 self.assertEqual(_condition(step, 8), "needs.changes.outputs.checker-reports == 'true'")
                 self.assertIn(_field(step, 8, "continue-on-error"), ("", "false"))
                 self.assertLess(native.index("- name: Check Bazel completion"), native.index(f"- name: {name}"))
-                self.assertLess(native.index(f"- name: {name}"), native.index("- name: Stop Bazel remote cache"))
+                self.assertLess(native.index(f"- name: {name}"), native.index("- name: Save Bazel snapshot"))
                 self.assertIn("test/lint/check_checker_reports.py", _field(step, 8, "run"))
 
     def _assert_completion_output(
@@ -381,6 +384,15 @@ class LinuxVerdictTest(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
 
+    def test_snapshot_cutoff_is_created_without_a_restore_receipt(self):
+        step = _step(_job("linux"), "Mark Bazel snapshot cutoff")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        runner_temp = root / "runner temp"
+        runner_temp.mkdir()
+        result = _run_bash(step, {"RUNNER_TEMP": str(runner_temp)}, cwd=root)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((runner_temp / "bazel-snapshot-cutoff").is_file())
+
     def test_bare_bazel_build_failure_survives_logging(self):
         step = _step(_job("linux"), "Test direct Bazel entry")
         self.assertIn(_field(step, 8, "continue-on-error"), ("", "false"))
@@ -427,42 +439,6 @@ class LinuxVerdictTest(unittest.TestCase):
         )
         self.assertTrue(bazel.with_suffix(".ran").is_file(), result.stdout + result.stderr)
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-
-
-@unittest.skipUnless(sys.platform == "linux", "Cache trim uses GNU find")
-class LinuxCacheTrimTest(unittest.TestCase):
-    def test_trim_requires_a_marker_and_only_removes_restored_ac_and_cas_entries(self):
-        step = _step(_job("linux"), "Trim restored Bazel disk cache")
-        root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="bazel cache ")))
-        cache, marker = root / "cache", root / "marker"
-        old, cutoff, fresh = 100, 200, 300
-        untouched = {"ac/old": old, "cas/nested/at-cutoff": cutoff}
-        retained = {
-            "ac/new": fresh,
-            "cas/nested/new": fresh,
-            "gc/lock": old,
-            "tmp/in-progress": old,
-            "unknown/old": old,
-        }
-        for name, mtime in (untouched | retained).items():
-            path = cache / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
-            os.utime(path, (mtime, mtime))
-
-        def entries():
-            return {path.relative_to(cache).as_posix() for path in cache.rglob("*") if path.is_file()}
-
-        env = {"AOBUS_BAZEL_DISK_CACHE": str(cache), "AOBUS_BAZEL_CACHE_MARKER": str(marker)}
-        result = _run_bash(step, env, cwd=root)
-        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(entries(), set(untouched) | set(retained))
-
-        marker.touch()
-        os.utime(marker, (cutoff, cutoff))
-        result = _run_bash(step, env, cwd=root)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(entries(), set(retained))
 
 
 if __name__ == "__main__":

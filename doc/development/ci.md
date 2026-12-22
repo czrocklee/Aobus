@@ -48,7 +48,7 @@ Additional Linux and Windows CI probes:
   libdbus (`DT_NEEDED`) to prevent [leaks on PipeWire module unload](dependency-governance.md#linux-shellnix).
 - After `Linux / native` passes, `test/lint/check_scoped_reports.py` verifies
   that bare Bazel bootstraps and produces a paired-header lint report without a
-  portal launch rc or R2.
+  portal launch rc or a remote cache.
 - When checker forwarding or its CI route changes, Linux and Windows run
   `PYTHONPATH=script python test/lint/check_checker_reports.py <prepared-tree>`
   with the governed Python interpreter.
@@ -86,10 +86,9 @@ local timing comparisons.
 
 ## Workflow caches
 
-- **Linux Bazel disk cache:** Only `Linux / native` caches `ac/` and `cas/`
-  across runs (`Windows / check` uses a job-local `D:\aobus-bazel-cache`). PRs
-  may restore `main` archives; only `main` pushes save, after trimming `ac/` and
-  `cas/` entries not accessed since the restore marker.
+- **Bazel disk cache:** All native CI jobs use a local disk cache. The
+  [R2 snapshot](#r2-validation) seeds it before Bazel starts. Bazel still checks
+  action keys and builds missing outputs locally.
 - **macOS and Windows tool/SDK caches:** Native jobs cache vcpkg binary
   archives (sealed immediately after `setup deps` so cold fills survive later
   test failures), managed tool state (saved after tool setup succeeds), and a
@@ -97,17 +96,56 @@ local timing comparisons.
 
 ## R2 validation
 
-When `AOBUS_BAZEL_R2_CACHE_AUTHORIZED=true`, trusted `main` pushes upload to the
-`bazel-v1/` prefix in `aobus-sccache` through the SHA-256-pinned `bazel-remote`
-proxy (`script/ao/bazel-remote.json`); same-repository PRs read from it with
-uploads disabled (workflow upload flags are not backend secret isolation), and
-fork or secretless runs use local disk caches only.
+With `AOBUS_BAZEL_R2_CACHE_AUTHORIZED=true`, native jobs on `main` pushes and
+same-repository PRs restore `bazel-snapshots/v1/<OS>-<ARCH>.tar.zst` from
+`aobus-bazel-cache`. Only a successful `main` lane replaces its object, packing
+`ac/` and `cas/` entries written or touched since restore. The runner's AWS CLI
+v2 transfers the archive; Python verifies its size and SHA-256 before unpacking
+into a temporary directory. Forks and secretless jobs build locally, as do
+ordinary jobs with a missing or invalid snapshot. Cache transport failures do
+not override the build verdict. If a newer push cancels a lane before it
+publishes, the previous snapshot remains in use. The first successful `main`
+run on each platform must build without a snapshot.
 
-Manual **CI** dispatch with `r2=true` writes to an isolated
-`bazel-ci-validation/` prefix and requires a live proxy URL and a clean upload
-drain on shutdown. Because `bazel-remote` ships no native Windows binary, the
-Windows job runs the verified Linux binary inside a throwaway WSL2 distribution
-using the Git for Windows CA bundle. Bazel there reaches it at
-`http://127.0.0.1:9090` rather than gRPC: Bazel 9's gRPC client waits without
-a bound for channel termination after a finished command, which hung Windows
-jobs.
+The **R2 snapshots** section of the job summary shows each Actions step's
+outcome before `continue-on-error` alongside its transfer receipt. A timed-out
+step can fail without a receipt; a missing size means unknown, not zero bytes.
+Reported sizes are compressed archive sizes, not total network traffic. A
+restore hit means the archive was installed; check `disk cache hit` in **Bazel
+invocations** for actual reuse. A separate marker after restore lets a successful
+cold build publish even if restore timed out before writing its receipt.
+
+Create a private R2 bucket named `aobus-bazel-cache` with Standard storage. Set the
+GitHub Actions secret `R2_BAZEL_ENDPOINT` to the R2 S3 API origin without a
+bucket path. Create two [R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)
+scoped to this bucket and store their **Access Key ID** and **Secret Access
+Key** in the following GitHub Actions secrets:
+
+- **Object Read only:** `R2_BAZEL_READ_ACCESS_KEY_ID` and
+  `R2_BAZEL_READ_SECRET_ACCESS_KEY` for same-repository PRs. Without both
+  secrets, PRs build cold rather than using the writer.
+- **Object Read & Write:** `R2_BAZEL_WRITE_ACCESS_KEY_ID` and
+  `R2_BAZEL_WRITE_SECRET_ACCESS_KEY` for trusted `main` pushes and explicit
+  manual checks.
+
+The workflow selects the reader for PRs, but repository secrets are not a
+branch-level permission boundary. Only trusted contributors should be able to
+change workflows on same-repository branches.
+
+For an explicit transport check, dispatch **CI** with `r2=true` on a trusted
+checkout. This requires credentials and a successful upload, verified read-back
+and extraction under `bazel-ci-validation/<run>/<attempt>/`, without replacing
+the `main` snapshots. Use a bucket lifecycle rule to expire validation objects.
+
+### Retiring the previous caches
+
+Switching workflows does not reclaim existing Actions or R2 storage. Keep the
+`bazel-disk-v2-trusted-main-` Actions caches, the old `aobus-sccache` objects
+and their credentials available for rollback during migration. Do not delete
+any of them as part of the switch. Actions may evict unused entries normally.
+
+Before a separate cleanup, verify an isolated round trip and a subsequent
+production restore with Bazel disk hits on **all four** runner types. Compare
+cold and warm runs of the same scope, including restore, native validation and
+save time. Confirm no other workflow uses the old keys, prefixes or credentials
+before retiring them; leave unrelated bucket contents and tool caches alone.
