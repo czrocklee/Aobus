@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MediaError.h"
+#include "media/detail/MediaError.h"
 
 #include <ao/Contract.h>
 #include <ao/Error.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/DecoderFactory.h"
+#include "audio/DecoderFactory.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/mp4/TestAtoms.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/testing/mp4/TestAtoms.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/SampleEncoding.h>

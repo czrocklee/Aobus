@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ActivityExpirationTimer.h"
+#include "macos-appkit/ActivityExpirationTimer.h"
 
 #include <ao/Contract.h>
 

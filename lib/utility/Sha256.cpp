@@ -3,7 +3,7 @@
 
 #include <ao/utility/Sha256.h>
 
-#include "Hex.h"
+#include "utility/Hex.h"
 
 #include <boost/hash2/sha2.hpp>
 

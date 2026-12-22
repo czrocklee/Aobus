@@ -3,7 +3,7 @@
 
 #include "tui/input/Keymap.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>

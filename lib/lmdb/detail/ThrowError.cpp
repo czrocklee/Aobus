@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ThrowError.h"
+#include "lmdb/detail/ThrowError.h"
 
-#include "ReadFaultInjection.h"
-#include "ResultError.h"
-#include "TransactionFailure.h"
+#include "lmdb/detail/ReadFaultInjection.h"
+#include "lmdb/detail/ResultError.h"
+#include "lmdb/detail/TransactionFailure.h"
 #include <ao/Contract.h>
 
 #include <lmdb.h>

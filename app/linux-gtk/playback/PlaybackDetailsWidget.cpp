@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/PlaybackDetailsWidget.h"
+#include "linux-gtk/playback/PlaybackDetailsWidget.h"
 
-#include "layout/LayoutConstants.h"
-#include "playback/AudioQualityCss.h"
+#include "linux-gtk/layout/LayoutConstants.h"
+#include "linux-gtk/playback/AudioQualityCss.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/playback/now-playing/NowPlayingViewModel.h>

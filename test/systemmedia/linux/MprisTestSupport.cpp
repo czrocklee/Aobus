@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MprisTestSupport.h"
+#include "systemmedia/test/linux/MprisTestSupport.h"
 
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include <ao/async/Subscription.h>
 #include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>

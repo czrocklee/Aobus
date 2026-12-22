@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/RuntimeOperationProbe.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/projection/TrackListProjectionTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/projection/TrackListProjectionTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/rt/TrackEditScript.h>

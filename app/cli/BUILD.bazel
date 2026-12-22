@@ -44,8 +44,9 @@ cc_library(
         "//lib/query",
         "@aobus_native_deps//:rapidyaml",
     ],
-    includes = ["."],
+    include_prefix = "cli",
     linkstatic = True,
+    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
     deps = [
         "//app/include:uimodel_headers",

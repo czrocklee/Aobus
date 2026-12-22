@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "test/library/TrackBuilderTestSupport.h"
-#include "test/library/TrackViewTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/test/TrackBuilderTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackViewTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/TrackBuilder.h>

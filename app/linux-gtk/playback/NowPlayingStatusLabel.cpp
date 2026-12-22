@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/NowPlayingStatusLabel.h"
+#include "linux-gtk/playback/NowPlayingStatusLabel.h"
 
-#include "i18n/GtkText.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>

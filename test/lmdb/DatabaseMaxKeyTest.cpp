@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/lmdb/Environment.h>
 
 #include <catch2/catch_test_macros.hpp>

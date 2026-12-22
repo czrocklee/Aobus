@@ -45,52 +45,48 @@ cc_library(
     visibility = ["//visibility:private"],
 )
 
-# Media container, tag, and codec probing sources; private headers stay in srcs.
-# The generated tables are not public media interfaces.
+cc_library(
+    name = "implementation_headers",
+    hdrs = [
+        "detail/MediaError.h",
+        "file/detail/PictureBlock.h",
+        "file/flac/File.h",
+        "file/mp4/File.h",
+        "file/mpeg/File.h",
+        "file/opus/File.h",
+    ],
+    include_prefix = "media",
+    strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
+# Media container, tag, and codec probing sources.
 # Only utility is a Core library dependency: no audio, library, or runtime.
 cc_library(
     name = "media",
     srcs = [
         "cue/Sheet.cpp",
         "detail/MediaError.cpp",
-        "detail/MediaError.h",
         "file/File.cpp",
         "file/detail/Content.cpp",
-        "file/detail/Content.h",
         "file/detail/Decoder.cpp",
-        "file/detail/Decoder.h",
         "file/detail/PictureBlock.cpp",
-        "file/detail/PictureBlock.h",
-        "file/detail/Reader.h",
         "file/detail/VorbisComment.cpp",
-        "file/detail/VorbisComment.h",
         "file/flac/File.cpp",
-        "file/flac/File.h",
         "file/mp4/File.cpp",
-        "file/mp4/File.h",
         "file/mpeg/ApeTag.cpp",
-        "file/mpeg/ApeTag.h",
         "file/mpeg/File.cpp",
-        "file/mpeg/File.h",
         "file/mpeg/Frame.cpp",
-        "file/mpeg/Frame.h",
-        "file/mpeg/FrameLayout.h",
         "file/mpeg/id3v2/Frame.cpp",
-        "file/mpeg/id3v2/Frame.h",
         "file/mpeg/id3v2/Layout.cpp",
-        "file/mpeg/id3v2/Layout.h",
         "file/mpeg/id3v2/Reader.cpp",
-        "file/mpeg/id3v2/Reader.h",
         "file/opus/File.cpp",
-        "file/opus/File.h",
         "file/wav/File.cpp",
-        "file/wav/File.h",
         "mp4/Atom.cpp",
         "mp4/Demuxer.cpp",
         "mp4/SampleDescription.cpp",
         "mp4/TrackSelection.cpp",
         "ogg/Demuxer.cpp",
-        "ogg/PageLayout.h",
         "opus/Header.cpp",
         "opus/Timeline.cpp",
         "wav/Riff.cpp",
@@ -98,6 +94,9 @@ cc_library(
     # CUE sheet parsing calls the UnicodeText facade's UTF-8 validation.
     implementation_deps = [
         ":dispatch_headers",
+        ":implementation_headers",
+        ":mpeg_decoder_headers",
+        ":shared_headers",
         "//lib/utility:unicode_text",
     ],
     linkstatic = True,
@@ -108,8 +107,7 @@ cc_library(
     ],
 )
 
-# The decoder consumes these MPEG framing declarations through real sibling
-# paths, not a public media interface or a workspace-wide include directory.
+# Audio's decoder needs only the MPEG framing declarations.
 cc_library(
     name = "mpeg_decoder_headers",
     hdrs = [
@@ -117,31 +115,37 @@ cc_library(
         "file/mpeg/Frame.h",
         "file/mpeg/FrameLayout.h",
     ],
+    include_prefix = "media",
+    strip_include_prefix = ".",
     visibility = ["//lib/audio:__pkg__"],
     deps = ["//include:media_headers"],
 )
 
-# Test-only lib/media/... spellings, including each relative-include dependency.
-# Not a public header interface or a workspace-root include directory.
 cc_library(
-    name = "test_headers",
-    testonly = True,
+    name = "shared_headers",
     hdrs = [
         "file/detail/Content.h",
         "file/detail/Decoder.h",
         "file/detail/Reader.h",
         "file/detail/VorbisComment.h",
-        "file/mpeg/ApeTag.h",
-        "file/mpeg/Frame.h",
-        "file/mpeg/FrameLayout.h",
         "file/mpeg/id3v2/Frame.h",
         "file/mpeg/id3v2/Layout.h",
         "file/mpeg/id3v2/Reader.h",
         "file/wav/File.h",
         "ogg/PageLayout.h",
     ],
-    include_prefix = "lib/media",
+    include_prefix = "media",
     strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "test_headers",
+    testonly = True,
     visibility = ["//test:__pkg__"],
-    deps = ["//include:media_headers"],
+    deps = [
+        ":mpeg_decoder_headers",
+        ":shared_headers",
+        "//include:media_headers",
+    ],
 )

@@ -3,8 +3,8 @@
 
 #include "runtime/source/AllTracksSource.h"
 
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/TrackEditScript.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "WinUiSelectionEventClient.h"
+#include "windows-winui/test/probe/WinUiSelectionEventClient.h"
 
 #include <ao/utility/Path.h>
 

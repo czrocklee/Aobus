@@ -3,7 +3,7 @@
 
 #include <ao/rt/completion/CompletionService.h>
 
-#include "QuickFilterPreparation.h"
+#include "runtime/completion/QuickFilterPreparation.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

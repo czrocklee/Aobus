@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "NotificationIds.h"
 #include <ao/CoreIds.h>
+#include <ao/rt/NotificationIds.h>
 
 #include <chrono>
 #include <cstddef>

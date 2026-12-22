@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Output.h"
+#include "cli/Output.h"
 #include <ao/Contract.h>
 #include <ao/async/Task.h>
 #include <ao/library/LibrarySchemaPolicy.h>

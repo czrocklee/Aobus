@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureDirectory.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureDirectory.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/CueYamlTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/test/CueYamlTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

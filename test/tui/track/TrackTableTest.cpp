@@ -3,10 +3,10 @@
 
 #include "tui/track/TrackTable.h"
 
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/TrackTableTestSupport.h"
 #include "tui/common/Style.h"
 #include "tui/list/NavigationGeometry.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/TrackTableTestSupport.h"
 #include "tui/track/TerminalTrackColumnLayout.h"
 #include "tui/track/TrackSection.h"
 #include "tui/track/TrackTableHitRegions.h"

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "BackendObserverDispatcher.h"
-#include "WasapiFormatObservation.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/WasapiFormatObservation.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/flow/Graph.h>

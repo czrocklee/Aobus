@@ -5,8 +5,8 @@
 
 #include "runtime/source/SmartListEvaluator.h"
 #include "runtime/source/SmartListSource.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/projection/TrackListProjection.h>

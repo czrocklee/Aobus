@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "DecoderOutputAdapter.h"
+#include "audio/detail/DecoderOutputAdapter.h"
 
-#include "DecoderOutput.h"
-#include "PcmConversion.h"
+#include "audio/PcmConversion.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/PcmFormat.h>

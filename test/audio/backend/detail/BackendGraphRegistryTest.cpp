@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
 
-#include "lib/audio/backend/detail/BackendObserverDispatcher.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 

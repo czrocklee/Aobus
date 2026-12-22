@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/library/PhysicalStoreAccess.h"
-#include "test/library/TrackStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/PhysicalStoreAccess.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

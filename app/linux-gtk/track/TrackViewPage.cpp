@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackViewPage.h"
+#include "linux-gtk/track/TrackViewPage.h"
 
-#include "app/GtkStyleRuntime.h"
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "image/CoverArtView.h"
-#include "image/ImageWidgetLayout.h"
-#include "image/ResourceImageController.h"
-#include "image/ResourceImageLoader.h"
-#include "layout/LayoutConstants.h"
-#include "tag/TagPopover.h"
-#include "track/TrackColumnFactoryBuilder.h"
-#include "track/TrackColumnViewHost.h"
-#include "track/TrackFieldUi.h"
-#include "track/TrackListModel.h"
-#include "track/TrackOrderActions.h"
-#include "track/TrackOrderDragController.h"
-#include "track/TrackRowObject.h"
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/app/GtkStyleRuntime.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/image/CoverArtView.h"
+#include "linux-gtk/image/ImageWidgetLayout.h"
+#include "linux-gtk/image/ResourceImageController.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
+#include "linux-gtk/layout/LayoutConstants.h"
+#include "linux-gtk/tag/TagPopover.h"
+#include "linux-gtk/track/TrackColumnFactoryBuilder.h"
+#include "linux-gtk/track/TrackColumnViewHost.h"
+#include "linux-gtk/track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackOrderActions.h"
+#include "linux-gtk/track/TrackOrderDragController.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

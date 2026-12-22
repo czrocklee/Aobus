@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
 #include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/RenderTarget.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackMode.h>

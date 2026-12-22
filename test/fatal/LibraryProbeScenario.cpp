@@ -3,12 +3,12 @@
 
 #include "test/fatal/LibraryProbeScenario.h"
 
-#include "lib/library/PhysicalStoreAccess.h"
-#include "lib/lmdb/detail/DatabaseOpenAdmissionProbe.h"
-#include "lib/lmdb/detail/ReadFaultInjection.h"
-#include "lib/lmdb/detail/TransactionFailure.h"
-#include "lib/lmdb/detail/UnvalidatedDatabase.h"
-#include "test/library/MusicLibraryTestSupport.h"
+#include "library/PhysicalStoreAccess.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "lmdb/detail/DatabaseOpenAdmissionProbe.h"
+#include "lmdb/detail/ReadFaultInjection.h"
+#include "lmdb/detail/TransactionFailure.h"
+#include "lmdb/detail/UnvalidatedDatabase.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestBuilder.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "backend/detail/BackendObserverSlot.h"
+#include "audio/backend/detail/BackendObserverSlot.h"
 
 #include <ao/utility/CallbackStackScope.h>
 

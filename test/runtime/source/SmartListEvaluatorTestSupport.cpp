@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/runtime/source/SmartListEvaluatorTestSupport.h"
+#include "runtime/test/source/SmartListEvaluatorTestSupport.h"
 
-#include "test/library/TrackTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 
 #include <chrono>
 #include <cstdint>

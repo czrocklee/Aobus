@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "test/fatal/FatalProbeProtocol.h"
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

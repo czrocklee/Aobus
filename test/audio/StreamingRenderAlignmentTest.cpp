@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ScriptedDecoderSession.h"
-#include "lib/audio/PcmFrameRing.h"
-#include "lib/audio/PcmSource.h"
-#include "lib/audio/StreamingSource.h"
-#include "lib/audio/detail/RenderPath.h"
-#include "lib/audio/detail/RenderTimeline.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/PcmFrameRing.h"
+#include "audio/PcmSource.h"
+#include "audio/StreamingSource.h"
+#include "audio/detail/RenderPath.h"
+#include "audio/detail/RenderTimeline.h"
+#include "audio/test/ScriptedDecoderSession.h"
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/PcmFormat.h>

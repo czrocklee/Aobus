@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "media/testing/ogg/TestOgg.h"
 #include "runtime/library/ScanApplyOperation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/media/ogg/TestOgg.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/library/ScanApplyTestSupport.h"
+#include "runtime/test/library/ScanApplyTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestStore.h>

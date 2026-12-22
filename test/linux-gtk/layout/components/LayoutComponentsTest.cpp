@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
-#include "test/linux-gtk/layout/LayoutTestSupport.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 

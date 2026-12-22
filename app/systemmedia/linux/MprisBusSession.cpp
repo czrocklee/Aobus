@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MprisBusSession.h"
+#include "systemmedia/linux/MprisBusSession.h"
 
 #include <ao/Contract.h>
 #include <ao/async/Executor.h>

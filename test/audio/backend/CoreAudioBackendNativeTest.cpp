@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/CoreAudioBackend.h"
-#include "lib/audio/backend/CoreAudioProvider.h"
-#include "lib/audio/backend/detail/BackendGraphRegistry.h"
-#include "lib/audio/backend/detail/CoreAudioProviderMonitorHooks.h"
-#include "lib/audio/detail/DecoderOutput.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/audio/backend/CoreAudioTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/backend/CoreAudioBackend.h"
+#include "audio/backend/CoreAudioProvider.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/CoreAudioProviderMonitorHooks.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/testing/backend/CoreAudioTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

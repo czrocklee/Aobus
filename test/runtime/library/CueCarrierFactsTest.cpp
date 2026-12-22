@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "runtime/library/ScanApplyOperation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/runtime/CueYamlTestSupport.h"
-#include "test/runtime/library/ScanApplyTestSupport.h"
+#include "runtime/test/CueYamlTestSupport.h"
+#include "runtime/test/library/ScanApplyTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/CoreIds.h>
 #include <ao/library/FileManifestStore.h>

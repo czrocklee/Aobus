@@ -3,7 +3,7 @@
 
 #include <ao/audio/SegmentDecoderSession.h>
 
-#include "detail/TimeConversion.h"
+#include "audio/detail/TimeConversion.h"
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/DecoderSession.h>

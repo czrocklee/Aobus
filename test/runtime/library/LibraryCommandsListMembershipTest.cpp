@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/PipeWireTargetLookup.h"
+#include "audio/backend/detail/PipeWireTargetLookup.h"
 
-#include "lib/audio/backend/detail/PipeWireRuntime.h"
+#include "audio/backend/detail/PipeWireRuntime.h"
 #include <ao/Error.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/utility/Raii.h>

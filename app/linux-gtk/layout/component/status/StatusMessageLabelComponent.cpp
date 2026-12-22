@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "i18n/GtkText.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 

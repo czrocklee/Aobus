@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
-#include "image/CoverArtView.h"
-#include "image/ImageWidgetLayout.h"
-#include "image/ResourceImageController.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/image/CoverArtView.h"
+#include "linux-gtk/image/ImageWidgetLayout.h"
+#include "linux-gtk/image/ResourceImageController.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>

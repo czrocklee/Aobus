@@ -5,17 +5,17 @@
 
 // Implementation of one coordinator across native shell and command-surface files.
 // Presentation components must not depend on this header.
-#include "ActivityPopover.h"
-#include "AppKitText.h"
-#include "DesktopApplication.h"
-#include "DesktopControls.h"
-#include "EntryCompletionAdapter.h"
-#include "LibraryBrowser.h"
-#include "LibraryEditor.h"
-#include "LibrarySession.h"
-#include "NativeCallback.h"
-#include "PlaybackBar.h"
-#include "TrackInspector.h"
+#include "macos-appkit/ActivityPopover.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/DesktopApplication.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/LibraryEditor.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/NativeCallback.h"
+#include "macos-appkit/PlaybackBar.h"
+#include "macos-appkit/TrackInspector.h"
 #include <ao/Contract.h>
 #include <ao/rt/TrackPresentation.h>
 

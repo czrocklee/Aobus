@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "QuickFilterIndex.h"
+#include "runtime/completion/QuickFilterIndex.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/completion/CompletionService.h>
 

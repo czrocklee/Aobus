@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "track/TrackListItem.h"
+#include "linux-gtk/track/TrackListItem.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/utility/Raii.h>
 

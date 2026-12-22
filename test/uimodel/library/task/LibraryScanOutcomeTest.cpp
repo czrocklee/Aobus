@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/task/LibraryScanOutcome.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "uimodel/library/task/LibraryScanWorkflow.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

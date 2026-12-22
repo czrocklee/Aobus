@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CommandError.h"
+#include "cli/CommandError.h"
 
 #include <ao/Contract.h>
 #include <ao/Error.h>

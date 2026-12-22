@@ -3,7 +3,7 @@
 
 #include <ao/utility/Hash128.h>
 
-#include "Hex.h"
+#include "utility/Hex.h"
 
 #include <string>
 

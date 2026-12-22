@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "QuickFilterPreparation.h"
+#include "runtime/completion/QuickFilterPreparation.h"
 
-#include "QuickFilterIndex.h"
-#include "QuickFilterRows.h"
+#include "runtime/completion/QuickFilterIndex.h"
+#include "runtime/completion/QuickFilterRows.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

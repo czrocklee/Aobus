@@ -3,11 +3,11 @@
 
 #include "tui/shell/ShellInteractionModel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/command/CommandCompletionResult.h"
 #include "tui/input/Keymap.h"
 #include "tui/shell/ShellInputDraft.h"
+#include "tui/test/support/KeymapTestSupport.h"
 #include <ao/rt/completion/CompletionStatus.h>
 #include <ao/uimodel/input/KeymapModel.h>
 

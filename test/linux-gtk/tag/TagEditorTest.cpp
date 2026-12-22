@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tag/TagEditor.h"
+#include "linux-gtk/tag/TagEditor.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/AppRuntime.h>

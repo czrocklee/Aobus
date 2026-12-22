@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioChannelLayout.h"
+#include "audio/backend/detail/CoreAudioChannelLayout.h"
 
-#include "lib/audio/backend/detail/CoreAudioFormat.h"
-#include "lib/audio/backend/detail/CoreAudioGraph.h"
-#include "lib/audio/backend/detail/CoreAudioRenderBuffer.h"
+#include "audio/backend/detail/CoreAudioFormat.h"
+#include "audio/backend/detail/CoreAudioGraph.h"
+#include "audio/backend/detail/CoreAudioRenderBuffer.h"
 #include <ao/Error.h>
 #include <ao/audio/NodeFormat.h>
 #include <ao/audio/PcmFormat.h>

@@ -3,8 +3,8 @@
 
 #include <ao/rt/library/ScanPlan.h>
 
-#include "CueBinding.h"
-#include "ScanSpelling.h"
+#include "runtime/library/CueBinding.h"
+#include "runtime/library/ScanSpelling.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

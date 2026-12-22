@@ -3,8 +3,8 @@
 
 #include <ao/uimodel/library/presentation/TrackPresentationPickerViewModel.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/uimodel/library/presentation/TrackPresentationTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "uimodel/test/library/presentation/TrackPresentationTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/FlacDecoderSession.h"
-#include "lib/audio/backend/detail/AlsaChannelMap.h"
-#include "lib/audio/backend/detail/PipeWireFormatParsing.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/FlacFrameTestSupport.h"
+#include "audio/FlacDecoderSession.h"
+#include "audio/backend/detail/AlsaChannelMap.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
+#include "audio/test/FlacFrameTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/ChannelLayoutEvidence.h>

@@ -3,12 +3,12 @@
 
 #include "tui/playback/OutputDevicePanel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/AnchoredOverlay.h"
 #include "tui/input/HitRegions.h"
 #include "tui/playback/OutputDeviceRowHitRegion.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

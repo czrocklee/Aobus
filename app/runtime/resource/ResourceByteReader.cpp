@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ResourceByteReader.h"
+#include "runtime/resource/ResourceByteReader.h"
 
-#include "ResourceByteDiskCache.h"
-#include "ResourceCarrierIndex.h"
+#include "runtime/resource/ResourceByteDiskCache.h"
+#include "runtime/resource/ResourceCarrierIndex.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>

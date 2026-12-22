@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "../ViewIds.h"
-#include "TrackDetailSnapshot.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/ViewIds.h>
+#include <ao/rt/projection/TrackDetailSnapshot.h>
 
 #include <memory>
 #include <span>

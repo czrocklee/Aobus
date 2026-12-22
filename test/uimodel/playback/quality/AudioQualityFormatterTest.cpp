@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/NodeFormat.h>

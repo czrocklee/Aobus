@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/detail/TrackSession.h"
+#include "audio/detail/TrackSession.h"
 
-#include "../ScriptedDecoderSession.h"
+#include "audio/test/ScriptedDecoderSession.h"
 #include <ao/Error.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>

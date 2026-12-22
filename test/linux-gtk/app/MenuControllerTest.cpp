@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/MenuController.h"
+#include "linux-gtk/app/MenuController.h"
 
-#include "app/WindowActionRegistry.h"
-#include "portal/ImportExportActions.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/WindowActionRegistry.h"
+#include "linux-gtk/portal/ImportExportActions.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gio/gio.h>

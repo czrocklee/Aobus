@@ -3,12 +3,12 @@
 
 #include <ao/audio/SegmentDecoderSession.h>
 
-#include "FlacFrameTestSupport.h"
-#include "ScriptedDecoderSession.h"
-#include "lib/audio/DecoderFactory.h"
-#include "lib/audio/detail/TrackSession.h"
-#include "test/TestFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "audio/DecoderFactory.h"
+#include "audio/detail/TrackSession.h"
+#include "audio/test/FlacFrameTestSupport.h"
+#include "audio/test/ScriptedDecoderSession.h"
+#include "media/testing/wav/TestWav.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/DecoderSession.h>
 #include <ao/audio/PcmFormat.h>

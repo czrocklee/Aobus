@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "LibraryScanWorkflow.h"
+#include "uimodel/library/task/LibraryScanWorkflow.h"
 
 #include <ao/Error.h>
 #include <ao/async/Task.h>

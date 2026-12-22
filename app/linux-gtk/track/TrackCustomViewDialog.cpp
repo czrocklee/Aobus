@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackCustomViewDialog.h"
+#include "linux-gtk/track/TrackCustomViewDialog.h"
 
-#include "app/AppDialog.h"
-#include "app/FormBuilder.h"
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/FormBuilder.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>

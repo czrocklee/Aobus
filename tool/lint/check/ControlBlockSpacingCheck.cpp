@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ControlBlockSpacingCheck.h"
+#include "check/ControlBlockSpacingCheck.h"
 
 #include <clang-tidy/ClangTidyCheck.h>
 #include <clang/AST/ASTContext.h>

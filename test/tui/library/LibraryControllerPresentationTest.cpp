@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/tui/support/LibraryControllerTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/library/LibraryController.h"
 #include "tui/list/ListNavigationModel.h"
+#include "tui/test/support/LibraryControllerTestSupport.h"
 #include "tui/track/TrackPresentationNavigation.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>

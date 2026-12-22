@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/FormBuilder.h"
+#include "linux-gtk/app/FormBuilder.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gtkmm/entry.h>

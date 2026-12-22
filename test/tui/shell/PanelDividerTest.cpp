@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/EventControllerTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
 #include "tui/common/Style.h"
 #include "tui/input/HitRegions.h"
 #include "tui/list/NavigationGeometry.h"
 #include "tui/list/NavigationPanel.h"
 #include "tui/shell/Render.h"
+#include "tui/test/support/EventControllerTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

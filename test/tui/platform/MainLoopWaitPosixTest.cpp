@@ -3,8 +3,8 @@
 
 #include "tui/platform/MainLoopWaitPosix.h"
 
-#include "test/tui/support/MainLoopWaitTestSupport.h"
 #include "tui/platform/MainLoopWait.h"
+#include "tui/test/support/MainLoopWaitTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/component.hpp>

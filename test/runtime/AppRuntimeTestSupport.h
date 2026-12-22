@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/audio/BackendProvider.h>

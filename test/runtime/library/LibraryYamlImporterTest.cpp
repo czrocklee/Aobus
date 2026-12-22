@@ -3,9 +3,9 @@
 
 #include "runtime/library/LibraryYamlImporter.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>

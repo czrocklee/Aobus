@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>

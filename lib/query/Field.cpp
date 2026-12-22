@@ -3,8 +3,8 @@
 
 #include <ao/query/Field.h>
 
-#include "detail/CreditField.h"
-#include "detail/FieldResolver.h"
+#include "query/detail/CreditField.h"
+#include "query/detail/FieldResolver.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/Credits.h>

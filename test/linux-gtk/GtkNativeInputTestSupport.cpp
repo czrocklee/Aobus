@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "GtkNativeInputTestSupport.h"
+#include "linux-gtk/test/GtkNativeInputTestSupport.h"
 
-#include "GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gdk/gdk.h>

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "track/TrackListItem.h"
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/rt/projection/TrackListProjection.h>

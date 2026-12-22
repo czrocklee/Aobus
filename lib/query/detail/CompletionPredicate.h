@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "CompletionTokenizer.h"
+#include "query/detail/CompletionTokenizer.h"
 
 #include <span>
 #include <string_view>

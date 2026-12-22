@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include "runtime/playback/PlaybackSuccession.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>

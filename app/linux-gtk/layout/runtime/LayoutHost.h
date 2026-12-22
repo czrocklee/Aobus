@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/Error.h>
 
 #include <gtkmm/box.h>

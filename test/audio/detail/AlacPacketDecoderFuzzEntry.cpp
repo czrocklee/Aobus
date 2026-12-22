@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlacPacketDecoderFuzzEntry.h"
+#include "audio/test/detail/AlacPacketDecoderFuzzEntry.h"
 
-#include "lib/audio/detail/AlacPacketDecoder.h"
+#include "audio/detail/AlacPacketDecoder.h"
 
 #include <cstddef>
 #include <cstdint>

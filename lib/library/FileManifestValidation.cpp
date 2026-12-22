@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "FileManifestValidation.h"
+#include "library/FileManifestValidation.h"
 
-#include "LibraryUriValidation.h"
+#include "library/LibraryUriValidation.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

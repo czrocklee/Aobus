@@ -4,9 +4,9 @@
 #include "runtime/source/SmartListEvaluator.h"
 
 #include "runtime/source/SmartListSource.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/source/SmartListEvaluatorTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/SmartListEvaluatorTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/source/TrackSource.h>

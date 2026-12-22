@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "VorbisComment.h"
+#include "media/file/detail/VorbisComment.h"
 
-#include "Content.h"
-#include "Decoder.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
 #include <ao/media/VorbisComment.h>
 #include <ao/media/file/Visitor.h>
 #include <ao/utility/String.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/detail/AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
 
-#include "backend/detail/AudioBackendVolumeMath.h"
-#include "backend/detail/BackendGraphRegistry.h"
-#include "backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/AudioBackendVolumeMath.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/NodeFormat.h>
 #include <ao/audio/flow/Graph.h>

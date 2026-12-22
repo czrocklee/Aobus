@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
 
 #include <ao/Contract.h>
 

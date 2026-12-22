@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/backend/WasapiProvider.h"
+#include "audio/backend/WasapiProvider.h"
 
-#include "lib/audio/backend/detail/WasapiProviderMonitorHooks.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/backend/detail/WasapiProviderMonitorHooks.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Property.h>

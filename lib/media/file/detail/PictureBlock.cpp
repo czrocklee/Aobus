@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "PictureBlock.h"
+#include "media/file/detail/PictureBlock.h"
 
 #include <ao/PictureType.h>
 #include <ao/utility/ByteView.h>

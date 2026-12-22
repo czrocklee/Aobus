@@ -3,10 +3,10 @@
 
 #include "tui/image/CoverArtLoader.h"
 
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/CoverArtTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include "tui/image/CoverArt.h"
+#include "tui/test/support/CoverArtTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>

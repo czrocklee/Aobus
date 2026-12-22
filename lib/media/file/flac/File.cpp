@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "File.h"
+#include "media/file/flac/File.h"
 
-#include "../detail/Content.h"
-#include "../detail/Decoder.h"
-#include "../detail/PictureBlock.h"
-#include "../detail/VorbisComment.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
+#include "media/file/detail/PictureBlock.h"
+#include "media/file/detail/VorbisComment.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/media/flac/MetadataBlockLayout.h>

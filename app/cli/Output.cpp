@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "Output.h"
+#include "cli/Output.h"
 
 #include <ostream>
 #include <string>

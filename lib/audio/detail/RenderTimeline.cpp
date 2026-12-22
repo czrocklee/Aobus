@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "RenderTimeline.h"
+#include "audio/detail/RenderTimeline.h"
 
-#include "../PcmSource.h"
+#include "audio/PcmSource.h"
 #include <ao/Contract.h>
 
 #include <atomic>

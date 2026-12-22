@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "TrackBuilderSnapshot.h"
+#include "runtime/library/TrackBuilderSnapshot.h"
 
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

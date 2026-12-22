@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "CommandRegistrations.h"
-#include "DryRunFlag.h"
-#include "ScanCommand.h"
+#include "cli/CommandRegistrations.h"
+#include "cli/DryRunFlag.h"
+#include "cli/ScanCommand.h"
 
 #include <CLI/App.hpp>
 

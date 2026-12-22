@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/AppConfigStore.h"
-#include "app/GtkLayoutStateStore.h"
-#include "app/MainWindow.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/GtkLayoutStateStore.h"
+#include "linux-gtk/app/MainWindow.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>

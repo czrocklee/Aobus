@@ -3,10 +3,10 @@
 
 #include <ao/library/TrackBuilder.h>
 
-#include "CreditAdmission.h"
-#include "TextAdmission.h"
-#include "TrackPreparation.h"
-#include "detail/LibraryError.h"
+#include "library/CreditAdmission.h"
+#include "library/TextAdmission.h"
+#include "library/TrackPreparation.h"
+#include "library/detail/LibraryError.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>

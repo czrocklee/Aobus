@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioControlMailbox.h"
+#include "audio/backend/detail/CoreAudioControlMailbox.h"
 
 #include <atomic>
 #include <cstdint>

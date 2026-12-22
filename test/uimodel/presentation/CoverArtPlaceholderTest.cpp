@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/uimodel/library/presentation/TrackGroupHeadingPresentation.h>
 

@@ -3,7 +3,7 @@
 
 #include <ao/library/ReadTransaction.h>
 
-#include "LibraryIdentity.h"
+#include "library/LibraryIdentity.h"
 #include <ao/Contract.h>
 #include <ao/library/MetadataLayout.h>
 #include <ao/lmdb/Transaction.h>

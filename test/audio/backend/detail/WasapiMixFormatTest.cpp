@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/WasapiFormat.h"
-#include "lib/audio/backend/detail/WasapiFormatObservation.h"
-#include "test/audio/backend/WasapiFormatTestSupport.h"
+#include "audio/backend/detail/WasapiFormat.h"
+#include "audio/backend/detail/WasapiFormatObservation.h"
+#include "audio/test/backend/WasapiFormatTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>

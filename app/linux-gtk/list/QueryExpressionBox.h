@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "completion/EntryCompletionController.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>

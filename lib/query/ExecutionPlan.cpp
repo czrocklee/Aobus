@@ -3,9 +3,9 @@
 
 #include <ao/query/ExecutionPlan.h>
 
-#include "detail/FieldResolver.h"
-#include "detail/Predicate.h"
-#include "detail/QueryError.h"
+#include "query/detail/FieldResolver.h"
+#include "query/detail/Predicate.h"
+#include "query/detail/QueryError.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioCodecText.h>
 #include <ao/Contract.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PerformanceReport.h"
+#include "test/perf/report/PerformanceReport.h"
 
 #include <ao/Error.h>
 #include <ao/utility/Path.h>

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackRecordValidation.h"
+#include "library/TrackRecordValidation.h"
 
-#include "LibraryUriValidation.h"
-#include "TextAdmission.h"
+#include "library/LibraryUriValidation.h"
+#include "library/TextAdmission.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>

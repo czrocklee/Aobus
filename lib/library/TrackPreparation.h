@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "DictionaryTerms.h"
+#include "library/DictionaryTerms.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

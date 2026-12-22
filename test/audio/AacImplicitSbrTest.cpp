@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AacNativeTestSupport.h"
-#include "lib/audio/AacDecoderSession.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/mp4/TestAtoms.h"
+#include "audio/AacDecoderSession.h"
+#include "audio/test/AacNativeTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/testing/mp4/TestAtoms.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/PcmBlock.h>

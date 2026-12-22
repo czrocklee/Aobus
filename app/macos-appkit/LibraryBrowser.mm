@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibraryBrowser.h"
+#include "macos-appkit/LibraryBrowser.h"
 
-#include "AppKitKeys.h"
-#include "AppKitText.h"
-#include "LibraryBrowserModel.h"
-#include "NativeCallback.h"
+#include "macos-appkit/AppKitKeys.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/LibraryBrowserModel.h"
+#include "macos-appkit/NativeCallback.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>

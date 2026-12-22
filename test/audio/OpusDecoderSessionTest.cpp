@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/OpusDecoderSession.h"
+#include "audio/OpusDecoderSession.h"
 
-#include "DecoderTestSupport.h"
-#include "lib/media/ogg/PageLayout.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/ogg/TestOgg.h"
+#include "audio/test/DecoderTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/ogg/PageLayout.h"
+#include "media/testing/ogg/TestOgg.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>

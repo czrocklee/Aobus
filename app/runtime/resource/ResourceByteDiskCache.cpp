@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ResourceByteDiskCache.h"
+#include "runtime/resource/ResourceByteDiskCache.h"
 
 #include <ao/Contract.h>
 #include <ao/utility/AtomicFile.h>

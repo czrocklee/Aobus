@@ -3,7 +3,7 @@
 
 #include <ao/library/ListWriter.h>
 
-#include "WriteTransactionAccess.h"
+#include "library/WriteTransactionAccess.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

@@ -3,14 +3,14 @@
 
 #include <ao/rt/resource/ResourceByteMemoryCache.h>
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "runtime/resource/ResourceByteReader.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>

@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/VirtualListIds.h>

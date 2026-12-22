@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ScanCommand.h"
+#include "cli/ScanCommand.h"
 
-#include "BooleanFlag.h"
-#include "CliRuntime.h"
-#include "CommandError.h"
-#include "CommandRegistrations.h"
-#include "Output.h"
-#include "ScanOutput.h"
+#include "cli/BooleanFlag.h"
+#include "cli/CliRuntime.h"
+#include "cli/CommandError.h"
+#include "cli/CommandRegistrations.h"
+#include "cli/Output.h"
+#include "cli/ScanOutput.h"
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/library/LibraryJobs.h>
 #include <ao/rt/library/LibraryScan.h>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/AlsaDeviceDiscovery.h"
-#include "lib/audio/backend/detail/AlsaNativeMonitor.h"
+#include "audio/backend/detail/AlsaDeviceDiscovery.h"
+#include "audio/backend/detail/AlsaNativeMonitor.h"
 #include <ao/audio/Device.h>
 
 #include <iostream>

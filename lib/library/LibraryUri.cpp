@@ -3,7 +3,7 @@
 
 #include <ao/library/LibraryUri.h>
 
-#include "LibraryUriValidation.h"
+#include "library/LibraryUriValidation.h"
 #include <ao/Error.h>
 #include <ao/utility/FileAccessPath.h>
 #include <ao/utility/Path.h>

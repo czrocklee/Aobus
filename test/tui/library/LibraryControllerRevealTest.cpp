@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/tui/support/LibraryControllerTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/library/LibraryController.h"
+#include "tui/test/support/LibraryControllerTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/AppRuntime.h>

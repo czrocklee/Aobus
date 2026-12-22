@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CueBinding.h"
+#include "runtime/library/CueBinding.h"
 
-#include "MediaTrack.h"
+#include "runtime/library/MediaTrack.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

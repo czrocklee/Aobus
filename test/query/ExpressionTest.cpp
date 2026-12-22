@@ -3,7 +3,7 @@
 
 #include <ao/query/Expression.h>
 
-#include "lib/query/detail/Normalize.h"
+#include "query/detail/Normalize.h"
 #include <ao/utility/VariantVisitor.h>
 
 #include <catch2/catch_test_macros.hpp>

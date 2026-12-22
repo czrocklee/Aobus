@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/media/ogg/PageLayout.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/file/TestFile.h"
-#include "test/media/ogg/TestOgg.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/ogg/PageLayout.h"
+#include "media/testing/file/TestFile.h"
+#include "media/testing/ogg/TestOgg.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/PictureType.h>

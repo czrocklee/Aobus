@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioRenderAdmission.h"
+#include "audio/backend/detail/CoreAudioRenderAdmission.h"
 
-#include "lib/audio/backend/detail/CoreAudioControlMailbox.h"
-#include "lib/audio/backend/detail/CoreAudioRunControl.h"
+#include "audio/backend/detail/CoreAudioControlMailbox.h"
+#include "audio/backend/detail/CoreAudioRunControl.h"
 
 #include <catch2/catch_test_macros.hpp>
 

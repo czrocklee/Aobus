@@ -3,8 +3,8 @@
 
 #include "tui/track/edit/TrackPropertiesEditor.h"
 
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/TrackPropertiesEditorTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>

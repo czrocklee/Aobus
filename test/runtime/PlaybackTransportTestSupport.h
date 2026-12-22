@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
 #include <ao/audio/BackendProvider.h>

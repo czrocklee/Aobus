@@ -3,7 +3,7 @@
 
 #include <ao/query/PlanEvaluator.h>
 
-#include "detail/CreditField.h"
+#include "query/detail/CreditField.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>

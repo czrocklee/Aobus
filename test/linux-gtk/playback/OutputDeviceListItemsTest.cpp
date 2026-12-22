@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/OutputDeviceListItems.h"
+#include "linux-gtk/playback/OutputDeviceListItems.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

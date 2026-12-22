@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/Mp3DecoderSession.h"
+#include "audio/Mp3DecoderSession.h"
 
-#include "DecoderTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/test/DecoderTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>

@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "track/TrackColumnViewHost.h"
-#include "track/TrackListModel.h"
-#include "track/TrackOrderActions.h"
-#include "track/TrackRowObject.h"
-#include "track/TrackSelectionController.h"
+#include "linux-gtk/track/TrackColumnViewHost.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackOrderActions.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "linux-gtk/track/TrackSelectionController.h"
 #include <ao/CoreIds.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/i18n/MessageCatalog.h>

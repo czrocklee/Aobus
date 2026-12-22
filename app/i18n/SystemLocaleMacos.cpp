@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "SystemLocale.h"
+#include "i18n/SystemLocale.h"
 #include <ao/Error.h>
 #include <ao/utility/Raii.h>
 

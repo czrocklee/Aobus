@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/media/wav/TestWav.h"
+#include "media/testing/wav/TestWav.h"
 
-#include "lib/media/file/mpeg/id3v2/Layout.h"
-#include "test/media/file/id3v2/TestId3v2.h"
+#include "media/file/mpeg/id3v2/Layout.h"
+#include "media/test/file/id3v2/TestId3v2.h"
 
 #include <array>
 #include <cstddef>

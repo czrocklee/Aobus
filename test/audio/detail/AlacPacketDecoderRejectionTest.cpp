@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/detail/AlacPacketDecoder.h"
-#include "test/audio/AlacBitstreamTestSupport.h"
+#include "audio/detail/AlacPacketDecoder.h"
+#include "audio/test/AlacBitstreamTestSupport.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

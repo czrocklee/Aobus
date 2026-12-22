@@ -3,9 +3,9 @@
 
 #include <ao/utility/AtomicFile.h>
 
-#include "lib/utility/AtomicFileTransaction.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
+#include "utility/AtomicFileTransaction.h"
 #include <ao/Error.h>
 
 #include <catch2/catch_message.hpp>

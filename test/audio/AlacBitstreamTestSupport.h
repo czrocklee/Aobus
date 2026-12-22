@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "lib/audio/detail/AlacPacketDecoder.h"
+#include "audio/detail/AlacPacketDecoder.h"
 
 #include <array>
 #include <cstddef>

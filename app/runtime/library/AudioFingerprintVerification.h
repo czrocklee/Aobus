@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "LibraryWriteLane.h"
+#include "runtime/library/LibraryWriteLane.h"
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/compat/MoveOnlyFunction.h>

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/runtime/WorkspaceTestSupport.h"
+#include "runtime/test/WorkspaceTestSupport.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>

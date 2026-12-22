@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "Output.h"
+#include "cli/Output.h"
 
-#include "CliTestSupport.h"
+#include "cli/test/CliTestSupport.h"
 #include <ao/yaml/Reflect.h>
 #include <ao/yaml/RymlAdapter.h>
 

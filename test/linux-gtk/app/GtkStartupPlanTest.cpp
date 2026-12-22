@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/GtkStartupPlan.h"
+#include "linux-gtk/app/GtkStartupPlan.h"
 
 #include <ao/Error.h>
 #include <ao/desktop/LibrarySuccessorProtocol.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PlaybackFlow.h"
+#include "audio/detail/PlaybackFlow.h"
 
 #include <ao/AudioCodecText.h>
 #include <ao/audio/AudioRouteFormatState.h>

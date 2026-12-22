@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/NullBackend.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/audio/ScriptedDecoderSession.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/NullBackend.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/ScriptedDecoderSession.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>

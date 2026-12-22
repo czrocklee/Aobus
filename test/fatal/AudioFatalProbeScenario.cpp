@@ -3,14 +3,14 @@
 
 #include "test/fatal/AudioFatalProbeScenario.h"
 
-#include "lib/audio/backend/detail/BackendGraphRegistry.h"
-#include "lib/audio/backend/detail/CallbackFence.h"
-#include "lib/audio/detail/EngineEventQueueInvariants.h"
-#include "lib/audio/detail/EngineRtSignalRing.h"
-#include "lib/audio/detail/RenderTimeline.h"
-#include "lib/audio/detail/TrackSession.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/audio/FakeCapturingBackend.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/CallbackFence.h"
+#include "audio/detail/EngineEventQueueInvariants.h"
+#include "audio/detail/EngineRtSignalRing.h"
+#include "audio/detail/RenderTimeline.h"
+#include "audio/detail/TrackSession.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
 #include <ao/Error.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/PcmFormat.h>
@@ -19,8 +19,8 @@
 #include <ao/audio/SampleEncoding.h>
 
 #ifdef _WIN32
-#include "lib/audio/backend/WasapiProvider.h"
-#include "lib/audio/backend/detail/WasapiProviderMonitorHooks.h"
+#include "audio/backend/WasapiProvider.h"
+#include "audio/backend/detail/WasapiProviderMonitorHooks.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 

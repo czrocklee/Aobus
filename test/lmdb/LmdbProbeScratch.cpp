@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LmdbProbeScratch.h"
+#include "lmdb/testing/LmdbProbeScratch.h"
 
 #include <filesystem>
 

@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioBackend.h"
+#include "audio/backend/CoreAudioBackend.h"
 
-#include "detail/AudioBackendDrainTail.h"
-#include "detail/AudioBackendRenderBuffer.h"
-#include "detail/BackendGraphRegistry.h"
-#include "detail/CallbackFence.h"
-#include "detail/CoreAudioChannelLayout.h"
-#include "detail/CoreAudioControlMailbox.h"
-#include "detail/CoreAudioDeviceDiscovery.h"
-#include "detail/CoreAudioError.h"
-#include "detail/CoreAudioFormat.h"
-#include "detail/CoreAudioGraph.h"
-#include "detail/CoreAudioLatency.h"
-#include "detail/CoreAudioRenderAdmission.h"
-#include "detail/CoreAudioRenderBuffer.h"
-#include "detail/CoreAudioRunControl.h"
-#include "detail/CoreAudioUnitRun.h"
-#include "detail/DecoderOutput.h"
-#include "detail/SpeakerSet.h"
+#include "audio/backend/detail/AudioBackendDrainTail.h"
+#include "audio/backend/detail/AudioBackendRenderBuffer.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/CallbackFence.h"
+#include "audio/backend/detail/CoreAudioChannelLayout.h"
+#include "audio/backend/detail/CoreAudioControlMailbox.h"
+#include "audio/backend/detail/CoreAudioDeviceDiscovery.h"
+#include "audio/backend/detail/CoreAudioError.h"
+#include "audio/backend/detail/CoreAudioFormat.h"
+#include "audio/backend/detail/CoreAudioGraph.h"
+#include "audio/backend/detail/CoreAudioLatency.h"
+#include "audio/backend/detail/CoreAudioRenderAdmission.h"
+#include "audio/backend/detail/CoreAudioRenderBuffer.h"
+#include "audio/backend/detail/CoreAudioRunControl.h"
+#include "audio/backend/detail/CoreAudioUnitRun.h"
+#include "audio/backend/detail/SpeakerSet.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

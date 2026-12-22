@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/AlsaExclusiveBackend.h"
+#include "audio/backend/AlsaExclusiveBackend.h"
 
-#include "backend/detail/AlsaChannelMap.h"
-#include "backend/detail/AlsaDeviceDiscovery.h"
-#include "backend/detail/AlsaGraphRegistry.h"
-#include "backend/detail/AlsaMixerSession.h"
-#include "backend/detail/AlsaModeSelector.h"
-#include "backend/detail/AlsaPcmError.h"
-#include "backend/detail/AlsaPcmFormat.h"
-#include "backend/detail/AlsaPcmLookup.h"
-#include "backend/detail/AlsaPcmVolume.h"
-#include "backend/detail/AlsaPrewarmCache.h"
-#include "backend/detail/AudioBackendRenderProgress.h"
-#include "backend/detail/SpeakerSet.h"
-#include "detail/DecoderOutput.h"
-#include "detail/OpenedModeValidation.h"
+#include "audio/backend/detail/AlsaChannelMap.h"
+#include "audio/backend/detail/AlsaDeviceDiscovery.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaMixerSession.h"
+#include "audio/backend/detail/AlsaModeSelector.h"
+#include "audio/backend/detail/AlsaPcmError.h"
+#include "audio/backend/detail/AlsaPcmFormat.h"
+#include "audio/backend/detail/AlsaPcmLookup.h"
+#include "audio/backend/detail/AlsaPcmVolume.h"
+#include "audio/backend/detail/AlsaPrewarmCache.h"
+#include "audio/backend/detail/AudioBackendRenderProgress.h"
+#include "audio/backend/detail/SpeakerSet.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/OpenedModeValidation.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

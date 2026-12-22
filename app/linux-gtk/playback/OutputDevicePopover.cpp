@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/OutputDevicePopover.h"
+#include "linux-gtk/playback/OutputDevicePopover.h"
 
-#include "OutputDeviceListItems.h"
-#include "common/AccessibleLabel.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/layout/LayoutConstants.h"
+#include "linux-gtk/playback/OutputDeviceListItems.h"
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackService.h>

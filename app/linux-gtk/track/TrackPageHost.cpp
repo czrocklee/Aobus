@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackPageHost.h"
+#include "linux-gtk/track/TrackPageHost.h"
 
-#include "i18n/GtkText.h"
-#include "list/ListNavigationController.h"
-#include "tag/TagEditController.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackViewPage.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/list/ListNavigationController.h"
+#include "linux-gtk/tag/TagEditController.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackViewPage.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ActivityPopover.h"
+#include "macos-appkit/ActivityPopover.h"
 
-#include "AppKitKeys.h"
-#include "AppKitText.h"
-#include "DesktopControls.h"
+#include "macos-appkit/AppKitKeys.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/DesktopControls.h"
 #include <ao/Contract.h>
 #include <ao/rt/NotificationState.h>
 

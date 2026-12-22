@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/PipeWireBackend.h"
-#include "test/audio/BackendTestSupport.h"
+#include "audio/backend/PipeWireBackend.h"
+#include "audio/test/BackendTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>

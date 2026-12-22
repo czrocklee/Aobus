@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowObject.h"
 
-#include "track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackFieldUi.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>

@@ -3,9 +3,9 @@
 
 #include <ao/uimodel/library/property/TagEdit.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/uimodel/library/track/TrackAuthoringTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "uimodel/test/library/track/TrackAuthoringTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/ListMutation.h>

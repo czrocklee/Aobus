@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AudioFixtureSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
 
 #ifdef AOBUS_BAZEL_AUDIO_FIXTURES
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #endif
 
 #include <catch2/catch_message.hpp>

@@ -13,7 +13,7 @@
 // counts reported alongside are allocator-independent, so they carry directly to
 // the Windows debug build where each allocation simply costs far more.
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/track/TrackSection.h"
 #include "tui/track/TrackTable.h"
 #include <ao/CoreIds.h>

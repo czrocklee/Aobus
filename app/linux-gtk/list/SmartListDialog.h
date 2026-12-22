@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "app/AppDialog.h"
-#include "common/MainContextCallbackScope.h"
-#include "list/QueryExpressionBox.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/list/QueryExpressionBox.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>

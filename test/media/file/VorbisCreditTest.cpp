@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/media/file/detail/Content.h"
-#include "lib/media/file/detail/VorbisComment.h"
-#include "test/media/file/TestFile.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/VorbisComment.h"
+#include "media/testing/file/TestFile.h"
 #include <ao/media/file/Visitor.h>
 
 #include <catch2/catch_message.hpp>

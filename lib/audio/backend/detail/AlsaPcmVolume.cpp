@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/detail/AlsaPcmVolume.h"
+#include "audio/backend/detail/AlsaPcmVolume.h"
 
-#include "backend/detail/AudioBackendVolumeMath.h"
+#include "audio/backend/detail/AudioBackendVolumeMath.h"
 #include <ao/audio/SampleEncoding.h>
 #include <ao/utility/ByteView.h>
 

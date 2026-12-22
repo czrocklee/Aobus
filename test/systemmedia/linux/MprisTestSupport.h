@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/systemmedia/linux/MprisBridge.h>

@@ -3,8 +3,8 @@
 
 #include <ao/media/wav/Riff.h>
 
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/testing/wav/TestWav.h"
 #include <ao/Error.h>
 #include <ao/utility/ByteView.h>
 

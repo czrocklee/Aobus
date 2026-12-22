@@ -3,10 +3,10 @@
 
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
-#include "lib/library/PhysicalStoreAccess.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/PhysicalStoreAccess.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>

@@ -3,7 +3,7 @@
 
 #include <ao/library/FileManifestBuilder.h>
 
-#include "FileManifestValidation.h"
+#include "library/FileManifestValidation.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

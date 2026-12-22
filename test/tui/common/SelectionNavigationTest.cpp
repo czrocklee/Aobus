@@ -3,7 +3,7 @@
 
 #include "tui/common/SelectionNavigation.h"
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>

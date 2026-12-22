@@ -3,9 +3,9 @@
 
 #include <ao/audio/Player.h>
 
-#include "NullBackend.h"
-#include "detail/PlaybackFlow.h"
-#include "detail/TrackPreparation.h"
+#include "audio/NullBackend.h"
+#include "audio/detail/PlaybackFlow.h"
+#include "audio/detail/TrackPreparation.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/async/Executor.h>

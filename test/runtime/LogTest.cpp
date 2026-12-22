@@ -3,7 +3,7 @@
 
 #include <ao/rt/Log.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Contract.h>
 
 #include <catch2/catch_test_macros.hpp>

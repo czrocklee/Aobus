@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ListCommand.h"
+#include "cli/ListCommand.h"
 
-#include "CliTestSupport.h"
+#include "cli/test/CliTestSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/yaml/RymlAdapter.h>

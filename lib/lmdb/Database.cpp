@@ -3,9 +3,9 @@
 
 #include <ao/lmdb/Database.h>
 
-#include "detail/ResultError.h"
-#include "detail/ThrowError.h"
-#include "detail/UnvalidatedDatabase.h"
+#include "lmdb/detail/ResultError.h"
+#include "lmdb/detail/ThrowError.h"
+#include "lmdb/detail/UnvalidatedDatabase.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/lmdb/Environment.h>

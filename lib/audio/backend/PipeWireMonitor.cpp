@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "backend/PipeWireMonitor.h"
+#include "audio/backend/PipeWireMonitor.h"
 
-#include "backend/detail/BackendObserverDispatcher.h"
-#include "backend/detail/BackendObserverSlot.h"
-#include "backend/detail/PipeWireMonitorHooks.h"
-#include "backend/detail/PipeWireRuntime.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/BackendObserverSlot.h"
+#include "audio/backend/detail/PipeWireMonitorHooks.h"
+#include "audio/backend/detail/PipeWireRuntime.h"
 #include <ao/Contract.h>
 #include <ao/utility/ByteView.h>
 
@@ -21,8 +21,8 @@ extern "C"
 #include <spa/utils/dict.h>
 }
 
-#include "backend/detail/PipeWireFormatParsing.h"
-#include "backend/detail/PipeWireMonitorParsing.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
+#include "audio/backend/detail/PipeWireMonitorParsing.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>

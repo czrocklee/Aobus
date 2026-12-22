@@ -193,7 +193,14 @@ class ReplayDriverTest(GraphWorkspace):
 
     def write_context(self, path, identity):
         return self.write_json(
-            path, {"schema": 1, **identity, "argv": ["compiler", identity["source"]], "virtual_headers": {}}
+            path,
+            {
+                "schema": 1,
+                **identity,
+                "argv": ["compiler", identity["source"]],
+                "virtual_headers": {},
+                "header_spellings": [[_HEADER, "ao/sample/Sample.h"]],
+            },
         )
 
     def run_select(self, candidates, item, routes):

@@ -3,14 +3,14 @@
 
 #include "test/fatal/RuntimeFatalProbeScenario.h"
 
-#include "lib/audio/NullBackend.h"
-#include "lib/library/PhysicalStoreAccess.h"
+#include "audio/NullBackend.h"
+#include "library/PhysicalStoreAccess.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/playback/PlaybackTransport.h"
 #include "runtime/playback/PreparedNextContract.h"
-#include "test/runtime/library/LibraryChangesTestAccess.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/library/LibraryChangesTestAccess.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

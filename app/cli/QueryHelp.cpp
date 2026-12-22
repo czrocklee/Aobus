@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "QueryHelp.h"
+#include "cli/QueryHelp.h"
 
 #include <ao/query/Expression.h>
 #include <ao/query/Field.h>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "../../detail/Content.h"
+#include "media/file/detail/Content.h"
 
 #include <cstddef>
 #include <optional>

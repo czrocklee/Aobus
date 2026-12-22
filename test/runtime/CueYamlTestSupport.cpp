@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CueYamlTestSupport.h"
+#include "runtime/test/CueYamlTestSupport.h"
 
 #include "runtime/library/LibraryYamlImporter.h"
 #include <ao/CoreIds.h>

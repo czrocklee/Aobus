@@ -73,7 +73,7 @@ def embed_data(data: Path, output: Path) -> None:
         "// Copyright (c) 2026 Aobus Contributors",
         "// Generated from the governed ICU common-data package. Do not edit.",
         "",
-        '#include "app/i18n/EmbeddedCatalogData.h"',
+        '#include "i18n/EmbeddedCatalogData.h"',
         "",
         "#include <cstddef>",
         "#include <span>",

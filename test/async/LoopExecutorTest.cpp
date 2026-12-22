@@ -3,7 +3,7 @@
 
 #include <ao/async/LoopExecutor.h>
 
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
 #include <ao/async/QueuedExecutorBase.h>
 
 #include <catch2/catch_test_macros.hpp>

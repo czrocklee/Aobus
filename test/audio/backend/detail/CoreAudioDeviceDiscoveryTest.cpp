@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioDeviceDiscovery.h"
+#include "audio/backend/detail/CoreAudioDeviceDiscovery.h"
 
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>

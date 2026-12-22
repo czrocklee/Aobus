@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "TrackCreditsEditor.h"
+#include "linux-gtk/layout/component/track/TrackCreditsEditor.h"
 
-#include "common/AccessibleLabel.h"
-#include "common/UiWorkflow.h"
-#include "common/WidgetMeasure.h"
-#include "completion/EntryCompletionController.h"
-#include "i18n/GtkText.h"
-#include "layout/component/track/TrackDetailScope.h"
-#include "layout/component/track/TrackDetailUndo.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/common/WidgetMeasure.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/component/track/TrackDetailScope.h"
+#include "linux-gtk/layout/component/track/TrackDetailUndo.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

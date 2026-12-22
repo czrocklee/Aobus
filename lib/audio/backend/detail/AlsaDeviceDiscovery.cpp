@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/detail/AlsaDeviceDiscovery.h"
+#include "audio/backend/detail/AlsaDeviceDiscovery.h"
 
-#include "backend/detail/AlsaPcmLookup.h"
+#include "audio/backend/detail/AlsaPcmLookup.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/utility/Raii.h>

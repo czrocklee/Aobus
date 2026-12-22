@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LockFile.h"
+#include "library/LockFile.h"
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 

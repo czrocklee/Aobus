@@ -3,8 +3,8 @@
 
 #include <ao/lmdb/Transaction.h>
 
-#include "detail/DatabaseOpenAdmissionProbe.h"
-#include "detail/ResultError.h"
+#include "lmdb/detail/DatabaseOpenAdmissionProbe.h"
+#include "lmdb/detail/ResultError.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/lmdb/Environment.h>

@@ -3,10 +3,10 @@
 
 #include <ao/query/Completion.h>
 
-#include "detail/CompletionPredicate.h"
-#include "detail/CompletionTokenizer.h"
-#include "detail/FieldResolver.h"
-#include "detail/Lexical.h"
+#include "query/detail/CompletionPredicate.h"
+#include "query/detail/CompletionTokenizer.h"
+#include "query/detail/FieldResolver.h"
+#include "query/detail/Lexical.h"
 #include <ao/query/Expression.h>
 #include <ao/query/Field.h>
 #include <ao/query/FieldCatalog.h>

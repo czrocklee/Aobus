@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/SeekControlWidget.h"
-#include "playback/TimeLabel.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkNativeInputTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/media/wav/TestWav.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/playback/SeekControlWidget.h"
+#include "linux-gtk/playback/TimeLabel.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkNativeInputTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "media/testing/wav/TestWav.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

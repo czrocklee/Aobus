@@ -21,11 +21,11 @@
 
 #include <ao/query/Parser.h>
 
-#include "detail/CompletionPredicate.h"
-#include "detail/CompletionTokenizer.h"
-#include "detail/Lexical.h"
-#include "detail/Normalize.h"
-#include "detail/Predicate.h"
+#include "query/detail/CompletionPredicate.h"
+#include "query/detail/CompletionTokenizer.h"
+#include "query/detail/Lexical.h"
+#include "query/detail/Normalize.h"
+#include "query/detail/Predicate.h"
 #include <ao/Error.h>
 #include <ao/query/Expression.h>
 

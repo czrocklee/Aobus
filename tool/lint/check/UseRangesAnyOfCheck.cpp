@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "UseRangesAnyOfCheck.h"
+#include "check/UseRangesAnyOfCheck.h"
 
-#include "AstHelpers.h"
+#include "check/AstHelpers.h"
 
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Expr.h>

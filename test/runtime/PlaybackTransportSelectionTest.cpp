@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "async/testing/ExecutorTestSupport.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/audio/RenderTarget.h>

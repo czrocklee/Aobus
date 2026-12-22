@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/runtime/ViewServiceTestSupport.h"
+#include "runtime/test/ViewServiceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>

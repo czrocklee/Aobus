@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "ScriptedDecoderSession.h"
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
+#include "audio/test/ScriptedDecoderSession.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

@@ -3,8 +3,8 @@
 
 #include "runtime/library/LibraryYamlImporter.h"
 
-#include "MediaTrack.h"
-#include "TrackBuilderSnapshot.h"
+#include "runtime/library/MediaTrack.h"
+#include "runtime/library/TrackBuilderSnapshot.h"
 #include <ao/AudioCodecText.h>
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>

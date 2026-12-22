@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/query/detail/CompletionTokenizer.h"
+#include "query/detail/CompletionTokenizer.h"
 
 #include <ao/query/Parser.h>
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 
-#include "test/FilesystemTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 

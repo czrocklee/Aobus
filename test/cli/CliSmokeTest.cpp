@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "CliTestSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "cli/test/CliTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include <ao/yaml/RymlAdapter.h>
 
 #include <CLI/Error.hpp>

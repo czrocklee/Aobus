@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 
 #include <catch2/catch_test_macros.hpp>

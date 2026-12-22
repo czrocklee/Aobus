@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/OpusDecoderSession.h"
-#include "lib/audio/backend/detail/AlsaChannelMap.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/OpusDecoderSession.h"
+#include "audio/backend/detail/AlsaChannelMap.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/ChannelLayoutEvidence.h>

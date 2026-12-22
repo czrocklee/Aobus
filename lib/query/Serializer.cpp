@@ -3,7 +3,7 @@
 
 #include <ao/query/Serializer.h>
 
-#include "detail/OperatorTable.h"
+#include "query/detail/OperatorTable.h"
 #include <ao/query/Expression.h>
 #include <ao/utility/String.h>
 #include <ao/utility/VariantVisitor.h>

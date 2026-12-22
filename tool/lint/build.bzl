@@ -44,7 +44,8 @@ def lint_checker(srcs, hdrs):
             deps = ["@aobus_lint_sdk//:sdk"],
             # The compiling MSVC toolchain owns the language standard; the SDK
             # metadata's own std/EH/RTTI spellings never reach these copts.
-            copts = LINT_SDK_COPTS + ["/I" + native.package_name()] + MSVC_LLVM_HOST_COPTS,
+            copts = LINT_SDK_COPTS + MSVC_LLVM_HOST_COPTS,
+            local_includes = ["."],
             # Keep all ordinary defaults except /EHsc: the SDK's /EHs-c- must
             # select the no-exception ABI without contradictory driver flags.
             features = ["static_link_msvcrt", "-dynamic_link_msvcrt", "-default_exception_handling"],
@@ -71,7 +72,8 @@ def lint_checker(srcs, hdrs):
             # host keeps its own unsanitized LLVM ABI for compile and link.
             # The forced include scopes the GCC 16 / LLVM 23 nonnull suppression
             # to the SDK definitions, never the checker implementation.
-            copts = LINT_SDK_COPTS + ["-iquote", native.package_name()] + UNIX_LLVM_HOST_COPTS + compatibility_copts,
+            copts = LINT_SDK_COPTS + UNIX_LLVM_HOST_COPTS + compatibility_copts,
+            local_includes = ["."],
             linkopts = UNIX_LLVM_HOST_COPTS,
             linkshared = True,
             linkstatic = True,

@@ -12,8 +12,6 @@
 // reported and aggregated with a nonzero exit status; one global 90-second
 // dispatcher timeout bounds the run, and no expected failure aborts.
 
-#include "WinUiSilentAudio.h"
-#include "WinUiTrackSelectionProbe.h"
 #include "XamlMetaDataProvider.h"
 #include "app/DispatcherQueueExecutor.h"
 #include "layout/runtime/ActionRegistry.h"
@@ -34,6 +32,8 @@
 #include "track/TrackListController.h"
 #include "track/TrackListSelection.h"
 #include "track/TrackRowItem.h"
+#include "windows-winui/test/probe/WinUiSilentAudio.h"
+#include "windows-winui/test/probe/WinUiTrackSelectionProbe.h"
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

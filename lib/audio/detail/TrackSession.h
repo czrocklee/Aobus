@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "../PcmSource.h"
-#include "../StreamingSource.h"
+#include "audio/PcmSource.h"
+#include "audio/StreamingSource.h"
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/DecoderSession.h>

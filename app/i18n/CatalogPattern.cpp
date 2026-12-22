@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CatalogPattern.h"
+#include "i18n/CatalogPattern.h"
 
-#include "WinUiResourceProjection.h"
+#include "i18n/WinUiResourceProjection.h"
 #include <ao/Error.h>
 
 #include <unicode/messagepattern.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/DecoderFactory.h"
-#include "lib/audio/FlacDecoderSession.h"
-#include "lib/audio/WavDecoderSession.h"
-#include "test/TestFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "audio/DecoderFactory.h"
+#include "audio/FlacDecoderSession.h"
+#include "audio/WavDecoderSession.h"
+#include "media/testing/wav/TestWav.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>

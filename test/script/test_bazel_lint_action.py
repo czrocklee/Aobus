@@ -70,6 +70,7 @@ class LintActionTest(unittest.TestCase):
             "platform": "linux",
             "argv": ["/native/clang++", "-std=c++26", "-include", "semantic.h", "-c", "lib/sample/Sample.cpp"],
             "virtual_headers": {},
+            "header_spellings": [],
         }
         for path in ("lib/sample/Sample.cpp", "include/ao/sample/Sample.h", "semantic.h"):
             target = self.root / path
@@ -130,6 +131,12 @@ class LintActionTest(unittest.TestCase):
         self.assertIn("--use-color=false", command)
         database = Path(command[command.index("-p") + 1]) / "compile_commands.json"
         self.assertTrue(database.is_file())
+        config = next(arg for arg in command if arg.startswith("-config="))
+        option = "key: 'aobus-include-convention.SpellingMap', value: "
+        self.spellings = None
+        if option in config:
+            filename, _ = json.JSONDecoder().raw_decode(config.split(option, 1)[1])
+            self.spellings = json.loads(Path(filename).read_text(encoding="utf-8"))
         entries = json.loads(database.read_text(encoding="utf-8"))
         self.database = entries[0]
         self.assertEqual(len(entries), 1)
@@ -245,6 +252,84 @@ class LintActionTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(set(result.stdout.split()), declared)
+
+    def test_header_replay_binds_original_and_shortened_aliases_to_the_declared_names(self):
+        self.use_windows_sdk()
+        original = self.context["main"] = "include/ao/sample/Sample.h"
+        virtual = "bazel-out/x/bin/_virtual_includes/7a23/planet/Sample.h"
+        alias = "bazel-out/x/bin/sample/_virtual_includes/consumer/planet/Sample.h"
+        self.context["virtual_headers"] = {
+            virtual: original,
+            alias: original,
+            "bazel-out/x/bin/_virtual_includes/7a23/planet/Generated.h": None,
+        }
+        private = "lib/sample/Private.h"
+        self.context["header_spellings"] = [
+            [virtual, "planet/Sample.h"],
+            [alias, "planet/Sample.h"],
+            [private, "sample/Private.h"],
+        ]
+        self.verified()
+        self.assertEqual(self.run_phase("analyze"), 0)
+        self.assertIn(self.root.as_posix(), self.spellings["roots"])
+        self.assertEqual(
+            self.spellings["paths"],
+            {**dict.fromkeys((original, virtual, alias), "planet/Sample.h"), private: "sample/Private.h"},
+        )
+        self.assertNotIn(virtual, next(arg for arg in self.calls[-1] if arg.startswith("-config=")))
+
+    @unittest.skipUnless(sys.platform == "linux", "Bazel's Linux action working directory")
+    def test_clang_pwd_alias_requires_the_same_execution_root(self):
+        alias = Path("/proc/self/cwd")
+        with patch.dict(os.environ, PWD=str(alias)):
+            self.assertEqual(action._spelling_roots((self.root,)), (self.root, alias))
+            self.assertEqual(action._spelling_roots((self.previous,)), (self.previous,))
+            with patch.object(Path, "samefile", side_effect=FileNotFoundError):
+                self.assertEqual(action._spelling_roots((self.root,)), (self.root,))
+        alternate = self.root / "alias"
+        alternate.symlink_to(self.root)
+        with patch.dict(os.environ, PWD=str(alternate)):
+            self.assertEqual(action._spelling_roots((self.root,)), (self.root,))
+
+    def test_no_spelling_map_without_visible_checkout_declarations(self):
+        self.context["virtual_headers"] = {"bazel-out/x/bin/_virtual_includes/123/Generated.h": None}
+        self.verified()
+        self.assertEqual(self.run_phase("analyze"), 0)
+        self.assertIsNone(self.spellings)
+
+    def test_distinct_sources_cannot_compete_for_one_spelling_in_either_order(self):
+        first = "bazel-out/x/bin/_virtual_includes/blue/audio/Value.h"
+        second = "bazel-out/x/bin/_virtual_includes/green/audio/Value.h"
+        self.context["virtual_headers"] = {first: "blue/private/Value.h", second: "green/private/Value.h"}
+        entries = [[first, "audio/Value.h"], [second, "audio/Value.h"]]
+        self.verified()
+        for ordered in (entries, entries[::-1]):
+            with self.subTest(ordered=ordered):
+                self.context["header_spellings"] = ordered
+                self.write_inputs()
+                self.assertEqual(self.run_phase("analyze"), 2)
+                self.assertIn("ambiguous include spelling audio/Value.h", self.stderr.getvalue())
+                self.assertEqual(self.calls, [])
+                self.assertFalse(Path("result.report.json").exists())
+
+    def test_windows_detects_case_only_conflicts_between_physical_and_virtual_roots(self):
+        self.use_windows_sdk()
+        virtual = "bazel-out/x/bin/_virtual_includes/b/audio/Value.h"
+        self.context["virtual_headers"] = {virtual: "green/private/Value.h"}
+        self.context["header_spellings"] = [["blue/private/Value.h", "audio/VALUE.h"], [virtual, "audio/Value.h"]]
+        self.verified()
+        self.assertEqual(self.run_phase("analyze"), 2)
+        self.assertIn("ambiguous include spelling audio/Value.h", self.stderr.getvalue())
+        self.assertEqual(self.calls, [])
+
+    def test_conflicting_publications_do_not_pick_an_arbitrary_spelling(self):
+        virtual = "bazel-out/x/bin/_virtual_includes/one/alpha/A.h"
+        self.context["virtual_headers"] = {virtual: "src/A.h"}
+        self.context["header_spellings"] = [[virtual, "alpha/A.h"], ["src/A.h", "beta/A.h"]]
+        self.verified()
+        self.assertEqual(self.run_phase("analyze"), 2)
+        self.assertIn("conflicting include spellings for src/A.h", self.stderr.getvalue())
+        self.assertEqual(self.calls, [])
 
     def test_header_filter_matches_each_native_spelling_of_checkout_headers_only(self):
         private = "bazel-out/k8-dbg/bin/app/runtime/_virtual_includes/private_headers/runtime/"

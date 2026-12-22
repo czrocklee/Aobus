@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/library/TrackWrite.h"
+#include "library/TrackWrite.h"
 
-#include "lib/library/TrackRecordValidation.h"
-#include "lib/lmdb/detail/TransactionFailure.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/TrackRecordValidation.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
+#include "lmdb/detail/TransactionFailure.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestBuilder.h>

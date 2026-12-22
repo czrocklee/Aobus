@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "Mp4PacketSource.h"
+#include "audio/detail/Mp4PacketSource.h"
 
-#include "AudioTime.h"
-#include "TimeConversion.h"
+#include "audio/AudioTime.h"
+#include "audio/detail/TimeConversion.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/media/mp4/Atom.h>

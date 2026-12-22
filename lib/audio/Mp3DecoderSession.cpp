@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "Mp3DecoderSession.h"
+#include "audio/Mp3DecoderSession.h"
 
-#include "../media/file/mpeg/ApeTag.h"
-#include "../media/file/mpeg/Frame.h"
-#include "../media/file/mpeg/FrameLayout.h"
-#include "AudioTime.h"
-#include "detail/DecoderError.h"
-#include "detail/DecoderOutputAdapter.h"
-#include "detail/MappedFileCursor.h"
-#include "detail/Mpg123Runtime.h"
-#include "detail/TimeConversion.h"
+#include "audio/AudioTime.h"
+#include "audio/detail/DecoderError.h"
+#include "audio/detail/DecoderOutputAdapter.h"
+#include "audio/detail/MappedFileCursor.h"
+#include "audio/detail/Mpg123Runtime.h"
+#include "audio/detail/TimeConversion.h"
+#include "media/file/mpeg/ApeTag.h"
+#include "media/file/mpeg/Frame.h"
+#include "media/file/mpeg/FrameLayout.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

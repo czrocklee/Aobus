@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "lib/media/file/mpeg/Frame.h"
-#include "lib/media/file/mpeg/FrameLayout.h"
+#include "media/file/mpeg/Frame.h"
+#include "media/file/mpeg/FrameLayout.h"
 
 #include <catch2/catch_test_macros.hpp>
 

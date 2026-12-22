@@ -2,15 +2,35 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-# The transaction implementation is an existing source-private test seam.
+SHARED_HEADERS = ["AtomicFileTransaction.h"]
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = glob(
+        ["*.h"],
+        exclude = SHARED_HEADERS,
+    ),
+    include_prefix = "utility",
+    strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = SHARED_HEADERS,
+    include_prefix = "utility",
+    strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
 cc_library(
     name = "test_headers",
     testonly = True,
-    hdrs = ["AtomicFileTransaction.h"],
-    include_prefix = "lib/utility",
-    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = [":utility"],
+    deps = [
+        ":shared_headers",
+        ":utility",
+    ],
 )
 
 # Keep ICU headers private to the implementation so public utility headers do not leak ICU.
@@ -44,7 +64,7 @@ cc_library(
 
 cc_library(
     name = "utility",
-    srcs = glob(["*.h"]) + [
+    srcs = [
         "AudioCodecText.cpp",
         "Base64.cpp",
         "ByteView.cpp",
@@ -76,6 +96,8 @@ cc_library(
         ],
     }),
     implementation_deps = [
+        ":implementation_headers",
+        ":shared_headers",
         "@aobus_native_deps//:fast_float",
         "@aobus_native_deps//:xxhash",
     ],

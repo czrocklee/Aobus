@@ -3,16 +3,16 @@
 
 #include "runtime/playback/PlaybackTransport.h"
 
-#include "lib/audio/DecoderFactory.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/audio/ScriptedDecoderSession.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/DecoderFactory.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/ScriptedDecoderSession.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/test/PlaybackTestSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

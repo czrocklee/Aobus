@@ -3,10 +3,10 @@
 
 #include <ao/library/WriteTransaction.h>
 
-#include "LibraryIdentity.h"
-#include "MetadataStore.h"
-#include "WriteTransactionAccess.h"
-#include "detail/LibraryError.h"
+#include "library/LibraryIdentity.h"
+#include "library/MetadataStore.h"
+#include "library/WriteTransactionAccess.h"
+#include "library/detail/LibraryError.h"
 #include "lmdb/detail/TransactionFailure.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>

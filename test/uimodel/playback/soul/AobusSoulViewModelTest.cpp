@@ -3,9 +3,9 @@
 
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/ApplicationPlaybackTestSupport.h"
-#include "test/runtime/PlaybackUiTestSupport.h"
+#include "runtime/test/ApplicationPlaybackTestSupport.h"
+#include "runtime/test/PlaybackUiTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>

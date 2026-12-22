@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "media/testing/wav/TestWav.h"
 #include "runtime/library/AudioFingerprintVerification.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/ScanApplyOperation.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>

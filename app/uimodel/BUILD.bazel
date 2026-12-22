@@ -2,18 +2,28 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:private"])
 
+PRIVATE_HEADERS = [
+    "library/task/LibraryScanWorkflow.h",
+    "library/track/TrackFilterPolicy.h",
+    "status/activity/ActivityStatusFeedProjection.h",
+]
+
+cc_library(
+    name = "private_headers",
+    hdrs = PRIVATE_HEADERS,
+    include_prefix = "uimodel",
+    strip_include_prefix = ".",
+    deps = ["//app/include:uimodel_headers"],
+)
+
 cc_library(
     name = "test_headers",
     testonly = True,
-    hdrs = [
-        "library/task/LibraryScanWorkflow.h",
-        "library/track/TrackFilterPolicy.h",
-        "status/activity/ActivityStatusFeedProjection.h",
-    ],
-    include_prefix = "uimodel",
-    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = [":uimodel"],
+    deps = [
+        ":private_headers",
+        ":uimodel",
+    ],
 )
 
 cc_library(
@@ -44,11 +54,18 @@ cc_library(
 )
 
 cc_library(
-    name = "uimodel",
-    srcs = glob(
+    name = "implementation_headers",
+    hdrs = glob(
         ["**/*.h"],
-        exclude = ["layout/**"],
-    ) + [
+        exclude = ["layout/**"] + PRIVATE_HEADERS,
+    ),
+    include_prefix = "uimodel",
+    strip_include_prefix = ".",
+)
+
+cc_library(
+    name = "uimodel",
+    srcs = [
         "field/TrackFieldFormatter.cpp",
         "field/TrackRowField.cpp",
         "input/KeyChord.cpp",
@@ -119,6 +136,8 @@ cc_library(
         "status/activity/ActivityStatusViewModel.cpp",
     ],
     implementation_deps = [
+        ":implementation_headers",
+        ":private_headers",
         "//app/i18n",
         "//lib/query",
         "//lib/utility:unicode_text",

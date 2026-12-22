@@ -3,9 +3,9 @@
 
 #include <ao/query/FormatExpression.h>
 
-#include "detail/CreditField.h"
-#include "detail/FieldResolver.h"
-#include "detail/QueryError.h"
+#include "query/detail/CreditField.h"
+#include "query/detail/FieldResolver.h"
+#include "query/detail/QueryError.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioCodecText.h>
 #include <ao/AudioScalars.h>

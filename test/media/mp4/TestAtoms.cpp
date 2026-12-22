@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/media/mp4/TestAtoms.h"
+#include "media/testing/mp4/TestAtoms.h"
 
 #include <ao/media/mp4/Atom.h>
 #include <ao/media/mp4/AtomLayout.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "test/query/ExecutionPlanTestSupport.h"
+#include "query/test/ExecutionPlanTestSupport.h"
 #include <ao/query/Expression.h>
 #include <ao/query/detail/Bytecode.h>
 

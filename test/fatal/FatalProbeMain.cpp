@@ -3,7 +3,7 @@
 
 #include "test/fatal/FatalProbeProtocol.h"
 #include "test/fatal/FatalProbeScenario.h"
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 
 #include <chrono>
 #ifdef _WIN32

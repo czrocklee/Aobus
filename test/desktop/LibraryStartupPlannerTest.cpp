@@ -3,7 +3,7 @@
 
 #include <ao/desktop/LibraryStartupPlanner.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/desktop/LibrarySwitch.h>
 

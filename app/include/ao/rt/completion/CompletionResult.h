@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "CompletionItem.h"
-#include "CompletionStatus.h"
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/completion/CompletionItem.h>
+#include <ao/rt/completion/CompletionStatus.h>
 
 #include <cstddef>
 #include <optional>

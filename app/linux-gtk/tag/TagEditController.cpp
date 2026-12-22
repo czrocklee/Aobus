@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tag/TagEditController.h"
+#include "linux-gtk/tag/TagEditController.h"
 
-#include "app/ThemeCoordinator.h"
-#include "common/ActionMapRegistration.h"
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "tag/TagPopover.h"
-#include "tag/TrackPropertiesDialog.h"
-#include "track/TrackViewPage.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/tag/TagPopover.h"
+#include "linux-gtk/tag/TrackPropertiesDialog.h"
+#include "linux-gtk/track/TrackViewPage.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

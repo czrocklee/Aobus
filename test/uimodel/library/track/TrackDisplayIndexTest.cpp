@@ -3,9 +3,9 @@
 
 #include <ao/uimodel/library/track/TrackDisplayIndex.h>
 
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/projection/TrackListProjectionTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/test/projection/TrackListProjectionTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>

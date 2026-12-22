@@ -3,15 +3,15 @@
 
 #include "tui/library/LibraryController.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/tui/support/LibraryControllerTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/list/ListChooserRows.h"
 #include "tui/list/ListNavigationModel.h"
 #include "tui/shell/ShellText.h"
+#include "tui/test/support/LibraryControllerTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/rt/AppRuntime.h>

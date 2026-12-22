@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/runtime/library/LibraryYamlTestSupport.h"
+#include "runtime/test/library/LibraryYamlTestSupport.h"
 
 #include <ao/yaml/RymlAdapter.h>
 

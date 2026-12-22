@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Content.h"
+#include "media/file/detail/Content.h"
 #include <ao/media/VorbisComment.h>
 
 #include <cstddef>

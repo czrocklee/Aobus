@@ -3,8 +3,8 @@
 
 #include <ao/media/ogg/Demuxer.h>
 
-#include "TestOgg.h"
-#include "lib/media/ogg/PageLayout.h"
+#include "media/ogg/PageLayout.h"
+#include "media/testing/ogg/TestOgg.h"
 #include <ao/Error.h>
 
 #include <catch2/catch_message.hpp>

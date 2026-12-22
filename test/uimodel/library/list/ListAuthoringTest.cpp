@@ -3,8 +3,8 @@
 
 #include <ao/uimodel/library/list/ListAuthoring.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

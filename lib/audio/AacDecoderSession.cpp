@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AacDecoderSession.h"
+#include "audio/AacDecoderSession.h"
 
-#include "detail/DecoderError.h"
-#include "detail/DecoderOutput.h"
-#include "detail/DecoderOutputAdapter.h"
-#include "detail/Mp4PacketSource.h"
-#include "detail/TimeConversion.h"
+#include "audio/detail/DecoderError.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutputAdapter.h"
+#include "audio/detail/Mp4PacketSource.h"
+#include "audio/detail/TimeConversion.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/ChannelLayoutEvidence.h>

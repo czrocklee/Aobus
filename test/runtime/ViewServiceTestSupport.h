@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/LoopExecutor.h>
 #include <ao/rt/ViewIds.h>

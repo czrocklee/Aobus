@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibrarySession.h"
+#include "macos-appkit/LibrarySession.h"
 
-#include "DesktopViewState.h"
-#include "LibraryBrowserModel.h"
-#include "LibraryEditorModel.h"
-#include "MainRunLoopExecutor.h"
-#include "PlaybackSeekIntent.h"
+#include "macos-appkit/DesktopViewState.h"
+#include "macos-appkit/LibraryBrowserModel.h"
+#include "macos-appkit/LibraryEditorModel.h"
+#include "macos-appkit/MainRunLoopExecutor.h"
+#include "macos-appkit/PlaybackSeekIntent.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

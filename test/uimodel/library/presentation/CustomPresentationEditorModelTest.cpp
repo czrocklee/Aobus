@@ -3,10 +3,10 @@
 
 #include <ao/uimodel/library/presentation/CustomPresentationEditorModel.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ViewServiceTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/test/ViewServiceTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/library/Credits.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackField.h>

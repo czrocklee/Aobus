@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioProvider.h"
+#include "audio/backend/CoreAudioProvider.h"
 
-#include "CoreAudioBackend.h"
-#include "detail/BackendDeviceRegistry.h"
-#include "detail/BackendGraphRegistry.h"
-#include "detail/BackendObserverDispatcher.h"
-#include "detail/CallbackFence.h"
-#include "detail/CoreAudioDeviceDiscovery.h"
-#include "detail/CoreAudioProviderMonitorHooks.h"
+#include "audio/backend/CoreAudioBackend.h"
+#include "audio/backend/detail/BackendDeviceRegistry.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/CallbackFence.h"
+#include "audio/backend/detail/CoreAudioDeviceDiscovery.h"
+#include "audio/backend/detail/CoreAudioProviderMonitorHooks.h"
 #include <ao/Contract.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/i18n/MessageCatalog.h>

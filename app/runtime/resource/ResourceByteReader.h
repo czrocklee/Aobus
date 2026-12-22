@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ResourceByteDiskCache.h"
+#include "runtime/resource/ResourceByteDiskCache.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>

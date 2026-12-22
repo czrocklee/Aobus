@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EngineTestSupport.h"
-#include "lib/audio/NullBackend.h"
-#include "test/TestFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "audio/NullBackend.h"
+#include "audio/test/EngineTestSupport.h"
+#include "media/testing/wav/TestWav.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/Engine.h>
 #include <ao/audio/Transport.h>
 

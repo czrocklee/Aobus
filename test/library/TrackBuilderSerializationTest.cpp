@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/library/TrackRecordValidation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackBuilderTestSupport.h"
+#include "library/TrackRecordValidation.h"
+#include "library/test/TrackBuilderTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>

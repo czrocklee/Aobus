@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/layout/runtime/LayoutRuntime.h"
 
-#include "app/ShellLayoutCollaborators.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 

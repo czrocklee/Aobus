@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "backend/detail/AudioBackendRenderBuffer.h"
+#include "audio/backend/detail/AudioBackendRenderBuffer.h"
 
-#include "backend/detail/AudioBackendRenderProgress.h"
+#include "audio/backend/detail/AudioBackendRenderProgress.h"
 #include <ao/audio/RenderTarget.h>
 
 #include <algorithm>

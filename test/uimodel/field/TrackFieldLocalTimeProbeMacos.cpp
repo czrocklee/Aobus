@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 
 #include <stdlib.h> // NOLINT(modernize-deprecated-headers) -- POSIX setenv requires this header.
 #include <time.h>   // NOLINT(modernize-deprecated-headers) -- POSIX tzset requires this header.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/tui/support/CoverArtTestSupport.h"
+#include "tui/test/support/CoverArtTestSupport.h"
 
 #include <array>
 #include <cstddef>

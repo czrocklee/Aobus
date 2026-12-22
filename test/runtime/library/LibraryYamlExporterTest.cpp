@@ -3,11 +3,11 @@
 
 #include "runtime/library/LibraryYamlExporter.h"
 
-#include "ScanApplyTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/test/library/ScanApplyTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>

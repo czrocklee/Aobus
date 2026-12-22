@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibraryError.h"
+#include "library/detail/LibraryError.h"
 
 #include <ao/Contract.h>
 #include <ao/Error.h>

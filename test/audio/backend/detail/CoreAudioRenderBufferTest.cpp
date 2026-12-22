@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioRenderBuffer.h"
+#include "audio/backend/detail/CoreAudioRenderBuffer.h"
 
 #include <CoreAudioTypes/CoreAudioBaseTypes.h>
 #include <catch2/catch_test_macros.hpp>

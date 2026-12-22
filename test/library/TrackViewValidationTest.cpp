@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/library/TrackRecordValidation.h"
-#include "test/library/TrackViewTestSupport.h"
+#include "library/TrackRecordValidation.h"
+#include "library/testing/TrackViewTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/PictureType.h>

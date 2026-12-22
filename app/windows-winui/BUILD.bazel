@@ -684,9 +684,7 @@ winui_probe(
     name = "ao_winui_track_table_probe",
     srcs = [
         "//test:winui/probe/WinUiSilentAudio.cpp",
-        "//test:winui/probe/WinUiSilentAudio.h",
         "//test:winui/probe/WinUiTrackSelectionProbe.cpp",
-        "//test:winui/probe/WinUiTrackSelectionProbe.h",
         "//test:winui/probe/WinUiTrackTableProbe.cpp",
     ],
     deps = [
@@ -696,6 +694,7 @@ winui_probe(
         "//app/i18n:ordering",
         "//lib/audio:test_headers",
         "//lib/utility:unicode_text",
+        "//test:winui_probe_headers",
     ],
 )
 
@@ -717,11 +716,8 @@ winui_probe(
     srcs = [
         "//test:winui/probe/WinUiAutomationProbe.cpp",
         "//test:winui/probe/WinUiSelectionEventClient.cpp",
-        "//test:winui/probe/WinUiSelectionEventClient.h",
         "//test:winui/probe/WinUiSilentAudio.cpp",
-        "//test:winui/probe/WinUiSilentAudio.h",
         "//test:winui/probe/WinUiTrackSelectionProbe.cpp",
-        "//test:winui/probe/WinUiTrackSelectionProbe.h",
     ],
     linkopts = ["comctl32.lib"],
     deps = [
@@ -733,6 +729,8 @@ winui_probe(
         "//lib/audio:test_headers",
         "//lib/utility:unicode_text",
         "//test:media_test_support",
+        "//test:winui_probe_headers",
+        "//test:winui_selection_event_headers",
         "@aobus_native_deps//:icu_uc",
         "@rules_cc//cc/runfiles",
     ],

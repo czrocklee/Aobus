@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "runtime/source/AllTracksSource.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/rt/TrackEditScript.h>

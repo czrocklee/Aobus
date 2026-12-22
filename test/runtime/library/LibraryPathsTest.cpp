@@ -3,9 +3,9 @@
 
 #include <ao/rt/library/LibraryPaths.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 

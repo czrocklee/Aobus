@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "status/ActivityStatusWidget.h"
+#include "linux-gtk/status/ActivityStatusWidget.h"
 
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>

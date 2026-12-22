@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "DesktopViewState.h"
-#include "LibraryEditorModel.h"
-#include "PlaybackSeekIntent.h"
+#include "macos-appkit/DesktopViewState.h"
+#include "macos-appkit/LibraryEditorModel.h"
+#include "macos-appkit/PlaybackSeekIntent.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/audio/BackendProvider.h>

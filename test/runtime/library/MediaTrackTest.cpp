@@ -3,7 +3,7 @@
 
 #include "runtime/library/MediaTrack.h"
 
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/PictureType.h>
 #include <ao/library/Credits.h>

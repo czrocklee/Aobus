@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/TrackEditControllerTestSupport.h"
+#include "tui/test/support/TrackEditControllerTestSupport.h"
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/track/edit/TrackEditController.h"
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 

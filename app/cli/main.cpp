@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "Run.h"
+#include "cli/Run.h"
 
 #if defined(_MSC_VER) && defined(AOBUS_USE_MIMALLOC)
 // Linking mimalloc alone does not replace MSVC's global C++ allocation

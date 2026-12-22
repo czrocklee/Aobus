@@ -9,11 +9,11 @@
 // diagnostic surfaces as an orderly nonfatal failure exit or the intrinsic ProbeProcess timeout. Scenarios never
 // sleep, fabricate callback-stack membership, or invoke private or manually constructed backend hooks.
 
-#include "lib/audio/backend/CoreAudioBackend.h"
-#include "lib/audio/backend/detail/BackendGraphRegistry.h"
-#include "lib/audio/backend/detail/CoreAudioRenderAdmission.h"
-#include "lib/audio/backend/detail/CoreAudioUnitRun.h"
-#include "test/audio/backend/CoreAudioTestSupport.h"
+#include "audio/backend/CoreAudioBackend.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/backend/detail/CoreAudioRenderAdmission.h"
+#include "audio/backend/detail/CoreAudioUnitRun.h"
+#include "audio/testing/backend/CoreAudioTestSupport.h"
 #include "test/fatal/AudioFatalProbeScenario.h"
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>

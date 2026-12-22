@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/query/ExecutionPlanTestSupport.h"
-#include "test/query/PlanEvaluatorTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "query/test/ExecutionPlanTestSupport.h"
+#include "query/test/PlanEvaluatorTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>

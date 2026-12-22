@@ -20,8 +20,34 @@ cc_library(
     visibility = ["//visibility:private"],
 )
 
-# Query parser and evaluator sources; private headers stay in srcs so :query
-# does not re-export them, and the generated unit table is an implementation header.
+cc_library(
+    name = "implementation_headers",
+    hdrs = [
+        "detail/CompletionPredicate.h",
+        "detail/CompletionTokenRules.h",
+        "detail/CreditField.h",
+        "detail/Lexical.h",
+        "detail/OperatorTable.h",
+    ],
+    include_prefix = "query",
+    strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = [
+        "detail/CompletionTokenizer.h",
+        "detail/FieldResolver.h",
+        "detail/Normalize.h",
+        "detail/Predicate.h",
+        "detail/QueryError.h",
+    ],
+    include_prefix = "query",
+    strip_include_prefix = ".",
+    visibility = ["//visibility:private"],
+)
+
 cc_library(
     name = "query",
     srcs = [
@@ -35,20 +61,12 @@ cc_library(
         "PlanEvaluator.cpp",
         "Predicate.cpp",
         "Serializer.cpp",
-        "detail/CompletionPredicate.h",
-        "detail/CompletionTokenRules.h",
         "detail/CompletionTokenizer.cpp",
-        "detail/CompletionTokenizer.h",
-        "detail/CreditField.h",
-        "detail/FieldResolver.h",
-        "detail/Lexical.h",
-        "detail/Normalize.h",
-        "detail/OperatorTable.h",
-        "detail/Predicate.h",
         "detail/QueryError.cpp",
-        "detail/QueryError.h",
     ],
     implementation_deps = [
+        ":implementation_headers",
+        ":shared_headers",
         ":unit_dispatch_header",
         "//lib/utility",
         "//lib/utility:unicode_text",
@@ -69,20 +87,12 @@ cc_library(
     deps = ["//include:scalar_format_headers"],
 )
 
-# Test-only include spelling lib/query/.... Not a public hdr of :query, and
-# not an includes entry that resolves to the workspace root.
 cc_library(
     name = "test_headers",
     testonly = True,
-    hdrs = [
-        "detail/CompletionTokenizer.h",
-        "detail/FieldResolver.h",
-        "detail/Normalize.h",
-        "detail/Predicate.h",
-        "detail/QueryError.h",
-    ],
-    include_prefix = "lib/query",
-    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = ["//include:query_headers"],
+    deps = [
+        ":shared_headers",
+        "//include:query_headers",
+    ],
 )

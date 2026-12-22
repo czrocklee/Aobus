@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "ViewIds.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
@@ -11,6 +10,7 @@
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
+#include <ao/rt/ViewIds.h>
 
 #include <chrono>
 #include <cstdint>

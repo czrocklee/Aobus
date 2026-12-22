@@ -3,15 +3,15 @@
 
 #include "tui/status/StatusBar.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/input/HitRegions.h"
 #include "tui/input/Keymap.h"
 #include "tui/playback/QualityPanel.h"
 #include "tui/shell/Render.h"
 #include "tui/shell/ShellInputDraft.h"
 #include "tui/shell/ShellInteractionModel.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>

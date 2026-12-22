@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioFormat.h"
+#include "audio/backend/detail/CoreAudioFormat.h"
 
-#include "detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

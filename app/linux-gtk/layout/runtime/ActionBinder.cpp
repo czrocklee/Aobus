@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ActionBinder.h"
+#include "linux-gtk/layout/runtime/ActionBinder.h"
 
-#include "ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 

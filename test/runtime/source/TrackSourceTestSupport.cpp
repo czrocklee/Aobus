@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
 
 #include "runtime/source/TrackSourceDeltaBuilder.h"
 #include <ao/CoreIds.h>

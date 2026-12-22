@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/presentation/LibraryTransferPresentation.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/library/LibraryTransfer.h>
 

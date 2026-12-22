@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/detail/Mp4PacketSource.h"
+#include "audio/detail/Mp4PacketSource.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AlacFrameTestSupport.h"
-#include "test/media/mp4/TestAtoms.h"
+#include "audio/test/AlacFrameTestSupport.h"
+#include "media/testing/mp4/TestAtoms.h"
+#include "testing/TestFixtureSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 

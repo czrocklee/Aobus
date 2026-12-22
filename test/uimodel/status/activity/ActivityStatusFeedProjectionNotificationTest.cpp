@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/uimodel/status/activity/ActivityStatusFeedProjectionTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "uimodel/status/activity/ActivityStatusFeedProjection.h"
+#include "uimodel/test/status/activity/ActivityStatusFeedProjectionTestSupport.h"
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 

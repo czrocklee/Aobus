@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AacNativeTestSupport.h"
+#include "audio/test/AacNativeTestSupport.h"
 
 #include <ao/media/mp4/Demuxer.h>
 #include <ao/utility/Raii.h>

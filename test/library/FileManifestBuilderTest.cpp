@@ -3,8 +3,8 @@
 
 #include <ao/library/FileManifestBuilder.h>
 
-#include "lib/library/FileManifestValidation.h"
-#include "test/TestFixtureSupport.h"
+#include "library/FileManifestValidation.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/FileTimestamp.h>
 #include <ao/library/FileManifestView.h>

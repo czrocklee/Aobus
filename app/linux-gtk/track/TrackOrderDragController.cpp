@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "track/TrackOrderDragController.h"
+#include "linux-gtk/track/TrackOrderDragController.h"
 
-#include "common/AccessibleLabel.h"
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "track/TrackListItem.h"
-#include "track/TrackRowBinding.h"
-#include "track/TrackSelectionController.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackRowBinding.h"
+#include "linux-gtk/track/TrackSelectionController.h"
 #include <ao/CoreIds.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Subscription.h>

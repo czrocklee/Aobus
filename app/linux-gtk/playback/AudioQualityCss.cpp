@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/AudioQualityCss.h"
+#include "linux-gtk/playback/AudioQualityCss.h"
 
 #include <ao/audio/Quality.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>

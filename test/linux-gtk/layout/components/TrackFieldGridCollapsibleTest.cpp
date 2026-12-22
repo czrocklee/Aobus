@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/linux-gtk/layout/LayoutTestSupport.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>

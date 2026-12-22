@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ScanSpelling.h"
+#include "runtime/library/ScanSpelling.h"
 
 #include <ao/Contract.h>
 #include <ao/Error.h>

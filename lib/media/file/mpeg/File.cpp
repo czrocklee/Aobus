@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "File.h"
+#include "media/file/mpeg/File.h"
 
-#include "../detail/Content.h"
-#include "../detail/Decoder.h"
-#include "../detail/Reader.h"
-#include "ApeTag.h"
-#include "Frame.h"
-#include "FrameLayout.h"
-#include "id3v2/Layout.h"
-#include "id3v2/Reader.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
+#include "media/file/detail/Reader.h"
+#include "media/file/mpeg/ApeTag.h"
+#include "media/file/mpeg/Frame.h"
+#include "media/file/mpeg/FrameLayout.h"
+#include "media/file/mpeg/id3v2/Layout.h"
+#include "media/file/mpeg/id3v2/Reader.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/media/file/File.h>

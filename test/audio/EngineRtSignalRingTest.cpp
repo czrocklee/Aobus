@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/detail/EngineRtSignalRing.h"
+#include "audio/detail/EngineRtSignalRing.h"
 
-#include "lib/audio/PcmSource.h"
-#include "lib/audio/detail/RenderPath.h"
-#include "lib/audio/detail/RenderTimeline.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/audio/FakeCapturingBackend.h"
+#include "audio/PcmSource.h"
+#include "audio/detail/RenderPath.h"
+#include "audio/detail/RenderTimeline.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
 #include <ao/Error.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/PcmFormat.h>

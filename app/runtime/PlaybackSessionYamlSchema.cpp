@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PlaybackSessionYamlSchema.h"
+#include "runtime/PlaybackSessionYamlSchema.h"
 
-#include "PlaybackSessionState.h"
+#include "runtime/PlaybackSessionState.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/LibraryUri.h>

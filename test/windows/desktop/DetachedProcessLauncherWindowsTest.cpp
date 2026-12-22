@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/desktop/DetachedProcessLauncher.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/ScopedRegistration.h>

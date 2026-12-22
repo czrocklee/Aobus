@@ -3,10 +3,11 @@
 
 #include <ao/uimodel/field/TrackFieldFormatter.h>
 
-#include "test/FilesystemTestSupport.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/library/ScanApplyOperation.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/FileTimestamp.h>
 #include <ao/library/FileManifestStore.h>
@@ -15,7 +16,6 @@
 #include <ao/rt/TrackFieldValue.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
-#include <runtime/library/ScanApplyOperation.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -37,7 +37,7 @@
 #else
 
 #if __cpp_lib_chrono < 201907L
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 #else
 #include <format>
 #include <stdexcept>

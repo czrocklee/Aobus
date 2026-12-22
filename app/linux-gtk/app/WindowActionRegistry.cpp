@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/WindowActionRegistry.h"
+#include "linux-gtk/app/WindowActionRegistry.h"
 
-#include "common/ActionMapRegistration.h"
-#include "portal/ImportExportActions.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/portal/ImportExportActions.h"
 
 #include <giomm/simpleaction.h>
 #include <glibmm/variant.h>

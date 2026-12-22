@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackSelectionController.h"
+#include "linux-gtk/track/TrackSelectionController.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/linux-gtk/track/TrackSelectionControllerTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
-#include "track/TrackListItem.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowBinding.h"
-#include "track/TrackRowCache.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/track/TrackSelectionControllerTestSupport.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowBinding.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackField.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/WindowState.h"
+#include "linux-gtk/app/WindowState.h"
 
 namespace ao::gtk
 {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/ComponentTooltipController.h"
+#include "linux-gtk/layout/runtime/ComponentTooltipController.h"
 
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 
 #include <glibmm/main.h>
 #include <gtkmm/enums.h>

@@ -3,7 +3,7 @@
 
 #include <ao/library/WritableMusicLibrary.h>
 
-#include "WriterSessionLease.h"
+#include "library/WriterSessionLease.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/library/MusicLibrary.h>

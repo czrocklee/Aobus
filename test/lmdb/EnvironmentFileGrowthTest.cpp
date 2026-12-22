@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/lmdb/detail/EnvironmentDataFile.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/detail/EnvironmentDataFile.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Environment.h>

@@ -3,11 +3,11 @@
 
 #include <ao/audio/Engine.h>
 
-#include "BackendTestSupport.h"
-#include "EngineTestSupport.h"
-#include "FakeCapturingBackend.h"
-#include "ScriptedDecoderSession.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
+#include "audio/test/ScriptedDecoderSession.h"
+#include "audio/testing/AudioFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

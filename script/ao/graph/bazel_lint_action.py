@@ -517,6 +517,51 @@ def _virtual_key(path: str) -> str | None:
     return f"{directory}{marker}{key}/" if marker and key else None
 
 
+def _spelling_roots(roots: tuple[Path, ...]) -> tuple[Path, ...]:
+    # Clang can absolutize relative search hits through Bazel's lexical PWD.
+    if sys.platform == "linux" and os.environ.get("PWD") == "/proc/self/cwd":
+        alias = Path("/proc/self/cwd")
+        try:
+            if alias.samefile(roots[0]):
+                return (*roots, alias)
+        except OSError:
+            pass
+    return roots
+
+
+def _spelling_map(
+    work: Path,
+    roots: tuple[Path, ...],
+    declarations: list[list[str]],
+    virtual_headers: dict[str, str | None],
+    *,
+    windows: bool,
+) -> Path | None:
+    """Bind visible declarations and their verified aliases, independent of search order."""
+    paths: dict[str, str] = {}
+    owners: dict[str, str] = {}
+    for path, name in declarations:
+        artifact = exec_path(path)
+        spelling = exec_path(name)
+        source = virtual_headers.get(artifact, artifact)
+        if source is None:
+            raise ValueError(f"include declaration has no checkout origin: {artifact}")
+        key = _ascii_lower(spelling) if windows else spelling
+        owner = owners.setdefault(key, source)
+        if owner != source:
+            raise ValueError(f"ambiguous include spelling {spelling}: {owner} and {source}")
+        previous = paths.setdefault(source, spelling)
+        if previous != spelling:
+            raise ValueError(f"conflicting include spellings for {source}: {previous} and {spelling}")
+        paths[artifact] = spelling
+    if not paths:
+        return None
+    # A complete compile closure can exceed the Windows command-line limit.
+    mapping = work / "spellings.json"
+    _json(mapping, {"roots": [root.as_posix() for root in _spelling_roots(roots)], "paths": paths})
+    return mapping
+
+
 def _header_filter(
     identity: Identity, policy: dict[str, Any], roots: tuple[PurePath, ...], virtual_headers: dict[str, str | None]
 ) -> str:
@@ -679,14 +724,17 @@ def _log_tail(text: str, lines: int = 40) -> str:
     return "".join(text.splitlines(keepends=True)[-lines:])
 
 
+def context_identity(context: dict[str, Any]) -> Identity:
+    fields = ("schema", "argv", "virtual_headers", "header_spellings")
+    return Identity.from_json({key: value for key, value in context.items() if key not in fields})
+
+
 def analyze(args: argparse.Namespace) -> int:
     """Cache completed positive/negative reports; fail without a report otherwise."""
     args.report.unlink(missing_ok=True)
     policy, sdk, host, plugin = load_verified_tools(args)
     context = load_json(args.context)
-    identity = Identity.from_json(
-        {key: value for key, value in context.items() if key not in ("schema", "argv", "virtual_headers")}
-    )
+    identity = context_identity(context)
     if identity.platform != sdk["platform"]:
         raise ValueError("context platform differs from the verified SDK")
     virtual_headers = _virtual_headers(context)
@@ -705,7 +753,6 @@ def analyze(args: argparse.Namespace) -> int:
         config = "{Checks: '" + checks + "'}"
     else:
         checks = tidy_config.checks_for(identity.mode, policy["check"]) + frontend.check_suffix
-        config = tidy_config.config_for(checks, source_roots=roots)
     extra = [f"--extra-arg-before={argument}" for argument in (*sdk["system_arguments"], *sdk["analysis_arguments"])]
     if not windows:
         # Native -Werror would make a header-main-only compiler warning a
@@ -725,6 +772,9 @@ def analyze(args: argparse.Namespace) -> int:
     main = str(Path(identity.source if fragment else identity.main).absolute())
     with tempfile.TemporaryDirectory(prefix=".db-", dir=args.report.parent) as temporary:
         work = Path(temporary)
+        if not analyzer:
+            mapping = _spelling_map(work, roots, context["header_spellings"], virtual_headers, windows=windows)
+            config = tidy_config.config_for(checks, source_roots=roots, spelling_map=mapping)
         if identity.platform == "linux":
             # The wrapper replay keeps the native argv as the context identity;
             # the shared projection drops only the GCC-only producer flags that

@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "../TrackPresentation.h"
-#include "../ViewIds.h"
-#include "../source/TrackSourceLease.h"
 #include <ao/CoreIds.h>
 #include <ao/async/ChunkRunner.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/TrackPresentation.h>
+#include <ao/rt/ViewIds.h>
+#include <ao/rt/source/TrackSourceLease.h>
 
 #include <boost/container/small_vector.hpp>
 

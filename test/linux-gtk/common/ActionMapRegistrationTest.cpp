@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <giomm/simpleaction.h>

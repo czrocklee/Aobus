@@ -3,8 +3,8 @@
 
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/uimodel/library/presentation/TrackPresentationTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "uimodel/test/library/presentation/TrackPresentationTestSupport.h"
 #include <ao/rt/TrackPresentation.h>
 
 #include <catch2/catch_test_macros.hpp>

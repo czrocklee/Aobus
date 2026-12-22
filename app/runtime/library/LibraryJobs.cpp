@@ -3,13 +3,13 @@
 
 #include <ao/rt/library/LibraryJobs.h>
 
-#include "AudioFingerprintVerification.h"
-#include "AudioIdentityBatchWriter.h"
-#include "AudioIdentityIndexer.h"
-#include "LibraryWriteLane.h"
-#include "ScanApplyOperation.h"
+#include "runtime/library/AudioFingerprintVerification.h"
+#include "runtime/library/AudioIdentityBatchWriter.h"
+#include "runtime/library/AudioIdentityIndexer.h"
+#include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"
+#include "runtime/library/ScanApplyOperation.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

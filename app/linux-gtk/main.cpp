@@ -3,21 +3,21 @@
 
 #include <glibmm/main.h>
 
-#include "app/AppConfigStore.h"
-#include "app/GtkStartupPlan.h"
-#include "app/GtkStyleRuntime.h"
-#include "app/KeymapApplicator.h"
-#include "app/LibraryWindowLifecycle.h"
-#include "app/MainWindow.h"
-#include "app/ShellLayoutComponentStateStore.h"
-#include "app/ShellLayoutStore.h"
-#include "common/ActionMapRegistration.h"
-#include "common/MainContextCallbackScope.h"
-#include "i18n/GtkText.h"
-#include "platform/SuccessorProcessLauncher.h"
-#include "portal/ImportExportCoordinator.h"
-#include "portal/LibraryImportExportWorkflow.h"
-#include "preference/PreferencesWindow.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/GtkStartupPlan.h"
+#include "linux-gtk/app/GtkStyleRuntime.h"
+#include "linux-gtk/app/KeymapApplicator.h"
+#include "linux-gtk/app/LibraryWindowLifecycle.h"
+#include "linux-gtk/app/MainWindow.h"
+#include "linux-gtk/app/ShellLayoutComponentStateStore.h"
+#include "linux-gtk/app/ShellLayoutStore.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/platform/SuccessorProcessLauncher.h"
+#include "linux-gtk/portal/ImportExportCoordinator.h"
+#include "linux-gtk/portal/LibraryImportExportWorkflow.h"
+#include "linux-gtk/preference/PreferencesWindow.h"
 #include <ao/AppVersion.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

@@ -3,9 +3,9 @@
 
 #include <ao/lmdb/Environment.h>
 
-#include "detail/EnvironmentDataFile.h"
-#include "detail/MapCapacityPolicy.h"
-#include "detail/ResultError.h"
+#include "lmdb/detail/EnvironmentDataFile.h"
+#include "lmdb/detail/MapCapacityPolicy.h"
+#include "lmdb/detail/ResultError.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/utility/Path.h>

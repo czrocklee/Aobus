@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioChannelLayout.h"
-#include "lib/audio/backend/detail/CoreAudioDeviceDiscovery.h"
+#include "audio/backend/detail/CoreAudioChannelLayout.h"
+#include "audio/backend/detail/CoreAudioDeviceDiscovery.h"
 #include <ao/utility/ScopedRegistration.h>
 
 #include <AudioToolbox/AUComponent.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EngineEventQueueInvariants.h"
+#include "audio/detail/EngineEventQueueInvariants.h"
 
 #include <ao/Contract.h>
 

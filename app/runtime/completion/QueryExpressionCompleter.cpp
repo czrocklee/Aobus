@@ -3,7 +3,7 @@
 
 #include <ao/rt/completion/QueryExpressionCompleter.h>
 
-#include "../detail/CompletionVocabulary.h"
+#include "runtime/detail/CompletionVocabulary.h"
 #include <ao/library/Credits.h>
 #include <ao/query/Completion.h>
 #include <ao/query/Expression.h>

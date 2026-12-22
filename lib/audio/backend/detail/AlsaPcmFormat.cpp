@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlsaPcmFormat.h"
+#include "audio/backend/detail/AlsaPcmFormat.h"
 
 #include <ao/audio/SampleEncoding.h>
 

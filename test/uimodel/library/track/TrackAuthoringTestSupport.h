@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Task.h>
 

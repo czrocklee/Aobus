@@ -3,9 +3,9 @@
 
 #include "runtime/resource/ResourceByteDiskCache.h"
 
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/utility/ByteView.h>
 #include <ao/utility/Sha256.h>
 

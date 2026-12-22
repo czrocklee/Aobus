@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/utility/TransparentStringHash.h>

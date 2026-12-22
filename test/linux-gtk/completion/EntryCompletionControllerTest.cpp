@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "completion/EntryCompletionController.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
 
-#include "app/GtkStyleRuntime.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkNativeInputTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/GtkStyleRuntime.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkNativeInputTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>

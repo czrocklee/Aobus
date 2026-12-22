@@ -3,8 +3,7 @@
 
 #pragma once
 
-#include "test/TestFixtureSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/command/CommandCompletion.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
@@ -12,6 +11,7 @@
 #include "tui/playback/OutputDeviceController.h"
 #include "tui/preference/Preferences.h"
 #include "tui/shell/ShellInteractionModel.h"
+#include "tui/test/support/KeymapTestSupport.h"
 #include "tui/track/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/OutputCatalog.h>

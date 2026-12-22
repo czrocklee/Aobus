@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/component/track/TrackFieldGridWidgets.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridWidgets.h"
 
-#include "common/AccessibleLabel.h"
-#include "common/WidgetMeasure.h"
-#include "completion/EntryCompletionController.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/WidgetMeasure.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/QueryExpressionBox.h"
+#include "linux-gtk/list/QueryExpressionBox.h"
 
-#include "completion/EntryCompletionController.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>

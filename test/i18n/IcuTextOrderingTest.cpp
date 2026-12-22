@@ -3,7 +3,7 @@
 
 #include <ao/i18n/IcuTextOrdering.h>
 
-#include "app/i18n/IcuTextOrderingDetail.h"
+#include "i18n/IcuTextOrderingDetail.h"
 #include <ao/rt/ordering/TextOrderingPolicy.h>
 #include <ao/utility/UnicodeText.h>
 

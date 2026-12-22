@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EngineTestSupport.h"
-#include "FakeCapturingBackend.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
 #include <ao/audio/Engine.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Transport.h>

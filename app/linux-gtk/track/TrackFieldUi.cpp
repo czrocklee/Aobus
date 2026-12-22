@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackFieldUi.h"
 
-#include "track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowObject.h"
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>

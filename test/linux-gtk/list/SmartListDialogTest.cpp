@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/SmartListDialog.h"
+#include "linux-gtk/list/SmartListDialog.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackRowObject.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>

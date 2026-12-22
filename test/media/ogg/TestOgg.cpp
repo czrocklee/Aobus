@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/media/ogg/TestOgg.h"
+#include "media/testing/ogg/TestOgg.h"
 
-#include "lib/media/ogg/PageLayout.h"
+#include "media/ogg/PageLayout.h"
 
 #include <cstddef>
 #include <cstdint>

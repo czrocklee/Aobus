@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>

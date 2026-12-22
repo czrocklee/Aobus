@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

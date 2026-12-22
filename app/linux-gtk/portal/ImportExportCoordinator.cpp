@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "portal/ImportExportCoordinator.h"
+#include "linux-gtk/portal/ImportExportCoordinator.h"
 
-#include "app/AppDialog.h"
-#include "app/ThemeCoordinator.h"
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
-#include "layout/LayoutConstants.h"
-#include "portal/ImportExportCallbacks.h"
-#include "portal/LibraryImportExportWorkflow.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/LayoutConstants.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
+#include "linux-gtk/portal/LibraryImportExportWorkflow.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/library/LibraryPaths.h>

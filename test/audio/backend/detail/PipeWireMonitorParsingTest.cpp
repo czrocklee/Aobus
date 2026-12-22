@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "lib/audio/backend/detail/PipeWireMonitorParsing.h"
+#include "audio/backend/detail/PipeWireMonitorParsing.h"
 
-#include "lib/audio/backend/detail/PipeWireFormatParsing.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>

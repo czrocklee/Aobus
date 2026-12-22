@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EngineFailureTestSupport.h"
-#include "EngineTestSupport.h"
-#include "FakeCapturingBackend.h"
-#include "FlacFrameTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "audio/test/EngineFailureTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
+#include "audio/test/FlacFrameTestSupport.h"
+#include "media/testing/wav/TestWav.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/AudioRouteFormatState.h>

@@ -3,7 +3,7 @@
 
 #include "tui/track/TrackPresentationNavigation.h"
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>
 

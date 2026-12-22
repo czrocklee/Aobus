@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AudioIdentityIndexer.h"
+#include "runtime/library/AudioIdentityIndexer.h"
 
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>

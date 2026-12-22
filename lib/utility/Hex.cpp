@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "Hex.h"
+#include "utility/Hex.h"
 
 #include <cstddef>
 #include <cstdint>

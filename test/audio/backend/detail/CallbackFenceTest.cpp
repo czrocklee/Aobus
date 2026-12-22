@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CallbackFence.h"
+#include "audio/backend/detail/CallbackFence.h"
 
 #include "test/fatal/AudioFatalProbeProtocol.h"
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 #include <ao/utility/ScopedRegistration.h>
 #include <ao/utility/ThreadName.h>
 

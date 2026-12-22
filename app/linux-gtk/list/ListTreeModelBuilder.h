@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "list/ListNavigationSectionModel.h"
-#include "list/ListTreeItem.h"
+#include "linux-gtk/list/ListNavigationSectionModel.h"
+#include "linux-gtk/list/ListTreeItem.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 

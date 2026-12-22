@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "File.h"
+#include "media/file/wav/File.h"
 
-#include "../detail/Content.h"
-#include "../detail/Decoder.h"
-#include "../mpeg/id3v2/Layout.h"
-#include "../mpeg/id3v2/Reader.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
+#include "media/file/mpeg/id3v2/Layout.h"
+#include "media/file/mpeg/id3v2/Reader.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/Error.h>

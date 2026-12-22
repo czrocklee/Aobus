@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "layout/component/track/TrackFieldGridWidgets.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridWidgets.h"
 #include <ao/rt/TrackField.h>
 
 #include <gtkmm/box.h>

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PerformanceAllocation.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/RuntimeOperationProbe.h"
 #include "runtime/source/SmartListEvaluator.h"
 #include "runtime/source/SmartListSource.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "test/perf/baseline/PerformanceAllocation.h"
 #include "test/perf/report/PerformanceReport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>

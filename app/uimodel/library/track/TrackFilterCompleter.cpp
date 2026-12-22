@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackFilterPolicy.h"
+#include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/uimodel/library/track/TrackFilter.h>

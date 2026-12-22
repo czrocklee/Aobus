@@ -3,7 +3,7 @@
 
 #include "test/perf/report/PerformanceReport.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 

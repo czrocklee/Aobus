@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowObject.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>

@@ -3,15 +3,15 @@
 
 #include <ao/library/MusicLibrary.h>
 
-#include "FileManifestValidation.h"
-#include "LibraryIdentity.h"
-#include "ListRecordValidation.h"
-#include "LockFile.h"
-#include "MetadataStore.h"
-#include "OpenValidationMetrics.h"
-#include "TrackRecordValidation.h"
-#include "WriterSessionLease.h"
-#include "detail/LibraryError.h"
+#include "library/FileManifestValidation.h"
+#include "library/LibraryIdentity.h"
+#include "library/ListRecordValidation.h"
+#include "library/LockFile.h"
+#include "library/MetadataStore.h"
+#include "library/OpenValidationMetrics.h"
+#include "library/TrackRecordValidation.h"
+#include "library/WriterSessionLease.h"
+#include "library/detail/LibraryError.h"
 #include "lmdb/detail/TransactionFailure.h"
 #include "lmdb/detail/UnvalidatedDatabase.h"
 #include <ao/AudioScalars.h>

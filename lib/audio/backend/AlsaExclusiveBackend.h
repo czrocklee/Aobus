@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "detail/AlsaPcmLookup.h"
+#include "audio/backend/detail/AlsaPcmLookup.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

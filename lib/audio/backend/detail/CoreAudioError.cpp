@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioError.h"
+#include "audio/backend/detail/CoreAudioError.h"
 
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

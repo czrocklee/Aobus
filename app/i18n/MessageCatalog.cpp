@@ -4,10 +4,10 @@
 #include <ao/i18n/MessageCatalog.h>
 
 #include "CatalogLocaleTags.h"
-#include "CatalogPattern.h"
-#include "EmbeddedCatalogData.h"
-#include "MessageIds.h"
-#include "SystemLocale.h"
+#include "i18n/CatalogPattern.h"
+#include "i18n/EmbeddedCatalogData.h"
+#include "i18n/MessageIds.h"
+#include "i18n/SystemLocale.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/utility/ByteView.h>

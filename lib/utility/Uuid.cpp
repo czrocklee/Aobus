@@ -3,7 +3,7 @@
 
 #include <ao/utility/Uuid.h>
 
-#include "Hex.h"
+#include "utility/Hex.h"
 
 #include <array>
 #include <charconv>

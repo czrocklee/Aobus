@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "MetadataStore.h"
+#include "library/MetadataStore.h"
 
 #include "lmdb/detail/TransactionFailure.h"
 #include <ao/Contract.h>

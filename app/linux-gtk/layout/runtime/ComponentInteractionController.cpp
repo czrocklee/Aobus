@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/ComponentInteractionController.h"
+#include "linux-gtk/layout/runtime/ComponentInteractionController.h"
 
-#include "layout/runtime/ActionBinder.h"
-#include "layout/runtime/ActionRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/ActionBinder.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 

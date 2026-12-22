@@ -3,9 +3,9 @@
 
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackUiTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "runtime/test/PlaybackUiTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>

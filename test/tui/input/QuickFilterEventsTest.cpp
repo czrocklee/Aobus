@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/EventControllerTestSupport.h"
-#include "test/tui/support/FilterEventsTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "tui/command/CommandCompletionResult.h"
 #include "tui/command/CommandPalettePanel.h"
 #include "tui/common/TextCell.h"
@@ -15,6 +11,10 @@
 #include "tui/input/HitRegions.h"
 #include "tui/library/LibraryController.h"
 #include "tui/shell/ShellInteractionModel.h"
+#include "tui/test/support/EventControllerTestSupport.h"
+#include "tui/test/support/FilterEventsTestSupport.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>

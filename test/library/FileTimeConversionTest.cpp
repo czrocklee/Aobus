@@ -3,8 +3,8 @@
 
 #include <ao/library/FileTimeConversion.h>
 
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>
 
@@ -17,7 +17,7 @@
 
 // NOLINTNEXTLINE(misc-include-cleaner) -- each standard library defines the macro in a different header.
 #if __cpp_lib_chrono >= 201907L
-#include "lib/library/FileClockConversion.h"
+#include "library/FileClockConversion.h"
 
 #include <catch2/catch_template_test_macros.hpp>
 

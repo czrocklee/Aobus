@@ -3,8 +3,8 @@
 
 #include <ao/library/ListBuilder.h>
 
-#include "lib/library/ListRecordValidation.h"
-#include "test/TestFixtureSupport.h"
+#include "library/ListRecordValidation.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/ListLayout.h>

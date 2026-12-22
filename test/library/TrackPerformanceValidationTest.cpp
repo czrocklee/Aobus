@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/library/TrackRecordValidation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "library/TrackRecordValidation.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/Credits.h>

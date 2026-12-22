@@ -3,7 +3,7 @@
 
 #include <ao/rt/completion/MetadataValueCompleter.h>
 
-#include "../detail/CompletionVocabulary.h"
+#include "runtime/detail/CompletionVocabulary.h"
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionItem.h>

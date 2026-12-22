@@ -3,8 +3,8 @@
 
 #include "tui/playback/PlaybackPanel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>

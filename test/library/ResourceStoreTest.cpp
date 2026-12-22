@@ -3,9 +3,9 @@
 
 #include <ao/library/ResourceStore.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/LibraryStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/test/LibraryStoreTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/ResourceLayout.h>
 #include <ao/utility/ByteView.h>

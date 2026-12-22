@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/uimodel/library/track/TrackAuthoringTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "uimodel/test/library/track/TrackAuthoringTestSupport.h"
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/library/Library.h>

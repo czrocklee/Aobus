@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
 #include "runtime/playback/PlaybackSuccession.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/PlaybackSuccessionBaseTestSupport.h"
-#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
-#include "test/runtime/PlaybackTestSupport.h"
+#include "runtime/test/PlaybackSuccessionBaseTestSupport.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
+#include "runtime/test/PlaybackTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/ListMutation.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LayoutEditorText.h"
+#include "linux-gtk/layout/editor/LayoutEditorText.h"
 
-#include "i18n/GtkText.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <array>

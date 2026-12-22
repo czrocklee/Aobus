@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "LibraryOwner.h"
+#include "runtime/library/LibraryOwner.h"
 #include <ao/library/WritableMusicLibrary.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/library/LibraryChanges.h>

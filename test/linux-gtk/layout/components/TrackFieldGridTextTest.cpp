@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/component/track/TrackFieldGridText.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridText.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <glib.h>

@@ -4,18 +4,28 @@ load("//bazel:catalog.bzl", "catalog")
 package(default_visibility = ["//visibility:public"])
 
 cc_library(
+    name = "ordering_headers",
+    hdrs = ["IcuTextOrderingDetail.h"],
+    include_prefix = "i18n",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "locale_headers",
+    hdrs = ["SystemLocale.h"],
+    include_prefix = "i18n",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
     name = "test_headers",
     testonly = True,
-    hdrs = [
-        "IcuTextOrderingDetail.h",
-        "SystemLocale.h",
-    ],
-    include_prefix = "app/i18n",
-    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
     deps = [
         ":i18n",
+        ":locale_headers",
         ":ordering",
+        ":ordering_headers",
         "@aobus_native_deps//:icu",
     ],
 )
@@ -96,12 +106,10 @@ filegroup(
     output_group = "intermediates",
 )
 
-# The generated catalog source includes "app/i18n/EmbeddedCatalogData.h";
-# this private header target supplies that exact spelling via include_prefix.
 cc_library(
     name = "embedded_catalog_header",
     hdrs = ["EmbeddedCatalogData.h"],
-    include_prefix = "app/i18n",
+    include_prefix = "i18n",
     visibility = ["//visibility:private"],
     deps = ["//include:utility_headers"],
 )
@@ -125,10 +133,7 @@ cc_library(
 
 cc_library(
     name = "i18n",
-    srcs = [
-        "MessageCatalog.cpp",
-        "SystemLocale.h",
-    ] + select({
+    srcs = ["MessageCatalog.cpp"] + select({
         "@platforms//os:windows": ["SystemLocaleWindows.cpp"],
         "@platforms//os:macos": ["SystemLocaleMacos.cpp"],
         "//conditions:default": ["SystemLocaleLinux.cpp"],
@@ -137,6 +142,7 @@ cc_library(
         ":catalog_data",
         ":catalog_locale_tags",
         ":catalog_pattern",
+        ":locale_headers",
         "//lib/utility",
         "//lib/utility:unicode_text",
         "@aobus_native_deps//:icu",
@@ -154,11 +160,9 @@ cc_library(
 
 cc_library(
     name = "ordering",
-    srcs = [
-        "IcuTextOrdering.cpp",
-        "IcuTextOrderingDetail.h",
-    ],
+    srcs = ["IcuTextOrdering.cpp"],
     implementation_deps = [
+        ":ordering_headers",
         "//lib/utility:unicode_text",
         "@aobus_native_deps//:icu",
     ],

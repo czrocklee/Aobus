@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/wav/TestWav.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/testing/wav/TestWav.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

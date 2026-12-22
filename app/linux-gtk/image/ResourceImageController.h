@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "image/ResourceImageLoader.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
 #include <ao/CoreIds.h>
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 

@@ -3,7 +3,7 @@
 
 #include <ao/utility/MappedFile.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/utility/ByteView.h>
 

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "completion/EntryCompletionController.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
 
-#include "common/DismissController.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/common/DismissController.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionItem.h>

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/tui/support/RenderTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/TextCell.h"
 #include "tui/input/Keymap.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/KeymapTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/dom/elements.hpp>

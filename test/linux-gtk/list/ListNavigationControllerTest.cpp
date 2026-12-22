@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/ListNavigationController.h"
+#include "linux-gtk/list/ListNavigationController.h"
 
-#include "app/AppDialog.h"
-#include "app/ThemeCoordinator.h"
-#include "list/ListNavigationPanel.h"
-#include "list/ListTreeItem.h"
-#include "list/SmartListDialog.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "track/TrackRowCache.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/list/ListNavigationPanel.h"
+#include "linux-gtk/list/ListTreeItem.h"
+#include "linux-gtk/list/SmartListDialog.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/LibraryWrite.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/testing/LmdbTestSupport.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/lmdb/Database.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Raii.h>

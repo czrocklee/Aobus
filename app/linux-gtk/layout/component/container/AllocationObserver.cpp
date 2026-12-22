@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AllocationObserver.h"
+#include "linux-gtk/layout/component/container/AllocationObserver.h"
 
 #include <gtkmm/enums.h>
 #include <gtkmm/widget.h>

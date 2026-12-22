@@ -3,7 +3,7 @@
 
 #include <ao/audio/Backend.h>
 
-#include "detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SignalFormat.h>
 

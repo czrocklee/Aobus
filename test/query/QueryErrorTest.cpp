@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/query/detail/QueryError.h"
+#include "query/detail/QueryError.h"
 
 #include <ao/Error.h>
 

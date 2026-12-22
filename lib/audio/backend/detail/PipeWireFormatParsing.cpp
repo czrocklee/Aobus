@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/detail/PipeWireFormatParsing.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
 
-#include "backend/detail/SpeakerSet.h"
+#include "audio/backend/detail/SpeakerSet.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>

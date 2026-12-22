@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/library/TrackViewTestSupport.h"
-#include "test/query/ExecutionPlanTestSupport.h"
+#include "library/testing/TrackViewTestSupport.h"
+#include "query/test/ExecutionPlanTestSupport.h"
 #include <ao/library/TrackView.h>
 #include <ao/query/Field.h>
 #include <ao/query/FieldIds.h>

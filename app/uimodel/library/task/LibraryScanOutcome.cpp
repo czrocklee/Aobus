@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/task/LibraryScanOutcome.h>
 
-#include "LibraryScanWorkflow.h"
+#include "uimodel/library/task/LibraryScanWorkflow.h"
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/rt/Log.h>

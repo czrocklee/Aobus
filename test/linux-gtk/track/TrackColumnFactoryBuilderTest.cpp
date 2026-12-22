@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackColumnFactoryBuilder.h"
+#include "linux-gtk/track/TrackColumnFactoryBuilder.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
-#include "track/TrackFieldUi.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowBinding.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackRowObject.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowBinding.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/FileStatus.h>
 #include <ao/rt/AppRuntime.h>

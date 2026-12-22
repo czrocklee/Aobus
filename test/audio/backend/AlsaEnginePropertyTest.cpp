@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/AlsaGraphRegistry.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/audio/backend/AlsaMixerTestSupport.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/backend/AlsaMixerTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>

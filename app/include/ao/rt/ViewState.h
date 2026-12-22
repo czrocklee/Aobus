@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "TrackPresentation.h"
-#include "ViewIds.h"
-#include "VirtualListIds.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/rt/TrackPresentation.h>
+#include <ao/rt/ViewIds.h>
+#include <ao/rt/VirtualListIds.h>
 
 #include <cstdint>
 #include <optional>

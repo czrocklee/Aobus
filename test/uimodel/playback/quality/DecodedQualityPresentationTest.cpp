@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/DecoderFactory.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/DecoderFactory.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>

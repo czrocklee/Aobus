@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ImageRenderPolicy.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
 
 #include <catch2/catch_test_macros.hpp>
 

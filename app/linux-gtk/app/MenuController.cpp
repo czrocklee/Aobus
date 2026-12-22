@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/MenuController.h"
+#include "linux-gtk/app/MenuController.h"
 
-#include "app/WindowActionRegistry.h"
-#include "i18n/GtkText.h"
+#include "linux-gtk/app/WindowActionRegistry.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <giomm/menu.h>

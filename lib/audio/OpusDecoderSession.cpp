@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "OpusDecoderSession.h"
+#include "audio/OpusDecoderSession.h"
 
-#include "AudioTime.h"
-#include "detail/DecoderError.h"
-#include "detail/DecoderOutputAdapter.h"
-#include "detail/OggPacketSource.h"
+#include "audio/AudioTime.h"
+#include "audio/detail/DecoderError.h"
+#include "audio/detail/DecoderOutputAdapter.h"
+#include "audio/detail/OggPacketSource.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "../detail/Content.h"
-#include "../detail/Reader.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Reader.h"
 #include <ao/Error.h>
 #include <ao/media/file/File.h>
 #include <ao/media/wav/Riff.h>

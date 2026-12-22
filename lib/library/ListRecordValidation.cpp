@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ListRecordValidation.h"
+#include "library/ListRecordValidation.h"
 
-#include "TextAdmission.h"
+#include "library/TextAdmission.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/ListLayout.h>

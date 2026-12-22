@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "TrackInspector.h"
+#include "macos-appkit/TrackInspector.h"
 
-#include "AppKitText.h"
-#include "ArtworkView.h"
-#include "DesktopControls.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/ArtworkView.h"
+#include "macos-appkit/DesktopControls.h"
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>

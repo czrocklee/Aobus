@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/media/file/TestFile.h"
+#include "media/testing/file/TestFile.h"
 
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>

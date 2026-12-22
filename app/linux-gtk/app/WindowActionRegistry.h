@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
 
 #include <functional>
 #include <string>

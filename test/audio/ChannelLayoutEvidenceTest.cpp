@@ -3,8 +3,8 @@
 
 #include <ao/audio/ChannelLayoutEvidence.h>
 
-#include "lib/audio/detail/PlaybackFlow.h"
-#include "lib/audio/detail/RouteTracker.h"
+#include "audio/detail/PlaybackFlow.h"
+#include "audio/detail/RouteTracker.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/AudioRouteFormatState.h>
 #include <ao/audio/BackendIds.h>

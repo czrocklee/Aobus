@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "flac/File.h"
+#include "media/file/flac/File.h"
 
-#include "detail/Content.h"
-#include "detail/Reader.h"
-#include "mp4/File.h"
-#include "mpeg/File.h"
-#include "opus/File.h"
-#include "wav/File.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Reader.h"
+#include "media/file/mp4/File.h"
+#include "media/file/mpeg/File.h"
+#include "media/file/opus/File.h"
+#include "media/file/wav/File.h"
 #include <ao/Error.h>
 #include <ao/media/file/File.h>
 #include <ao/media/file/Visitor.h>

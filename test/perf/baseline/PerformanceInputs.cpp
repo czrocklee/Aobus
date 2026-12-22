@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PerformanceInputs.h"
+#include "test/perf/baseline/PerformanceInputs.h"
 
 #include <rules_cc/cc/runfiles/runfiles.h>
 

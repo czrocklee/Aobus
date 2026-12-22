@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlsaModeSelector.h"
+#include "audio/backend/detail/AlsaModeSelector.h"
 
-#include "../../detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/SampleEncoding.h>

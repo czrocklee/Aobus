@@ -3,14 +3,14 @@
 
 #include "tui/playback/OutputDeviceController.h"
 
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/test/BackendTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/audio/BackendTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>

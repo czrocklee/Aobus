@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/WasapiSharedBackend.h"
+#include "audio/backend/WasapiSharedBackend.h"
 
-#include "backend/detail/SpeakerSet.h"
-#include "backend/detail/WasapiError.h"
-#include "backend/detail/WasapiFormat.h"
-#include "backend/detail/WasapiFormatObservation.h"
-#include "backend/detail/WasapiGraphRegistry.h"
-#include "backend/detail/WasapiRenderBuffer.h"
-#include "backend/detail/WasapiStrings.h"
-#include "detail/DecoderOutput.h"
-#include "detail/OpenedModeValidation.h"
+#include "audio/backend/detail/SpeakerSet.h"
+#include "audio/backend/detail/WasapiError.h"
+#include "audio/backend/detail/WasapiFormat.h"
+#include "audio/backend/detail/WasapiFormatObservation.h"
+#include "audio/backend/detail/WasapiGraphRegistry.h"
+#include "audio/backend/detail/WasapiRenderBuffer.h"
+#include "audio/backend/detail/WasapiStrings.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/OpenedModeValidation.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

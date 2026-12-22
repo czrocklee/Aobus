@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlacPacketDecoderFuzzEntry.h"
-#include "test/TestFixtureSupport.h"
+#include "audio/test/detail/AlacPacketDecoderFuzzEntry.h"
+#include "testing/TestFixtureSupport.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

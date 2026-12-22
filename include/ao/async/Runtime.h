@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "ChunkRunner.h"
-#include "Task.h"
-#include "TaskFuture.h"
+#include <ao/async/ChunkRunner.h>
+#include <ao/async/Task.h>
+#include <ao/async/TaskFuture.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/utility/ScopedRegistration.h>
 

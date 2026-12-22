@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "PipeWireFormatParsing.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
 
 #include <cstdint>
 #include <optional>

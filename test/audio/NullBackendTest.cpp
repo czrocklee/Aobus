@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
 
-#include "BackendTestSupport.h"
+#include "audio/test/BackendTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

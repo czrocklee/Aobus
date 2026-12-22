@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
 #include <ao/Error.h>
 
 extern "C"

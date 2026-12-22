@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "WasapiRenderBuffer.h"
+#include "audio/backend/detail/WasapiRenderBuffer.h"
 
-#include "AudioBackendRenderBuffer.h"
+#include "audio/backend/detail/AudioBackendRenderBuffer.h"
 #include <ao/audio/RenderTarget.h>
 
 #include <cstddef>

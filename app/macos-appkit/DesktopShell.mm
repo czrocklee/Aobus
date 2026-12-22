@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitText.h"
-#include "ArtworkView.h"
-#include "DesktopApplicationInternal.h"
-#include "DesktopControls.h"
-#include "DesktopWindowGeometry.h"
-#include "EntryCompletionAdapter.h"
-#include "LibraryBrowser.h"
-#include "LibrarySession.h"
-#include "PlaybackBar.h"
-#include "TrackInspector.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/ArtworkView.h"
+#include "macos-appkit/DesktopApplicationInternal.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/DesktopWindowGeometry.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/PlaybackBar.h"
+#include "macos-appkit/TrackInspector.h"
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>

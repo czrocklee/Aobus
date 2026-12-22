@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MprisArtUrlSession.h"
+#include "systemmedia/linux/MprisArtUrlSession.h"
 
 #include <ao/CoreIds.h>
 

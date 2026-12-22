@@ -23,10 +23,7 @@ exports_files(
     [
         "helper/WinUiLocalizationProbe.cpp",
         "helper/WinUiTrackItemProbe.cpp",
-    ] + glob([
-        "winui/probe/*.cpp",
-        "winui/probe/*.h",
-    ]),
+    ] + glob(["winui/probe/*.cpp"]),
     visibility = ["//app/windows-winui:__pkg__"],
 )
 
@@ -59,8 +56,32 @@ cc_library(
     name = "appkit_smoke_headers",
     testonly = True,
     hdrs = glob(["macos-appkit/*.h"]),
-    includes = ["macos-appkit"],
+    include_prefix = "macos-appkit/test",
+    strip_include_prefix = "macos-appkit",
     visibility = ["//app/macos-appkit:__pkg__"],
+)
+
+cc_library(
+    name = "winui_probe_headers",
+    testonly = True,
+    hdrs = [
+        "winui/probe/WinUiSilentAudio.h",
+        "winui/probe/WinUiTrackSelectionProbe.h",
+    ],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "winui",
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//app/windows-winui:__pkg__"],
+)
+
+cc_library(
+    name = "winui_selection_event_headers",
+    testonly = True,
+    hdrs = ["winui/probe/WinUiSelectionEventClient.h"],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "winui",
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//app/windows-winui:__pkg__"],
 )
 
 STORAGE_TEST_DEPS = [
@@ -385,9 +406,7 @@ py_test(
     ],
 )
 
-# Common filesystem and runfiles fixtures used by storage and media cases.
-# Preserve the existing test/... includes and Windows access-control dependency
-# without pulling library fixtures or fatal-probe objects into the pure media test.
+# Media fixtures need Windows access control but not storage or fatal-probe objects.
 cc_library(
     name = "common_test_support",
     testonly = True,
@@ -402,7 +421,7 @@ cc_library(
         "FilesystemTestSupport.h",
         "TestFixtureSupport.h",
     ],
-    include_prefix = "test",
+    include_prefix = "testing",
     linkopts = select({
         "@platforms//os:windows": ["Advapi32.lib"],
         "//conditions:default": [],
@@ -414,6 +433,15 @@ cc_library(
         "@aobus_test_deps//:catch2",
         "@rules_cc//cc/runfiles",
     ],
+)
+
+cc_library(
+    name = "probe_process_headers",
+    testonly = True,
+    hdrs = ["fatal/ProbeProcess.h"],
+    include_prefix = "testing",
+    strip_include_prefix = "fatal",
+    visibility = ["//visibility:private"],
 )
 
 # Catch-independent process transport and protocol data. Scenario bodies stay
@@ -430,16 +458,45 @@ cc_library(
         "@platforms//os:windows": ["fatal/ProbeProcessWindows.cpp"],
         "//conditions:default": ["fatal/ProbeProcessPosix.cpp"],
     }),
-    hdrs = glob(["fatal/*.h"]),
+    hdrs = glob(
+        ["fatal/*.h"],
+        exclude = ["fatal/ProbeProcess.h"],
+    ),
     include_prefix = "test",
     linkstatic = True,
     strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = ["//bazel:compile_contract"],
+    deps = [
+        ":probe_process_headers",
+        "//bazel:compile_contract",
+    ],
 )
 
-# Storage fixtures and library-probe support retain their original public
-# visibility and transitive common fixture inputs.
+cc_library(
+    name = "lmdb_fixture_headers",
+    testonly = True,
+    hdrs = [
+        "lmdb/LmdbProbeScratch.h",
+        "lmdb/LmdbTestSupport.h",
+    ],
+    include_prefix = "lmdb/testing",
+    strip_include_prefix = "lmdb",
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "library_white_box_headers",
+    testonly = True,
+    hdrs = [
+        "library/LibraryStoreTestSupport.h",
+        "library/TrackBuilderTestSupport.h",
+        "library/WritableLibraryTestSupport.h",
+    ],
+    include_prefix = "library/test",
+    strip_include_prefix = "library",
+    visibility = ["//visibility:private"],
+)
+
 cc_library(
     name = "library_test_support",
     testonly = True,
@@ -457,22 +514,19 @@ cc_library(
     ],
     hdrs = [
         "library/LibraryBinaryTestSupport.h",
-        "library/LibraryStoreTestSupport.h",
         "library/MusicLibraryTestSupport.h",
-        "library/TrackBuilderTestSupport.h",
         "library/TrackStoreTestSupport.h",
         "library/TrackTestSupport.h",
         "library/TrackViewTestSupport.h",
-        "library/WritableLibraryTestSupport.h",
-        "lmdb/LmdbProbeScratch.h",
-        "lmdb/LmdbTestSupport.h",
     ],
-    include_prefix = "test",
+    include_prefix = "library/testing",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "library",
     deps = STORAGE_TEST_DEPS + [
         ":common_test_support",
         ":fatal_probe_support",
+        ":library_white_box_headers",
+        ":lmdb_fixture_headers",
     ],
 )
 
@@ -607,8 +661,8 @@ cc_library(
         "query/ExecutionPlanTestSupport.h",
         "query/PlanEvaluatorTestSupport.h",
     ],
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "query/test",
+    strip_include_prefix = "query",
     visibility = ["//test:__pkg__"],
     deps = [
         ":common_test_support",
@@ -663,10 +717,7 @@ cc_test(
     ],
 )
 
-# Narrow fixtures for the Core async cases. Not the runtime support library:
-# no application runtime, library fixtures, or fatal-probe objects. include_prefix
-# preserves "test/runtime/..." includes; rules_cc rejects an includes entry that
-# resolves to the workspace root. Windows links winmm.lib for timeBeginPeriod.
+# The executor fixtures use timeBeginPeriod on Windows but no application services.
 cc_library(
     name = "async_test_support",
     testonly = True,
@@ -678,13 +729,13 @@ cc_library(
         "runtime/AsyncTestSupport.h",
         "runtime/ExecutorTestSupport.h",
     ],
-    include_prefix = "test",
+    include_prefix = "async/testing",
     linkopts = select({
         "@platforms//os:windows": ["winmm.lib"],
         "//conditions:default": [],
     }),
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "runtime",
     visibility = ["//test:__pkg__"],
     deps = [
         "//lib/async",
@@ -772,16 +823,25 @@ cc_library(
         "audio/AudioFixtureDirectory.h",
         "audio/AudioFixtureSupport.h",
     ],
-    include_prefix = "test",
+    include_prefix = "audio/testing",
     linkstatic = True,
     local_defines = ["AOBUS_BAZEL_AUDIO_FIXTURES"],
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = ["//test:__pkg__"],
     deps = [
         ":common_test_support",
         "//lib/utility",
         "@aobus_test_deps//:catch2",
     ],
+)
+
+cc_library(
+    name = "id3v2_test_headers",
+    testonly = True,
+    hdrs = ["media/file/id3v2/TestId3v2.h"],
+    include_prefix = "media/test",
+    strip_include_prefix = "media",
+    visibility = ["//visibility:private"],
 )
 
 # Container builders and fixture mutators are shared with codec tests.
@@ -797,14 +857,13 @@ cc_library(
     ],
     hdrs = [
         "media/file/TestFile.h",
-        "media/file/id3v2/TestId3v2.h",
         "media/mp4/TestAtoms.h",
         "media/ogg/TestOgg.h",
         "media/wav/TestWav.h",
     ],
-    include_prefix = "test",
+    include_prefix = "media/testing",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "media",
     visibility = [
         "//app/macos-appkit:__pkg__",
         "//app/windows-winui:__pkg__",
@@ -812,6 +871,7 @@ cc_library(
     ],
     deps = [
         ":audio_fixture_support",
+        ":id3v2_test_headers",
         "//lib/media",
         "//lib/media:test_headers",
         "@aobus_native_deps//:boost",
@@ -883,9 +943,9 @@ cc_library(
         "audio/ScriptedDecoderSession.h",
     ],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
+    include_prefix = "audio/test",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = ["//test:__pkg__"],
     deps = [
         "//lib/audio",
@@ -900,9 +960,9 @@ cc_library(
     srcs = ["audio/BackendTestSupport.cpp"],
     hdrs = ["audio/BackendTestSupport.h"],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
+    include_prefix = "audio/test",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = ["//test:__pkg__"],
     deps = [
         "//lib/audio",
@@ -930,9 +990,9 @@ cc_library(
         "audio/FlacFrameTestSupport.h",
     ],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
+    include_prefix = "audio/test",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = ["//test:__pkg__"],
     deps = [
         ":audio_backend_test_support",
@@ -960,9 +1020,9 @@ cc_library(
     }),
     hdrs = ["audio/backend/CoreAudioTestSupport.h"],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
+    include_prefix = "audio/testing",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = [
         "//app/macos-appkit:__pkg__",
         "//test:__pkg__",
@@ -999,6 +1059,18 @@ cc_binary(
     }),
 )
 
+cc_library(
+    name = "audio_decoder_test_headers",
+    testonly = True,
+    hdrs = [
+        "audio/AacNativeTestSupport.h",
+        "audio/detail/AlacPacketDecoderFuzzEntry.h",
+    ],
+    include_prefix = "audio/test",
+    strip_include_prefix = "audio",
+    visibility = ["//visibility:private"],
+)
+
 # Portable Core audio decoder, engine, player, and DSP test cases. Real codecs
 # use declared fixtures; Engine/Player use controlled backends. Platform-provider
 # enumeration smoke behavior is retained, but this binary does not run live
@@ -1012,7 +1084,6 @@ cc_test(
         "audio/AacDecoderSessionTest.cpp",
         "audio/AacImplicitSbrTest.cpp",
         "audio/AacNativeTestSupport.cpp",
-        "audio/AacNativeTestSupport.h",
         "audio/AacPresentationDrainTest.cpp",
         "audio/AacPresentationTest.cpp",
         "audio/AlacChannelMetadataTest.cpp",
@@ -1089,7 +1160,6 @@ cc_test(
         "audio/backend/detail/CallbackFenceTest.cpp",
         "audio/detail/AlacPacketDecoderCompressedTest.cpp",
         "audio/detail/AlacPacketDecoderFuzzEntry.cpp",
-        "audio/detail/AlacPacketDecoderFuzzEntry.h",
         "audio/detail/AlacPacketDecoderFuzzReplayTest.cpp",
         "audio/detail/AlacPacketDecoderRejectionTest.cpp",
         "audio/detail/AlacPacketDecoderTest.cpp",
@@ -1113,6 +1183,7 @@ cc_test(
     tags = ["external"],
     deps = [
         ":async_test_support",
+        ":audio_decoder_test_headers",
         ":audio_test_support",
         ":fatal_probe_support",
         "//lib/audio",
@@ -1140,9 +1211,9 @@ cc_library(
         "//conditions:default": [],
     }),
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
+    include_prefix = "audio/test",
     linkstatic = True,
-    strip_include_prefix = ".",
+    strip_include_prefix = "audio",
     visibility = ["//test:__pkg__"],
     deps = [
         ":audio_test_support",
@@ -1305,8 +1376,8 @@ cc_library(
     testonly = True,
     srcs = ["cli/CliTestSupport.cpp"],
     hdrs = ["cli/CliTestSupport.h"],
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "cli/test",
+    strip_include_prefix = "cli",
     deps = [
         ":audio_fixture_support",
         ":library_test_support",
@@ -1354,7 +1425,7 @@ cc_library(
     testonly = True,
     srcs = ["MessageCatalogTestSupport.cpp"],
     hdrs = ["MessageCatalogTestSupport.h"],
-    include_prefix = "test",
+    include_prefix = "i18n/testing",
     strip_include_prefix = ".",
     deps = [
         "//app/i18n",
@@ -1362,11 +1433,23 @@ cc_library(
     ],
 )
 
-APP_RUNTIME_TEST_HEADERS = [
+RUNTIME_FIXTURE_HEADERS = [
     "runtime/AppRuntimeTestSupport.h",
+    "runtime/RuntimeLibraryTestSupport.h",
+]
+
+cc_library(
+    name = "runtime_fixture_headers",
+    testonly = True,
+    hdrs = RUNTIME_FIXTURE_HEADERS,
+    include_prefix = "runtime/testing",
+    strip_include_prefix = "runtime",
+    visibility = ["//visibility:private"],
+)
+
+APP_RUNTIME_TEST_HEADERS = [
     "runtime/PlaybackTestSupport.h",
     "runtime/PlaybackTransportTestSupport.h",
-    "runtime/RuntimeLibraryTestSupport.h",
     "runtime/library/LibraryWriteLaneTestSupport.h",
 ]
 
@@ -1381,8 +1464,8 @@ cc_library(
     ],
     hdrs = APP_RUNTIME_TEST_HEADERS,
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "runtime/test",
+    strip_include_prefix = "runtime",
     visibility = ["//test:__pkg__"],
     deps = [
         ":async_test_support",
@@ -1390,6 +1473,7 @@ cc_library(
         ":audio_fixture_support",
         ":common_test_support",
         ":library_test_support",
+        ":runtime_fixture_headers",
         "//app/runtime",
         "//app/runtime:test_headers",
         "//lib/audio:test_headers",
@@ -1419,14 +1503,14 @@ cc_library(
     ],
     hdrs = glob(
         ["runtime/**/*.h"],
-        exclude = APP_RUNTIME_TEST_HEADERS + [
+        exclude = APP_RUNTIME_TEST_HEADERS + RUNTIME_FIXTURE_HEADERS + [
             "runtime/AsyncTestSupport.h",
             "runtime/ExecutorTestSupport.h",
         ],
     ),
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "runtime/test",
+    strip_include_prefix = "runtime",
     deps = [
         ":app_runtime_test_support",
         ":async_test_support",
@@ -1471,8 +1555,8 @@ cc_library(
         "tui/support/TrackTableTestSupport.h",
     ],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "tui/test",
+    strip_include_prefix = "tui",
     deps = [
         ":app_runtime_test_support",
         ":message_catalog_test_support",
@@ -1624,13 +1708,22 @@ cc_test(
     }),
 )
 
+cc_library(
+    name = "systemmedia_test_headers",
+    testonly = True,
+    hdrs = ["systemmedia/linux/MprisTestSupport.h"],
+    include_prefix = "systemmedia/test",
+    strip_include_prefix = "systemmedia",
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//visibility:private"],
+)
+
 # One Linux system-media boundary includes adapter contracts and the real TUI
 # PTY/private-bus consumer; not separate executables for migration milestones.
 cc_test(
     name = "systemmedia_test",
     srcs = glob(["systemmedia/linux/*Test.cpp"]) + [
         "systemmedia/linux/MprisTestSupport.cpp",
-        "systemmedia/linux/MprisTestSupport.h",
     ],
     context = ["audio"],
     copts = AUDIO_TEST_COPTS,
@@ -1654,6 +1747,7 @@ cc_test(
         ":audio_fixture_support",
         ":common_test_support",
         ":runtime_test_support",
+        ":systemmedia_test_headers",
         "//app/runtime:test_headers",
         "//app/systemmedia:test_headers",
         "//app/uimodel",
@@ -1812,8 +1906,8 @@ cc_library(
     ],
     hdrs = glob(["uimodel/**/*.h"]),
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "uimodel/test",
+    strip_include_prefix = "uimodel",
     deps = [
         ":message_catalog_test_support",
         ":runtime_test_support",
@@ -1919,8 +2013,8 @@ cc_library(
     testonly = True,
     srcs = ["linux-gtk/GtkSessionBusTestSupport.cpp"],
     hdrs = ["linux-gtk/GtkSessionBusTestSupport.h"],
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "linux-gtk",
     target_compatible_with = ["@platforms//os:linux"],
     deps = ["//bazel:compile_contract"],
 )
@@ -1940,8 +2034,8 @@ cc_library(
         exclude = ["linux-gtk/GtkSessionBusTestSupport.h"],
     ),
     copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "linux-gtk",
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":gtk_session_bus_test_support",
@@ -2058,6 +2152,16 @@ native_context_test(
     }),
 )
 
+cc_library(
+    name = "alsa_discovery_test_headers",
+    testonly = True,
+    hdrs = ["audio/backend/detail/AlsaDiscoveryScanTestSupport.h"],
+    include_prefix = "audio/test",
+    strip_include_prefix = "audio",
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//visibility:private"],
+)
+
 # Native services, real endpoints and executable-local link interposition have
 # one opt-in platform boundary, separate from the Core SDK/detail contracts.
 cc_test(
@@ -2070,7 +2174,6 @@ cc_test(
             "audio/backend/PipeWireChannelObservationTest.cpp",
             "audio/backend/PipeWireProviderDaemonTest.cpp",
             "audio/backend/detail/AlsaCardIdentityTest.cpp",
-            "audio/backend/detail/AlsaDiscoveryScanTestSupport.h",
             "audio/backend/detail/AlsaMixerAdmissionTest.cpp",
             "linux/audio/AacDecoderWorkerSeekTest.cpp",
         ],
@@ -2169,6 +2272,7 @@ cc_test(
         "@aobus_test_deps//:catch2",
     ] + select({
         "@platforms//os:linux": [
+            ":alsa_discovery_test_headers",
             ":audio_platform_test_support",
             "@aobus_native_deps//:alsa",
             "@aobus_native_deps//:fdk_aac",
@@ -2205,6 +2309,7 @@ cc_binary(
         "//app/uimodel",
         "//lib/audio",
         "//lib/audio:test_headers",
+        "//lib/library:perf_headers",
         "//lib/query:test_headers",
         "//lib/utility:unicode_text",
         "@aobus_native_deps//:icu_uc",

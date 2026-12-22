@@ -3,7 +3,7 @@
 
 #include <ao/media/mp4/Atom.h>
 
-#include "TestAtoms.h"
+#include "media/testing/mp4/TestAtoms.h"
 #include <ao/Error.h>
 #include <ao/media/mp4/AtomLayout.h>
 

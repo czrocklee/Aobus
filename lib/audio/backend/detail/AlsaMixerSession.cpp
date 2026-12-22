@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "backend/detail/AlsaMixerSession.h"
+#include "audio/backend/detail/AlsaMixerSession.h"
 
-#include "backend/detail/AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
 #include <ao/Error.h>
 
 extern "C"

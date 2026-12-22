@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
-#include "portal/ImportExportCallbacks.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
 #include <ao/Error.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Task.h>

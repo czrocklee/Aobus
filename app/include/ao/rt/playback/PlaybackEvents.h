@@ -3,12 +3,12 @@
 
 #pragma once
 
-#include "PlaybackSnapshot.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/ViewIds.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 
 #include <chrono>
 

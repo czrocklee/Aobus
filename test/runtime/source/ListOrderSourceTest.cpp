@@ -3,8 +3,8 @@
 
 #include "runtime/source/ListOrderSource.h"
 
-#include "test/runtime/source/ListOrderSourceTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "runtime/test/source/ListOrderSourceTestSupport.h"
+#include "runtime/test/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/source/TrackSourceDelta.h>

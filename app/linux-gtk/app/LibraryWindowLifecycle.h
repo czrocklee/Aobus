@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "app/MainWindow.h"
+#include "linux-gtk/app/MainWindow.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 

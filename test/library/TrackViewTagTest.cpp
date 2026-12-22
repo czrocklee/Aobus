@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "test/library/LibraryBinaryTestSupport.h"
-#include "test/library/TrackViewTestSupport.h"
+#include "library/testing/LibraryBinaryTestSupport.h"
+#include "library/testing/TrackViewTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>

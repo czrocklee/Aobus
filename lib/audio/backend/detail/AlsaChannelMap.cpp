@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlsaChannelMap.h"
+#include "audio/backend/detail/AlsaChannelMap.h"
 
-#include "SpeakerSet.h"
+#include "audio/backend/detail/SpeakerSet.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

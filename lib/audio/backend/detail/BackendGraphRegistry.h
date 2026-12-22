@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "BackendObserverDispatcher.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 

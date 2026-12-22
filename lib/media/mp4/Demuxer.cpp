@@ -3,7 +3,7 @@
 
 #include <ao/media/mp4/Demuxer.h>
 
-#include "../detail/MediaError.h"
+#include "media/detail/MediaError.h"
 #include <ao/Error.h>
 #include <ao/media/mp4/Atom.h>
 #include <ao/media/mp4/AtomLayout.h>

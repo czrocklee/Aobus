@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackColumnController.h"
+#include "linux-gtk/track/TrackColumnController.h"
 
-#include "common/UStringConvert.h"
+#include "linux-gtk/common/UStringConvert.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>

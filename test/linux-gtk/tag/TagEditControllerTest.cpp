@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tag/TagEditController.h"
+#include "linux-gtk/tag/TagEditController.h"
 
-#include "app/ThemeCoordinator.h"
-#include "image/ImageCache.h"
-#include "image/ResourceImageLoader.h"
-#include "tag/TagEditor.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackViewPage.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
+#include "linux-gtk/tag/TagEditor.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackViewPage.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "WasapiFormatTestSupport.h"
+#include "audio/test/backend/WasapiFormatTestSupport.h"
 
 #include <ks.h>
 #include <ksmedia.h>

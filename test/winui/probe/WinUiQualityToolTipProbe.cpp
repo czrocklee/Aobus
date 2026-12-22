@@ -13,7 +13,7 @@
 
 #include "XamlMetaDataProvider.h"
 #include "app/DispatcherQueueExecutor.h"
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
 #include "platform/ResourceLanguage.h"
 #include "playback/AudioPipelineToolTip.h"
 #include <ao/Contract.h>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "CliTestSupport.h"
-#include "test/TestFixtureSupport.h"
+#include "cli/test/CliTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AppVersion.h>
 
 #include <catch2/catch_test_macros.hpp>

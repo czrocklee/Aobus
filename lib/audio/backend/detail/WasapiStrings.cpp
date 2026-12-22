@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "backend/detail/WasapiStrings.h"
+#include "audio/backend/detail/WasapiStrings.h"
 
 #ifndef NOMINMAX
 #define NOMINMAX

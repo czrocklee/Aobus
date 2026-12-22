@@ -3,8 +3,8 @@
 
 #include "runtime/library/ScanMoveMatching.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/AudioIdentity.h>
 #include <ao/media/file/File.h>

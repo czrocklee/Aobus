@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "Reader.h"
+#include "media/file/mpeg/id3v2/Reader.h"
 
-#include "../../detail/Content.h"
-#include "../../detail/Decoder.h"
-#include "Frame.h"
-#include "Layout.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
+#include "media/file/mpeg/id3v2/Frame.h"
+#include "media/file/mpeg/id3v2/Layout.h"
 #include <ao/PictureType.h>
 #include <ao/media/file/Visitor.h>
 #include <ao/utility/ByteView.h>

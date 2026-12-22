@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ContainerTestHelpers.h"
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
-#include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/layout/LayoutTestSupport.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
+#include "linux-gtk/test/layout/components/ContainerTestHelpers.h"
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>

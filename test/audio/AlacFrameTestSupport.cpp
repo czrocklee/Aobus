@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlacFrameTestSupport.h"
+#include "audio/test/AlacFrameTestSupport.h"
 
-#include "AlacBitstreamTestSupport.h"
-#include "test/media/mp4/TestAtoms.h"
+#include "audio/test/AlacBitstreamTestSupport.h"
+#include "media/testing/mp4/TestAtoms.h"
 
 #include <catch2/catch_test_macros.hpp>
 

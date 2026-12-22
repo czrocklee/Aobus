@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/input/KeymapStore.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/uimodel/input/KeyChord.h>

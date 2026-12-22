@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "File.h"
+#include "media/file/mp4/File.h"
 
-#include "../detail/Content.h"
-#include "../detail/Decoder.h"
+#include "media/file/detail/Content.h"
+#include "media/file/detail/Decoder.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/PictureType.h>

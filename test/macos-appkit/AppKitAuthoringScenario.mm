@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/macos-appkit/AppKitText.h"
-#include "app/macos-appkit/EntryCompletionAdapter.h"
-#include "app/macos-appkit/LibraryBrowser.h"
-#include "app/macos-appkit/LibraryBrowserModel.h"
-#include "app/macos-appkit/LibraryEditor.h"
-#include "app/macos-appkit/LibrarySession.h"
-#include "app/macos-appkit/TrackInspector.h"
-#include "test/macos-appkit/AppKitScenarioSupport.h"
-#include "test/media/wav/TestWav.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/LibraryBrowserModel.h"
+#include "macos-appkit/LibraryEditor.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/TrackInspector.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
+#include "media/testing/wav/TestWav.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

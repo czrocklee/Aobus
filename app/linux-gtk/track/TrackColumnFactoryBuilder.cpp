@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackColumnFactoryBuilder.h"
+#include "linux-gtk/track/TrackColumnFactoryBuilder.h"
 
-#include "track/TrackFieldUi.h"
-#include "track/TrackListItem.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowBinding.h"
-#include "track/TrackRowObject.h"
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowBinding.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/async/Subscription.h>
 #include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "lib/audio/NullBackend.h"
-#include "test/audio/AudioFixtureDirectory.h"
+#include "audio/NullBackend.h"
+#include "audio/testing/AudioFixtureDirectory.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>

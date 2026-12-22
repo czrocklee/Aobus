@@ -3,11 +3,11 @@
 
 #include <ao/uimodel/playback/output/VolumeViewModel.h>
 
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ApplicationPlaybackTestSupport.h"
+#include "runtime/test/ApplicationPlaybackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/rt/PlaybackMode.h>
 
 #include <catch2/catch_approx.hpp>

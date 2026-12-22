@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/track/TrackSelectionSummary.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/rt/library/LibraryChanges.h>
 
 #include <catch2/catch_test_macros.hpp>

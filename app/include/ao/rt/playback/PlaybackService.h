@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "PlaybackCommands.h"
-#include "PlaybackEvents.h"
-#include "PlaybackSnapshot.h"
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/playback/PlaybackCommands.h>
+#include <ao/rt/playback/PlaybackEvents.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 
 #include <chrono>
 #include <memory>

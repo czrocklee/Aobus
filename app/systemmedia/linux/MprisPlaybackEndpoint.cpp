@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "MprisPlaybackEndpoint.h"
+#include "systemmedia/linux/MprisPlaybackEndpoint.h"
 
 #include <ao/CoreIds.h>
 #include <ao/rt/PlaybackMode.h>

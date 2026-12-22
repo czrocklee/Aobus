@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackQuickFilter.h"
+#include "linux-gtk/track/TrackQuickFilter.h"
 
-#include "common/AccessibleLabel.h"
-#include "completion/EntryCompletionController.h"
-#include "i18n/GtkText.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>

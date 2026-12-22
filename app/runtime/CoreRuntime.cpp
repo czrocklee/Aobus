@@ -3,8 +3,8 @@
 
 #include <ao/rt/CoreRuntime.h>
 
-#include "library/LibrarySession.h"
-#include "resource/ResourceByteReader.h"
+#include "runtime/library/LibrarySession.h"
+#include "runtime/resource/ResourceByteReader.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

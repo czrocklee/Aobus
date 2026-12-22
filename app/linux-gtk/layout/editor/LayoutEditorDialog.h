@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "app/AppDialog.h"
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>

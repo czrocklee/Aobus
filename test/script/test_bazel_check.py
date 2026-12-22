@@ -361,12 +361,16 @@ class RequiredScopeTest(unittest.TestCase):
             self.assertIn(disabled, scope.optional)
         self.assertIn("//test:gtk_test", completion._selection("linux", completion.Request()).required)
 
-    def test_header_sharing_is_a_linux_only_evidence_requirement(self):
+    def test_header_sharing_and_spelling_checks_require_evidence_only_on_linux(self):
         sparse_headers = "//bazel/header_share:sparse_headers_test"
         for platform in ("linux", "macos", "windows"):
             with self.subTest(platform=platform):
                 selection = completion._selection(platform, completion.Request())
-                for label in ("//bazel/header_share:selector_test", sparse_headers):
+                for label in (
+                    "//bazel/header_share:selector_test",
+                    sparse_headers,
+                    "//test/lint:header_spellings_test",
+                ):
                     self.assertEqual(label in selection.required - selection.optional, platform == "linux")
                 # //:check_tests expands the consumer even on hosts that skip it.
                 self.assertEqual(sparse_headers in selection.optional, platform != "linux")

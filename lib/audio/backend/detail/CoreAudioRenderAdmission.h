@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "CallbackFence.h"
+#include "audio/backend/detail/CallbackFence.h"
 
 #include <cstdint>
 #include <optional>

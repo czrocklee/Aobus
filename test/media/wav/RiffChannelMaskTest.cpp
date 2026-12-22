@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/media/wav/TestWav.h"
+#include "media/testing/wav/TestWav.h"
 #include <ao/Error.h>
 #include <ao/media/wav/Riff.h>
 #include <ao/utility/ByteView.h>

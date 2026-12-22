@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "WritableLibraryTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/WriteTransaction.h>
 

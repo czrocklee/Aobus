@@ -3,9 +3,9 @@
 
 #include "tui/preference/SettingsEditor.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/SettingsEditorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/SettingsEditorTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <catch2/catch_message.hpp>

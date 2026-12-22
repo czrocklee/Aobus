@@ -3,8 +3,8 @@
 
 #include <ao/uimodel/preference/NewerConfigNotice.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationService.h>

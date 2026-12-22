@@ -3,7 +3,7 @@
 
 #include <ao/library/ResourceStore.h>
 
-#include "detail/LibraryError.h"
+#include "library/detail/LibraryError.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "FlacFrameTestSupport.h"
-#include "lib/audio/DecoderFactory.h"
-#include "lib/audio/FlacDecoderSession.h"
-#include "test/TestFixtureSupport.h"
+#include "audio/DecoderFactory.h"
+#include "audio/FlacDecoderSession.h"
+#include "audio/test/FlacFrameTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/ChannelLayoutEvidence.h>

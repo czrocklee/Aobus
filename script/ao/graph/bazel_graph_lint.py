@@ -314,13 +314,9 @@ def replay_analyze(args: argparse.Namespace) -> int:
     if consumer is None:
         raise ValueError("analysis requires a selected consumer")
     context = load_json(args.context)
-    # The analyze helper's context is flat: the identity fields sit beside
-    # schema/argv/virtual_headers, exactly as the aspect writes them.
-    if "argv" not in context or "virtual_headers" not in context:
-        raise ValueError("consumer context must carry argv and virtual_headers")
-    identity = Identity.from_json(
-        {key: value for key, value in context.items() if key not in ("schema", "argv", "virtual_headers")}
-    )
+    if "argv" not in context or "virtual_headers" not in context or "header_spellings" not in context:
+        raise ValueError("consumer context must carry argv, virtual_headers and header_spellings")
+    identity = bazel_lint_action.context_identity(context)
     _validate_identity(
         identity,
         {

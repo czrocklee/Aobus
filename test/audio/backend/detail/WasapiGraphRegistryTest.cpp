@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/WasapiGraphRegistry.h"
+#include "audio/backend/detail/WasapiGraphRegistry.h"
 
-#include "lib/audio/backend/detail/WasapiFormat.h"
-#include "lib/audio/backend/detail/WasapiFormatObservation.h"
-#include "test/audio/backend/WasapiFormatTestSupport.h"
+#include "audio/backend/detail/WasapiFormat.h"
+#include "audio/backend/detail/WasapiFormatObservation.h"
+#include "audio/test/backend/WasapiFormatTestSupport.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/NodeFormat.h>

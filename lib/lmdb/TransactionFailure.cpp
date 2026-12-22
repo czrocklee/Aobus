@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "detail/TransactionFailure.h"
+#include "lmdb/detail/TransactionFailure.h"
 
 #include <ao/Contract.h>
 #include <ao/Error.h>

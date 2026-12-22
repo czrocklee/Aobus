@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "WriteTransactionAccess.h"
-#include "lib/library/TrackPreparation.h"
+#include "library/TrackPreparation.h"
+#include "library/WriteTransactionAccess.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>

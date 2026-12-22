@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackWrite.h"
+#include "library/TrackWrite.h"
 
-#include "TrackRecordValidation.h"
+#include "library/TrackRecordValidation.h"
 #include "lmdb/detail/ReservationWriterAccess.h"
 #include "lmdb/detail/TransactionFailure.h"
 #include <ao/Contract.h>

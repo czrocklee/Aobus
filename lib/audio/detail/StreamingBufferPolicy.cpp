@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "StreamingBufferPolicy.h"
+#include "audio/detail/StreamingBufferPolicy.h"
 
 #include <algorithm>
 #include <chrono>

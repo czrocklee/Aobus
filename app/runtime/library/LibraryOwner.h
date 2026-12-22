@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "LibraryWriteLane.h"
+#include "runtime/library/LibraryWriteLane.h"
 #include <ao/library/WritableMusicLibrary.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>

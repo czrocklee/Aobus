@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "DecoderTestSupport.h"
-#include "lib/audio/AlacDecoderSession.h"
-#include "lib/audio/AudioTime.h"
-#include "lib/audio/FlacDecoderSession.h"
-#include "lib/audio/Mp3DecoderSession.h"
-#include "lib/audio/OpusDecoderSession.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/AlacDecoderSession.h"
+#include "audio/AudioTime.h"
+#include "audio/FlacDecoderSession.h"
+#include "audio/Mp3DecoderSession.h"
+#include "audio/OpusDecoderSession.h"
+#include "audio/test/DecoderTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>

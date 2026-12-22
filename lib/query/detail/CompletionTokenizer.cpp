@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CompletionTokenizer.h"
+#include "query/detail/CompletionTokenizer.h"
 
-#include "CompletionTokenRules.h"
-#include "Lexical.h"
+#include "query/detail/CompletionTokenRules.h"
+#include "query/detail/Lexical.h"
 #include <ao/Contract.h>
 
 #include <lexy/action/scan.hpp>

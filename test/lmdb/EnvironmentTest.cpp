@@ -3,8 +3,8 @@
 
 #include <ao/lmdb/Environment.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Transaction.h>

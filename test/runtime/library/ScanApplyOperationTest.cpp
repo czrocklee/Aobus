@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include <runtime/library/ScanApplyOperation.h>
+#include "runtime/library/ScanApplyOperation.h"
 
-#include "lib/library/FileManifestValidation.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackStoreTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
-#include "test/media/file/TestFile.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/FileManifestValidation.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "media/testing/file/TestFile.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MprisTestSupport.h"
-#include "test/TestFixtureSupport.h"
+#include "systemmedia/test/linux/MprisTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/Raii.h>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "FakeLayoutComponentStateStore.h"
+#include "linux-gtk/test/layout/state/FakeLayoutComponentStateStore.h"
 
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>

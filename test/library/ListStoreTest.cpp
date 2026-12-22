@@ -3,10 +3,10 @@
 
 #include <ao/library/ListStore.h>
 
-#include "lib/library/ListRecordValidation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/LibraryStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/ListRecordValidation.h"
+#include "library/test/LibraryStoreTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/ListBuilder.h>
 #include <ao/library/ListView.h>

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackSelectionController.h"
+#include "linux-gtk/track/TrackSelectionController.h"
 
-#include "track/TrackFieldUi.h"
-#include "track/TrackListItem.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowBinding.h"
+#include "linux-gtk/track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowBinding.h"
 #include <ao/CoreIds.h>
 
 #include <gdk/gdk.h>

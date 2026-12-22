@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackFieldGridCustomControls.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridCustomControls.h"
 
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>

@@ -3,8 +3,8 @@
 
 #include <ao/query/FormatExpression.h>
 
-#include "test/query/ExecutionPlanTestSupport.h"
-#include "test/query/PlanEvaluatorTestSupport.h"
+#include "query/test/ExecutionPlanTestSupport.h"
+#include "query/test/PlanEvaluatorTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/library/Credits.h>

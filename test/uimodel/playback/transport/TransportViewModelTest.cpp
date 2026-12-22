@@ -3,9 +3,9 @@
 
 #include <ao/uimodel/playback/transport/TransportViewModel.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/PlaybackUiTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/test/PlaybackUiTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackMode.h>

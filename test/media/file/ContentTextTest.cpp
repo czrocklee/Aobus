@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/media/file/detail/Content.h"
+#include "media/file/detail/Content.h"
 #include <ao/media/file/Visitor.h>
 
 #include <catch2/catch_test_macros.hpp>

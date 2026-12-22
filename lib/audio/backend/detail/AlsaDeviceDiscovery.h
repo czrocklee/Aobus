@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "AlsaPcmLookup.h"
+#include "audio/backend/detail/AlsaPcmLookup.h"
 #include <ao/audio/Device.h>
 
 #include <cstdint>

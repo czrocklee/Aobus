@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/audio/detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutput.h"
 
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>

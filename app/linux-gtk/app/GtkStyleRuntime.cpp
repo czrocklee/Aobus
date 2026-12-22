@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "app/GtkStyleRuntime.h"
+#include "linux-gtk/app/GtkStyleRuntime.h"
 
 #include <ao/rt/Log.h>
 #include <ao/utility/Path.h>

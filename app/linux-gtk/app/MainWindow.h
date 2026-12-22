@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "app/ShellLayoutCollaborators.h"
-#include "app/ShellLayoutController.h"
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/app/ShellLayoutController.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "UseRangesProjectionCheck.h"
+#include "check/UseRangesProjectionCheck.h"
 
-#include "AstHelpers.h"
+#include "check/AstHelpers.h"
 
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Decl.h>

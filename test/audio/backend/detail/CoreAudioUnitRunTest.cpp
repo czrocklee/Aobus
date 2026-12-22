@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/CoreAudioUnitRun.h"
+#include "audio/backend/detail/CoreAudioUnitRun.h"
 
 #include <AudioToolbox/AudioUnit.h>
 #include <MacTypes.h>

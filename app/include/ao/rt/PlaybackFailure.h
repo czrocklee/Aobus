@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "PreparedPlayback.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/PreparedPlayback.h>
 
 #include <cstdint>
 #include <optional>

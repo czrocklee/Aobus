@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/ListNavigationController.h"
+#include "linux-gtk/list/ListNavigationController.h"
 
-#include "app/AppDialog.h"
-#include "app/ThemeCoordinator.h"
-#include "common/ActionMapRegistration.h"
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "list/ListNavigationPanel.h"
-#include "list/SmartListDialog.h"
-#include "track/TrackRowCache.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/list/ListNavigationPanel.h"
+#include "linux-gtk/list/SmartListDialog.h"
+#include "linux-gtk/track/TrackRowCache.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

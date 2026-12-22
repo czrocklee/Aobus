@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ApeTag.h"
+#include "media/file/mpeg/ApeTag.h"
 
 #include <ao/Error.h>
 

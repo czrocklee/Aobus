@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ScanOutput.h"
+#include "cli/ScanOutput.h"
 
 #include <ao/rt/library/ScanPlan.h>
 

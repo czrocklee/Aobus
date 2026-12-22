@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "portal/LibraryImportExportWorkflow.h"
+#include "linux-gtk/portal/LibraryImportExportWorkflow.h"
 
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "portal/ImportExportCallbacks.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>

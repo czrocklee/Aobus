@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "DesktopApplication.h"
+#include "macos-appkit/DesktopApplication.h"
 
-#include "ActivityExpirationTimer.h"
-#include "ActivityPopover.h"
-#include "AppKitText.h"
-#include "DesktopApplicationInternal.h"
-#include "DesktopControls.h"
-#include "LibraryBrowser.h"
-#include "LibraryEditor.h"
-#include "LibrarySession.h"
-#include "PlaybackBar.h"
-#include "TrackInspector.h"
+#include "macos-appkit/ActivityExpirationTimer.h"
+#include "macos-appkit/ActivityPopover.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/DesktopApplicationInternal.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/LibraryEditor.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/PlaybackBar.h"
+#include "macos-appkit/TrackInspector.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>

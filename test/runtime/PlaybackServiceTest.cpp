@@ -3,17 +3,17 @@
 
 #include <ao/rt/playback/PlaybackService.h>
 
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
 #include "runtime/playback/PlaybackBootstrap.h"
 #include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/runtime/ApplicationPlaybackTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
-#include "test/runtime/PlaybackTestSupport.h"
-#include "test/runtime/PlaybackTransportTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/test/ApplicationPlaybackTestSupport.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
+#include "runtime/test/PlaybackTestSupport.h"
+#include "runtime/test/PlaybackTransportTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/audio/PcmFormat.h>

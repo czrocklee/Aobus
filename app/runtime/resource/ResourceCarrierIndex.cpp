@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ResourceCarrierIndex.h"
+#include "runtime/resource/ResourceCarrierIndex.h"
 
 #include <ao/CoreIds.h>
 #include <ao/library/MusicLibrary.h>

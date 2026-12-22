@@ -3,8 +3,8 @@
 
 #include <ao/rt/completion/QuickFilterMatcher.h>
 
-#include "QuickFilterIndex.h"
-#include "QuickFilterPreparation.h"
+#include "runtime/completion/QuickFilterIndex.h"
+#include "runtime/completion/QuickFilterPreparation.h"
 #include <ao/Contract.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Serializer.h>

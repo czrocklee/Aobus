@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "image/ImageCache.h"
-#include "image/ImageRenderPolicy.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
 #include <ao/CoreIds.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/RequestCoalescer.h>

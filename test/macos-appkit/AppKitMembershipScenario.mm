@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitDesktopScenarioHelpers.h"
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/AppKitKeys.h"
-#include "app/macos-appkit/DesktopApplicationInternal.h"
-#include "app/macos-appkit/DesktopWindowGeometry.h"
-#include "app/macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/AppKitKeys.h"
+#include "macos-appkit/DesktopApplicationInternal.h"
+#include "macos-appkit/DesktopWindowGeometry.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/test/AppKitDesktopScenarioHelpers.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 
 #include <filesystem>

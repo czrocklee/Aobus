@@ -3,9 +3,9 @@
 
 #include <ao/systemmedia/linux/MprisBridge.h>
 
-#include "MprisArtUrlSession.h"
-#include "MprisBusSession.h"
-#include "MprisPlaybackEndpoint.h"
+#include "systemmedia/linux/MprisArtUrlSession.h"
+#include "systemmedia/linux/MprisBusSession.h"
+#include "systemmedia/linux/MprisPlaybackEndpoint.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/async/Executor.h>

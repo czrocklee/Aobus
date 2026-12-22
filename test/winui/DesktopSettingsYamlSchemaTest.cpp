@@ -3,7 +3,7 @@
 
 #include <ao/winui/DesktopSettingsYamlSchema.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>

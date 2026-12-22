@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlacFrameTestSupport.h"
-#include "lib/audio/AlacDecoderSession.h"
-#include "lib/audio/DecoderFactory.h"
-#include "test/TestFixtureSupport.h"
+#include "audio/AlacDecoderSession.h"
+#include "audio/DecoderFactory.h"
+#include "audio/test/AlacFrameTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>

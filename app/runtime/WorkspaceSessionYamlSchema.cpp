@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "WorkspaceSessionYamlSchema.h"
+#include "runtime/WorkspaceSessionYamlSchema.h"
 
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>

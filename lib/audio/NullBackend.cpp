@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "NullBackend.h"
+#include "audio/NullBackend.h"
 
-#include "detail/DecoderOutput.h"
-#include "detail/OpenedModeValidation.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/OpenedModeValidation.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

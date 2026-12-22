@@ -3,10 +3,10 @@
 
 #include <ao/rt/library/LibraryScan.h>
 
-#include "CueBinding.h"
-#include "MediaTrack.h"
-#include "ScanMoveMatching.h"
-#include "ScanSpelling.h"
+#include "runtime/library/CueBinding.h"
+#include "runtime/library/MediaTrack.h"
+#include "runtime/library/ScanMoveMatching.h"
+#include "runtime/library/ScanSpelling.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

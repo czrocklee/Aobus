@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioGraph.h"
+#include "audio/backend/detail/CoreAudioGraph.h"
 
-#include "AudioBackendVolumeMath.h"
+#include "audio/backend/detail/AudioBackendVolumeMath.h"
 #include <ao/audio/flow/Graph.h>
 
 #include <cmath>

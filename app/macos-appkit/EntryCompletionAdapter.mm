@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EntryCompletionAdapter.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
 
-#include "AppKitText.h"
-#include "NativeCallback.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/NativeCallback.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>

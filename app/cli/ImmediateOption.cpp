@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ImmediateOption.h"
+#include "cli/ImmediateOption.h"
 
 #include <ao/Contract.h>
 

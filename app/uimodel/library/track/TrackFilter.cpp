@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/track/TrackFilter.h>
 
-#include "TrackFilterPolicy.h"
+#include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/Contract.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Serializer.h>

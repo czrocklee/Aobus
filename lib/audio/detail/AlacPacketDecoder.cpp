@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlacPacketDecoder.h"
+#include "audio/detail/AlacPacketDecoder.h"
 
 #include <algorithm>
 #include <array>

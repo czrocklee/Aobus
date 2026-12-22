@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "StreamingSource.h"
+#include "audio/StreamingSource.h"
 
-#include "detail/DecoderError.h"
-#include "detail/StreamingBufferPolicy.h"
+#include "audio/detail/DecoderError.h"
+#include "audio/detail/StreamingBufferPolicy.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/DecodedStreamInfo.h>

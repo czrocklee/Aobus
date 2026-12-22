@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "AtomLayout.h"
 #include <ao/Error.h>
+#include <ao/media/mp4/AtomLayout.h>
 #include <ao/utility/ByteView.h>
 
 #include <cstddef>

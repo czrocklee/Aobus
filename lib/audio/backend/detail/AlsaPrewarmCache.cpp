@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AlsaPrewarmCache.h"
+#include "audio/backend/detail/AlsaPrewarmCache.h"
 
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SignalFormat.h>

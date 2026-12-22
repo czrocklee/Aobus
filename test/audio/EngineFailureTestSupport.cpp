@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EngineFailureTestSupport.h"
+#include "audio/test/EngineFailureTestSupport.h"
 
 #include <ao/audio/Engine.h>
 

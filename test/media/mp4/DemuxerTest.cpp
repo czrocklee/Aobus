@@ -3,8 +3,8 @@
 
 #include <ao/media/mp4/Demuxer.h>
 
-#include "TestAtoms.h"
-#include "test/audio/AudioFixtureSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/testing/mp4/TestAtoms.h"
 #include <ao/media/mp4/Atom.h>
 #include <ao/media/mp4/TrackSelection.h>
 #include <ao/utility/MappedFile.h>

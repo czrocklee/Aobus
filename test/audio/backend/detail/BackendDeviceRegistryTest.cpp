@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/detail/BackendDeviceRegistry.h"
+#include "audio/backend/detail/BackendDeviceRegistry.h"
 
 #include <ao/audio/Device.h>
 #include <ao/utility/ScopedRegistration.h>

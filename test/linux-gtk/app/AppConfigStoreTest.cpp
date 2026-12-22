@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/AppConfigStore.h"
+#include "linux-gtk/app/AppConfigStore.h"
 
-#include "app/WindowState.h"
-#include "test/TestFixtureSupport.h"
+#include "linux-gtk/app/WindowState.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

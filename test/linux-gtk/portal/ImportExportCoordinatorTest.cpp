@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "portal/ImportExportCoordinator.h"
+#include "linux-gtk/portal/ImportExportCoordinator.h"
 
-#include "app/AppDialog.h"
-#include "app/ThemeCoordinator.h"
-#include "i18n/GtkText.h"
-#include "portal/ImportExportCallbacks.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/library/LibraryTransfer.h>
 

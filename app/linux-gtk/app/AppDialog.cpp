@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/AppDialog.h"
+#include "linux-gtk/app/AppDialog.h"
 
 #include <ao/utility/ScopedRegistration.h>
 

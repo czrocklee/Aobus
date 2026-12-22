@@ -3,10 +3,10 @@
 
 #include <ao/rt/library/LibraryScan.h>
 
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
 #include "runtime/library/ScanApplyOperation.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/library/FileManifestBuilder.h>

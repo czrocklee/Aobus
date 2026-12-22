@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "RenderPath.h"
+#include "audio/detail/RenderPath.h"
 
 #include <ao/audio/RenderTarget.h>
 

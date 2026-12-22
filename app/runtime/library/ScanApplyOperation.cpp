@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ScanApplyOperation.h"
+#include "runtime/library/ScanApplyOperation.h"
 
-#include "CueBinding.h"
-#include "MediaTrack.h"
-#include "ScanSpelling.h"
-#include "TrackBuilderSnapshot.h"
+#include "runtime/library/CueBinding.h"
+#include "runtime/library/MediaTrack.h"
+#include "runtime/library/ScanSpelling.h"
+#include "runtime/library/TrackBuilderSnapshot.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

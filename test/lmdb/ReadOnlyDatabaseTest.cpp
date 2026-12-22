@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/lmdb/detail/ReadFaultInjection.h"
-#include "lib/lmdb/detail/TransactionFailure.h"
-#include "test/TestFixtureSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/detail/ReadFaultInjection.h"
+#include "lmdb/detail/TransactionFailure.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Environment.h>

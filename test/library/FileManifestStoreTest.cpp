@@ -3,10 +3,10 @@
 
 #include <ao/library/FileManifestStore.h>
 
-#include "lib/library/FileManifestValidation.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/LibraryStoreTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/FileManifestValidation.h"
+#include "library/test/LibraryStoreTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>

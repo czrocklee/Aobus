@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/lmdb/LmdbProbeScratch.h"
+#include "lmdb/testing/LmdbProbeScratch.h"
 
-#include "test/fatal/ProbeProcess.h"
+#include "testing/ProbeProcess.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <sys/semaphore.h>

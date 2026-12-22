@@ -3,13 +3,13 @@
 
 #include <ao/rt/completion/QuickFilterMatcher.h>
 
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/completion/CompletionTestSupport.h"
-#include "test/runtime/library/LibraryChangesTestAccess.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/test/completion/CompletionTestSupport.h"
+#include "runtime/test/library/LibraryChangesTestAccess.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>

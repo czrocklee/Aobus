@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CreditAdmission.h"
+#include "library/CreditAdmission.h"
 
 #include <ao/Error.h>
 #include <ao/library/Credits.h>

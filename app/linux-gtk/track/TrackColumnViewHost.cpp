@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackColumnViewHost.h"
+#include "linux-gtk/track/TrackColumnViewHost.h"
 
-#include "track/TrackColumnController.h"
-#include "track/TrackListModel.h"
-#include "track/TrackSelectionController.h"
+#include "linux-gtk/track/TrackColumnController.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackSelectionController.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>

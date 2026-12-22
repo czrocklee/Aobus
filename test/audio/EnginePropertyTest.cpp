@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "BackendTestSupport.h"
-#include "EngineTestSupport.h"
-#include "FakeCapturingBackend.h"
-#include "ScriptedDecoderSession.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/FakeCapturingBackend.h"
+#include "audio/test/ScriptedDecoderSession.h"
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/DecodedStreamInfo.h>

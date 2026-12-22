@@ -3,11 +3,11 @@
 
 #include <ao/library/WriteTransaction.h>
 
-#include "lib/library/detail/LibraryError.h"
-#include "lib/lmdb/detail/ReadFaultInjection.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "library/detail/LibraryError.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "lmdb/detail/ReadFaultInjection.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>

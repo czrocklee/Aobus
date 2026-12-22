@@ -3,9 +3,10 @@ load("@rules_cc//cc:objc_library.bzl", "objc_library")
 
 package(default_visibility = ["//visibility:private"])
 
+# :linux already supplies systemmedia_headers to its sources and test wrapper.
+# Repeating that edge here changes the ELF dependency order.
 cc_library(
-    name = "test_headers",
-    testonly = True,
+    name = "private_headers",
     hdrs = [
         "linux/MprisArtUrlSession.h",
         "linux/MprisBusSession.h",
@@ -14,8 +15,17 @@ cc_library(
     include_prefix = "systemmedia",
     strip_include_prefix = ".",
     target_compatible_with = ["@platforms//os:linux"],
+)
+
+cc_library(
+    name = "test_headers",
+    testonly = True,
+    target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//test:__pkg__"],
-    deps = [":linux"],
+    deps = [
+        ":linux",
+        ":private_headers",
+    ],
 )
 
 cc_library(
@@ -23,14 +33,12 @@ cc_library(
     srcs = [
         "linux/MprisArtUrlCache.cpp",
         "linux/MprisArtUrlSession.cpp",
-        "linux/MprisArtUrlSession.h",
         "linux/MprisBridge.cpp",
         "linux/MprisBusSession.cpp",
-        "linux/MprisBusSession.h",
         "linux/MprisPlaybackEndpoint.cpp",
-        "linux/MprisPlaybackEndpoint.h",
     ],
     implementation_deps = [
+        ":private_headers",
         "//lib:ao",
         "@aobus_native_deps//:gsl_lite",
     ],

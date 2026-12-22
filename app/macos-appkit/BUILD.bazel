@@ -1,8 +1,40 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load(":bundle.bzl", "aobus_appkit_bundle")
 
 package(default_visibility = ["//visibility:private"])
+
+cc_library(
+    name = "private_headers",
+    hdrs = [
+        "ActivityExpirationTimer.h",
+        "ActivityPopover.h",
+        "AppKitKeys.h",
+        "AppKitText.h",
+        "ArtworkView.h",
+        "DesktopApplication.h",
+        "DesktopApplicationInternal.h",
+        "DesktopControls.h",
+        "DesktopViewState.h",
+        "DesktopWindowGeometry.h",
+        "EntryCompletionAdapter.h",
+        "LibraryBrowser.h",
+        "LibraryBrowserModel.h",
+        "LibraryEditor.h",
+        "LibraryEditorModel.h",
+        "LibrarySession.h",
+        "MainRunLoopExecutor.h",
+        "NativeCallback.h",
+        "PlaybackBar.h",
+        "PlaybackSeekIntent.h",
+        "SoulButton.h",
+        "TrackCreditsEditor.h",
+        "TrackInspector.h",
+    ],
+    include_prefix = "macos-appkit",
+    strip_include_prefix = ".",
+    target_compatible_with = ["@platforms//os:macos"],
+)
 
 # The complete macOS AppKit implementation over the shared desktop launch,
 # UIModel, runtime, catalog, and audio owners. Standard mixed-source ownership
@@ -30,32 +62,6 @@ objc_library(
         "TrackCreditsEditor.mm",
         "TrackInspector.mm",
     ],
-    hdrs = [
-        "ActivityExpirationTimer.h",
-        "ActivityPopover.h",
-        "AppKitKeys.h",
-        "AppKitText.h",
-        "ArtworkView.h",
-        "DesktopApplication.h",
-        "DesktopApplicationInternal.h",
-        "DesktopControls.h",
-        "DesktopViewState.h",
-        "DesktopWindowGeometry.h",
-        "EntryCompletionAdapter.h",
-        "LibraryBrowser.h",
-        "LibraryBrowserModel.h",
-        "LibraryEditor.h",
-        "LibraryEditorModel.h",
-        "LibrarySession.h",
-        "MainRunLoopExecutor.h",
-        "NativeCallback.h",
-        "PlaybackBar.h",
-        "PlaybackSeekIntent.h",
-        "SoulButton.h",
-        "TrackCreditsEditor.h",
-        "TrackInspector.h",
-    ],
-    includes = ["."],
     # Frameworks stay on the implementation owner. The standard rule selects
     # ARC; the toolchain supplies the C++ language mode.
     linkopts = [
@@ -69,6 +75,7 @@ objc_library(
     target_compatible_with = ["@platforms//os:macos"],
     visibility = ["//test:__pkg__"],
     deps = [
+        ":private_headers",
         "//app/desktop:desktop_launch",
         "//app/i18n",
         "//app/i18n:completion",
@@ -91,8 +98,6 @@ objc_library(
 objc_library(
     name = "main",
     srcs = ["DesktopMain.mm"],
-    hdrs = [],
-    includes = ["."],
     target_compatible_with = ["@platforms//os:macos"],
     deps = [":appkit"],
     alwayslink = True,
@@ -148,14 +153,11 @@ objc_library(
         "//test:macos-appkit/AppKitSmokeMain.mm",
         "//test:macos-appkit/AppKitSoulScenario.mm",
     ],
-    hdrs = [],
-    includes = ["."],
     target_compatible_with = ["@platforms//os:macos"],
     deps = [
         ":appkit",
         "//app/desktop:desktop_launch",
         "//app/systemmedia:macos",
-        # The test package owns the scenario headers and their local include root.
         "//test:appkit_smoke_headers",
         "//test:coreaudio_test_support",
         # Reuse the existing media fixture owner; the smoke main keeps

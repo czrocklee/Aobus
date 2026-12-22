@@ -3,16 +3,16 @@
 
 #pragma once
 
-#include "app/ShellLayoutCollaborators.h"
-#include "app/ThemeCoordinator.h"
-#include "common/MainContextCallbackScope.h"
-#include "common/PopoverAttachment.h"
-#include "layout/editor/LayoutEditorDialog.h"
-#include "layout/runtime/ActionRegistry.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/GioActionBridge.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutHost.h"
+#include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/common/PopoverAttachment.h"
+#include "linux-gtk/layout/editor/LayoutEditorDialog.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/GioActionBridge.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutHost.h"
 #include <ao/Error.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Subscription.h>

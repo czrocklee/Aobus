@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackSelection.h"
+#include "cli/TrackSelection.h"
 
-#include "CommandError.h"
-#include "QueryHelp.h"
+#include "cli/CommandError.h"
+#include "cli/QueryHelp.h"
 #include <ao/CoreIds.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/MusicLibrary.h>

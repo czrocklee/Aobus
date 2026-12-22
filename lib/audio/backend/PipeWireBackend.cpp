@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "backend/PipeWireBackend.h"
+#include "audio/backend/PipeWireBackend.h"
 
-#include "backend/detail/AudioBackendVolumeMath.h"
-#include "backend/detail/PipeWireFormatParsing.h"
-#include "backend/detail/PipeWireRuntime.h"
-#include "backend/detail/PipeWireTargetLookup.h"
-#include "backend/detail/SpeakerSet.h"
-#include "detail/DecoderOutput.h"
-#include "detail/OpenedModeValidation.h"
+#include "audio/backend/detail/AudioBackendVolumeMath.h"
+#include "audio/backend/detail/PipeWireFormatParsing.h"
+#include "audio/backend/detail/PipeWireRuntime.h"
+#include "audio/backend/detail/PipeWireTargetLookup.h"
+#include "audio/backend/detail/SpeakerSet.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/OpenedModeValidation.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>

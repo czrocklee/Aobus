@@ -12,6 +12,8 @@ HeaderOriginInfo = provider(
     doc = "Verified origins behind the virtual include symlinks of a compile closure.",
     fields = {
         "origins": "depset of virtual paths and their source paths for diagnostic rewrites",
+        "direct_spellings": "checkout source and name pairs declared by this target",
+        "spellings": "transitive declarations keyed by the physical or virtual header artifact",
         "candidate_origins": "verified virtual paths with their checkout original (empty for a non-checkout original)",
     },
 )
@@ -154,7 +156,7 @@ lint_verification = rule(
 )
 
 def _header_inputs(target, ctx):
-    groups = [target[CcInfo].compilation_context.headers] if CcInfo in target else []
+    contexts = [target[CcInfo].compilation_context] if CcInfo in target else []
     own = []
     own.extend([f for f in getattr(ctx.rule.files, "srcs", []) if f.extension not in _SOURCE_SUFFIXES])
     for attribute in ["hdrs", "textual_hdrs", "additional_compiler_inputs"]:
@@ -162,7 +164,7 @@ def _header_inputs(target, ctx):
     for attribute in ["deps", "implementation_deps"]:
         for dependency in getattr(ctx.rule.attr, attribute, []):
             if CcInfo in dependency:
-                groups.append(dependency[CcInfo].compilation_context.headers)
+                contexts.append(dependency[CcInfo].compilation_context)
 
                 # A header-only direct dependency is an approved companion
                 # interface; an implementation dependency's compiled sources
@@ -173,7 +175,10 @@ def _header_inputs(target, ctx):
     for file in own:
         if file.is_source and not file.short_path.startswith("../") and file.extension in _HEADER_SUFFIXES + ["def"]:
             headers[file.path] = file
-    return depset(own, transitive = groups), headers
+    roots = [c.includes for c in contexts] + [c.system_includes for c in contexts]
+    if CcInfo in target:
+        roots.append(target[CcInfo].compilation_context.local_includes)
+    return depset(own, transitive = [c.headers for c in contexts]), headers, depset(transitive = roots)
 
 def _component(file):
     # Match ao.policy.lint_ownership.component_parts for scoped and graph pairing.
@@ -254,7 +259,8 @@ def _header_origin_impl(target, ctx):
     dependencies = []
     for attribute in ["deps", "implementation_deps"]:
         dependencies.extend([d[HeaderOriginInfo] for d in getattr(ctx.rule.attr, attribute, []) if HeaderOriginInfo in d])
-    origins = []
+    origins = {}
+    declarations = []
     candidate_origins = []
     if CcInfo in target and (not external or input_index):
         context = target[CcInfo].compilation_context
@@ -286,15 +292,19 @@ def _header_origin_impl(target, ctx):
                     fail("No native symlink producer for virtual include %s in %s" % (virtual, ctx.label))
                 continue
             if not external and original.is_source:
-                origins.append(virtual + "\n" + original.path)
+                origins[virtual] = original.path
             if input_index:
                 # Windows shortens virtual paths into a shared output prefix;
                 # only the verified source File identifies its repository.
                 path = _source_input_path(original) if original.is_source else ""
                 if path != None:
                     candidate_origins.append(virtual + "\n" + path)
+        if not external:
+            declarations = _declared_spellings(context, origins)
     return [HeaderOriginInfo(
-        origins = depset(origins, transitive = [d.origins for d in dependencies]),
+        origins = depset(origins.items(), transitive = [d.origins for d in dependencies]),
+        direct_spellings = [(origins.get(path, path), name) for path, name in declarations],
+        spellings = depset(declarations, transitive = [d.spellings for d in dependencies]),
         candidate_origins = depset(candidate_origins, transitive = [d.candidate_origins for d in dependencies] if input_index else []),
     )]
 
@@ -418,16 +428,25 @@ def _lint_owner(target, ctx, profile = "lint", cli_groups = False, input_index =
         native.append((action, source))
     if sorted(expected.keys()) != sorted(found.keys()):
         fail("Native lint capture does not cover the configured owner's eligible srcs: " + str(ctx.label))
-    headers, own_headers = _header_inputs(target, ctx)
-    origins = {}
-    for entry in target[HeaderOriginInfo].origins.to_list():
-        virtual, _, original = entry.partition("\n")
-        origins[virtual] = original
+    headers, own_headers, roots = _header_inputs(target, ctx)
+    publications = target[HeaderOriginInfo]
+    origins = dict(publications.origins.to_list())
 
     # Compile actions discover headers at execution, so the owner's declared
     # header closure lists the virtual spellings; null marks generated ones.
     header_files = headers.to_list()
     virtual_headers = {f.path: origins.get(f.path) for f in header_files if not f.is_source and "/_virtual_includes/" in f.path}
+    spellings = []
+    if native and profile == "lint":
+        visible = {f.path: True for f in header_files if f.extension in _HEADER_SUFFIXES}
+
+        # CcInfo carries a dependency's private headers but not its local search roots.
+        search = {root: True for root in roots.to_list()}
+        spellings = [
+            (path, name)
+            for path, name in publications.spellings.to_list()
+            if path in visible and (path == name or path.removesuffix("/" + name) in search)
+        ]
     pairs = {}
     uncovered = []
     for path, header in sorted(own_headers.items()):
@@ -484,7 +503,7 @@ def _lint_owner(target, ctx, profile = "lint", cli_groups = False, input_index =
             context = ctx.actions.declare_file(stem + ".context.json")
             report = ctx.actions.declare_file(stem + ".report.json")
             log = ctx.actions.declare_file(stem + ".log")
-            ctx.actions.write(context, json.encode(dict(identity, schema = 1, argv = action.argv, virtual_headers = virtual_headers)))
+            ctx.actions.write(context, json.encode(dict(identity, schema = 1, argv = action.argv, virtual_headers = virtual_headers, header_spellings = spellings)))
             args = _arguments(ctx, "analyze")
             args.add_all(["--context", context, "--policy", verification.policy, "--sdk", verification.sdk, "--verification", verification.result, "--tidy", verification.host])
             if verification.plugin:
@@ -687,6 +706,39 @@ def _has_authored_lint_input(ctx):
                 return True
     return False
 
+def _declared_spellings(context, virtual_headers):
+    """Bind direct checkout headers to the roots of their declaring target."""
+    direct = context.direct_public_headers + context.direct_textual_headers + context.direct_private_headers
+    aliases = {f.path: virtual_headers[f.path] for f in direct if virtual_headers.get(f.path) and not _non_checkout_path(virtual_headers[f.path])}
+    originals = {path: True for path in aliases.values()}
+    roots = depset(transitive = [context.includes, context.system_includes, context.local_includes]).to_list()
+    physical_roots = [root + "/" for root in roots if root and root != "." and not _non_checkout_path(root)]
+
+    # rules_cc adds a generated counterpart to each physical search root.
+    # That ancestor of a symlink does not publish its _virtual_includes path.
+    alias_roots = [root + "/" for root in roots if "/_virtual_includes/" in root]
+    declarations = []
+    for file in direct:
+        if file.extension not in _HEADER_SUFFIXES:
+            continue
+        if file.path in aliases:
+            prefixes = alias_roots
+        elif file.is_source and _source_input_path(file):
+            prefixes = physical_roots
+        else:
+            continue
+        names = [file.path[len(prefix):] for prefix in prefixes if file.path.startswith(prefix)]
+        if not names:
+            # rules_cc also lists the source alongside its virtual symlink.
+            # The execroot fallback is not a second publication of that source.
+            if file.path in originals:
+                continue
+            if not file.is_source:
+                fail("Missing declared include root for " + file.path)
+            names = [file.path]
+        declarations.extend([(file.path, name) for name in names])
+    return declarations
+
 def _lint_graph_impl(target, ctx):
     if ctx.label.repo_name:
         # External SDK targets are never lint owners; nothing below them is one.
@@ -728,6 +780,7 @@ def _lint_graph_impl(target, ctx):
                 "configuration": ctx.bin_dir.path,
                 "index": owner.index.path,
                 "sources": owner.sources,
+                "spellings": target[HeaderOriginInfo].direct_spellings,
                 "uncovered": owner.uncovered,
                 "closure_items": sorted({path: None for path in own_closure + dep_closure.to_list()}),
                 "tus": owner.tus,

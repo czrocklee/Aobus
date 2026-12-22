@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "BooleanFlag.h"
+#include "cli/BooleanFlag.h"
 
 #include <CLI/App.hpp>
 #include <CLI/Option.hpp>

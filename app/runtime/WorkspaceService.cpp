@@ -3,7 +3,7 @@
 
 #include <ao/rt/WorkspaceService.h>
 
-#include "WorkspaceSessionYamlSchema.h"
+#include "runtime/WorkspaceSessionYamlSchema.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

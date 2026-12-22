@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "RenderTimeline.h"
+#include "audio/detail/RenderTimeline.h"
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/RenderTarget.h>
 

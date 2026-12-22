@@ -3,7 +3,7 @@
 
 #include <ao/library/ListBuilder.h>
 
-#include "TextAdmission.h"
+#include "library/TextAdmission.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

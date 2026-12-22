@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "QuickFilterRows.h"
+#include "runtime/completion/QuickFilterRows.h"
 
-#include "QuickFilterIndex.h"
+#include "runtime/completion/QuickFilterIndex.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/library/DictionaryStore.h>

@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/list/SmartListEditing.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/CoreIds.h>
 
 #include <catch2/catch_test_macros.hpp>

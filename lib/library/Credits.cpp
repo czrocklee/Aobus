@@ -3,8 +3,8 @@
 
 #include <ao/library/Credits.h>
 
-#include "CreditAdmission.h"
-#include "TextAdmission.h"
+#include "library/CreditAdmission.h"
+#include "library/TextAdmission.h"
 #include <ao/Error.h>
 
 #include <cstddef>

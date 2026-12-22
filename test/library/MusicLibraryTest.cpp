@@ -3,17 +3,17 @@
 
 #include <ao/library/MusicLibrary.h>
 
-#include "lib/library/FileManifestValidation.h"
-#include "lib/library/LockFile.h"
-#include "lib/library/OpenValidationMetrics.h"
-#include "lib/lmdb/detail/ReadFaultInjection.h"
-#include "test/TestFixtureSupport.h"
-#include "test/fatal/ProbeProcess.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackStoreTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "library/FileManifestValidation.h"
+#include "library/LockFile.h"
+#include "library/OpenValidationMetrics.h"
+#include "library/test/WritableLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "lmdb/detail/ReadFaultInjection.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/ProbeProcess.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestBuilder.h>

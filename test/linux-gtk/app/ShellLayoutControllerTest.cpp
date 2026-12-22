@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/ShellLayoutController.h"
+#include "linux-gtk/app/ShellLayoutController.h"
 
-#include "app/AppConfigStore.h"
-#include "app/ShellLayoutCollaborators.h"
-#include "app/ShellLayoutComponentStateStore.h"
-#include "app/ShellLayoutStore.h"
-#include "app/ThemeCoordinator.h"
-#include "playback/OutputDevicePopover.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/app/ShellLayoutComponentStateStore.h"
+#include "linux-gtk/app/ShellLayoutStore.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/playback/OutputDevicePopover.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

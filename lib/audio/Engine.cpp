@@ -3,17 +3,17 @@
 
 #include <ao/audio/Engine.h>
 
-#include "AudioTime.h"
-#include "PcmSource.h"
-#include "detail/DecoderOutput.h"
-#include "detail/EngineEventQueueInvariants.h"
-#include "detail/EngineRtSignalRing.h"
-#include "detail/OpenedModeValidation.h"
-#include "detail/RenderPath.h"
-#include "detail/RenderTimeline.h"
-#include "detail/RouteTracker.h"
-#include "detail/TrackPreparation.h"
-#include "detail/TrackSession.h"
+#include "audio/AudioTime.h"
+#include "audio/PcmSource.h"
+#include "audio/detail/DecoderOutput.h"
+#include "audio/detail/EngineEventQueueInvariants.h"
+#include "audio/detail/EngineRtSignalRing.h"
+#include "audio/detail/OpenedModeValidation.h"
+#include "audio/detail/RenderPath.h"
+#include "audio/detail/RenderTimeline.h"
+#include "audio/detail/RouteTracker.h"
+#include "audio/detail/TrackPreparation.h"
+#include "audio/detail/TrackSession.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

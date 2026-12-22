@@ -3,14 +3,14 @@
 
 #include <ao/uimodel/playback/now-playing/NowPlayingViewModel.h>
 
-#include "lib/audio/NullBackend.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/NullBackend.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/playback/PlaybackTransport.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ApplicationPlaybackTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "runtime/test/ApplicationPlaybackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "DumpOutput.h"
+#include "cli/DumpOutput.h"
 
 #include <ao/CoreIds.h>
 #include <ao/library/DictionaryStore.h>

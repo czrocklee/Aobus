@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "../TrackField.h"
-#include "CompletionItem.h"
-#include "CompletionResult.h"
 #include <ao/library/Credits.h>
+#include <ao/rt/TrackField.h>
+#include <ao/rt/completion/CompletionItem.h>
+#include <ao/rt/completion/CompletionResult.h>
 
 #include <cstddef>
 #include <string_view>

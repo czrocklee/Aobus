@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
 
-#include "GtkApplicationTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "linux-gtk/app/GtkMainContextExecutor.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/MusicLibrary.h>

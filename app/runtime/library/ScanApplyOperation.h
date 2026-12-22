@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "CueBinding.h"
-#include "MediaTrack.h"
+#include "runtime/library/CueBinding.h"
+#include "runtime/library/MediaTrack.h"
 #include <ao/Error.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/AudioIdentity.h>

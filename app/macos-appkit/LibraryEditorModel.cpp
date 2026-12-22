@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibraryEditorModel.h"
+#include "macos-appkit/LibraryEditorModel.h"
 
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>

@@ -16,7 +16,7 @@ A focused `./ao check lint --tidy-check <alias> <owned-source>` invocation inspe
 
 ## Checking declared include names
 
-`aobus-include-convention.SpellingMap` names a JSON file for one compile context. For example:
+Bazel supplies `aobus-include-convention.SpellingMap` for each lint context with declared checkout headers, including header replays. The option names a JSON file. For example:
 
 ```json
 {

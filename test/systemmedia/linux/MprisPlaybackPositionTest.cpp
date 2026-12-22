@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "runtime/playback/PlaybackSuccession.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
 #include "systemmedia/linux/MprisPlaybackEndpoint.h"
-#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
 #include <ao/audio/RenderTarget.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/systemmedia/linux/MprisBridge.h>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "CoreFoundationOwnership.h"
+#include "audio/backend/detail/CoreFoundationOwnership.h"
 #include <ao/Error.h>
 
 #include <CoreFoundation/CFBase.h>

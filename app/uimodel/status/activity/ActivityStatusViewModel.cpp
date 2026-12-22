@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 
-#include "ActivityStatusFeedProjection.h"
+#include "uimodel/status/activity/ActivityStatusFeedProjection.h"
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationIds.h>

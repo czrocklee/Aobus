@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "lib/audio/backend/detail/AlsaGraphRegistry.h"
-#include "lib/audio/backend/detail/AlsaMixerSession.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaMixerSession.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreFoundationString.h"
+#include "audio/backend/detail/CoreFoundationString.h"
 
-#include "CoreFoundationOwnership.h"
+#include "audio/backend/detail/CoreFoundationOwnership.h"
 #include <ao/Error.h>
 
 #include <CoreFoundation/CFBase.h>

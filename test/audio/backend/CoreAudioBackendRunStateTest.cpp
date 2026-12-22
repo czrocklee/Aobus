@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/CoreAudioBackend.h"
-#include "lib/audio/backend/detail/BackendGraphRegistry.h"
-#include "test/audio/backend/CoreAudioTestSupport.h"
+#include "audio/backend/CoreAudioBackend.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
+#include "audio/testing/backend/CoreAudioTestSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/PcmFormat.h>

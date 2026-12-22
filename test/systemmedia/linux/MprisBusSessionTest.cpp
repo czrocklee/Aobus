@@ -3,9 +3,9 @@
 
 #include "systemmedia/linux/MprisBusSession.h"
 
-#include "MprisTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "systemmedia/test/linux/MprisTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/async/Executor.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/utility/Raii.h>

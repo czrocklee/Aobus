@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>

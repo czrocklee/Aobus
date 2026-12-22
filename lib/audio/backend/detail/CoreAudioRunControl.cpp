@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CoreAudioRunControl.h"
+#include "audio/backend/detail/CoreAudioRunControl.h"
 
 #include <atomic>
 #include <cstdint>

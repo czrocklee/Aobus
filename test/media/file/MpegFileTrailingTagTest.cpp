@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/media/file/mpeg/Frame.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/file/TestFile.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/file/mpeg/Frame.h"
+#include "media/testing/file/TestFile.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/library/AudioIdentity.h>
 #include <ao/utility/Hash128.h>
 #include <ao/utility/Xxh3.h>

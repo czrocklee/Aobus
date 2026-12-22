@@ -3,10 +3,10 @@
 
 #include <ao/library/TrackWriter.h>
 
-#include "LibraryUriValidation.h"
-#include "TrackPreparation.h"
-#include "TrackWrite.h"
-#include "WriteTransactionAccess.h"
+#include "library/LibraryUriValidation.h"
+#include "library/TrackPreparation.h"
+#include "library/TrackWrite.h"
+#include "library/WriteTransactionAccess.h"
 #include "lmdb/detail/TransactionFailure.h"
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>

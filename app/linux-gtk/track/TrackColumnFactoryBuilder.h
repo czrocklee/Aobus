@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "track/TrackRowObject.h"
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/Error.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>

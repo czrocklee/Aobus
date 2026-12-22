@@ -3,9 +3,9 @@
 
 #include <ao/lmdb/Database.h>
 
-#include "lib/lmdb/detail/TransactionFailure.h"
-#include "test/TestFixtureSupport.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/detail/TransactionFailure.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/lmdb/Environment.h>
 

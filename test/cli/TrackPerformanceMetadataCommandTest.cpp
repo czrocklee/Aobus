@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "CliTestSupport.h"
-#include "Run.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "cli/Run.h"
+#include "cli/test/CliTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>

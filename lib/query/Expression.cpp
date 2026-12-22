@@ -3,7 +3,7 @@
 
 #include <ao/query/Expression.h>
 
-#include "detail/Normalize.h"
+#include "query/detail/Normalize.h"
 
 #include <memory>
 #include <utility>

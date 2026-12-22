@@ -4,15 +4,15 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnull-dereference"
 
-#include "backend/AlsaProvider.h"
+#include "audio/backend/AlsaProvider.h"
 
-#include "backend/AlsaExclusiveBackend.h"
-#include "backend/detail/AlsaDeviceDiscovery.h"
-#include "backend/detail/AlsaGraphRegistry.h"
-#include "backend/detail/AlsaNativeMonitor.h"
-#include "backend/detail/AlsaProviderMonitorHooks.h"
-#include "backend/detail/BackendDeviceRegistry.h"
-#include "backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/AlsaExclusiveBackend.h"
+#include "audio/backend/detail/AlsaDeviceDiscovery.h"
+#include "audio/backend/detail/AlsaGraphRegistry.h"
+#include "audio/backend/detail/AlsaNativeMonitor.h"
+#include "audio/backend/detail/AlsaProviderMonitorHooks.h"
+#include "audio/backend/detail/BackendDeviceRegistry.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
 #include <ao/Contract.h>
 // Preload Asio's GCC TSan fence guard before including Asio.
 #include <ao/async/detail/BoostAsioTsanPrelude.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
+#include "lmdb/testing/LmdbProbeScratch.h"
 #include "test/fatal/LibraryProbeProtocol.h"
 #include "test/fatal/LibraryProbeScenario.h"
-#include "test/fatal/ProbeProcess.h"
-#include "test/lmdb/LmdbProbeScratch.h"
+#include "testing/ProbeProcess.h"
+#include "testing/TestFixtureSupport.h"
 
 #include <chrono>
 #ifdef _WIN32

@@ -3,8 +3,8 @@
 
 #include "tui/image/CoverArt.h"
 
-#include "test/tui/support/CoverArtTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "tui/test/support/CoverArtTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/color.hpp>

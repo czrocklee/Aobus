@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "NotificationIds.h"
-#include "NotificationState.h"
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/NotificationIds.h>
+#include <ao/rt/NotificationState.h>
 
 #include <memory>
 #include <string>

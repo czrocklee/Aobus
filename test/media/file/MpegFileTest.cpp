@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "lib/media/file/mpeg/FrameLayout.h"
-#include "lib/media/file/mpeg/id3v2/Layout.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/media/file/TestFile.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "media/file/mpeg/FrameLayout.h"
+#include "media/file/mpeg/id3v2/Layout.h"
+#include "media/testing/file/TestFile.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/PictureType.h>
 #include <ao/media/file/File.h>

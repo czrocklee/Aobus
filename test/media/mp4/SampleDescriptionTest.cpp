@@ -3,7 +3,7 @@
 
 #include <ao/media/mp4/SampleDescription.h>
 
-#include "test/media/mp4/TestAtoms.h"
+#include "media/testing/mp4/TestAtoms.h"
 
 #include <catch2/catch_test_macros.hpp>
 

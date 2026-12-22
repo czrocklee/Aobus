@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AudioFingerprintVerification.h"
+#include "runtime/library/AudioFingerprintVerification.h"
 
-#include "LibraryWriteLane.h"
-#include "MediaTrack.h"
+#include "runtime/library/LibraryWriteLane.h"
+#include "runtime/library/MediaTrack.h"
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

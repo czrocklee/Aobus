@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "FlacDecoderSession.h"
+#include "audio/FlacDecoderSession.h"
 
-#include "AudioTime.h"
-#include "PcmConversion.h"
-#include "detail/DecoderError.h"
-#include "detail/DecoderOutputAdapter.h"
-#include "detail/MappedFileCursor.h"
-#include "detail/TimeConversion.h"
+#include "audio/AudioTime.h"
+#include "audio/PcmConversion.h"
+#include "audio/detail/DecoderError.h"
+#include "audio/detail/DecoderOutputAdapter.h"
+#include "audio/detail/MappedFileCursor.h"
+#include "audio/detail/TimeConversion.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>

@@ -3,7 +3,7 @@
 
 #include <ao/desktop/LibrarySwitch.h>
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 
 #include <catch2/catch_test_macros.hpp>

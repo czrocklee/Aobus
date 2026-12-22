@@ -3,10 +3,10 @@
 
 #include <ao/lmdb/Transaction.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/fatal/ProbeProcess.h"
-#include "test/lmdb/LmdbProbeScratch.h"
-#include "test/lmdb/LmdbTestSupport.h"
+#include "lmdb/testing/LmdbProbeScratch.h"
+#include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/ProbeProcess.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Environment.h>
 #include <ao/utility/ByteView.h>

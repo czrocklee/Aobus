@@ -3,8 +3,8 @@
 
 #include <ao/media/opus/Timeline.h>
 
-#include "lib/media/ogg/PageLayout.h"
-#include "test/media/ogg/TestOgg.h"
+#include "media/ogg/PageLayout.h"
+#include "media/testing/ogg/TestOgg.h"
 #include <ao/Error.h>
 #include <ao/media/ogg/Demuxer.h>
 #include <ao/media/opus/Header.h>

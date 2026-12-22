@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackDetailSizing.h"
+#include "linux-gtk/layout/component/track/TrackDetailSizing.h"
 
 #include <algorithm>
 #include <cstdint>

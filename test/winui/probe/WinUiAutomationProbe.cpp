@@ -10,16 +10,16 @@
 #undef GetCurrentTime
 
 #include "MainWindow.xaml.h"
-#include "WinUiSelectionEventClient.h"
-#include "WinUiSilentAudio.h"
-#include "WinUiTrackSelectionProbe.h"
 #include "XamlMetaDataProvider.h"
 #include "app/LibrarySession.h"
+#include "media/testing/wav/TestWav.h"
 #include "platform/NamedControl.h"
 #include "platform/ResourceLanguage.h"
 #include "platform/SmtcButton.h"
 #include "platform/WinRtStringResources.h"
-#include "test/media/wav/TestWav.h"
+#include "windows-winui/test/probe/WinUiSelectionEventClient.h"
+#include "windows-winui/test/probe/WinUiSilentAudio.h"
+#include "windows-winui/test/probe/WinUiTrackSelectionProbe.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/LifetimeScope.h>

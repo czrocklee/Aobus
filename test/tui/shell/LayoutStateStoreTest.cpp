@@ -3,7 +3,7 @@
 
 #include "tui/shell/LayoutStateStore.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/shell/PanelWidths.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

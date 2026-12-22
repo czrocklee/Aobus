@@ -3,15 +3,15 @@
 
 #include <ao/systemmedia/linux/MprisBridge.h>
 
-#include "MprisTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/test/PlaybackUiTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
 #include "systemmedia/linux/MprisPlaybackEndpoint.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/PlaybackUiTestSupport.h"
+#include "systemmedia/test/linux/MprisTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>

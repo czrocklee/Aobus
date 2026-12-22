@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "EnvironmentDataFile.h"
+#include "lmdb/detail/EnvironmentDataFile.h"
 #include <ao/Error.h>
 
 #include <filesystem>

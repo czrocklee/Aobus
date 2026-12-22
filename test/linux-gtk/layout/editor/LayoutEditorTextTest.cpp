@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "layout/editor/LayoutEditorText.h"
+#include "linux-gtk/layout/editor/LayoutEditorText.h"
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 

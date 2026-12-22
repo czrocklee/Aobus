@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
-#include "image/ImageRenderPolicy.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
 #include <ao/utility/ScopedRegistration.h>
 
 #include <gdkmm/pixbuf.h>

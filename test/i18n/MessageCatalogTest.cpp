@@ -3,7 +3,7 @@
 
 #include <ao/i18n/MessageCatalog.h>
 
-#include "app/i18n/SystemLocale.h"
+#include "i18n/SystemLocale.h"
 #include <ao/Error.h>
 #include <ao/utility/ScopedRegistration.h>
 

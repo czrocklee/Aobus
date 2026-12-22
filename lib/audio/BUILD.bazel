@@ -49,6 +49,13 @@ PRIVATE_HEADERS = glob(
     "//conditions:default": [],
 })
 
+cc_library(
+    name = "private_headers",
+    hdrs = PRIVATE_HEADERS,
+    include_prefix = "audio",
+    strip_include_prefix = ".",
+)
+
 # Share the native scan and monitor setup without linking the audio pipeline.
 cc_library(
     name = "alsa_discovery",
@@ -57,13 +64,14 @@ cc_library(
         "backend/detail/AlsaNativeMonitor.cpp",
     ],
     hdrs = ALSA_DISCOVERY_HEADERS,
-    copts = ["-iquotelib/audio"],
     implementation_deps = [
         "//lib/utility",
         "@aobus_native_deps//:alsa",
         "@aobus_native_deps//:udev",
     ],
+    include_prefix = "audio",
     linkstatic = True,
+    strip_include_prefix = ".",
     target_compatible_with = ["@platforms//os:linux"],
     visibility = ["//tool/audio:__pkg__"],
     deps = [
@@ -77,7 +85,7 @@ cc_library(
 # platform provider. SDK compilation does not prove physical playback.
 cc_library(
     name = "audio",
-    srcs = PRIVATE_HEADERS + [
+    srcs = [
         "AacDecoderSession.cpp",
         "AlacDecoderSession.cpp",
         "Backend.cpp",
@@ -166,13 +174,9 @@ cc_library(
             "backend/detail/CoreFoundationString.cpp",
         ],
     }),
-    # Expose the package root as a private include path so internal headers
-    # resolve without leaking to dependents.
-    copts = PIPEWIRE_HEADER_COPTS + select({
-        "@platforms//os:windows": ["/Ilib/audio"],
-        "//conditions:default": ["-iquotelib/audio"],
-    }),
+    copts = PIPEWIRE_HEADER_COPTS,
     implementation_deps = [
+        ":private_headers",
         "//lib/media:mpeg_decoder_headers",
         "@aobus_native_deps//:boost",
         "@aobus_native_deps//:fdk_aac",
@@ -216,19 +220,15 @@ cc_library(
     ],
 )
 
-# Test access to lib/audio/... private contracts. Header globs remain
-# package-local, preserve relative includes, and do not expose a workspace root.
 cc_library(
     name = "test_headers",
     testonly = True,
-    hdrs = PRIVATE_HEADERS,
-    include_prefix = "lib/audio",
-    strip_include_prefix = ".",
     visibility = [
         "//app/windows-winui:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
+        ":private_headers",
         "//include:audio_headers",
         "//lib/media",
         "@aobus_native_deps//:boost",

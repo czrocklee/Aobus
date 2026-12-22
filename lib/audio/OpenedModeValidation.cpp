@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "detail/OpenedModeValidation.h"
+#include "audio/detail/OpenedModeValidation.h"
 
-#include "detail/DecoderOutput.h"
+#include "audio/detail/DecoderOutput.h"
 #include <ao/Error.h>
 #include <ao/audio/OpenedPcmMode.h>
 #include <ao/audio/PcmFormat.h>

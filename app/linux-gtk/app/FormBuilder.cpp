@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/FormBuilder.h"
+#include "linux-gtk/app/FormBuilder.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/enums.h>

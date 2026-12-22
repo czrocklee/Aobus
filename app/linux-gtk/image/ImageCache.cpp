@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ImageCache.h"
+#include "linux-gtk/image/ImageCache.h"
 
 #include <ao/CoreIds.h>
 

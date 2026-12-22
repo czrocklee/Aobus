@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibraryStoreTestSupport.h"
+#include "library/test/LibraryStoreTestSupport.h"
 
-#include "MusicLibraryTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 
 namespace ao::library::test
 {

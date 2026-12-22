@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "CliRuntime.h"
-#include "CommandError.h"
-#include "CommandRegistrations.h"
-#include "DryRunFlag.h"
-#include "Output.h"
-#include "TrackSelection.h"
+#include "cli/CliRuntime.h"
+#include "cli/CommandError.h"
+#include "cli/CommandRegistrations.h"
+#include "cli/DryRunFlag.h"
+#include "cli/Output.h"
+#include "cli/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/CoreRuntime.h>

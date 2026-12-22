@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "TrackSourceDelta.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/source/TrackSourceDelta.h>
 
 #include <cstddef>
 #include <cstdint>

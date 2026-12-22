@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
 
-#include "layout/component/common/CommonLayoutProps.h"
-#include "layout/runtime/ActionRegistry.h"
-#include "layout/runtime/ComponentInteractionController.h"
-#include "layout/runtime/DecoratedLayoutComponent.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/component/common/CommonLayoutProps.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentInteractionController.h"
+#include "linux-gtk/layout/runtime/DecoratedLayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/Contract.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/component/LayoutSurface.h>

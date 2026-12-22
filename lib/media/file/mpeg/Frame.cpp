@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "Frame.h"
+#include "media/file/mpeg/Frame.h"
 
-#include "FrameLayout.h"
+#include "media/file/mpeg/FrameLayout.h"
 #include <ao/utility/ByteView.h>
 
 #include <algorithm>

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/TransportButton.h"
+#include "linux-gtk/playback/TransportButton.h"
 
-#include "common/AccessibleLabel.h"
+#include "linux-gtk/common/AccessibleLabel.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>

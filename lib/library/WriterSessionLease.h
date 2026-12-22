@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "LockFile.h"
+#include "library/LockFile.h"
 #include <ao/Error.h>
 
 #include <filesystem>

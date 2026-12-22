@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/backend/AlsaProvider.h"
+#include "audio/backend/AlsaProvider.h"
 
-#include "lib/audio/backend/detail/AlsaProviderMonitorHooks.h"
-#include "test/runtime/AsyncTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "audio/backend/detail/AlsaProviderMonitorHooks.h"
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>

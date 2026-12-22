@@ -109,8 +109,11 @@ The fuzz entry builds outside Bazel with Clang. From the repository root:
 
 ```sh
 out="$(mktemp -d)"
+mkdir -p "$out/include/audio/detail" "$out/include/audio/test/detail"
+ln -s "$PWD/lib/audio/detail/AlacPacketDecoder.h" "$out/include/audio/detail/"
+ln -s "$PWD/test/audio/detail/AlacPacketDecoderFuzzEntry.h" "$out/include/audio/test/detail/"
 clang++ -std=c++26 -O1 -g -fsanitize=fuzzer,address,undefined \
-  -fno-sanitize-recover=undefined -I. \
+  -fno-sanitize-recover=undefined -iquote "$out/include" \
   lib/audio/detail/AlacPacketDecoder.cpp \
   test/audio/detail/AlacPacketDecoderFuzzEntry.cpp -o "$out/alac-fuzz"
 mkdir "$out/corpus"

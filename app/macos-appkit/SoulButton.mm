@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "SoulButton.h"
+#include "macos-appkit/SoulButton.h"
 
 #include <ao/Contract.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>

@@ -3,8 +3,8 @@
 
 #include <ao/rt/library/Library.h>
 
-#include "LibraryOwner.h"
-#include "LibraryWriteLane.h"
+#include "runtime/library/LibraryOwner.h"
+#include "runtime/library/LibraryWriteLane.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>

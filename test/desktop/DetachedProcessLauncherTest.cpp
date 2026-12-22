@@ -8,7 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #ifndef _WIN32
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/utility/ScopedRegistration.h>
 
 #include <fcntl.h>

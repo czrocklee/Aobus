@@ -3,12 +3,12 @@
 
 #include <ao/audio/Player.h>
 
-#include "AudioFixtureSupport.h"
-#include "BackendTestSupport.h"
-#include "EngineTestSupport.h"
-#include "ScriptedDecoderSession.h"
-#include "lib/audio/NullBackend.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/NullBackend.h"
+#include "audio/test/BackendTestSupport.h"
+#include "audio/test/EngineTestSupport.h"
+#include "audio/test/ScriptedDecoderSession.h"
+#include "audio/testing/AudioFixtureSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>

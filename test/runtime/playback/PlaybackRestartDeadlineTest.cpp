@@ -3,8 +3,8 @@
 
 #include "runtime/playback/PlaybackRestartDeadline.h"
 
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include <ao/async/Runtime.h>
 
 #include <catch2/catch_test_macros.hpp>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/lmdb/detail/MapCapacityPolicy.h"
+#include "lmdb/detail/MapCapacityPolicy.h"
 
 #include <ao/lmdb/Environment.h>
 

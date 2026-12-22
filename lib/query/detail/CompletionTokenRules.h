@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "Lexical.h"
+#include "query/detail/Lexical.h"
 
 #include <lexy/callback/noop.hpp>
 #include <lexy/grammar.hpp>

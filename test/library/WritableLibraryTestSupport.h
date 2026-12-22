@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "lib/library/PhysicalStoreAccess.h"
+#include "library/PhysicalStoreAccess.h"
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/TrackBuilder.h>

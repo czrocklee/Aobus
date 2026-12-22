@@ -3,7 +3,7 @@
 
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/Error.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>

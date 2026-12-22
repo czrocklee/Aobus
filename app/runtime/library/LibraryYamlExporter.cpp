@@ -3,7 +3,7 @@
 
 #include "runtime/library/LibraryYamlExporter.h"
 
-#include "MediaTrack.h"
+#include "runtime/library/MediaTrack.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioCodecText.h>
 #include <ao/Contract.h>
