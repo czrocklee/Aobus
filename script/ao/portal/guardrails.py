@@ -13,9 +13,16 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
+
 RAW_SUFFIXES = frozenset((".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".mm", ".inl", ".ipp", ".def"))
 NARROW_SUFFIXES = frozenset((".h", ".hpp", ".cpp"))
-PRODUCTION_ROOTS = ("app", "include", "lib", "tool")
+PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "include", "lib", "tool")
+OPTIONAL_ROOTS = ("core", "frontend", "testing")
+RELOCATED_ROOTS = {
+    "app/cli": "frontend/cli/src",
+    "app/include/ao/i18n": "app/i18n/include/ao/i18n",
+}
 
 
 class AuditInputError(ValueError):
@@ -96,16 +103,32 @@ def _directory(root: Path | str | None, name: str) -> Path:
     return root
 
 
+def _rule_roots(root: Path, roots: tuple[str, ...]) -> Iterable[Path]:
+    for relative in roots:
+        path = root / relative
+        if relative in RELOCATED_ROOTS:
+            replacement = root / RELOCATED_ROOTS[relative]
+            existing = [candidate for candidate in (path, replacement) if candidate.is_dir()]
+            if not existing:
+                raise AuditInputError(f"root does not exist: {path} or {replacement}")
+            yield from existing
+        elif relative not in OPTIONAL_ROOTS or path.exists():
+            yield path
+
+
 def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...], *, deduplicate: bool = False) -> list[Finding]:
     findings = []
     contents: dict[Path, str] = {}
     for rule in rules:
         seen: set[Path] = set()
-        for relative in rule.roots:
-            for path in source_files(root / relative):
+        for directory in _rule_roots(root, rule.roots):
+            for path in source_files(directory):
                 if deduplicate and path in seen:
                     continue
                 seen.add(path)
+                relative = path.relative_to(root).as_posix()
+                if "test" not in rule.roots and is_test_path(relative):
+                    continue
                 if rule.exclude and re.search(rule.exclude, path.as_posix()):
                     continue
                 if path not in contents:
@@ -115,7 +138,7 @@ def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...], *, deduplicate:
                     content = re.sub(rule.allowed, "", content)
                 match = re.search(rule.forbidden, content)
                 if match:
-                    findings.append(Finding(audit, rule.name, path.relative_to(root).as_posix(), repr(match[0])))
+                    findings.append(Finding(audit, rule.name, relative, repr(match[0])))
     return findings
 
 
@@ -227,6 +250,8 @@ def audit_frontend(kind: str, root: Path | str | None) -> AuditResult:
     findings = []
     for path in source_files(root, NARROW_SUFFIXES):
         relative = path.relative_to(root).as_posix()
+        if relative.partition("/")[0] in TEST_ROOTS:
+            continue
         lines = code_lines(path)
         message = ""
         if kind in ("gtk-leaf", "winui-leaf"):
@@ -292,6 +317,8 @@ def audit_uimodel(
         suffixes = NARROW_SUFFIXES | {".mm"} if kind == "uimodel-neutrality" else NARROW_SUFFIXES
         for path in source_files(root, frozenset(suffixes)):
             relative = path.relative_to(root).as_posix()
+            if label == "source" and relative.partition("/")[0] in TEST_ROOTS:
+                continue
             message = ""
             if kind == "uimodel-neutrality":
                 if re.search(FRONTEND_NAME, path.name):
@@ -314,7 +341,7 @@ def audit_uimodel(
 
 
 def _production_rule(name: str, forbidden: str, *, exclude: str = "", allowed: str = "", tests: bool = False) -> Rule:
-    return Rule(name, (*PRODUCTION_ROOTS, "test") if tests else PRODUCTION_ROOTS, forbidden, allowed, exclude)
+    return Rule(name, (*PRODUCTION_ROOTS, *TEST_ROOTS) if tests else PRODUCTION_ROOTS, forbidden, allowed, exclude)
 
 
 def _boundary_audits(root: Path) -> tuple[Audit, ...]:
@@ -479,6 +506,11 @@ def architecture_rules() -> tuple[Rule, ...]:
         r"[.>][ \t\r\n]*[Pp]layback[ \t\r\n]*\([ \t\r\n]*\))[ \t\r\n]*(\.|->)[ \t\r\n]*commands[ \t\r\n]*\("
     )
     comments = r"//[^\r\n]*|/[*]([^*]|[*]+[^*/])*[*]+/"
+    core = ("include", "lib", "core")
+    frontend_headers = (
+        r'(gtkmm|gdkmm|gtk|gdk)(/|[.]h[>"])|ftxui/|'
+        r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|macos-appkit)/"
+    )
     frontends = (
         "app/include/ao/desktop",
         "app/include/ao/systemmedia",
@@ -492,7 +524,7 @@ def architecture_rules() -> tuple[Rule, ...]:
     return (
         Rule(
             "application_signal",
-            ("app", "test"),
+            (*COMPONENT_GROUPS, *TEST_ROOTS),
             r'#[ \t]*include[ \t]*[<"]ao/rt/(Signal|Subscription)[.]h[>"]|'
             r"(^|[^A-Za-z0-9_:])((::)?ao::rt::|rt::)(Signal|Subscription)([^A-Za-z0-9_]|$)",
         ),
@@ -521,8 +553,15 @@ def architecture_rules() -> tuple[Rule, ...]:
             r"(^|[^A-Za-z0-9_])(PlaybackTransport|PlaybackSuccession)([^A-Za-z0-9_]|$)",
         ),
         Rule(
+            "core_reverse",
+            core,
+            r'#[ \t]*(include|import)[ \t]*[<"]((ao/)?(rt|uimodel|desktop|systemmedia|i18n)/|'
+            r"(app|frontend|runtime|cli|AppKit|Cocoa|Foundation|CoreGraphics)/|" + frontend_headers + r")",
+            allowed=comments,
+        ),
+        Rule(
             "lower_presentation_vocabulary",
-            ("include", "lib", "app/include/ao/rt", "app/runtime"),
+            (*core, "app/include/ao/rt", "app/runtime"),
             r'"(ao-activity-status[A-Za-z0-9_.-]*|[A-Za-z0-9_.-]+-symbolic|'
             r"Unknown (Artist|Album|Year|Genre|Composer|Conductor|Ensemble|Work)|"
             r"Modern Linux audio server with low latency|"
@@ -549,6 +588,7 @@ def architecture_rules() -> tuple[Rule, ...]:
             "managed_state_mechanism",
             (
                 "app/include",
+                "app/include/ao/i18n",
                 "app/runtime",
                 "app/uimodel",
                 "app/desktop",
@@ -598,8 +638,7 @@ def architecture_rules() -> tuple[Rule, ...]:
         Rule(
             "system_media_frontend",
             ("app/include/ao/systemmedia", "app/systemmedia"),
-            r'#[ \t]*(include|import)[ \t]*[<"]((gtkmm|gdkmm|gtk|gdk)(/|[.]h[>"])|ftxui/|'
-            r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|macos-appkit)/)",
+            r'#[ \t]*(include|import)[ \t]*[<"](' + frontend_headers + r")",
             allowed=comments,
         ),
         Rule(
@@ -639,6 +678,7 @@ def architecture_self_test() -> None:
         "application_signal": ("rt::Signal", "rt::SignalRouter"),
         "runtime_write_transaction": ("library.writeTransaction()", "library.readTransaction()"),
         "playback_internal": ("PlaybackTransport", "PlaybackTransportSnapshot"),
+        "core_reverse": ("#include <ao/rt/AppRuntime.h>", "#include <ao/async/Task.h>"),
         "lower_presentation_vocabulary": ('"folder-symbolic"', '"folder"'),
         "track_field_copy": ("std::string_view label;", "MessageId label;"),
         "track_preset_copy": ("std::string_view description{};", "MessageId description{};"),
@@ -680,7 +720,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         if (root / legacy).exists():
             findings.append(Finding(name, "removed_surface", legacy, "file must remain absent"))
     unsupported = frozenset((".c", ".cc", ".cxx", ".c++", ".hh", ".hxx", ".m", ".inl", ".ipp"))
-    for relative in (*PRODUCTION_ROOTS, "test"):
+    for relative in (*PRODUCTION_ROOTS, *TEST_ROOTS):
         directory = root / relative
         if directory.is_dir():
             for path in source_files(directory, unsupported):

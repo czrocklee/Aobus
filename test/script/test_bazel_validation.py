@@ -79,6 +79,23 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertIn("//test:engine_test", errors[0])
         self.assertFalse(required)
 
+    def test_component_registrations_require_an_executed_owner_even_with_root_suites(self):
+        root_case = self.registration("test/product/ScenarioTest.cpp")
+        root_owner = _executable("//test:product", "cc_test", root_case)
+        case = self.registration("core/async/test/WorkerTest.cpp")
+        owner = _executable("//core/async:async_test", "cc_test", case)
+        document = _document(executed=[root_owner])
+        errors, deferred, required = validation.registration_audit([document], self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(case, errors[0])
+        self.assertFalse(deferred)
+        self.assertEqual(required, ["//test:product"])
+        combined = _document(executed=[root_owner, owner])
+        self.assertEqual(
+            validation.registration_audit([combined], self.root),
+            ([], {}, ["//core/async:async_test", "//test:product"]),
+        )
+
     def test_a_tool_configuration_test_does_not_own_a_target_registration(self):
         source = self.registration("test/unit/EngineTest.cpp")
         tool = _executable("//test:engine_test", "cc_test", source, is_tool=True)
@@ -119,6 +136,7 @@ class NativeSourceAuditTest(unittest.TestCase):
             ("linux", "app/tui/platform/SystemMediaLinux.cpp"),
             ("macos", "app/tui/platform/SystemMediaMacos.mm"),
             ("windows", "app/tui/platform/SystemMediaWindows.cpp"),
+            ("windows", "frontend/tui/src/platform/SystemMediaWindows.cpp"),
         ):
             with self.subTest(platform=platform):
                 disabled = _document(platform=platform, gtk=False, system_media=False)
@@ -132,7 +150,11 @@ class NativeSourceAuditTest(unittest.TestCase):
                 self.assertFalse(skipped)
 
     def test_windows_host_requires_an_owner_regardless_of_system_media(self):
-        host = ["app/tui/platform/SystemMediaHostWindows.cpp", "app/tui/platform/SystemMediaHostWindows.h"]
+        host = [
+            f"{directory}/platform/SystemMediaHostWindows.{suffix}"
+            for directory in ("app/tui", "frontend/tui/src")
+            for suffix in ("cpp", "h")
+        ]
         for enabled in (False, True):
             with self.subTest(system_media=enabled):
                 document = _document(platform="windows", gtk=False, system_media=enabled)

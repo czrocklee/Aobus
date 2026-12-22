@@ -16,8 +16,12 @@ from ao.core.paths import PROJECT_ROOT
 SCHEMA_VERSION = 4
 REPORT_NAME = "concept-report.json"
 
-CORE_ROOTS: tuple[str, ...] = ("include/ao",)
-APPLICATION_ROOTS: tuple[str, ...] = ("app/include/ao",)
+CORE_ROOTS = ("include/ao", "core/*/include/ao")
+# Platform adapters also have private include/ao trees under app/.
+APPLICATION_ROOTS = (
+    "app/include/ao",
+    *(f"app/{component}/include/ao" for component in ("desktop", "i18n", "runtime", "systemmedia", "uimodel")),
+)
 HEADER_SUFFIXES: tuple[str, ...] = (".h", ".hh", ".hpp", ".hxx")
 
 # Compiler-generated entities never enter the public-declaration total. Public
@@ -136,12 +140,12 @@ def validate_construction_chains(root: Path = PROJECT_ROOT) -> list[str]:
     return missing
 
 
-def scope_manifest() -> dict[str, object]:
+def scope_manifest(root: Path = PROJECT_ROOT) -> dict[str, object]:
     """Machine-readable denominator contract copied into every report."""
     return {
         "schemaVersion": SCHEMA_VERSION,
-        "coreRoots": list(CORE_ROOTS),
-        "applicationRoots": list(APPLICATION_ROOTS),
+        "coreRoots": _public_roots(root, CORE_ROOTS),
+        "applicationRoots": _public_roots(root, APPLICATION_ROOTS),
         "headerSuffixes": list(HEADER_SUFFIXES),
         "exclusions": list(EXCLUSIONS),
         "overloadTreatment": OVERLOAD_TREATMENT,
@@ -174,13 +178,17 @@ def scope_manifest() -> dict[str, object]:
     }
 
 
-def _headers_under(root: Path, relative_roots: tuple[str, ...]) -> tuple[Path, ...]:
-    files: list[Path] = []
-    for relative in relative_roots:
-        base = root / relative
-        if not base.is_dir():
-            continue
-        for path in sorted(base.rglob("*")):
-            if path.is_file() and path.suffix in HEADER_SUFFIXES:
-                files.append(path)
-    return tuple(files)
+def _public_roots(root: Path, patterns: tuple[str, ...]) -> list[str]:
+    return sorted(
+        path.relative_to(root).as_posix() for pattern in patterns for path in root.glob(pattern) if path.is_dir()
+    )
+
+
+def _headers_under(root: Path, patterns: tuple[str, ...]) -> tuple[Path, ...]:
+    files = (
+        path
+        for relative in _public_roots(root, patterns)
+        for path in (root / relative).rglob("*")
+        if path.is_file() and path.suffix in HEADER_SUFFIXES
+    )
+    return tuple(sorted(files))

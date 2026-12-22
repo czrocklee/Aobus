@@ -58,6 +58,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
         for relative in (
             "test/winui/ThemeTest.cpp",
             "test/winui/layout/LayoutDialectTest.cpp",
+            "frontend/windows-winui/test/layout/LayoutDialectTest.cpp",
+            "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/windows-winui/MainWindow.xaml.cpp",
             "app/windows/Platform.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
@@ -83,6 +85,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/linux-gtk/MainWindow.cpp",
             "app/systemmedia/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
+            "frontend/linux-gtk/src/MainWindow.cpp",
+            "app/systemmedia/test/linux/MprisBusSessionTest.cpp",
             "lib/utility/AtomicFilePosix.cpp",
             "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
@@ -105,6 +109,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_macos_ownership_is_exclusive_to_the_macos_native_graph(self):
         for relative in (
             "app/macos-appkit/AppKitAdapter.mm",
+            "frontend/macos-appkit/src/AppKitAdapter.mm",
+            "app/systemmedia/src/macos/MediaPlayerAdapter.mm",
             "app/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
             "app/systemmedia/macos/MediaPlayerAdapter.mm",
             "test/macos/CoreAudioOutputTest.cpp",

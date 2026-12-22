@@ -278,7 +278,15 @@ def _tidy_command(fixture: Fixture, build_dir: Path, *extra: str, tools: Fixture
     # A fixed compilation command avoids borrowing a product TU's forced
     # PCH, defines, or compiler flags. Explicit fixtures use the same STRICT
     # check policy as the portal; build_dir is not a tool or compile DB source.
-    config = tidy_config.config_for(tidy_config.checks_for("STRICT", fixture.check))
+    checks = tidy_config.checks_for("STRICT", fixture.check)
+    spelling_map = fixture.path.with_suffix(".includes.json")
+    spelling_only_map = fixture.path.with_suffix(".spelling-only.json")
+    if spelling_only_map.is_file():
+        if spelling_map.is_file():
+            raise ValueError(f"multiple include spelling maps for {fixture.path}")
+        config = tidy_config.config_for(checks, spelling_map=spelling_only_map, spelling_only=True)
+    else:
+        config = tidy_config.config_for(checks, spelling_map=spelling_map if spelling_map.is_file() else None)
     # FixedCompilationDatabase appends the input after these flags. A .h
     # defaults to C unless -x precedes it; --extra-arg appends too late.
     flags = tools.flags
@@ -443,7 +451,12 @@ def _source_policy_cases(root: Path, *, windows: bool = False) -> list[tuple[str
         ("macro-spelling-production-definition", plain / "test/Policy.cpp", (plain,), False),
         ("ordinary-test", plain / "test" / "Policy.cpp", (plain,), False),
         ("fixture", plain / "test/lint/fixture/probe/Policy.cpp", (plain,), True),
-        ("nested-test-component", plain / "app/nested/test/Policy.cpp", (plain,), True),
+        ("component-test", plain / "app/nested/test/Policy.cpp", (plain,), False),
+        ("component-testing", plain / "core/nested/testing/Policy.cpp", (plain,), False),
+        ("frontend-test", plain / "frontend/nested/test/Policy.cpp", (plain,), False),
+        ("shared-testing", plain / "testing/Policy.cpp", (plain,), False),
+        ("nested-test-component", plain / "app/nested/src/test/Policy.cpp", (plain,), True),
+        ("unrelated-test-component", plain / "other/nested/test/Policy.cpp", (plain,), True),
         ("test-ancestor-production", ancestor / "lib/Policy.cpp", (ancestor,), True),
         ("test-ancestor-test", ancestor / "test/Policy.cpp", (ancestor,), False),
         ("test-ancestor-fixture", ancestor / "test/lint/fixture/probe/Policy.cpp", (ancestor,), True),

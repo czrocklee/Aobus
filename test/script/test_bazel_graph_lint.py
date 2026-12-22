@@ -18,7 +18,7 @@ from ao.graph.bazel_graph_lint import replay_mode, replay_wrapper, select_consum
 from ao.graph.bazel_graph_lint_gate import load_replay_result
 from ao.graph.bazel_graph_lint_gate import main as gate_main
 from ao.graph.bazel_lint_schema import Identity
-from ao.policy import lint_ownership
+from ao.policy import lint_ownership, source_layout
 
 _OWNER = "@@//lib/sample:sample"
 _CONFIGURATION = "bazel-out/k8-dbg/bin"
@@ -78,24 +78,34 @@ class ReplaySelectionTest(unittest.TestCase):
         self.assertEqual(select_consumer(_HEADER, candidates, reports)["report"], "local.json")
 
 
-def _aspect_identity_mode():
+def _aspect_functions():
     source = PROJECT_ROOT / "bazel/lint/lint.bzl"
     module = ast.parse(source.read_text(encoding="utf-8"))
-    definition = next(
-        node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "_identity_mode"
-    )
-    namespace: dict[str, object] = {}
-    exec(compile(ast.Module(body=[definition], type_ignores=[]), str(source), "exec"), namespace)
-    return namespace["_identity_mode"]
+    functions = [
+        node
+        for node in module.body
+        if isinstance(node, ast.FunctionDef) and node.name in ("_identity_mode", "_component", "_paired")
+    ]
+    layout = PROJECT_ROOT / "bazel/source_layout.bzl"
+    namespace: dict[str, object] = {"_HEADER_SUFFIXES": ["h"]}
+    exec(compile(layout.read_text(encoding="utf-8"), str(layout), "exec"), namespace)
+    exec(compile(ast.Module(body=functions, type_ignores=[]), str(source), "exec"), namespace)
+    return namespace
 
 
 class ReplayModeTest(unittest.TestCase):
     def test_replay_mode_matches_the_lint_aspect_for_every_source_class(self):
-        identity_mode = _aspect_identity_mode()
+        identity_mode = _aspect_functions()["_identity_mode"]
         for path, expected in (
             ("lib/sample/Sample.cpp", "STRICT"),
             ("include/ao/Sample.h", "STRICT"),
             ("test/sample/SampleTest.cpp", "RELAXED"),
+            ("testing/Process.h", "RELAXED"),
+            ("core/sample/test/Sample.cpp", "RELAXED"),
+            ("app/example/testing/Shared.h", "RELAXED"),
+            ("frontend/cli/test/support/Support.h", "RELAXED"),
+            ("frontend/cli/src/test/Value.cpp", "STRICT"),
+            ("core/new/testing-tools/Tool.cpp", "STRICT"),
             ("test/lint/LintTest.cpp", "RELAXED"),
             ("test/lint/fixtures/Sample.cpp", "RELAXED"),
             ("test/lint/fixture/Invalid.cpp", "STRICT"),
@@ -105,6 +115,32 @@ class ReplayModeTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(replay_mode(path), expected)
                 self.assertEqual(identity_mode(SimpleNamespace(short_path=path), "lint"), expected)
+
+    def test_a_production_feature_named_test_cannot_pair_with_a_test_helper(self):
+        paired = _aspect_functions()["_paired"]
+        header = SimpleNamespace(short_path="core/io/src/test/Reader.h", basename="Reader.h", extension="h")
+        for folder, expected in (("src/test", True), ("test", False)):
+            source = SimpleNamespace(short_path=f"core/io/{folder}/Reader.cpp", basename="Reader.cpp")
+            with self.subTest(folder=folder):
+                self.assertEqual(paired(header, source), expected)
+                self.assertEqual(lint_ownership.same_component(header.short_path, source.short_path), expected)
+
+    def test_scoped_and_graph_pairing_agree_on_interface_and_implementation_directories(self):
+        aspect = _aspect_functions()
+        self.assertEqual(tuple(aspect["COMPONENT_GROUPS"]), source_layout.COMPONENT_GROUPS)
+        self.assertEqual(tuple(aspect["TEST_ROOTS"]), source_layout.TEST_ROOTS)
+        for expected, paths in (
+            ("core/async/detail", ("core/async/include/ao/async/detail", "core/async/src/detail")),
+            ("app/runtime", ("app/runtime/include/ao/rt", "app/runtime/src")),
+            ("frontend/cli", ("frontend/cli/src",)),
+            ("frontend/cli/test", ("frontend/cli/test",)),
+            ("core/async/testing", ("core/async/testing",)),
+            ("testing/process", ("testing/process",)),
+        ):
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertEqual(aspect["_component"](SimpleNamespace(short_path=path + "/File.h")), expected)
+                    self.assertEqual(lint_ownership.component_parts(tuple(path.split("/"))), tuple(expected.split("/")))
 
 
 class GraphWorkspace(unittest.TestCase):

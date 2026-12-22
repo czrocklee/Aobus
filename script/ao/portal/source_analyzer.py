@@ -9,10 +9,9 @@ from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.policy import tidy_config
+from ao.policy.source_layout import ANALYZER_FOLDERS
 from ao.portal import bazel_lint, git_files, source_scope, tidy_engine
 from ao.portal.source_scope import Selection, SourceScope
-
-ALL_FOLDERS = ("lib", "app", "include", "test", "tool/lint")
 
 
 @dataclass(frozen=True)
@@ -77,7 +76,7 @@ def analyzable_scope(scope: SourceScope) -> SourceScope:
 
 
 def select(selection: Selection) -> SourceScope:
-    return analyzable_scope(source_scope.resolve(selection, top_dirs=ALL_FOLDERS))
+    return analyzable_scope(source_scope.resolve(selection, top_dirs=ANALYZER_FOLDERS))
 
 
 def run(scope: SourceScope, request: AnalyzerRequest) -> int:

@@ -1,0 +1,7 @@
+{
+  "roots": ["."],
+  "paths": {
+    "exported/Detail.h": "api/Detail.h",
+    "exported/Value.h": "exported/Value.h"
+  }
+}

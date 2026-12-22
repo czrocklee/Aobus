@@ -11,8 +11,8 @@ demand. Select required local checks first with
 
 - **Documentation-only route:** Every changed path (at least one) is
   `AGENTS.md`, `CONTRIBUTING.md`, `README.md`, or a `.md` file under `doc/`,
-  `.agents/skills/`, `tool/`, `app/`, or `asset/` (excluding ignored
-  `doc/plan/`). Deleting `app/windows-winui/deployment/README.md` or changing
+  `.agents/skills/`, `tool/`, `app/`, `core/`, `frontend/`, `testing/`, or `asset/`
+  (excluding ignored `doc/plan/`). Deleting `app/windows-winui/deployment/README.md` or changing
   its file type still triggers the native route because WinUI packaging consumes
   it. `Repository / check` runs `ao check docs` and `ao check format --docs`
   with pinned Python and Prettier, without Nix, Bazel, or native SDKs; native

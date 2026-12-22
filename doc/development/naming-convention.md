@@ -66,14 +66,14 @@ Walk this order and stop at the first matching contract:
 | Data boundaries            | `Reader`/`Writer` perform scoped access; `Importer`/`Exporter` own durable interchange; `Parser` decodes syntax/bytes; `Formatter` produces display text; `Resolver` binds IDs using context; `Codec` converts editable text and typed values both ways.                            |
 | Passive values and wiring  | `State` (passive current data), `Snapshot` (point-in-time copy), `Config` (required setup values), `Options` (optional knobs), `Spec` (requested shape), `Descriptor` (capability metadata), `Dependencies` (constructor collaborator bundle), `Context` (one-call borrowed input). |
 | Frontend surfaces          | `Widget`, `Dialog`, `Panel`, and `Component` own native/terminal surfaces; `Controller` handles one surface's events; `Coordinator` sequences multiple owners; `Host` owns placement/lifetime.                                                                                      |
-| Test support               | `Fixture` owns test setup lifetime; `TestSupport` shares setup/assertions; `Fake`, `Mock`, `Spy`, and `Stub` live under `test/`.                                                                                                                                                    |
+| Test support               | `Fixture` owns test setup lifetime; `TestSupport` shares setup/assertions; `Fake*`, `Mock*`, `Spy*`, and `Stub*` types belong in [recognized test directories](linting.md#scope-behavior).                                                                                          |
 
 Reserve `View` for non-owning Core read views or workspace views, and bare `Editor` for frontend surfaces. Keep local framework idioms (`*Object`, `*Deleter`, `*Hash`, `*Proxy`, `*Tag`) scoped to their mechanisms.
 
 ## Files and ownership
 
 Treat each public header as a cohesive feature capsule named after its principal contract; partition `.cpp` implementations by algorithm or platform without adding extra public headers, and group tests by behavior.
-Use singular feature directories (see [UIModel organization](uimodel-organization.md) for `ao::uimodel`), and avoid catch-all filenames (`Common`, `Types`, `Utils`, `Helpers`, allowing plural `*Helpers` only in `test/`, `tool/`, or `detail/`).
+Use singular feature directories (see [UIModel organization](uimodel-organization.md) for `ao::uimodel`), and avoid catch-all filenames (`Common`, `Types`, `Utils`, `Helpers`, allowing plural `*Helpers` only in [recognized test directories](linting.md#scope-behavior), `tool/`, or `detail/`).
 Never use static-only classes to simulate namespaces.
 Name Python modules in `snake_case` (`build_env.py`, `appkit_process.py`), prefixing unit modules in `test/script/` with `test_`.
 

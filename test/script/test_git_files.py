@@ -12,7 +12,7 @@ from unittest import mock
 
 from git_support import GitCheckoutTestCase
 
-from ao.portal import git_files, setup_actions
+from ao.portal import git_files, setup_actions, source_scope
 
 
 class GitFilesTest(unittest.TestCase):
@@ -671,6 +671,36 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             )
             self.assertTrue(git_files._escapes_checkout("doc/tracked.md"))
 
+    def test_all_and_changed_source_scopes_cover_mixed_layouts(self):
+        unchanged = "lib/Player.cpp"
+        (self.root / "lib").mkdir()
+        (self.root / unchanged).touch()
+        base = self.commit("base")
+        changed = (
+            "app/runtime/test/Runtime.cpp",
+            "app/runtime/testing/Fixture.h",
+            "core/audio/src/Player.cpp",
+            "core/audio/README.md",
+            "frontend/gtk/BUILD.bazel",
+            "frontend/gtk/style.css",
+            "test/audio/Player.cpp",
+            "test/lint/BUILD.bazel",
+            "testing/process/Child.cpp",
+            "testing/process/README.md",
+        )
+        for name in (*changed, "test/lint/fixture/Case.cpp", "core-output/stale.cpp"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        with (
+            mock.patch.object(git_files, "PROJECT_ROOT", self.root),
+            mock.patch.object(source_scope, "PROJECT_ROOT", self.root),
+        ):
+            self.assertEqual(
+                source_scope.resolve(source_scope.Selection(all=True)).files, tuple(sorted((*changed, unchanged)))
+            )
+            self.assertEqual(source_scope.resolve(source_scope.Selection(commit=base)).files, tuple(sorted(changed)))
+
     def test_changed_source_scope_includes_committed_and_worktree_bazel_files_only(self):
         for name in ("BUILD", "nested/WORKSPACE"):
             path = self.root / name
@@ -1131,6 +1161,8 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("bazel/lint/lint.bzl", "false", "true"),
             ("tool/lint/build.bzl", "false", "true"),
             ("bazel/msvc_policy.bzl", "false", "true"),
+            ("bazel/source_layout.bzl", "false", "true"),
+            ("script/ao/policy/source_layout.py", "false", "true"),
             ("script/ao/graph/bazel_lint_schema.py", "false", "true"),
             ("script/ao/graph/bazel_lint_reports.py", "false", "true"),
             ("script/ao/portal/bazel_lint.py", "false", "true"),
@@ -1161,6 +1193,12 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("tool/lint/check.py", "false"),
             ("app/runtime/nested/README.md", "true"),
             ("app/runtime/Runtime.cpp", "false"),
+            ("core/audio/README.md", "true"),
+            ("core/audio/src/Player.cpp", "false"),
+            ("frontend/gtk/README.md", "true"),
+            ("frontend/gtk/test/View.cpp", "false"),
+            ("testing/process/README.md", "true"),
+            ("testing/process/Child.cpp", "false"),
             ("asset/brand/nested/Soul.md", "true"),
             ("asset/brand/Soul.svg", "false"),
             ("doc/plan/nested/draft.md", "true"),

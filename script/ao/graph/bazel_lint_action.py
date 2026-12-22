@@ -21,6 +21,7 @@ if __package__ in (None, ""):
 
 from ao.graph.bazel_lint_schema import Identity, completed_outcome, exec_path, load_json
 from ao.policy import tidy_config, tidy_policy
+from ao.policy.source_layout import ANALYZER_FOLDERS, COMPONENT_GROUPS, is_test_path
 from ao.policy.tidy_diagnostics import parse_diagnostic_header
 
 
@@ -149,7 +150,7 @@ def _analyzer_checks(policy: dict[str, Any], main: str) -> str:
     if policy["alpha"]:
         groups.append("clang-analyzer-alpha.*")
     checks = ",".join(["-*", *groups])
-    if main.startswith("test/"):
+    if is_test_path(main):
         checks += "," + _ANALYZER_TEST_EXCEPTION
     return checks
 
@@ -546,21 +547,25 @@ def _header_filter(
     # Analyzer scopes include test and lint-tool headers, but must still exclude
     # generated/unowned entries in a partially qualifying virtual directory.
     folders = (
-        ("lib", "app", "include", "test", "tool/lint")
+        ANALYZER_FOLDERS
         if analyzer
         else tidy_policy.RELAXED_HEADER_FOLDERS
         if identity.mode == "RELAXED"
         else tidy_policy.STRICT_HEADER_FOLDERS
     )
+    folder_pattern = "(" + "|".join(_spelling(folder, windows=windows) for folder in folders) + ")" + separator
+    if identity.mode == "RELAXED":
+        groups = "|".join(_spelling(group, windows=windows) for group in COMPONENT_GROUPS)
+        component = r"[^/\\]+" if windows else "[^/]+"
+        folder_pattern = f"(({groups}){separator}{component}{separator})?{folder_pattern}"
+    accepted_path = re.compile(folder_pattern)
     qualifies: dict[str, list[tuple[str, bool]]] = {}
     for virtual, original in sorted(virtual_headers.items()):
         directory = _virtual_key(virtual)
         if directory is not None:
-            accepted = original is not None and (
-                _analyzer_header_folder(original) if analyzer else original.partition("/")[0] in folders
-            )
+            accepted = original is not None and accepted_path.match(original) is not None
             qualifies.setdefault(directory, []).append((virtual, accepted))
-    alternatives = ["(" + "|".join(_spelling(folder, windows=windows) for folder in folders) + ")" + separator]
+    alternatives = [folder_pattern]
     for directory, entries in qualifies.items():
         # One directory alternative keeps large header sets within Windows limits.
         if all(accepted for _, accepted in entries):
@@ -568,10 +573,6 @@ def _header_filter(
         else:
             alternatives.extend(_spelling(virtual, windows=windows) + "$" for virtual, accepted in entries if accepted)
     return "^" + prefix + "(" + "|".join(alternatives) + ")"
-
-
-def _analyzer_header_folder(original: str) -> bool:
-    return re.match(r"^(?:lib|app|include|test|tool/lint)(?:/|$)", original) is not None
 
 
 def _report_path(

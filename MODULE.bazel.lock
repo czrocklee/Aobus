@@ -246,7 +246,7 @@
     },
     "//bazel/lint:policy.bzl%lint_policy": {
       "general": {
-        "bzlTransitiveDigest": "bdSGfAni5F6+BOBxWN32Vwj0jgv/iQ1DeGpYsmymTsc=",
+        "bzlTransitiveDigest": "RDIHwLZsN4izz97pdYPy5MyPVHeNTCHZaD65hZjcJPY=",
         "usagesDigest": "RvowExNtaGUaK4UBSm0aLtioKISo5vgPyeT4Dxpg7io=",
         "recordedInputs": [
           "REPO_MAPPING:,aobus_environment +dependencies+aobus_environment"

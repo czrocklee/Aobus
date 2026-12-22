@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.policy.tidy_config import mode_disabled_checks
 
 # File types supported by the Bazel lint aspect and the native ownership audit.
@@ -22,8 +23,8 @@ HEADER_SUFFIXES = (".h", ".hh", ".hpp", ".hxx")
 FRAGMENT_SUFFIXES = (".def",)
 LINT_SUFFIXES = (*TRANSLATION_UNIT_SUFFIXES, *HEADER_SUFFIXES, *FRAGMENT_SUFFIXES)
 
-STRICT_HEADER_FOLDERS = ("lib", "app", "include", "tool")
-RELAXED_HEADER_FOLDERS = ("test", "include")
+STRICT_HEADER_FOLDERS = ("lib", *COMPONENT_GROUPS, "include", "tool")
+RELAXED_HEADER_FOLDERS = (*TEST_ROOTS, "include")
 
 # Clang tooling does not consume MSVC code-generation toggles or its warning
 # promotion: /WX would turn Clang-only compatibility warnings into hard errors.
@@ -74,7 +75,7 @@ WINUI_AUXILIARY_SOURCE_PROJECTS = MappingProxyType(
         }.items()
     }
 )
-_WINUI_FRONTEND_PREFIX = os.path.normcase("app/windows-winui").replace("\\", "/") + "/"
+_WINUI_FRONTEND_PREFIXES = ("app/windows-winui/", "frontend/windows-winui/")
 
 
 def classify_relative(relative: str, explicit: bool) -> str:
@@ -89,7 +90,7 @@ def classify_relative(relative: str, explicit: bool) -> str:
         return "STRICT" if explicit else "IGNORE"
     if rel.startswith("test/lint/"):
         return "IGNORE"
-    if rel.startswith("test/"):
+    if is_test_path(rel):
         return "RELAXED"
     return "STRICT"
 
@@ -115,7 +116,7 @@ def winui_auxiliary_context(key: str, auxiliary: Mapping[str, str] = WINUI_AUXIL
 
 def winui_compile_context(relative: str) -> bool:
     key = os.path.normcase(relative).replace("\\", "/")
-    return key.startswith(_WINUI_FRONTEND_PREFIX) or winui_auxiliary_context(key)
+    return key.startswith(_WINUI_FRONTEND_PREFIXES) or winui_auxiliary_context(key)
 
 
 @dataclass(frozen=True)

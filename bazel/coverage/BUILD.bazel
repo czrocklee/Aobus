@@ -28,5 +28,6 @@ coverage_merger(
 coverage_support(
     name = "coverage_support",
     collector = "collect.py",
+    source_layout = "//:script/ao/policy/source_layout.py",
     target_compatible_with = ["@platforms//os:linux"],
 )

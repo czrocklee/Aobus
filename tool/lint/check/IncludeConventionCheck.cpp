@@ -3,12 +3,16 @@
 
 #include "check/IncludeConventionCheck.h"
 
+#include <clang-tidy/ClangTidyCheck.h>
+#include <clang-tidy/ClangTidyDiagnosticConsumer.h>
+#include <clang-tidy/ClangTidyOptions.h>
 #include <clang/AST/Decl.h>
 #include <clang/AST/DeclBase.h>
 #include <clang/AST/DeclCXX.h>
 #include <clang/ASTMatchers/ASTMatchFinder.h>
 #include <clang/ASTMatchers/ASTMatchers.h>
 #include <clang/Basic/Diagnostic.h>
+#include <clang/Basic/DiagnosticIDs.h>
 #include <clang/Basic/FileEntry.h>
 #include <clang/Basic/LLVM.h>
 #include <clang/Basic/Module.h>
@@ -46,14 +50,15 @@ namespace clang::tidy::readability
                               StringRef fileName,
                               bool isAngled,
                               CharSourceRange filenameRange,
-                              OptionalFileEntryRef /*file*/,
+                              OptionalFileEntryRef file,
                               StringRef /*searchPath*/,
                               StringRef /*relativePath*/,
                               Module const* /*suggestedModule*/,
                               bool /*moduleImported*/,
                               SrcMgr::CharacteristicKind fileType) override
       {
-        _check.checkInclude(hashLoc, isAngled, fileName, filenameRange, fileType, _sm);
+        _check.checkInclude(
+          hashLoc, isAngled, fileName, file ? file->getName() : StringRef{}, filenameRange, fileType, _sm);
       }
 
     private:
@@ -61,6 +66,27 @@ namespace clang::tidy::readability
       SourceManager const& _sm;
     };
   } // namespace
+
+  IncludeConventionCheck::IncludeConventionCheck(StringRef name, ClangTidyContext* context)
+    : ClangTidyCheck{name, context}
+    , _mapFilename{Options.get("SpellingMap", "").str()}
+    , _spellingOnly{Options.get("SpellingOnly", false)}
+  {
+    if (_mapFilename.empty() && _spellingOnly)
+    {
+      configurationDiag("SpellingOnly requires a SpellingMap", DiagnosticIDs::Error);
+    }
+    else if (!_mapFilename.empty() && !_spellings.tryLoad(_mapFilename))
+    {
+      configurationDiag("cannot load include spelling map %0", DiagnosticIDs::Error) << _mapFilename;
+    }
+  }
+
+  void IncludeConventionCheck::storeOptions(ClangTidyOptions::OptionMap& options)
+  {
+    Options.store(options, "SpellingMap", _mapFilename);
+    Options.store(options, "SpellingOnly", _spellingOnly);
+  }
 
   void IncludeConventionCheck::registerPPCallbacks(SourceManager const& sm,
                                                    Preprocessor* pp,
@@ -73,7 +99,10 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    finder->addMatcher(decl(isExpansionInMainFile()).bind("decl"), this);
+    if (!_spellingOnly)
+    {
+      finder->addMatcher(decl(isExpansionInMainFile()).bind("decl"), this);
+    }
   }
 
   void IncludeConventionCheck::check(MatchFinder::MatchResult const& result)
@@ -122,13 +151,15 @@ namespace clang::tidy::readability
   void IncludeConventionCheck::checkInclude(SourceLocation hashLoc,
                                             bool isAngled,
                                             StringRef fileName,
+                                            StringRef resolvedPath,
                                             CharSourceRange filenameRange,
                                             SrcMgr::CharacteristicKind fileType,
                                             SourceManager const& sm)
   {
     SourceLocation const includeLoc = sm.getExpansionLoc(hashLoc);
 
-    if (includeLoc.isValid() && sm.isWrittenInMainFile(includeLoc) && !isGeneratedDispatchHeader(fileName))
+    if (!_spellingOnly && includeLoc.isValid() && sm.isWrittenInMainFile(includeLoc) &&
+        !isGeneratedDispatchHeader(fileName))
     {
       _mainFileIncludeLocs.push_back(includeLoc);
     }
@@ -145,8 +176,26 @@ namespace clang::tidy::readability
       return;
     }
 
+    auto const expected = _spellings.lookup(resolvedPath, sm.getFileManager());
+
+    if (!expected.empty() && fileName != expected)
+    {
+      diag(loc, "use the declared include path '%0' instead of '%1'") << expected << fileName;
+      return;
+    }
+
+    if (_spellingOnly)
+    {
+      return;
+    }
+
     if (isAngled)
     {
+      if (!expected.empty() && !expected.starts_with("ao/"))
+      {
+        diag(loc, "local include '%0' should use quotes") << expected;
+      }
+
       return;
     }
 

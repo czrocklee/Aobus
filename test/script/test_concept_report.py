@@ -62,6 +62,39 @@ def _namespace(name: str, *inner: dict[str, object], file: str = "/tmp/root/incl
 
 
 class ConceptScopeTest(unittest.TestCase):
+    def test_component_headers_coexist_with_legacy_roots_without_promoting_private_or_test_headers(self):
+        core = ["core/async/include/ao/async/Executor.h", "include/ao/utility/Keep.h"]
+        application = ["app/i18n/include/ao/i18n/Catalog.h", "app/include/ao/rt/App.h"]
+        private = [
+            "app/windows/include/ao/windows/Window.h",
+            "app/windows-winui/include/ao/winui/View.h",
+            "core/async/src/Worker.h",
+            "frontend/cli/src/Command.h",
+        ]
+        tests = [
+            "core/async/test/Fixture.h",
+            "core/async/testing/Fake.h",
+            "frontend/cli/test/Support.h",
+            "app/i18n/test/Test.h",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (*core, *application, *private, *tests):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+
+            headers = concept_scope.public_headers(root)
+            self.assertEqual(headers["core"], tuple(root / name for name in core))
+            self.assertEqual(headers["application"], tuple(root / name for name in application))
+            manifest = concept_scope.scope_manifest(root)
+            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "include/ao"])
+            self.assertEqual(manifest["applicationRoots"], ["app/i18n/include/ao", "app/include/ao"])
+            self.assertEqual(
+                concept_report.aggregate_headers(root),
+                tuple(sorted(root / name for name in (*core, *application, *private))),
+            )
+
     def test_header_discovery_stays_inside_the_frozen_roots(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

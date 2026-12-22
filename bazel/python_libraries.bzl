@@ -66,6 +66,7 @@ _POLICY = [
     "script/ao/policy/lint_fixtures.py",
     "script/ao/policy/lint_ownership.py",
     "script/ao/policy/macos_llvm_toolchain.py",
+    "script/ao/policy/source_layout.py",
     "script/ao/policy/tidy_config.py",
     "script/ao/policy/tidy_diagnostics.py",
     "script/ao/policy/tidy_policy.py",

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 from ao.core import bazel_native as native
 from ao.core.build_lock import build_tree_lock
 from ao.core.paths import PROJECT_ROOT
-from ao.policy import bazel_contract, concept_scope, tidy_policy
+from ao.policy import bazel_contract, concept_scope, source_layout, tidy_policy
 from ao.portal import bazel_profiles, bazel_workflows, bazel_workspace, concept_report
 
 if TYPE_CHECKING:
@@ -619,6 +619,7 @@ class _Attempt:
             Path(__file__),
             Path(concept_report.__file__),
             Path(concept_scope.__file__),
+            Path(source_layout.__file__),
         ):
             self.guard.add(path, missing=True)
 
@@ -1872,7 +1873,7 @@ def write_bazel_report(args: Request, *, sdk_facts: Mapping[str, Any], root: Pat
                 actual = observations[action.identity]
                 for name in public_names.intersection(declared | actual):
                     candidates.setdefault(name, []).append(
-                        (name not in actual, action.source.startswith("test/"), action.identity, action)
+                        (name not in actual, source_layout.is_test_path(action.source), action.identity, action)
                     )
             declared_header.cache_clear()
             work, selections = [], []

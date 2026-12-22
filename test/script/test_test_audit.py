@@ -481,14 +481,16 @@ class DiscoveryRoutingTest(unittest.TestCase):
             header = root / "test" / "query" / "ParserTest.h"
             support = root / "test" / "helper" / "Probe.cpp"
             fixture = root / "test" / "lint" / "fixture" / "aobus-check" / "BasicTest.cpp"
-            for path in (benchmark, ordinary, header, support):
+            component = root / "core" / "query" / "test" / "ParserTest.cpp"
+            for path in (benchmark, ordinary, header, support, component):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('TEST_CASE("Thing - does work") {}\n', encoding="utf-8")
             fixture.parent.mkdir(parents=True)
             fixture.write_text('TEST_CASE("broken", "[unit]") {}\n', encoding="utf-8")
 
             discovered = test_audit.discover_test_files(root)
-            self.assertEqual(discovered, [support, ordinary, header, benchmark])
+            self.assertEqual(discovered, [component, support, ordinary, header, benchmark])
+            self.assertEqual(test_audit.resolve_files([str(fixture), "test/lint", "core"], root), [component])
 
             self.assertEqual(
                 test_audit.resolve_files([str(root / "test" / "tui")], root),
@@ -496,6 +498,30 @@ class DiscoveryRoutingTest(unittest.TestCase):
             )
             self.assertEqual(test_audit.resolve_files([str(benchmark)], root), [benchmark])
             self.assertEqual(test_audit.audit_paths([str(benchmark)], root), [])
+
+    def test_component_discovery_without_legacy_tree_keeps_placement_checks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = test_audit.absolute_path(temp_dir)
+            helpers = [
+                root / "testing/Process.h",
+                root / "core/audio/testing/Stream.h",
+                root / "app/runtime/test/support/Runtime.h",
+                root / "frontend/tui/testing/View.h",
+            ]
+            registration = root / "frontend/macos-appkit/test/WindowTest.mm"
+            production = root / "app/runtime/src/test/Runtime.h"
+            for path in [*helpers, registration, production]:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('TEST_CASE("Window - closes", "[concurrency]") {}\n', encoding="utf-8")
+
+            expected = sorted([*helpers, registration])
+            for selection in ([], ["."], [str(path) for path in [*expected, production]]):
+                with self.subTest(selection=selection):
+                    self.assertEqual(test_audit.resolve_files(selection, root), expected)
+                    self.assertEqual(
+                        [(issue.path, issue.kind) for issue in test_audit.audit_paths(selection, root)],
+                        [(path, "unsupported-placement") for path in sorted(helpers)],
+                    )
 
     def test_comment_trivia_registrations_reach_every_route(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -548,6 +574,21 @@ class DiscoveryRoutingTest(unittest.TestCase):
         )
         self.assertTrue(all("carry no tags" in issue.message for issue in issues))
 
+    def test_moved_workload_rules_match_only_the_tui_benchmarks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = test_audit.absolute_path(temp_dir)
+            workloads = [
+                root / "frontend/tui/test/library/LibraryControllerBenchmark.cpp",
+                root / "frontend/tui/test/track/TrackTableBenchmark.cpp",
+            ]
+            for path in [*workloads, root / "frontend/cli/test/track/TrackTableBenchmark.cpp"]:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('TEST_CASE("TrackTable - scales", "[concurrency]") {}\n', encoding="utf-8")
+
+            issues = test_audit.audit_paths(["frontend", str(workloads[0])], root)
+            self.assertEqual([(issue.path, issue.kind) for issue in issues], [(path, "tag") for path in workloads])
+            self.assertTrue(all("carry no tags" in issue.message for issue in issues))
+
     def test_workload_benchmark_rule_does_not_match_a_nested_near_miss(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -583,6 +624,13 @@ class DiscoveryRoutingTest(unittest.TestCase):
             ("test/tui/library/LibraryControllerBenchmark.cpp", True),
             ("test/tui/track/TrackTableBenchmark.cpp", True),
             ("test/lint/fixture/aobus-check/BasicTest.cpp", False),
+            ("testing/support/Main.cpp", True),
+            ("app/runtime/testing/Probe.h", True),
+            ("core/async/test/ExecutorTest.cpp", True),
+            ("frontend/cli/test/CommandTest.cpp", True),
+            ("frontend/cli/src/testing/Command.cpp", False),
+            ("core/query/include/test/Parser.h", False),
+            ("tool/catalog/test/Probe.cpp", False),
             ("lib/audio/Player.cpp", False),
             ("script/ao/portal/test_audit.py", False),
         ):

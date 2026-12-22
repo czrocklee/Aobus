@@ -5,6 +5,7 @@ load("@aobus_native_tools//:python_action_tools.bzl", "PYTHON_ACTION_TOOLS")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//bazel:source_layout.bzl", "COMPONENT_GROUPS", "TEST_ROOTS", "is_test_path")
 
 LintVerificationInfo = provider(doc = "Checker registry verification outputs and native inputs reused by lint reports.", fields = ["result", "log", "inputs", "host", "plugin", "policy", "sdk"])
 HeaderOriginInfo = provider(
@@ -175,9 +176,7 @@ def _header_inputs(target, ctx):
     return depset(own, transitive = groups), headers
 
 def _component(file):
-    # Map a file's directory to its owning component for header pairing.
-    # Keep this mapping in sync with tidy_engine.component_parts in
-    # script/ao/portal/tidy_engine.py.
+    # Match ao.policy.lint_ownership.component_parts for scoped and graph pairing.
     parts = file.short_path.split("/")[:-1]
     if parts[:2] == ["include", "ao"]:
         return "/".join(["lib"] + parts[2:])
@@ -185,15 +184,19 @@ def _component(file):
         return "/".join(["app", "runtime"] + parts[4:])
     if parts[:3] == ["app", "include", "ao"]:
         return "/".join(["app"] + parts[3:])
-    if len(parts) >= 5 and parts[0] == "app" and parts[2:4] == ["include", "ao"]:
-        return "/".join(["app", parts[1]] + parts[5:])
-    if parts and parts[0] in ["app", "lib", "test", "tool"]:
+    if parts and parts[0] in COMPONENT_GROUPS:
+        if len(parts) >= 5 and parts[2:4] == ["include", "ao"]:
+            return "/".join(parts[:2] + parts[5:])
+        if parts[2:3] == ["src"]:
+            return "/".join(parts[:2] + parts[3:])
+        return "/".join(parts)
+    if parts and parts[0] in ["lib", "tool"] + TEST_ROOTS:
         return "/".join(parts)
     return None
 
 def _paired(header, source):
     # Include fragments need an observed include consumer, never a basename guess.
-    if header.extension not in _HEADER_SUFFIXES:
+    if header.extension not in _HEADER_SUFFIXES or is_test_path(header.short_path) != is_test_path(source.short_path):
         return False
     component = _component(header)
     if component == None or component != _component(source):
@@ -593,7 +596,7 @@ def _lint_impl(target, ctx, profile = "lint"):
 def _identity_mode(main, profile):
     if profile == "analyzer":
         return "ANALYZER"
-    return "RELAXED" if main.short_path.startswith("test/") and not main.short_path.startswith("test/lint/fixture/") else "STRICT"
+    return "RELAXED" if is_test_path(main.short_path) and not main.short_path.startswith("test/lint/fixture/") else "STRICT"
 
 lint_aspect = aspect(
     implementation = _lint_impl,

@@ -45,7 +45,7 @@ from ao.core.bazel_native import BazelWorkspaceError
 from ao.core.paths import absolute_path
 from ao.graph.bazel_live_checkout import project_root
 from ao.policy import bazel_contract
-from ao.policy.lint_ownership import platform_incompatible
+from ao.policy.lint_ownership import GTK_PREFIXES, SYSTEM_MEDIA_LINUX_PREFIXES, platform_incompatible
 from ao.policy.tidy_policy import (
     LINT_SUFFIXES,
     TRANSLATION_UNIT_SUFFIXES,
@@ -104,14 +104,10 @@ _EXTERNAL_PREFIX = "external/"
 # excused, and an enabled frontend keeps every one of them an error. The TUI
 # links its platform system-media backend only while the feature is enabled;
 # its interface and the no-op backend stay errors in every configuration.
-_GTK_FRONTEND_PREFIXES = ("app/linux-gtk/", "test/linux-gtk/")
-_SYSTEM_MEDIA_FRONTEND_PREFIXES = (
-    "app/include/ao/systemmedia/linux/",
-    "app/systemmedia/linux/",
-    "app/tui/platform/SystemMediaLinux",
-    "app/tui/platform/SystemMediaMacos",
-    "app/tui/platform/SystemMediaWindows",
-    "test/systemmedia/linux/",
+_SYSTEM_MEDIA_FRONTEND_PREFIXES = SYSTEM_MEDIA_LINUX_PREFIXES + tuple(
+    f"{directory}/platform/SystemMedia{platform}"
+    for directory in ("app/tui", "frontend/tui/src")
+    for platform in ("Linux", "Macos", "Windows")
 )
 
 
@@ -397,7 +393,7 @@ def _frontend_deferred(path: str, documents: Sequence[dict[str, Any]]) -> str | 
     """
     if not documents:
         return None
-    if all(not document["gtk_enabled"] for document in documents) and path.startswith(_GTK_FRONTEND_PREFIXES):
+    if all(not document["gtk_enabled"] for document in documents) and path.startswith(GTK_PREFIXES):
         return "gtk frontend disabled"
     if all(not document["system_media_enabled"] for document in documents) and path.startswith(
         _SYSTEM_MEDIA_FRONTEND_PREFIXES

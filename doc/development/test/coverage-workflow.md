@@ -19,10 +19,11 @@ Key options and measurement invariants ([build guide](../build.md), [Bazel guide
 - **Suites and `--scope`:** `--suite default` (implicit) runs `core`, `application`, and
   `backend`; `--suite all` adds `cli`, `tui`, and `gtk`; or select a single named suite
   (`systemmedia`, `perf`, `tooling`, and `lint` are excluded). Repeatable
-  `--scope <repo-relative-prefix>` narrows only the reported source denominator (`app/`, `lib/`,
-  `include/`) without narrowing instrumentation or executed tests, failing if the scope has zero
-  measurable lines. Catch2 `--test_filter` is rejected because partial case runs invalidate
-  module coverage denominators.
+  `--scope <repo-relative-prefix>` narrows only the reported production lines under `lib/`,
+  `include/`, `core/`, `app/`, or `frontend/`, without narrowing instrumentation or executed tests.
+  Coverage excludes [recognized test directories](../linting.md#scope-behavior) from the denominator
+  and rejects scopes targeting those directories or containing no measurable lines.
+  Catch2 `--test_filter` is rejected because partial case runs invalidate module coverage denominators.
 - **Strict verification and private headers:** every selected test runs once, unsharded and
   uncached. A `--run_under` wrapper validates each `.gcno`/`.gcda` pair and reconciles strict
   target-SDK `gcov` / `llvm-cov gcov` counts with Bazel's combined LCOV output, using

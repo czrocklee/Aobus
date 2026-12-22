@@ -21,6 +21,10 @@ class NameAuditTest(unittest.TestCase):
                 "test/winui/layout/FooComponentTest.cpp": "class FooComponent final {};",
                 "test/runtime/FakeService.cpp": "class FakeService final {};",
                 "test/runtime/SpyObserver.cpp": "class SpyObserver final {};",
+                "frontend/linux-gtk/src/layout/FooComponent.cpp": "class FooComponent final {};",
+                "frontend/windows-winui/test/layout/FooComponentTest.cpp": "class FooComponent final {};",
+                "frontend/tui/testing/Panel.h": "class FakePanel final {};",
+                "app/uimodel/test/ModelTest.cpp": "class StubViewModel final {};",
             }
             for name, source in files.items():
                 path = root / name
@@ -30,6 +34,30 @@ class NameAuditTest(unittest.TestCase):
             issues = name_audit.audit_paths([], root)
 
         self.assertEqual(issues, [])
+
+    def test_component_helpers_and_doubles_are_scoped_to_test_trees(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            helpers = [
+                root / "testing/ProcessHelpers.h",
+                root / "core/audio/test/StreamHelpers.h",
+                root / "app/runtime/testing/RuntimeHelpers.h",
+                root / "frontend/cli/test/support/CommandHelpers.h",
+            ]
+            production = root / "core/audio/src/test/StreamHelpers.h"
+            files = sorted([*helpers, production])
+            for path in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("class FakeSource final {};", encoding="utf-8")
+
+            through_test = "core/audio/test/../src/test/StreamHelpers.h"
+            for selection in ([], ["."], [str(path) for path in files], [".", through_test]):
+                with self.subTest(selection=selection):
+                    self.assertEqual(name_audit.resolve_files(selection, root), files)
+                    self.assertEqual(
+                        [(issue.path, issue.kind) for issue in name_audit.audit_paths(selection, root)],
+                        [(production, "generic-file"), (production, "test-double")],
+                    )
 
     def test_reports_generic_files_role_drift_and_production_test_doubles(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -87,9 +115,9 @@ class NameAuditTest(unittest.TestCase):
             fixture.parent.mkdir(parents=True)
             fixture.write_text("class BadController final {};", encoding="utf-8")
 
-            issues = name_audit.audit_paths([], root)
-
-        self.assertEqual(issues, [])
+            for selection in ([], ["test"], [str(fixture)]):
+                with self.subTest(selection=selection):
+                    self.assertEqual(name_audit.audit_paths(selection, root), [])
 
     def test_reports_every_test_access_definition_but_not_forward_declarations(self):
         with tempfile.TemporaryDirectory() as temp_dir:

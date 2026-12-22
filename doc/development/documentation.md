@@ -79,6 +79,6 @@ Run both checks from the repository root after formatting changed Markdown with 
 ./ao check format --docs
 ```
 
-Both commands discover Markdown under `doc/` (excluding `doc/plan/`), `.agents/skills/`, `tool/`, `app/`, and `asset/`, plus root `README.md`, `AGENTS.md`, and `CONTRIBUTING.md`. Markdown under `lib/`, `test/`, `bazel/`, and `script/` is not checked, inline-code paths are not link-validated, and external URLs are not fetched.
+Both commands discover Markdown under `doc/` (excluding `doc/plan/`), `.agents/skills/`, `tool/`, `core/`, `app/`, `frontend/`, `testing/`, and `asset/`, plus root `README.md`, `AGENTS.md`, and `CONTRIBUTING.md`. The checks skip the top-level `lib/`, `test/`, `bazel/`, and `script/` trees but include Markdown in component test directories. They do not validate inline-code paths or fetch external URLs.
 
 `./ao check docs` validates optional front matter under `doc/`, local file links, heading/HTML anchors, reference-style links, the ban on `doc/plan/` links, reachability from `doc/README.md`, direct hub links, trailing `## Related documents` structure, and the [naming-checker vocabulary coupling](lint/naming-checks.md) against `script/ao/portal/name_audit.py` and `tool/lint/`. Mechanical validation never proves factual accuracy; verify behavior against source and tests.

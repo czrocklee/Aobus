@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS
 from ao.portal import git_files
 
 TOP_DIRS = (
-    "app",
+    *COMPONENT_GROUPS,
     "asset",
     "bazel",
     "config",
@@ -19,7 +20,7 @@ TOP_DIRS = (
     "include",
     "lib",
     "script",
-    "test",
+    *TEST_ROOTS,
     "tool",
     ".agents/skills",
     ".github",
@@ -64,7 +65,7 @@ def discover_markdown(root: Path = PROJECT_ROOT) -> list[Path]:
     files = {path for path in doc_root.rglob("*.md") if path.relative_to(doc_root).parts[:1] != ("plan",)}
     files.update(path for path in (root / ".agents" / "skills").rglob("*.md"))
     files.update(path for name in ("README.md", "AGENTS.md", "CONTRIBUTING.md") if (path := root / name).is_file())
-    for folder in ("tool", "app", "asset"):
+    for folder in ("tool", *COMPONENT_GROUPS, "testing", "asset"):
         if (root / folder).is_dir():
             files.update((root / folder).rglob("*.md"))
     return sorted(files)

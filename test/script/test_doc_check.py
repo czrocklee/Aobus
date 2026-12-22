@@ -608,7 +608,7 @@ class DocCheckTest(unittest.TestCase):
             self.assertEqual([(issue.path, issue.line, issue.kind) for issue in issues], [(skill, 6, "broken-anchor")])
 
     def test_component_and_brand_markdown_are_discovered_and_link_checked(self):
-        for folder in ("tool", "app", "asset"):
+        for folder in ("tool", "app", "core", "frontend", "testing", "asset"):
             with self.subTest(folder=folder), tempfile.TemporaryDirectory() as temp_dir:
                 root = Path(temp_dir).resolve()
                 self._valid_tree(root)

@@ -52,7 +52,7 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
         docs_only=false
       fi
       ;;
-    AGENTS.md|CONTRIBUTING.md|README.md|doc/*.md|.agents/skills/*.md|tool/*.md|app/*.md|asset/*.md) ;;
+    AGENTS.md|CONTRIBUTING.md|README.md|doc/*.md|.agents/skills/*.md|tool/*.md|app/*.md|core/*.md|frontend/*.md|testing/*.md|asset/*.md) ;;
     *)
       docs_only=false
       # The Debug probe is for the checker forwarding and receipt contract,
@@ -60,6 +60,7 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
       case "$path" in
         .bazelrc|.github/workflows/ci.yml|.github/actions/resolve-hygiene-base/*|\
         bazel/lint/lint.bzl|bazel/compile_context.bzl|bazel/compiler_policy.bzl|bazel/msvc_policy.bzl|\
+        bazel/source_layout.bzl|script/ao/policy/source_layout.py|\
         tool/lint/BUILD.bazel|tool/lint/build.bzl|\
         tool/lint/check/LocalInitializationStyleCheck.*|lib/utility/BUILD.bazel|lib/utility/Base64.cpp|\
         script/ao/graph/bazel_lint_action.py|script/ao/graph/bazel_lint_schema.py|script/ao/graph/bazel_lint_reports.py|\

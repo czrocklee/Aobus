@@ -157,6 +157,97 @@ class CompletionAuditTest(unittest.TestCase):
         self.assertTrue(guardrails.run_audits(self.root, [audit]).ok)
         source.unlink()
 
+    def test_production_guards_skip_test_roots_without_exempting_them_from_test_policy(self):
+        production = (
+            "lib/async/Old.cpp",
+            "core/async/include/ao/async/Task.h",
+            "core/async/src/test/Worker.cpp",
+            "frontend/cli/src/Main.cpp",
+            "app/i18n/include/ao/i18n/Message.h",
+        )
+        tests = (
+            "core/async/test/WorkerTest.cpp",
+            "core/async/testing/Executor.h",
+            "app/i18n/test/MessageTest.cpp",
+            "app/i18n/testing/Catalog.h",
+            "frontend/cli/test/MainTest.cpp",
+            "frontend/cli/testing/Command.h",
+            "testing/Shared.h",
+        )
+        for path in production:
+            self.put(path, "assert(value);")
+        for path in tests:
+            self.put(path, "assert(value); using Access = WriteTransactionAccess;")
+
+        result = guardrails.run_audits(self.root, ["ao_no_c_assert_check", "ao_library_logical_writer_boundary_check"])
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("c_assert", path) for path in production] + [("write_transaction_access", path) for path in tests],
+        )
+
+    def test_core_boundaries_cover_mixed_public_and_private_roots_but_not_test_contracts(self):
+        reverse = {
+            "include/ao/async/Old.h": "#include <ao/rt/AppRuntime.h>",
+            "lib/async/Old.cpp": '#include "runtime/Adapter.h"',
+            "core/async/include/ao/async/Task.h": "#include <ao/uimodel/Field.h>",
+            "core/async/src/Worker.cpp": '#include "frontend/cli/src/Command.h"',
+            "core/async/src/Window.mm": "#import <AppKit/AppKit.h>",
+        }
+        for path, text in reverse.items():
+            self.put(path, text)
+        self.put("core/async/test/WorkerTest.cpp", "#include <ao/rt/AppRuntime.h>")
+        self.put("core/async/testing/Executor.h", '"folder-symbolic"')
+        self.put("core/async/src/Label.cpp", '"folder-symbolic"')
+
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("core_reverse", path) for path in reverse]
+            + [("lower_presentation_vocabulary", "core/async/src/Label.cpp")],
+        )
+
+    def test_moved_cli_and_i18n_headers_keep_their_boundaries_with_or_without_the_old_roots(self):
+        cli = "frontend/cli/src/Main.cpp"
+        public = "app/i18n/include/ao/i18n/Message.h"
+        self.put(cli, '#include <ao/i18n/Message.h>\n#include <ao/systemmedia/Adapter.h>\n"data.mdb";\n')
+        self.put(public, '#include "systemmedia/Adapter.h"\n#include <ao/yaml/Reflect.h>\n')
+        self.put("frontend/cli/src/Commands.cc", "#include <ao/rt/CoreRuntime.h>")
+        self.put("frontend/cli/test/MainTest.cpp", "#include <ao/i18n/Message.h>\n")
+        self.put("app/i18n/testing/Catalog.h", "#include <ao/systemmedia/Adapter.h>\n")
+        legacy = self.put("app/cli/Legacy.cpp", "#include <ao/i18n/Message.h>\n")
+        for mixed in (True, False):
+            with self.subTest(mixed=mixed):
+                if not mixed:
+                    legacy.unlink()
+                    (self.root / "app/cli").rmdir()
+                    (self.root / "app/include/ao/i18n").rmdir()
+                result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+                self.assertCountEqual(
+                    [(f.rule, f.path) for f in result.errors],
+                    [
+                        ("cli_localization", cli),
+                        ("system_media_reverse", cli),
+                        ("frontend_library_path", cli),
+                        ("system_media_reverse", public),
+                        ("managed_state_mechanism", public),
+                        ("unsupported_cpp_suffix", "frontend/cli/src/Commands.cc"),
+                    ]
+                    + ([("cli_localization", "app/cli/Legacy.cpp")] if mixed else []),
+                )
+
+    def test_component_directory_alone_cannot_replace_a_required_source_or_header_root(self):
+        for legacy, other in (
+            ("app/cli", "frontend/cli/test/MainTest.cpp"),
+            ("app/include/ao/i18n", "app/i18n/include/ao/Other.h"),
+        ):
+            with self.subTest(legacy=legacy):
+                self.put(other, "")
+                (self.root / legacy).rmdir()
+                result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+                self.assertEqual([f.rule for f in result.errors], ["audit_input"])
+                self.assertIn(str(self.root / legacy), result.errors[0].detail)
+                (self.root / legacy).mkdir()
+
     def test_contract_and_termination_spelling_boundaries(self):
         examples = (
             (

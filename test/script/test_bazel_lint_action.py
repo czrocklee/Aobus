@@ -260,6 +260,8 @@ class LintActionTest(unittest.TestCase):
         accepted = (
             "include/ao/sample/Sample.h",
             "./lib/sample/Detail.h",
+            "core/sample/src/Detail.h",
+            "frontend/cli/src/Command.h",
             f"{self.root.as_posix()}/lib/sample/Detail.h",
             (PROJECT_ROOT / "app/runtime/A.h").as_posix(),
             "tool/lint/Probe.h",
@@ -280,7 +282,18 @@ class LintActionTest(unittest.TestCase):
         )
         for mode, include, exclude in (
             ("STRICT", accepted, rejected),
-            ("RELAXED", ("test/fixture/Helper.h", "include/ao/sample/Sample.h"), ("app/runtime/A.h", private + "A.h")),
+            (
+                "RELAXED",
+                (
+                    "test/fixture/Helper.h",
+                    "include/ao/sample/Sample.h",
+                    "testing/Fixture.h",
+                    "core/sample/include/ao/sample/Sample.h",
+                    "frontend/cli/test/Support.h",
+                    "app/runtime/testing/Fake.h",
+                ),
+                ("app/runtime/A.h", private + "A.h", "core/sample/src/Detail.h", "frontend/cli/src/test/Support.h"),
+            ),
         ):
             with self.subTest(mode=mode):
                 self.context["mode"] = mode
@@ -948,6 +961,9 @@ class LintActionTest(unittest.TestCase):
             "app/linux-gtk/Window.h",
             "include/ao/util/Span.h",
             "test/unit/SpanTest.h",
+            "frontend/cli/test/Support.h",
+            "core/sample/src/Detail.h",
+            "testing/Fixture.h",
             "tool/lint/Runner.h",
             self.root.as_posix() + "/lib/util/Span.h",
             "bazel-out/x/_virtual_includes/sample/lib/util/Span.h",
