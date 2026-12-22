@@ -18,6 +18,7 @@
 #include <giomm/dbusintrospection.h>
 #include <giomm/init.h>
 #include <glibmm/refptr.h>
+#include <gsl-lite/gsl-lite.hpp>
 
 #include <array>
 #include <atomic>
@@ -28,7 +29,6 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
-#include <future>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -772,27 +772,25 @@ namespace ao::systemmedia::test
       REQUIRE(executor.tryDrainUntil([&state] { return !state.acquiredName.empty(); }));
       REQUIRE(state.acquiredConnectionPtr);
       CHECK(state.unavailableMessage.empty());
-      auto finalizedPtr = std::make_unique<std::promise<void>>();
-      auto finalized = finalizedPtr->get_future();
-      ::g_object_weak_ref(
-        G_OBJECT(state.acquiredConnectionPtr->gobj()),
-        [](::gpointer data, ::GObject*) noexcept
-        {
-          auto notificationPtr = std::unique_ptr<std::promise<void>>{static_cast<std::promise<void>*>(data)};
-          notificationPtr->set_value();
-        },
-        finalizedPtr.release());
 
       // Joining must observe closure without requiring the owner to drain.
       sessionPtr.reset();
       CHECK(::g_dbus_connection_is_closed(state.acquiredConnectionPtr->gobj()) != 0);
       executor.drain();
+
+      auto weakConnection = ::GWeakRef{};
+      ::g_weak_ref_init(&weakConnection, state.acquiredConnectionPtr->gobj());
+      auto const clearWeakConnection = gsl_lite::finally([&weakConnection] { ::g_weak_ref_clear(&weakConnection); });
       state.acquiredConnectionPtr.reset();
 
-      // A stranded closed-signal source would retain the connection and its
-      // stopped private context. Only transport-worker cleanup may remain.
-      REQUIRE(finalized.wait_for(std::chrono::seconds{2}) == std::future_status::ready);
-      finalized.get();
+      // A stranded closed-signal source would prevent disposal. GIO's transport
+      // worker may drop the last reference after the session thread has joined.
+      auto const isConnectionReleased = [&weakConnection]
+      {
+        auto const connectionPtr = utility::makeUniquePtr<::g_object_unref>(::g_weak_ref_get(&weakConnection));
+        return !connectionPtr;
+      };
+      REQUIRE(executor.tryDrainUntil(isConnectionReleased, std::chrono::seconds{2}));
     }
   }
 
