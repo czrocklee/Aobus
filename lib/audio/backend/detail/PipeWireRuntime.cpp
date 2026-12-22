@@ -5,6 +5,7 @@
 
 extern "C"
 {
+#include <dbus/dbus.h>
 #include <pipewire/pipewire.h>
 #include <spa/utils/hook.h>
 }
@@ -12,6 +13,7 @@ extern "C"
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <tuple>
 
 namespace ao::audio::backend::detail
 {
@@ -64,6 +66,10 @@ namespace ao::audio::backend::detail
 
     if (state.refCount == 0)
     {
+      // Keep libdbus linked even with --as-needed: unloading PipeWire's RTKit and SPA
+      // modules can otherwise orphan its globals (https://gitlab.freedesktop.org/dbus/dbus/-/issues/495).
+      // If initialization fails, later libdbus operations that need a global lock retry it.
+      std::ignore = ::dbus_threads_init_default();
       ::pw_init(nullptr, nullptr);
     }
 

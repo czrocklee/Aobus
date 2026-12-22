@@ -44,6 +44,8 @@ macOS Core Audio requires a [logged-in console user](macos.md#core-audio-prerequ
 
 Additional Linux and Windows CI probes:
 
+- `Linux / native` checks that the TUI and GTK executables directly depend on
+  libdbus (`DT_NEEDED`) to prevent [leaks on PipeWire module unload](dependency-governance.md#linux-shellnix).
 - After `Linux / native` passes, `test/lint/check_scoped_reports.py` verifies
   that bare Bazel bootstraps and produces a paired-header lint report without a
   portal launch rc or R2.
