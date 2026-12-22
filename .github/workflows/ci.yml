@@ -214,6 +214,18 @@ jobs:
           ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "$LINT_ARG" \
             2>&1 | tee "$RUNNER_TEMP/aobus-completion.log"
 
+      - name: Check PipeWire client linkage
+        shell: bash
+        run: |
+          readelf=$(script/ao/pinned-nix-shell.sh ./shell.nix --pure --run 'command -v readelf')
+          for client in tui/aobus-tui linux-gtk/aobus-gtk; do
+            binary="$RUNNER_TEMP/aobus-bazel-fastbuild/bazel-bin/app/$client"
+            if ! "$readelf" --dynamic --wide "$binary" | grep -E '\(NEEDED\).*\[libdbus-1\.so\.3\]'; then
+              echo "::error::$client must link libdbus directly to avoid D-Bus #495"
+              exit 1
+            fi
+          done
+
       - name: Test native checker reports
         if: ${{ needs.changes.outputs.checker-reports == 'true' }}
         shell: bash

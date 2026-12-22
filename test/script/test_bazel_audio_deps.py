@@ -31,12 +31,11 @@ class BazelAudioPolicyTest(unittest.TestCase):
         self.policy = native.read_json(providers.POLICY)
 
     def test_linux_backends_are_selected_only_by_the_explicit_audio_os_contract(self):
+        linux_audio = {"alsa", "dbus", "pipewire", "udev"}
         for host in ("linux", "macos", "windows"):
             names = {p["name"] for p in providers.package_groups(self.policy, host=host)["native"]}
             with self.subTest(host=host):
-                self.assertEqual(
-                    names & {"alsa", "pipewire", "udev"}, {"alsa", "pipewire", "udev"} if host == "linux" else set()
-                )
+                self.assertEqual(names & linux_audio, linux_audio if host == "linux" else set())
 
     def test_metadata_version_translations_follow_closed_producer_formats(self):
         # udev: any dotted numeric release maps to its major component.

@@ -50,6 +50,21 @@ corresponding tool contract and cross-platform locks in the same change. Linux
 workflow lint consumes `actionlint` (with packaged ShellCheck and Pyflakes) from
 this same Nix set ([workflow lint](linting.md#github-actions-workflow-lint)).
 
+Linux audio links libdbus directly so its global locks and caches survive
+PipeWire context teardown. With PipeWire 1.6.11 and libdbus 1.16.2, unloading
+PipeWire's realtime module and SPA D-Bus plugin after portal or RTKit access
+can orphan those allocations ([PipeWire #5558](https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/5558),
+[D-Bus #495](https://gitlab.freedesktop.org/dbus/dbus/-/issues/495)). The audio backend cannot call
+[`dbus_shutdown()`](https://dbus.freedesktop.org/doc/api/html/group__DBusMemory.html)
+on behalf of other process users.
+
+Before removing the direct dependency, test without it on a host where the
+process cannot set realtime scheduling directly, so PipeWire tries the portal
+or RTKit. Run `bazel test --config=asan --nocache_test_results //:audio_tests //test:backend_test`
+and confirm the leak on the affected versions above before repeating the same
+check with the candidate versions. Retire the Linux CI linkage check together
+with the direct dependency.
+
 ### macOS and Windows vcpkg
 
 `config/vcpkg/vcpkg-configuration.json` pins the default `baseline` floor, an

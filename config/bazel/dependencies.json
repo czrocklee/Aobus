@@ -109,6 +109,7 @@
         "vcpkg": [],
         "platforms": ["linux"]
       },
+      { "name": "dbus", "modules": ["dbus-1"], "nix": "dbus", "vcpkg": [], "platforms": ["linux"] },
       {
         "name": "pipewire",
         "modules": ["libpipewire-0.3"],
