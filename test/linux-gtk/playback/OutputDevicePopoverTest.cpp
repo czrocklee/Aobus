@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/OutputDevicePopover.h"
+#include "linux-gtk/playback/OutputDevicePopover.h"
 
-#include "app/AppConfigStore.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>

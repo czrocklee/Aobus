@@ -1,6 +1,6 @@
 # Filtering and completion
 
-`classifyTrackFilter` in UIModel determines the input mode for filter resolution, completion, and the TUI's filter hints. Completion uses live runtime vocabularies (`CompletionService` and `MetadataValueCompleter` under `app/include/ao/rt/completion/`). Query grammar and expression evaluation belong to the [predicate language](../../reference/query/predicate-language.md) and [query evaluation](../query-evaluation.md); field capability flags belong to [track fields](../../reference/library/model/track-field.md).
+`classifyTrackFilter` in UIModel determines the input mode for filter resolution, completion, and the TUI's filter hints. Completion uses live runtime vocabularies (`CompletionService` and `MetadataValueCompleter` under `app/runtime/include/ao/rt/completion/`). Query grammar and expression evaluation belong to the [predicate language](../../reference/query/predicate-language.md) and [query evaluation](../query-evaluation.md); field capability flags belong to [track fields](../../reference/library/model/track-field.md).
 
 ## Filter input classification and Quick expansion
 

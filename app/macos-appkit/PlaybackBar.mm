@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PlaybackBar.h"
+#include "macos-appkit/PlaybackBar.h"
 
-#include "AppKitText.h"
-#include "ArtworkView.h"
-#include "DesktopControls.h"
-#include "DesktopViewState.h"
-#include "PlaybackSeekIntent.h"
-#include "SoulButton.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/ArtworkView.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/DesktopViewState.h"
+#include "macos-appkit/PlaybackSeekIntent.h"
+#include "macos-appkit/SoulButton.h"
 #include <ao/uimodel/playback/command/PlaybackCommandText.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 #include <ao/uimodel/playback/seek/SeekStep.h>

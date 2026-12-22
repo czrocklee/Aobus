@@ -3,21 +3,22 @@
 //
 // Synthetic baseline measurement — no machine-dependent pass/fail thresholds.
 
-#include "lib/library/OpenValidationMetrics.h"
-#include "lib/library/TextAdmission.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "library/OpenValidationMetrics.h"
+#include "library/TextAdmission.h"
+#include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/source/ListOrderSource.h"
 #include "runtime/source/SmartListEvaluator.h"
 #include "runtime/source/SmartListSource.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "runtime/test/library/LibraryWriteLaneTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/library/LibraryWriteLaneTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>

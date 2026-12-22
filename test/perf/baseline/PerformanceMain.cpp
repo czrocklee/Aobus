@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "PerformanceAllocation.h"
-#include "PerformanceInputs.h"
+#include "test/perf/baseline/PerformanceAllocation.h"
+#include "test/perf/baseline/PerformanceInputs.h"
 #include "test/perf/report/PerformanceReport.h"
 #include <ao/Error.h>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "StrictForwardDeclarationCheck.h"
+#include "check/StrictForwardDeclarationCheck.h"
 
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Decl.h>

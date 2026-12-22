@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "TrackCreditsEditor.h"
+#include "macos-appkit/TrackCreditsEditor.h"
 
-#include "AppKitText.h"
-#include "EntryCompletionAdapter.h"
-#include "LibraryEditorModel.h"
-#include "NativeCallback.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
+#include "macos-appkit/LibraryEditorModel.h"
+#include "macos-appkit/NativeCallback.h"
 #include <ao/rt/completion/MetadataValueCompleter.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 

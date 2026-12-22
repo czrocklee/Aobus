@@ -28,6 +28,7 @@ from ao.core import bazel_native as native
 from ao.core.build_lock import build_tree_lock
 from ao.core.paths import PROJECT_ROOT
 from ao.policy import bazel_contract
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.portal import bazel_attempt, bazel_test_ownership, bazel_workspace
 from ao.portal.bazel_compiler_probe import _compiler_identity, nix_cc_wrapper
 
@@ -35,7 +36,9 @@ if TYPE_CHECKING:
     from ao.portal.measurements import CoverageRequest
 
 _SUITES = {"default", "all", "core", "application", "backend", "tui", "cli", "gtk"}
-_PRODUCTION = ("app/", "lib/", "include/")
+_PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "lib", "include")
+_INSTRUMENTED_ROOTS = (*_PRODUCTION_ROOTS, *TEST_ROOTS)
+_INSTRUMENTATION_FILTER = f"^//({'|'.join(_INSTRUMENTED_ROOTS)})(/|:)"
 _PROFILE_ENV = {"LLVM_PROFILE_FILE", "GCOV_PREFIX", "GCOV_PREFIX_STRIP", "IGNORE_COVERAGE_COLLECTION_FAILURES"}
 _SOURCE_SUFFIXES = {".h", ".hpp", ".hh", ".hxx", ".inc", ".cpp", ".cc", ".c", ".cxx", ".m", ".mm"}
 
@@ -77,12 +80,17 @@ def _java_runtime(server_home: Path) -> Path:
 
 
 def _source_identity(root: Path) -> dict[str, str]:
-    return {
-        path.relative_to(root).as_posix(): _sha(path)
-        for top in ("app", "lib", "include")
-        for path in (root / top).rglob("*")
-        if path.is_file() and path.suffix in _SOURCE_SUFFIXES
-    }
+    identities = {}
+    for top in _PRODUCTION_ROOTS:
+        for path in (root / top).rglob("*"):
+            relative = path.relative_to(root).as_posix()
+            if path.suffix in _SOURCE_SUFFIXES and not is_test_path(relative) and path.is_file():
+                identities[relative] = _sha(path)
+    return identities
+
+
+def _application_path(relative: str) -> bool:
+    return relative.startswith(("app/", "frontend/")) and not is_test_path(relative)
 
 
 def _source(
@@ -98,7 +106,7 @@ def _source(
         if not normalize_authored_parents or (path.is_absolute() and not path.is_relative_to(root.as_posix())):
             raise ValueError(f"unsafe coverage source: {value}")
         relative = normalized.relative_to(root.as_posix()) if normalized.is_relative_to(root.as_posix()) else normalized
-        if relative.is_absolute() or ".." in relative.parts or not relative.as_posix().startswith(_PRODUCTION):
+        if len(relative.parts) < 2 or relative.parts[0] not in _PRODUCTION_ROOTS or ".." in relative.parts:
             raise ValueError(f"parent-relative coverage source is not authored: {value}")
         path, value = normalized, normalized.as_posix()
     if path.is_absolute():
@@ -106,11 +114,11 @@ def _source(
             value = path.relative_to(root.as_posix()).as_posix()
         except ValueError:
             return None
-    if not value.startswith(_PRODUCTION):
+    if value.partition("/")[0] not in _PRODUCTION_ROOTS:
         return None
     if value != PurePosixPath(value).as_posix():
         raise ValueError(f"noncanonical coverage source: {value}")
-    if PurePosixPath(value).suffix not in _SOURCE_SUFFIXES:
+    if is_test_path(value) or PurePosixPath(value).suffix not in _SOURCE_SUFFIXES:
         return None
     return value
 
@@ -176,7 +184,7 @@ def normalize_scopes(scopes: Sequence[str]) -> tuple[str, ...]:
         ):
             raise ValueError(f"invalid coverage scope: {scope}")
         prefix = scope.rstrip("/")
-        if not prefix.startswith(_PRODUCTION) and prefix not in {"app", "lib", "include"}:
+        if prefix.partition("/")[0] not in _PRODUCTION_ROOTS or is_test_path(prefix):
             raise ValueError(f"scope is not a production prefix: {scope}")
         normalized.append(prefix)
     return tuple(normalized)
@@ -211,7 +219,7 @@ def production_report(
     if not merged:
         raise ValueError("no executable production coverage data")
     if require_application and not any(
-        source.startswith("app/") and source.endswith(".cpp") and any(hits > 0 for hits in lines.values())
+        _application_path(source) and source.endswith(".cpp") and any(hits > 0 for hits in lines.values())
         for source, lines in merged.items()
     ):
         raise ValueError("application coverage has no real app implementation counters")
@@ -521,7 +529,7 @@ def _flags(compiler: str = "gcc") -> list[str]:
     return [
         f"--compiler={compiler}",
         "--collect_code_coverage",
-        "--instrumentation_filter=^//(app|lib|include|test)(/|:)",
+        f"--instrumentation_filter={_INSTRUMENTATION_FILTER}",
         "--instrument_test_targets",
         "--noexperimental_use_llvm_covmap",
         "--coverage_support=//bazel/coverage:coverage_support",
@@ -689,8 +697,11 @@ def _expand(arguments: list[str], params: dict[str, Any], active: tuple[str, ...
 def _action_proof(document: dict[str, Any], require_application: bool) -> dict[str, int]:
     vocabulary = bazel_contract.coverage_vocabulary()
     compiles = bazel_contract.extract_compile_actions(document)
-    owned = [action for action in compiles if action.label.startswith(("//app/", "//lib/", "//include", "//test:"))]
-    target = [action for action in owned if not action.is_tool]
+    target = [
+        action
+        for action in compiles
+        if not action.is_tool and re.match(_INSTRUMENTATION_FILTER, action.label.lstrip("@"))
+    ]
     if not target:
         raise ValueError("coverage analysis has no production/test compile actions")
     instrumentation = vocabulary.counter_flags
@@ -742,8 +753,8 @@ def _action_proof(document: dict[str, Any], require_application: bool) -> dict[s
             if atomic not in flags:
                 raise ValueError(f"gcov compile lacks explicit atomic counter updates: {action.label}")
     if require_application and not any(
-        action.label.startswith("//app/")
-        and any(arg.startswith("app/") and arg.endswith(".cpp") for arg in action.argv)
+        _application_path(action.label.lstrip("@").removeprefix("//").partition(":")[0])
+        and any(arg.endswith(".cpp") and _application_path(arg) for arg in action.argv)
         for action in target
     ):
         raise ValueError("coverage analysis has no actual app implementation compile")
@@ -879,7 +890,7 @@ def _action_mappings(document: dict[str, Any]) -> dict[str, str]:
         if (
             PurePosixPath(alias).parts[0] != "bazel-out"
             or len(PurePosixPath(source).parts) < 2
-            or PurePosixPath(source).parts[0] not in {"app", "lib", "include", "test", "external", "bazel-out"}
+            or PurePosixPath(source).parts[0] not in (*_INSTRUMENTED_ROOTS, "external", "bazel-out")
             or "_virtual_includes" in PurePosixPath(source).parts
         ):
             raise ValueError("unsupported virtual header Symlink source namespace")
@@ -1209,7 +1220,7 @@ def _analysis_proof(
     actions = document.get("actions", [])
 
     def label(action: dict[str, Any]) -> str:
-        return str(lookup("targets", action["targetId"])["label"]).removeprefix("@@")
+        return str(lookup("targets", action["targetId"])["label"]).lstrip("@")
 
     def configured(action: dict[str, Any], *, tool: bool) -> bazel_test_ownership.ConfiguredTarget:
         configuration = lookup("configuration", action["configurationId"])
@@ -1259,17 +1270,22 @@ def _analysis_proof(
     def checksum(value: str) -> str:
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
-    private_owner = "//lib/lmdb:private_headers"
-    library_present = any(label(action) == "//lib/library:library" for action in actions)
-    private_aliases = {
-        artifact(identifier): mappings[artifact(identifier)]
-        for action in actions
-        if action.get("mnemonic") == "Symlink"
-        and label(action) == private_owner
-        and not lookup("configuration", action["configurationId"]).get("isTool", False)
-        for identifier in action.get("outputIds", [])
-        if artifact(identifier) in mappings
-    }
+    library_present = any(label(action) == "//core/library:library" for action in actions)
+    private_owner = "//core/lmdb:private_headers"
+    private_aliases = {}
+    for action in actions:
+        if action.get("mnemonic") != "Symlink" or label(action) != private_owner:
+            continue
+        if lookup("configuration", action["configurationId"]).get("isTool", False):
+            continue
+        for identifier in action.get("outputIds", []):
+            alias = artifact(identifier)
+            if alias not in mappings:
+                continue
+            source = mappings[alias]
+            if not source.startswith("core/lmdb/src/"):
+                raise ValueError(f"unexpected private implementation header source: {source}")
+            private_aliases[alias] = source
     if library_present and not private_aliases:
         raise ValueError("library closure lacks private implementation header aliases")
 
@@ -1393,7 +1409,7 @@ def _analysis_proof(
             "evidence_scope": (
                 "CcCompilationContext mapping propagation and InstrumentedFilesInfo source declarations only"
             ),
-            "owner": private_owner,
+            "owner": private_owner if private_aliases else None,
             "aliases": private_aliases,
             "consumers": private_consumers,
             "library_in_closure": library_present,

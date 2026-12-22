@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/tui/support/FilterEventsTestSupport.h"
+#include "tui/test/support/FilterEventsTestSupport.h"
 
 #include "tui/input/EventController.h"
 #include "tui/shell/ShellInteractionModel.h"

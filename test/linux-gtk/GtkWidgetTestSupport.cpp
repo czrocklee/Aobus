@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "GtkWidgetTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 
-#include "app/AppDialog.h"
+#include "linux-gtk/app/AppDialog.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <glib-object.h>

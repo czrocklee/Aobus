@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <gtkmm/box.h>

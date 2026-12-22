@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/DismissController.h"
+#include "linux-gtk/common/DismissController.h"
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>

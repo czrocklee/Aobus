@@ -3,9 +3,7 @@
 
 #include "tui/list/NavigationPanel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
 #include "tui/input/HitRegions.h"
@@ -15,6 +13,8 @@
 #include "tui/list/NavigationHitRegions.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/rt/ListNode.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/uimodel/input/KeyChord.h>

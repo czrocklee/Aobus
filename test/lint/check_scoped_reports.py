@@ -52,6 +52,34 @@ def check(bep: Path, bazel_build: list[str]) -> None:
     if any(r.outcome == "compiler_error" for r in inventory.reports):
         raise ValueError(f"Could not analyze {header}")
 
+    if any("[aobus-include-convention]" in r.log.read_text(encoding="utf-8") for r in inventory.reports):
+        raise ValueError("The canonical transitive virtual include was rejected")
+
+    source_group = main_output_group(source, windows=os.name == "nt")
+    if not source_group:
+        raise ValueError(f"No per-main group for {source}")
+    source_inventory = _build_inventory(
+        bep.with_name(f"{bep.stem}-source{bep.suffix}"), bazel_build, owner, (index_group, source_group)
+    )
+    expected = [
+        f"use the declared include path 'WerrorReplay.h' instead of '{header}'",
+        "use the declared include path 'aobus-scoped-fixture/ReplayValue.h' instead of 'detail/ReplayValue.h'",
+        "use the declared include path 'aobus-scoped-fixture/ReplayEntry.def' instead of 'detail/ReplayEntry.def'",
+    ]
+    if not source_inventory.reports:
+        raise ValueError(f"Missing source report for {source}")
+    for report in source_inventory.reports:
+        warnings = [
+            line for line in report.log.read_text(encoding="utf-8").splitlines() if "[aobus-include-convention]" in line
+        ]
+        if (
+            report.identity.main != source
+            or report.outcome != "warning"
+            or len(warnings) != len(expected)
+            or not all(any(message in line for line in warnings) for message in expected)
+        ):
+            raise ValueError(f"Expected the owner-local and virtual header spellings in {source}: {warnings}")
+
     # An empty response changes no compiler options, but the index producer
     # cannot prove its contents. Request only the index; replay rejects @files.
     opaque = _build_inventory(

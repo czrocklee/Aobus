@@ -3,9 +3,9 @@
 
 #include "tui/common/AnchoredOverlay.h"
 
-#include "test/tui/support/RenderTestSupport.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
+#include "tui/test/support/RenderTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/dom/elements.hpp>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/MainLoopWaitTestSupport.h"
+#include "tui/test/support/MainLoopWaitTestSupport.h"
 
 #include "tui/platform/MainLoopWait.h"
 

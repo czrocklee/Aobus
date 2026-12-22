@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/KeymapApplicator.h"
+#include "linux-gtk/app/KeymapApplicator.h"
 
-#include "app/GtkAccelTranslator.h"
+#include "linux-gtk/app/GtkAccelTranslator.h"
 #include <ao/rt/Log.h>
 #include <ao/uimodel/input/KeymapModel.h>
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "list/ListTreeItem.h"
+#include "linux-gtk/list/ListTreeItem.h"
 
-#include "list/ListRowObject.h"
+#include "linux-gtk/list/ListRowObject.h"
 
 #include <giomm/liststore.h>
 #include <glibmm/refptr.h>

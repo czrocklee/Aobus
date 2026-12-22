@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "list/SmartListDialog.h"
+#include "linux-gtk/list/SmartListDialog.h"
 
-#include "app/FormBuilder.h"
-#include "common/AccessibleLabel.h"
-#include "i18n/GtkText.h"
-#include "track/TrackListItem.h"
-#include "track/TrackListModel.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackRowObject.h"
+#include "linux-gtk/app/FormBuilder.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackRowObject.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ListMutation.h>

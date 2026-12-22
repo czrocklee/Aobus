@@ -25,7 +25,7 @@ Treat English `root.txt` and maintained locale files as user-visible contracts: 
 
 ### 2. Add the canonical identity
 
-Add new governed messages to [`MessageInventory.def`](../../app/include/ao/i18n/MessageInventory.def) with one typed `MessageId` and stable key (`MessageCatalog.h` and `MessageIds.h` consume it directly). Retain existing IDs and keys for wording-only refinements.
+Add new governed messages to [`MessageInventory.def`](../../app/i18n/include/ao/i18n/MessageInventory.def) with one typed `MessageId` and stable key (`MessageCatalog.h` and `MessageIds.h` consume it directly). Retain existing IDs and keys for wording-only refinements.
 
 ### 3. Author the English pattern
 
@@ -42,7 +42,7 @@ Use `requiredText` for zero-argument messages, `requiredFormat` when the caller 
 ### 5. Add only required WinUI projection metadata
 
 Generated WinUI resources preserve canonical keys automatically; never edit generated `.resw` files or move shared copy into WinUI-only lists.
-Edit [`WinUiResourceProjection.h`](../../app/i18n/WinUiResourceProjection.h) only when a native `std::vformat` caller requires one-argument `{0}` projection (supported only on plain single-argument patterns without `plural`/`select`) or XAML `x:Uid` requires a property-qualified alias on a zero-argument message. Projection rule changes require native Windows parity evidence.
+Edit [`WinUiResourceProjection.h`](../../app/i18n/src/WinUiResourceProjection.h) only when a native `std::vformat` caller requires one-argument `{0}` projection (supported only on plain single-argument patterns without `plural`/`select`) or XAML `x:Uid` requires a property-qualified alias on a zero-argument message. Projection rule changes require native Windows parity evidence.
 
 ## Translate a maintained locale
 
@@ -58,13 +58,13 @@ Deliver a new locale as one cohesive catalog, build, fallback, and parity change
 
 1. Choose the canonical ICU resource stem and public BCP 47 tag, and author `app/i18n/catalog/<icu-locale>.txt`.
 2. Add `<icu-locale>.res` to [`package.lst`](../../app/i18n/catalog/package.lst), keeping `root.res` first and generated `qps_Ploc.res` diagnostic-only (never user-selectable); let `//app/i18n:catalog_codegen` derive `.res`, `.dat`, selectable tags, AppKit bundle localizations, and WinUI `.resw` qualifiers without manual duplicate lists.
-3. Add `//test:i18n_test` coverage (admission, direct translation, intentional `root` fallback, selectable tag metadata) and [`WinUiLocalizationProbe.cpp`](../../test/helper/WinUiLocalizationProbe.cpp) parity cases (including script/regional fallback).
+3. Add `//app/i18n:i18n_test` coverage (admission, direct translation, intentional `root` fallback, selectable tag metadata) and [`WinUiLocalizationProbe.cpp`](../../test/helper/WinUiLocalizationProbe.cpp) parity cases (including script/regional fallback).
 4. Update the [ICU and MRT compatibility matrix](../system/presentation/localization.md#icu-and-mrt-compatibility-matrix) when supported locale policy changes, and inspect every interactive frontend with fluent review.
 
 ## Validation
 
 Follow [validation and review](test/validation-and-review.md) (and [documentation validation](documentation.md#validation) when docs change):
 
-- **Test assertion boundary:** assert widget and adapter wiring against `i18n::requiredText` / `i18n::requiredFormat` by `MessageId` so copy tweaks do not break behavior tests; reserve literal string assertions for `//test:i18n_test` and semantic formatter unit tests guarding plurals, interpolation, fallback, pseudo-localization, and normative terminology.
-- **Catalog-only edits in an existing locale:** build affected frontends to regenerate resources, run `bazel test //test:i18n_test` plus affected UIModel/adapter tests, and visually inspect normal and constrained widths (including GTK minimum width, terminal widths, and native WinUI/AppKit surfaces that render the key).
+- **Test assertion boundary:** assert widget and adapter wiring against `i18n::requiredText` / `i18n::requiredFormat` by `MessageId` so copy tweaks do not break behavior tests; reserve literal string assertions for `//app/i18n:i18n_test` and semantic formatter unit tests guarding plurals, interpolation, fallback, pseudo-localization, and normative terminology.
+- **Catalog-only edits in an existing locale:** build affected frontends to regenerate resources, run `bazel test //app/i18n:i18n_test` plus affected UIModel/adapter tests, and visually inspect normal and constrained widths (including GTK minimum width, terminal widths, and native WinUI/AppKit surfaces that render the key).
 - **New messages, locales, argument signatures, or WinUI projections:** run `./ao check --extend` (`ao.bat check --extend` on Windows) plus native Windows `//test:winui_localization_probe_test` parity evidence, reporting inspected locales, fallback paths, window/DPI sizes, and any unverified native surface.

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "preference/ShortcutEditorWidget.h"
+#include "linux-gtk/preference/ShortcutEditorWidget.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include <ao/Error.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>

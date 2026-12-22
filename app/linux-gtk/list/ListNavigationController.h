@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
 #include <ao/CoreIds.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Subscription.h>

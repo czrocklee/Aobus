@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "DispatcherQueueAdmission.h"
+#include "windows-winui/app/DispatcherQueueAdmission.h"
 
 #include <ao/Contract.h>
 

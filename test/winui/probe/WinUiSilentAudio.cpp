@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "WinUiSilentAudio.h"
+#include "windows-winui/test/probe/WinUiSilentAudio.h"
 
-#include "lib/audio/NullBackend.h"
+#include "audio/NullBackend.h"
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "portal/LibraryImportExportWorkflow.h"
+#include "linux-gtk/portal/LibraryImportExportWorkflow.h"
 
-#include "portal/ImportExportCallbacks.h"
-#include "test/FilesystemTestSupport.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>

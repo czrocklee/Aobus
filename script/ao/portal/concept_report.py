@@ -16,6 +16,7 @@ from typing import Any
 
 from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.policy import concept_scope
+from ao.policy.source_layout import COMPONENT_GROUPS, is_test_path
 
 IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_:]*")
 CPP_COMMENT_OR_LITERAL_RE = re.compile(
@@ -179,7 +180,7 @@ def assemble_report(
         "schemaVersion": concept_scope.SCHEMA_VERSION,
         "generatedAt": datetime.now(UTC).isoformat(),
         "buildDir": str(absolute_path(build_dir)),
-        "scope": concept_scope.scope_manifest(),
+        "scope": concept_scope.scope_manifest(root),
         "measurement": dict(provenance),
         "primary": {
             "core": {
@@ -762,12 +763,16 @@ def _secondary_inventory(
 def aggregate_headers(root: Path) -> tuple[Path, ...]:
     """The source-header read set of the existing aggregate inventory."""
     candidates: list[Path] = []
-    for relative_root in ("include", "app"):
+    for relative_root in ("include", *COMPONENT_GROUPS):
         base = root / relative_root
         if not base.is_dir():
             continue
         candidates.extend(
-            path for path in base.rglob("*") if path.is_file() and path.suffix in concept_scope.HEADER_SUFFIXES
+            path
+            for path in base.rglob("*")
+            if path.suffix in concept_scope.HEADER_SUFFIXES
+            and path.is_file()
+            and not is_test_path(path.relative_to(root).as_posix())
         )
 
     return tuple(sorted(candidates))

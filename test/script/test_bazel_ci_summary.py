@@ -76,7 +76,7 @@ class CiSummaryTest(unittest.TestCase):
         xml = self.tree / "test.xml"
         self.events(
             {
-                "id": {"testResult": {"label": "//test:backend_test"}},
+                "id": {"testResult": {"label": "//core/audio:backend_test"}},
                 "testResult": {"status": "PASSED", "testActionOutput": [{"name": "test.xml", "uri": xml.as_uri()}]},
             },
         )
@@ -120,7 +120,7 @@ class CiSummaryTest(unittest.TestCase):
         self.assertIn("WASAPI hardware cases: unavailable (no attempt note)", self.render("--expect-wasapi"))
 
     def test_backend_failure_is_reported_even_without_xml(self):
-        self.events({"id": {"testResult": {"label": "//test:backend_test"}}, "testResult": {"status": "FAILED"}})
+        self.events({"id": {"testResult": {"label": "//core/audio:backend_test"}}, "testResult": {"status": "FAILED"}})
         note = bazel_ci_summary.wasapi_case_note(self.attempt / "tests.bep.json", self.tree)
         self.assertIn("not evaluated (Bazel result: FAILED)", note)
 

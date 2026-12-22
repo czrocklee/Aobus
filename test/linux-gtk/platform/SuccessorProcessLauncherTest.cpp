@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "platform/SuccessorProcessLauncher.h"
+#include "linux-gtk/platform/SuccessorProcessLauncher.h"
 
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/desktop/LibrarySuccessorProtocol.h>
 #include <ao/desktop/LibrarySwitch.h>

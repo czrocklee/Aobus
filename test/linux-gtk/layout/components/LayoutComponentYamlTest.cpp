@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/document/LayoutPresets.h"
-#include "app/linux-gtk/layout/runtime/ActionRegistry.h"
-#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
-#include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
-#include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/linux-gtk/layout/LayoutTestSupport.h"
+#include "linux-gtk/layout/document/LayoutPresets.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>

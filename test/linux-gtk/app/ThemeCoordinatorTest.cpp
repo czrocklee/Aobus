@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/ThemeCoordinator.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
 
-#include "app/AppConfigStore.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/rt/AppState.h>
 #include <ao/uimodel/preference/ThemePreset.h>
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitPlaybackScenario.h"
-#include "AppKitScenarioSupport.h"
+#include "macos-appkit/test/AppKitPlaybackScenario.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 #include <ao/rt/Log.h>
 #include <ao/utility/Path.h>

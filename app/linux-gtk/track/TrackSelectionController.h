@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "track/TrackListModel.h"
+#include "linux-gtk/track/TrackListModel.h"
 #include <ao/CoreIds.h>
 
 #include <glibmm/refptr.h>

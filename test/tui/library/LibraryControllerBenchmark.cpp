@@ -18,12 +18,12 @@
 // reports their percentiles, since a frame that trims the cache costs more
 // than one that does not.
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/library/LibraryController.h"
 #include "tui/library/LibraryTrackRows.h"
 #include "tui/track/TrackTable.h"

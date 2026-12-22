@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/SelectionInfoLabel.h"
+#include "linux-gtk/track/SelectionInfoLabel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/audio/AudioFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
+#include "audio/testing/AudioFixtureSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>

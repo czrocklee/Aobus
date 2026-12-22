@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/SettingsEditorTestSupport.h"
 #include "tui/input/Keymap.h"
 #include "tui/preference/SettingsEditor.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/SettingsEditorTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>

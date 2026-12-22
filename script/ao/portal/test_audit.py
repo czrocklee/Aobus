@@ -3,11 +3,10 @@
 One detector feeds every audit route: repository scanning, directory
 resolution, explicit-file resolution, and the selected-file path that
 ``ao check lint`` shares with the declared Bazel audit target. Discovery is content-driven:
-every candidate C++/Objective-C++ file under ``test/`` is scanned, including
-headers and include fragments, so a registration cannot hide behind a file
-name. Executable ownership belongs to the Bazel graph (``test/BUILD.bazel``),
-which the completion gate's ownership check
-(``bazel_test_ownership``) checks; this module never assigns or infers it.
+every candidate C++/Objective-C++ file in project and component test trees
+is scanned, including headers and include fragments, so a registration cannot
+hide behind a file name. The completion gate checks executable ownership
+against the Bazel graph (``bazel_test_ownership``); this module never infers it.
 
 The detector is deliberately bounded. It skips comments, character and
 string literals, and custom-delimiter raw strings while locating
@@ -46,16 +45,14 @@ any other byte.
 
 import re
 from bisect import bisect_left
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.core.proc import die
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.portal.test_registry import TEST_DISCOVERY_SUFFIXES, TEST_PLACEMENT_SUFFIXES
-
-# Lint fixtures intentionally violate project rules; they are never auditable.
-LINT_FIXTURE_PARTS = ("lint", "fixture")
 
 ALLOWED_TAGS = frozenset({"concurrency", ".manual"})
 CONCURRENCY_TAG = "concurrency"
@@ -107,12 +104,10 @@ REGISTRATION_MACROS = SUPPORTED_REGISTRATION_MACROS | UNSUPPORTED_REGISTRATION_M
 # Performance workload regions carry no tags at all: selection uses case
 # names. Bounded to the current workload consumers only; test/perf/report/
 # is ordinary core correctness and stays outside this rule.
-WORKLOAD_DIRECTORY_PARTS = ("perf", "baseline")
-WORKLOAD_BENCHMARK_PARTS = frozenset(
-    {
-        ("tui", "library", "LibraryControllerBenchmark.cpp"),
-        ("tui", "track", "TrackTableBenchmark.cpp"),
-    }
+WORKLOAD_BENCHMARKS = frozenset(
+    f"{prefix}/{benchmark}"
+    for prefix in ("test/tui", "frontend/tui/test")
+    for benchmark in ("library/LibraryControllerBenchmark.cpp", "track/TrackTableBenchmark.cpp")
 )
 
 # String-literal prefixes: a raw string may use a custom delimiter, an
@@ -167,12 +162,20 @@ class Issue:
 
 
 def discover_test_files(root: Path = PROJECT_ROOT) -> list[Path]:
-    test_root = absolute_path(root) / "test"
-    return sorted(
-        absolute_path(path)
-        for path in test_root.rglob("*")
-        if path.is_file() and _is_discovery_candidate(absolute_path(path), test_root)
-    )
+    root = absolute_path(root)
+    test_roots = [root / folder for folder in TEST_ROOTS]
+    for group in COMPONENT_GROUPS:
+        for folder in TEST_ROOTS:
+            test_roots.extend((root / group).glob(f"*/{folder}"))
+    return sorted(candidate for base in test_roots for candidate in _candidates_under(base, root))
+
+
+def _candidates_under(base: Path, root: Path) -> Iterator[Path]:
+    for path in base.rglob("*"):
+        if path.is_file():
+            candidate = absolute_path(path)
+            if _is_discovery_candidate(candidate, root):
+                yield candidate
 
 
 def is_audit_candidate(path: str | Path, root: Path = PROJECT_ROOT) -> bool:
@@ -180,7 +183,7 @@ def is_audit_candidate(path: str | Path, root: Path = PROJECT_ROOT) -> bool:
     candidate = Path(path)
     if not candidate.is_absolute():
         candidate = root / candidate
-    return _is_discovery_candidate(absolute_path(candidate), root / "test")
+    return _is_discovery_candidate(absolute_path(candidate), root)
 
 
 def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]:
@@ -191,7 +194,6 @@ def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]
 
     files: list[Path] = []
     seen: set[Path] = set()
-    test_root = root / "test"
     for name in selected:
         path = Path(name)
         if not path.is_absolute():
@@ -200,13 +202,9 @@ def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]
         if not path.exists():
             raise die(f"explicitly selected audit path does not exist: {name}")
         if path.is_dir():
-            candidates = sorted(
-                absolute_path(candidate)
-                for candidate in path.rglob("*")
-                if candidate.is_file() and _is_discovery_candidate(absolute_path(candidate), test_root)
-            )
-        elif path.is_file() and _is_discovery_candidate(absolute_path(path), test_root):
-            candidates = [absolute_path(path)]
+            candidates = sorted(_candidates_under(path, root))
+        elif path.is_file() and _is_discovery_candidate(path, root):
+            candidates = [path]
         else:
             candidates = []
 
@@ -244,7 +242,7 @@ def registration_placement_issues(path: Path, cases: Iterable[TestCase]) -> list
 
 def audit_files(files: Iterable[Path], root: Path = PROJECT_ROOT) -> list[Issue]:
     issues: list[Issue] = []
-    test_root = absolute_path(root) / "test"
+    root = absolute_path(root)
     for path in files:
         path = absolute_path(path)
         cases, lexical_issues = scan_test_file(path)
@@ -253,7 +251,7 @@ def audit_files(files: Iterable[Path], root: Path = PROJECT_ROOT) -> list[Issue]
         issues.extend(placement_issues)
         if placement_issues:
             continue
-        workload = _is_workload_file(path, test_root)
+        workload = _is_workload_file(path, root)
         for case in cases:
             issues.extend(_audit_case(case, workload=workload))
     return issues
@@ -324,25 +322,23 @@ def _valid_name(name: str) -> bool:
     return FUNCTION_LEVEL_NAME_RE.fullmatch(name) is not None
 
 
-def _is_workload_file(path: Path, test_root: Path) -> bool:
+def _is_workload_file(path: Path, root: Path) -> bool:
     """Whether path is one of the current tag-free performance workloads."""
     try:
-        relative = path.relative_to(test_root)
+        relative = path.relative_to(root).as_posix()
     except ValueError:
         return False
-    if relative.parts[: len(WORKLOAD_DIRECTORY_PARTS)] == WORKLOAD_DIRECTORY_PARTS:
-        return True
-    return relative.parts in WORKLOAD_BENCHMARK_PARTS
+    return relative.startswith("test/perf/baseline/") or relative in WORKLOAD_BENCHMARKS
 
 
-def _is_discovery_candidate(path: Path, test_root: Path) -> bool:
-    try:
-        relative = path.relative_to(test_root)
-    except ValueError:
-        return False
+def _is_discovery_candidate(path: Path, root: Path) -> bool:
     if path.suffix not in TEST_DISCOVERY_SUFFIXES:
         return False
-    return relative.parts[: len(LINT_FIXTURE_PARTS)] != LINT_FIXTURE_PARTS
+    try:
+        relative = path.relative_to(root).as_posix()
+    except ValueError:
+        return False
+    return is_test_path(relative) and not relative.startswith("test/lint/fixture/")
 
 
 def _scan_source(source: str, path: Path) -> tuple[list[TestCase], list[Issue]]:

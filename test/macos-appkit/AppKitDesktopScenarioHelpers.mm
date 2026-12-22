@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitDesktopScenarioHelpers.h"
+#include "macos-appkit/test/AppKitDesktopScenarioHelpers.h"
 
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/AppKitText.h"
-#include "test/audio/backend/CoreAudioTestSupport.h"
+#include "audio/testing/backend/CoreAudioTestSupport.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/desktop/LibraryPath.h>

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "preference/PreferencesWindow.h"
+#include "linux-gtk/preference/PreferencesWindow.h"
 
-#include "app/AppDialog.h"
-#include "app/FormBuilder.h"
-#include "i18n/GtkText.h"
-#include "layout/document/LayoutPresets.h"
-#include "playback/OutputDevicePopover.h"
-#include "preference/ShortcutEditorWidget.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/FormBuilder.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/document/LayoutPresets.h"
+#include "linux-gtk/playback/OutputDevicePopover.h"
+#include "linux-gtk/preference/ShortcutEditorWidget.h"
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppState.h>

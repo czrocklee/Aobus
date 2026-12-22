@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "app/AppDialog.h"
+#include "linux-gtk/app/AppDialog.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/CustomPresentationEditorModel.h>

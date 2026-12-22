@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "app/linux-gtk/layout/component/track/TrackDetailScope.h"
+#include "linux-gtk/layout/component/track/TrackDetailScope.h"
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>

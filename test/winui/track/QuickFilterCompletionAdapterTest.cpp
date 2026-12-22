@@ -3,7 +3,7 @@
 
 #include <ao/winui/track/QuickFilterCompletionAdapter.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
 

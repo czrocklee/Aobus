@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
-#include "preference/ShortcutEditorWidget.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/preference/ShortcutEditorWidget.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppState.h>
 #include <ao/uimodel/input/KeymapModel.h>

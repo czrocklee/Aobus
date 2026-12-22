@@ -1,29 +1,30 @@
 # UIModel organization
 
-This guide governs folder layout, namespace scoping, frontend neutrality, and authored-copy classification for `app/include/ao/uimodel/`, `app/uimodel/`, and `test/uimodel/`.
+This guide governs folder layout, namespace scoping, frontend neutrality, and authored-copy classification for `app/uimodel/`.
 Behavioral contracts live in [presentation](../system/presentation/README.md), [shell](../system/shell.md), and [text catalog](../system/presentation/text-catalog.md); general naming rules live in [naming conventions](naming-convention.md).
 
-## Namespace and capsule mirror
+## Namespace and feature directories
 
 Public UIModel declarations use the flat `ao::uimodel` namespace; folder paths never add public namespace segments.
 The only permitted nested namespaces are `ao::uimodel::detail` in headers/sources and `ao::uimodel::test` in tests.
 Because folders add no namespace prefix, public identifiers must carry unambiguous domain prefixes (`TrackColumnState`, `ActivityCompactState`, `ComponentSchema` rather than `ColumnState`, `State`, or `Schema`).
 
-Feature capsules mirror top-level ownership across all three roots:
+Use the same feature path under each `app/uimodel/` root that needs it:
 
-```text
-app/include/ao/uimodel/<feature>/
-app/uimodel/<feature>/
-test/uimodel/<feature>/
-```
+- `include/ao/uimodel/` holds public headers included as `<ao/uimodel/...>`.
+- `src/` holds implementations and private headers.
+- `test/` holds test cases, local helpers, and the macOS time probe.
+- `testing/` holds `library/presentation/TrackPresentationTestSupport.h`, shared with WinUI tests through `//app/uimodel:track_presentation_test_support`.
 
 `script/ao/portal/guardrails.py` (`uimodel-organization`) enforces the closed layout: root `FrameClock.h`, `field/`, `input/`, `layout/`, `library/`, `playback/`, `preference/`, `presentation/`, and `status/` (with singular nested subpaths such as `library/presentation`, `playback/now-playing`, and `status/activity`).
 Update `UIMODEL_LAYOUT` in `guardrails.py` only when adding a justified capsule.
-Mirroring applies to feature directories, not 1:1 files: group public headers as cohesive capsules, partition `.cpp` files as needed, and organize `*Test.cpp` files by behavior.
+Neither empty mirror directories nor one-to-one file pairs are required: group public headers as cohesive capsules, partition `.cpp` files as needed, and organize `*Test.cpp` files by behavior.
 
 Follow the [role decision tree](naming-convention.md#choosing-a-role): `ViewModel` owns UI-facing state plus actions, `InteractionModel` owns transient input gestures, and `EditorModel` or `FormModel` owns stateful drafts and validation. Pure mappings stay free functions rather than static-only classes.
 
 ## Dependency boundary and frontend neutrality
+
+`//app/uimodel:uimodel_headers` excludes `layout/` and re-exports `//app/uimodel:tag_text`. The CLI depends only on `//app/uimodel:tag_text` for `TagText.h`, without linking `//app/uimodel` or `//app/uimodel:layout`. The separate `//app/uimodel:layout_headers` is private to the package; GTK, WinUI, and tests consume it through `//app/uimodel:layout`.
 
 UIModel may own view projections, UI-local state machines and stores, editor codecs and patches, neutral action state, picker/menu/detail models, and Runtime subscriptions held by view models.
 It must never depend on GTK/GDK/Glibmm/Gio, FTXUI, WinRT/XAML, or AppKit/Cocoa/CoreGraphics types, CSS, platform event loops, LMDB transactions or store views, or audio player/engine/backend headers (apart from the value headers `RecordingDate.h` and `Credits.h`; see [design review](design-review.md)).
@@ -64,4 +65,4 @@ Never store both a semantic input and its resolved English string in Runtime sta
 
 1. Place declarations in the owning feature capsule under `ao::uimodel` and tests under `ao::uimodel::test` (carrying no Catch2 tag unless `[concurrency]` or `[.manual]` applies; see [testing](test.md)).
 2. Keep toolkit types and single-frontend vocabulary in the frontend target, injecting narrow callbacks or data dialects where needed.
-3. Cover shared semantic copy and open-ID fallbacks with focused `//test:uimodel_test` cases, and complete validation per [validation and review](test/validation-and-review.md).
+3. Cover shared semantic copy and open-ID fallbacks with focused `//app/uimodel:uimodel_test` cases, and complete validation per [validation and review](test/validation-and-review.md).

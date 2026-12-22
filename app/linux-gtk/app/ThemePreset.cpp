@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/ThemePreset.h"
+#include "linux-gtk/app/ThemePreset.h"
 
 #include <ao/uimodel/preference/ThemePreset.h>
 

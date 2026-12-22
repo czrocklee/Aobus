@@ -1,9 +1,9 @@
 # Audio execution and concurrency
 
 `ao::audio::Engine`, `Player`, `StreamingSource`, `Backend`, and `BackendProvider`
-(`include/ao/audio/` and `lib/audio/`) execute decoding, lock-free PCM rendering, gapless
-splicing, route observation, and native device control beneath the callback-executor-affine
-application runtime.
+(`core/audio/include/ao/audio/` and `core/audio/src/`) execute decoding, lock-free PCM
+rendering, gapless splicing, route observation, and native device control beneath the
+callback-executor-affine application runtime.
 
 ## Engine control serialization and queries
 

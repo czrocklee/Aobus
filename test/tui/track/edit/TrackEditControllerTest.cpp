@@ -3,10 +3,10 @@
 
 #include "tui/track/edit/TrackEditController.h"
 
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/TrackEditControllerTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/TrackEditControllerTestSupport.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

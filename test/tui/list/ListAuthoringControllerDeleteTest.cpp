@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/tui/support/ListAuthoringControllerTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/list/ListAuthoringController.h"
+#include "tui/test/support/ListAuthoringControllerTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/VirtualListIds.h>

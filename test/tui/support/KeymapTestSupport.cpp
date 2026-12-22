@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/KeymapTestSupport.h"
+#include "tui/test/support/KeymapTestSupport.h"
 
 #include "tui/input/Keymap.h"
 #include <ao/uimodel/input/KeymapModel.h>

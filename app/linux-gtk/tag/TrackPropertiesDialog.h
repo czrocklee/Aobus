@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "app/AppDialog.h"
-#include "common/MainContextCallbackScope.h"
-#include "layout/component/track/TrackCreditsEditor.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/layout/component/track/TrackCreditsEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/LifetimeScope.h>

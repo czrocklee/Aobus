@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>

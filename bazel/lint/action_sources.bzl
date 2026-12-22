@@ -7,6 +7,7 @@ LINT_ACTION_SOURCES = [
     "script/ao/policy/__init__.py",
     "script/ao/graph/bazel_lint_schema.py",
     "script/ao/core/paths.py",
+    "script/ao/policy/source_layout.py",
     "script/ao/policy/tidy_config.py",
     "script/ao/policy/tidy_diagnostics.py",
     "script/ao/policy/tidy_policy.py",

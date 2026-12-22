@@ -1,0 +1,273 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:gperf.bzl", "gperf_header")
+load("//test:executables.bzl", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# Public FLAC and MP4 layouts include Boost.Endian.
+cc_library(
+    name = "media_headers",
+    hdrs = glob(["include/ao/media/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+gperf_header(
+    name = "atom_dispatch",
+    src = "src/mp4/AtomDispatch.gperf",
+    out = "generated/media/mp4/AtomDispatch.h",
+)
+
+gperf_header(
+    name = "vorbis_comment_dispatch",
+    src = "src/file/detail/VorbisCommentDispatch.gperf",
+    out = "generated/media/file/detail/VorbisCommentDispatch.h",
+)
+
+gperf_header(
+    name = "file_mp4_atom_dispatch",
+    src = "src/file/mp4/AtomDispatch.gperf",
+    out = "generated/media/file/mp4/AtomDispatch.h",
+)
+
+gperf_header(
+    name = "id3v2_frame_dispatch",
+    src = "src/file/mpeg/id3v2/FrameDispatch.gperf",
+    out = "generated/media/file/mpeg/id3v2/FrameDispatch.h",
+)
+
+cc_library(
+    name = "dispatch_headers",
+    hdrs = [
+        ":atom_dispatch",
+        ":file_mp4_atom_dispatch",
+        ":id3v2_frame_dispatch",
+        ":vorbis_comment_dispatch",
+    ],
+    includes = ["generated"],
+)
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = [
+        "src/detail/MediaError.h",
+        "src/file/detail/PictureBlock.h",
+        "src/file/flac/File.h",
+        "src/file/mp4/File.h",
+        "src/file/mpeg/File.h",
+        "src/file/opus/File.h",
+    ],
+    include_prefix = "media",
+    strip_include_prefix = "src",
+)
+
+# Audio's decoder needs only the MPEG framing declarations.
+cc_library(
+    name = "mpeg_decoder_headers",
+    hdrs = [
+        "src/file/mpeg/ApeTag.h",
+        "src/file/mpeg/Frame.h",
+        "src/file/mpeg/FrameLayout.h",
+    ],
+    include_prefix = "media",
+    strip_include_prefix = "src",
+    visibility = ["//core/audio:__pkg__"],
+    deps = [":media_headers"],
+)
+
+cc_library(
+    name = "page_layout_headers",
+    hdrs = ["src/ogg/PageLayout.h"],
+    include_prefix = "media",
+    strip_include_prefix = "src",
+    deps = [
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+cc_library(
+    name = "id3v2_layout_headers",
+    hdrs = ["src/file/mpeg/id3v2/Layout.h"],
+    include_prefix = "media",
+    strip_include_prefix = "src",
+    deps = [
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = [
+        "src/file/detail/Content.h",
+        "src/file/detail/Decoder.h",
+        "src/file/detail/Reader.h",
+        "src/file/detail/VorbisComment.h",
+        "src/file/mpeg/id3v2/Frame.h",
+        "src/file/mpeg/id3v2/Reader.h",
+        "src/file/wav/File.h",
+    ],
+    include_prefix = "media",
+    strip_include_prefix = "src",
+    deps = [":id3v2_layout_headers"],
+)
+
+cc_library(
+    name = "media",
+    srcs = [
+        "src/cue/Sheet.cpp",
+        "src/detail/MediaError.cpp",
+        "src/file/File.cpp",
+        "src/file/detail/Content.cpp",
+        "src/file/detail/Decoder.cpp",
+        "src/file/detail/PictureBlock.cpp",
+        "src/file/detail/VorbisComment.cpp",
+        "src/file/flac/File.cpp",
+        "src/file/mp4/File.cpp",
+        "src/file/mpeg/ApeTag.cpp",
+        "src/file/mpeg/File.cpp",
+        "src/file/mpeg/Frame.cpp",
+        "src/file/mpeg/id3v2/Frame.cpp",
+        "src/file/mpeg/id3v2/Layout.cpp",
+        "src/file/mpeg/id3v2/Reader.cpp",
+        "src/file/opus/File.cpp",
+        "src/file/wav/File.cpp",
+        "src/mp4/Atom.cpp",
+        "src/mp4/Demuxer.cpp",
+        "src/mp4/SampleDescription.cpp",
+        "src/mp4/TrackSelection.cpp",
+        "src/ogg/Demuxer.cpp",
+        "src/opus/Header.cpp",
+        "src/opus/Timeline.cpp",
+        "src/wav/Riff.cpp",
+    ],
+    implementation_deps = [
+        ":dispatch_headers",
+        ":implementation_headers",
+        ":mpeg_decoder_headers",
+        ":page_layout_headers",
+        ":shared_headers",
+        "//core/utility:unicode_text",
+    ],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":media_headers",
+        "//core/utility",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+cc_library(
+    name = "audio_test_headers",
+    testonly = True,
+    visibility = ["//core/audio:__pkg__"],
+    deps = [":page_layout_headers"],
+)
+
+cc_library(
+    name = "id3v2_test_headers",
+    testonly = True,
+    hdrs = ["test/file/id3v2/TestId3v2.h"],
+    include_prefix = "media/test",
+    strip_include_prefix = "test",
+    deps = [":id3v2_layout_headers"],
+)
+
+cc_library(
+    name = "media_test_support",
+    testonly = True,
+    srcs = [
+        "test/file/id3v2/TestId3v2.cpp",
+        "testing/file/TestFile.cpp",
+        "testing/mp4/TestAtoms.cpp",
+        "testing/ogg/TestOgg.cpp",
+        "testing/wav/TestWav.cpp",
+    ],
+    hdrs = [
+        "testing/file/TestFile.h",
+        "testing/mp4/TestAtoms.h",
+        "testing/ogg/TestOgg.h",
+        "testing/wav/TestWav.h",
+    ],
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        ":id3v2_test_headers",
+        ":page_layout_headers",
+    ],
+    include_prefix = "media/testing",
+    linkstatic = True,
+    strip_include_prefix = "testing",
+    visibility = [
+        "//app/macos-appkit:__pkg__",
+        "//app/runtime:__pkg__",
+        "//app/windows-winui:__pkg__",
+        "//core/audio:__pkg__",
+        "//frontend/cli:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = [
+        ":media",
+        "@aobus_native_deps//:boost",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_test(
+    name = "media_test",
+    srcs = [
+        "test/CueSheetTest.cpp",
+        "test/ExactExtentTest.cpp",
+        "test/VorbisCommentTest.cpp",
+        "test/file/ApeTagTest.cpp",
+        "test/file/ContentCreditTest.cpp",
+        "test/file/ContentTextTest.cpp",
+        "test/file/DecoderTest.cpp",
+        "test/file/FileTest.cpp",
+        "test/file/FlacFileTest.cpp",
+        "test/file/Mp4FileTest.cpp",
+        "test/file/MpegFileTest.cpp",
+        "test/file/MpegFileTrailingTagTest.cpp",
+        "test/file/MpegFrameTest.cpp",
+        "test/file/OpusFileTest.cpp",
+        "test/file/VorbisCreditTest.cpp",
+        "test/file/WavCreditContentTest.cpp",
+        "test/file/WavFileTest.cpp",
+        "test/file/id3v2/CreditReaderTest.cpp",
+        "test/file/id3v2/ReaderTest.cpp",
+        "test/mp4/AtomTest.cpp",
+        "test/mp4/DemuxerAlacLayoutTest.cpp",
+        "test/mp4/DemuxerTest.cpp",
+        "test/mp4/SampleDescriptionTest.cpp",
+        "test/ogg/DemuxerTest.cpp",
+        "test/opus/HeaderTest.cpp",
+        "test/opus/TimelineTest.cpp",
+        "test/wav/RiffChannelMaskTest.cpp",
+        "test/wav/RiffTest.cpp",
+    ],
+    data = ["//test/data/audio:audio_fixtures"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve the builder and audio fixture archive order.
+    deps = [
+        "//test:common_test_support",
+        ":media_test_support",
+        "//core/audio:audio_fixture_support",
+        ":id3v2_test_headers",
+        "//core/library",
+        ":media",
+        ":mpeg_decoder_headers",
+        ":page_layout_headers",
+        ":shared_headers",
+        "//core/utility",
+        "@aobus_native_deps//:boost",
+        "@aobus_test_deps//:catch2",
+    ],
+)

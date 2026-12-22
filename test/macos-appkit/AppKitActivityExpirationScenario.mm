@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/ActivityExpirationTimer.h"
+#include "macos-appkit/ActivityExpirationTimer.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 #include <ao/async/LoopExecutor.h>
 #include <ao/async/Runtime.h>

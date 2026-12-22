@@ -9,9 +9,9 @@ Naming rules span four layers:
 **1. Mechanical audit in `./ao check lint` (`script/ao/portal/name_audit.py`):**
 
 - Banned catch-all file name suffixes: `Utils`, `Util`, `Utility`, `Types`.
-- Singular `*Helper` file names are banned; plural `*Helpers` files belong only in `test/`, `tool/`, or `detail/` directories.
+- Singular `*Helper` file names are banned; plural `*Helpers` files belong only in [recognized test directories](../linting.md#scope-behavior), `tool/`, or `detail/` directories.
 - Layer placement for role suffixes: `ViewModel`, `Service`, `Component`, `Dialog`, `Widget`, `Panel`, `Controller`, `Coordinator`, `Host`, `Bridge`.
-- `Fake*`, `Mock*`, `Spy*`, and `Stub*` types must live under `test/`.
+- `Fake*`, `Mock*`, `Spy*`, and `Stub*` types must live under `test/` or another [recognized test directory](../linting.md#scope-behavior). Role suffix restrictions also apply to test doubles.
 - `*TestAccess` record definitions are banned; test public behavior or inject collaborators through production seams.
 
 **2. Custom Aobus clang-tidy checks** (registered in [`AobusLintModule.cpp`](../../../tool/lint/AobusLintModule.cpp)):

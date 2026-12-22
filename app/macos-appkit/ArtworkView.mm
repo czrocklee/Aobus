@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "ArtworkView.h"
+#include "macos-appkit/ArtworkView.h"
 
 #include <algorithm>
 

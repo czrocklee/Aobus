@@ -16,7 +16,7 @@ An empty report doesn't prove the selected check ran.
 [`./ao check lint --tidy-check <alias> <path>`](../../../doc/development/linting.md#bazel-backed-reports)
 skips the naming and test audits and cannot re-enable rules disabled by the
 [file's mode](../../../doc/development/linting.md#scope-behavior), including
-`RELAXED` under `test/`. Verify the compile owner and the
+`RELAXED` in recognized `test/` and `testing/` directories. Verify the compile owner and the
 [native host for Objective-C++](../../../doc/development/linting.md#objective-c-diagnostics).
 For [workflow lint](../../../doc/development/linting.md#github-actions-workflow-lint),
 run `./ao check lint .github/workflows` on Linux. Other hosts skip that stage

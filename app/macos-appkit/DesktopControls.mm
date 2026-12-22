@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "DesktopControls.h"
+#include "macos-appkit/DesktopControls.h"
 
 namespace ao::appkit
 {

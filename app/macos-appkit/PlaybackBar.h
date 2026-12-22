@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "DesktopControls.h"
-#include "PlaybackSeekIntent.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/PlaybackSeekIntent.h"
 
 #import <AppKit/AppKit.h>
 

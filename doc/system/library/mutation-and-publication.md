@@ -1,6 +1,6 @@
 # Library mutation, publication, and task execution
 
-`Library`, `LibraryCommands`, `LibraryChanges`, and `LibraryJobs` (`app/include/ao/rt/library/`) govern how runtime consumers read coherent snapshots, submit atomic mutations, observe committed revisions, and run cancellable background workflows over `MusicLibrary`.
+`Library`, `LibraryCommands`, `LibraryChanges`, and `LibraryJobs` (`app/runtime/include/ao/rt/library/`) govern how runtime consumers read coherent snapshots, submit atomic mutations, observe committed revisions, and run cancellable background workflows over `MusicLibrary`.
 Storage capabilities and `LibraryWriteLane` ownership belong to [library structure](structure.md); persisted entity rules belong to the [Track](../../reference/library/model/track.md), [List](../../reference/library/model/list.md), and [database](../../reference/library/storage/database.md) references.
 
 ## Snapshot reads (`Library` and `LibrarySnapshot`)

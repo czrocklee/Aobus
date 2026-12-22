@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AppConfigStore.h"
+#include "linux-gtk/app/AppConfigStore.h"
 
-#include "WindowState.h"
+#include "linux-gtk/app/WindowState.h"
 #include <ao/Error.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>

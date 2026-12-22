@@ -11,7 +11,7 @@ cc_library(
     srcs = ["image/CoverArt.cpp"],
     hdrs = ["image/CoverArt.h"],
     implementation_deps = [
-        "//lib/utility",
+        "//core/utility",
         "@aobus_native_deps//:ftxui",
         "@aobus_native_deps//:stb",
     ],
@@ -33,15 +33,15 @@ cc_library(
         "//conditions:default": ["platform/SignalExitWatcherPosix.cpp"],
     }),
     hdrs = ["platform/SignalExitWatcher.h"],
-    implementation_deps = ["//lib/utility:fatal"] + select({
-        "@platforms//os:windows": ["//include:runtime_compat_headers"],
+    implementation_deps = ["//core/utility:fatal"] + select({
+        "@platforms//os:windows": ["//core/utility:runtime_compat_headers"],
         "//conditions:default": [],
     }),
     include_prefix = "tui",
     linkstatic = True,
     strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = ["//include:utility_headers"],
+    deps = ["//core/utility:utility_headers"],
 )
 
 # The TUI main thread's platform wait between FTXUI turns.
@@ -57,7 +57,7 @@ cc_library(
     }),
     implementation_deps = [
         "//app/runtime",
-        "//include:utility_headers",
+        "//core/utility:utility_headers",
     ],
     include_prefix = "tui",
     linkopts = select({
@@ -92,7 +92,7 @@ objc_library(
         ":main_loop_wait",
         ":main_loop_wait_macos_header",
         "//bazel:compile_contract",
-        "//lib/utility",
+        "//core/utility",
     ],
 )
 
@@ -122,8 +122,8 @@ cc_library(
     implementation_deps = [
         ":main_loop_wait",
         "//app/systemmedia:linux",
-        "//include:utility_headers",
-        "//lib/utility",
+        "//core/utility",
+        "//core/utility:utility_headers",
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
@@ -151,8 +151,8 @@ cc_library(
         ":system_media_host_windows",
         "//app/runtime",
         "//app/systemmedia:windows",
-        "//include:utility_headers",
-        "//lib/utility",
+        "//core/utility",
+        "//core/utility:utility_headers",
     ],
     linkopts = ["user32.lib"],
     linkstatic = True,
@@ -185,11 +185,11 @@ TUI_PRIVATE_HEADERS = [
 ]
 
 TUI_HEADER_DEPS = [
-    "//app/include:catalog_headers",
-    "//app/include:runtime_headers",
-    "//app/include:uimodel_headers",
-    "//include:async_headers",
-    "//include:utility_headers",
+    "//app/i18n/include:catalog_headers",
+    "//app/runtime:runtime_headers",
+    "//app/uimodel:uimodel_headers",
+    "//core/async:async_headers",
+    "//core/utility:utility_headers",
     "@aobus_native_deps//:ftxui",
 ]
 
@@ -207,8 +207,8 @@ cc_library(
     strip_include_prefix = ".",
     deps = [
         ":cover_art",
-        "//include:library_headers",
-        "//include:scalar_format_headers",
+        "//core/library:library_headers",
+        "//core/query:scalar_format_headers",
     ] + TUI_HEADER_DEPS,
 )
 
@@ -311,17 +311,17 @@ cc_library(
         ":main_loop_wait",
         ":private_headers",
         "//app/i18n",
-        "//lib/utility",
-        "//lib/utility:unicode_text",
+        "//core/utility",
+        "//core/utility:unicode_text",
     ],
     linkstatic = True,
     visibility = ["//test:__pkg__"],
     deps = [
         ":tui_headers",
-        "//app/include:i18n_headers",
+        "//app/i18n/include:i18n_headers",
         "//app/runtime",
         "//app/uimodel",
-        "//lib/query:scalar_format",
+        "//core/query:scalar_format",
         "@aobus_native_deps//:ftxui",
     ],
 )
@@ -355,9 +355,9 @@ cc_library(
     deps = [
         ":cover_art",
         ":tui_headers",
-        "//app/include:catalog_headers",
-        "//app/include:runtime_headers",
-        "//include:utility_headers",
+        "//app/i18n/include:catalog_headers",
+        "//app/runtime:runtime_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -386,9 +386,9 @@ cc_binary(
         "//app/i18n:ordering",
         "//app/runtime",
         "//app/uimodel",
-        "//include:app_version_header",
-        "//lib:ao",
-        "//lib/audio",
+        "//app/version:app_version_header",
+        "//core:ao",
+        "//core/audio",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:ftxui",
     ] + select({

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "common/DismissController.h"
+#include "linux-gtk/common/DismissController.h"
 
 #include <gdk/gdk.h>
 #include <gtkmm/eventcontroller.h>

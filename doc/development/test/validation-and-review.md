@@ -7,10 +7,13 @@ change, or reviewing test suites.
 
 When adding a new C++, Objective-C++, or Python test file:
 
-1. Place it under the matching layer directory (`test/library/`, `test/query/`, `test/audio/`,
-   `test/utility/`, `test/runtime/`, `test/uimodel/`, `test/linux-gtk/`, `test/cli/`,
+1. Place it under the matching layer directory (`core/library/test/`, `core/lmdb/test/`,
+   `core/media/test/`, `core/utility/test/`, `core/async/test/`, `core/query/test/`,
+   `core/audio/test/`, `app/runtime/test/`, `app/uimodel/test/`, `app/desktop/test/`,
+   `app/i18n/test/`, `app/systemmedia/test/linux/`, `test/linux-gtk/`, `frontend/cli/test/`,
    `test/tui/`, `test/winui/`, `test/macos-appkit/`, or `test/script/`).
-2. Register C++/Objective-C++ cases in `test/BUILD.bazel` on their owning executable (declaring
+   Use `core/audio/test/linux/` for Linux-only audio tests without a platform-specific filename.
+2. Register C++/Objective-C++ cases in the owning executable's `BUILD.bazel` (declaring
    platform- or frontend-conditional targets once with explicit `target_compatible_with` rules).
    Keep all `TEST_CASE` and `TEMPLATE_TEST_CASE` registrations in lowercase `*Test.cpp`,
    `*Test.mm`, or `*Benchmark.cpp` files ([testing](../test.md)).
@@ -35,15 +38,15 @@ Before opening a ready-for-review PR, marking a draft ready, or delivering a fin
 (and again whenever review fixes invalidate an earlier run), complete the row matching your
 change:
 
-| Change or task                                              | Required completion evidence                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read-only review or diagnosis                               | Source inspection plus the relevant validator or focused reproducer; no build is required solely to finish a review.                                                                                                                                                                   |
-| Documentation or agent instructions                         | `./ao check docs` and `./ao check format --docs`, verified agreement with live code/assets, and representative routing checks when skill triggers change (skill scripts also follow the Python row).                                                                                   |
-| Python portal or automation scripts                         | `./ao check --extend` on Linux plus `ao.bat check --extend` on Windows when Windows paths/processes are affected; iterate with [`//test/script:tooling_tests`](test-suite.md#tooling-and-lint-fixtures) and native host probes.                                                        |
-| C++ implementation, headers, or tests                       | Full native `./ao check --extend` (`ao.bat check --extend` on Windows), including whole-graph lint, plus native runs on every host whose code, toolchain, or frontend is affected.                                                                                                     |
-| Build graph, dependencies, native test orchestration, or CI | Tooling checks plus the affected native build/test matrix, including `--config=release` or sanitizers when configuration or runtime behavior requires them ([CI guide](../ci.md)).                                                                                                     |
-| Catalog-only copy in an existing maintained locale          | Build affected frontends to regenerate catalogs, run `bazel test //test:i18n_test` plus affected semantic/adapter tests ([text catalog](../../system/presentation/text-catalog.md)), and inspect normal and narrow UI widths (including native Windows UI when WinUI renders the key). |
-| UI, localization, or audio behavior                         | The applicable code gate above plus visual, catalog, or audible verification (new locales, locale-selection changes, signature changes, or WinUI projection changes require native Windows parity probes).                                                                             |
+| Change or task                                              | Required completion evidence                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Read-only review or diagnosis                               | Source inspection plus the relevant validator or focused reproducer; no build is required solely to finish a review.                                                                                                                                                                       |
+| Documentation or agent instructions                         | `./ao check docs` and `./ao check format --docs`, verified agreement with live code/assets, and representative routing checks when skill triggers change (skill scripts also follow the Python row).                                                                                       |
+| Python portal or automation scripts                         | `./ao check --extend` on Linux plus `ao.bat check --extend` on Windows when Windows paths/processes are affected; iterate with [`//test/script:tooling_tests`](test-suite.md#tooling-and-lint-fixtures) and native host probes.                                                            |
+| C++ implementation, headers, or tests                       | Full native `./ao check --extend` (`ao.bat check --extend` on Windows), including whole-graph lint, plus native runs on every host whose code, toolchain, or frontend is affected.                                                                                                         |
+| Build graph, dependencies, native test orchestration, or CI | Tooling checks plus the affected native build/test matrix, including `--config=release` or sanitizers when configuration or runtime behavior requires them ([CI guide](../ci.md)).                                                                                                         |
+| Catalog-only copy in an existing maintained locale          | Build affected frontends to regenerate catalogs, run `bazel test //app/i18n:i18n_test` plus affected semantic/adapter tests ([text catalog](../../system/presentation/text-catalog.md)), and inspect normal and narrow UI widths (including native Windows UI when WinUI renders the key). |
+| UI, localization, or audio behavior                         | The applicable code gate above plus visual, catalog, or audible verification (new locales, locale-selection changes, signature changes, or WinUI projection changes require native Windows parity probes).                                                                                 |
 
 Apply [design review](../design-review.md) alongside these gates when changing ownership, public
 boundaries, or abstractions:
@@ -54,7 +57,7 @@ boundaries, or abstractions:
 - **Memory-safety and concurrency fixes:** run [fresh uncached ASan](concurrency-and-sanitizer.md#sanitizer-findings)
   for memory-safety fixes, and run `--test_filter='[concurrency]~[.]'` plus uncached
   `--config=tsan` on affected hosts for C++ concurrency changes ([concurrency validation](concurrency-and-sanitizer.md#validation)).
-- **Focused iteration:** filter the owning executable (`bazel test //test:query_test --test_filter='Component - behavior*'`),
+- **Focused iteration:** filter the owning executable (`bazel test //core/query:query_test --test_filter='FieldCatalog - *'`),
   letting the Linux wrapper start declared [private fixtures](../bazel.md#direct-bazel-without-the-portal)
   automatically. Reuse passing full-gate results only while all inputs, configs, and scopes stay
   unchanged; report any unrun host check explicitly when handing back work.

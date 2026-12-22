@@ -43,8 +43,8 @@ variants change MP4 metadata only; they are made by the test.
 The checked-in `implicit-sbr.m4a` has SHA-256
 `f222ac582e49f5a919bb942b5b7e75876ebe026b934f297610e6a9ef9c588fee`.
 A different muxer build may move boxes; verify the field offsets used by
-[`AacImplicitSbrTest.cpp`](../../../audio/AacImplicitSbrTest.cpp) before replacing
-this fixture.
+[`AacImplicitSbrTest.cpp`](../../../../core/audio/test/AacImplicitSbrTest.cpp)
+before replacing this fixture.
 
 ## Regenerating the late SBR fixture
 

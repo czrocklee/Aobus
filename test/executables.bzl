@@ -1,8 +1,6 @@
-"""Test-package executables with the mandatory Windows UTF-8 manifest pair.
+"""Test executables with the mandatory Windows UTF-8 manifest pair.
 
-Every executable in this package embeds the UTF-8 process manifest on Windows,
-so the pair stays in one place instead of being repeated per target. Callers
-pass only their own extra linker inputs and link options.
+Callers pass only their own extra linker inputs and link options.
 
 Context-bearing ``cc_test`` targets wrap the real test: the inner ``cc_test``
 (``<name>.native``, tagged manual) keeps compilation, coverage instrumentation
@@ -14,8 +12,15 @@ context stay ordinary ``cc_test`` declarations.
 load("@aobus_native_tools//:test_tools.bzl", "TEST_TOOLS")
 load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_cc//cc:defs.bzl", "cc_library", _cc_binary = "cc_binary", _cc_test = "cc_test")
+load("//bazel:compiler_policy.bzl", "UNIX_TEST_COPTS")
 load("//bazel:testing.bzl", "CONTEXT_ENV", "context_environment", "native_context_test")
 load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
+
+# Test-only compiler warning suppression; this is not a dependency ABI contract.
+TEST_WARNING_COPTS = select({
+    "@platforms//os:windows": [],
+    "//conditions:default": UNIX_TEST_COPTS,
+})
 
 _INNER_SUFFIX = ".native"
 _SCHEDULING_ATTRIBUTES = ("size", "timeout", "flaky", "shard_count", "exec_properties")
@@ -56,10 +61,14 @@ def sanitizer_suppressions(name, profile):
     )
 
 _SUPPRESSIONS = select({
-    ":linux_asan": [":lsan_defaults"],
-    ":linux_tsan": [":tsan_defaults"],
+    Label(":linux_asan"): [Label(":lsan_defaults")],
+    Label(":linux_tsan"): [Label(":tsan_defaults")],
     "//conditions:default": [],
 })
+
+def _test_executable_attrs(kwargs):
+    kwargs["deps"] = kwargs.get("deps", []) + _SUPPRESSIONS
+    kwargs["features"] = kwargs.get("features", []) + ["aobus_test_warnings"]
 
 def _symbolizer_env(env):
     tool = TEST_TOOLS.get("symbolizer")
@@ -80,7 +89,7 @@ def cc_binary(name, additional_linker_inputs = [], linkopts = [], **kwargs):
         linkopts: Caller-owned options appended to the manifest link options.
         **kwargs: All other native cc_binary attributes, forwarded unchanged.
     """
-    kwargs["deps"] = kwargs.get("deps", []) + _SUPPRESSIONS
+    _test_executable_attrs(kwargs)
     _cc_binary(
         name = name,
         additional_linker_inputs = WINDOWS_UTF8_LINKER_INPUTS + additional_linker_inputs,
@@ -197,8 +206,8 @@ def cc_test(
         args: Test arguments; the wrapper forwards them to the wrapped test.
         **kwargs: All other native cc_test attributes, forwarded unchanged.
     """
-    kwargs["deps"] = kwargs.get("deps", []) + _SUPPRESSIONS
-    kwargs["env_inherit"] = kwargs.get("env_inherit", []) + select({":windows_asan": ["PATH"], "//conditions:default": []})
+    _test_executable_attrs(kwargs)
+    kwargs["env_inherit"] = kwargs.get("env_inherit", []) + select({Label(":windows_asan"): ["PATH"], "//conditions:default": []})
     if TEST_TOOLS.get("symbolizer"):
         tool = ["@aobus_native_tools//:sanitizer_symbolizer"]
         kwargs["data"] = kwargs.get("data", []) + select({"//bazel:asan": tool, "//bazel:tsan": tool, "//conditions:default": []})

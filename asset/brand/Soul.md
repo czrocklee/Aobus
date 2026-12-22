@@ -67,7 +67,7 @@ The system is tuned around the Golden Ratio (`phi ~= 1.618`) to keep the animati
 
 ## Technical Note
 
-`Soul.svg` is the visual source of truth. Runtime UI code uses the shared Soul palette and motion constants in [`AobusSoulViewModel.h`](../../app/include/ao/uimodel/playback/soul/AobusSoulViewModel.h) and the state mapping in [`AobusSoulViewModel.cpp`](../../app/uimodel/playback/soul/AobusSoulViewModel.cpp), while frontend renderers construct platform-specific shapes from that model.
+`Soul.svg` is the visual source of truth. Runtime UI code uses the shared Soul palette and motion constants in [`AobusSoulViewModel.h`](../../app/uimodel/include/ao/uimodel/playback/soul/AobusSoulViewModel.h) and the state mapping in [`AobusSoulViewModel.cpp`](../../app/uimodel/src/playback/soul/AobusSoulViewModel.cpp), while frontend renderers construct platform-specific shapes from that model.
 The SVG uses the rounded periods listed above; runtime derives its longer periods from the golden ratio.
 Transport errors select the dormant aura rather than the clipped-signal color.
 

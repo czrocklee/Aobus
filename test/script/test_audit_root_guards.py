@@ -43,6 +43,17 @@ class FrontendContentTest(unittest.TestCase):
                     "reaches a high-authority dependency",
                 )
 
+    def test_component_test_roots_are_not_frontend_leaves(self):
+        self.put(
+            {
+                "test/WindowTest.cpp": "AppRuntime& runtime;",
+                "testing/Window.h": "AppRuntime& runtime;",
+                "layout/test/Leaf.h": "AppRuntime& runtime;",
+            }
+        )
+        result = guardrails.audit_frontend("gtk-leaf", self.root)
+        self.assertEqual([finding.path for finding in result.errors], [(self.root / "layout/test/Leaf.h").as_posix()])
+
     def test_gtk_leaf_scans_the_whole_frontend(self):
         rejected = {
             "layout/component/track/Leaf.cpp": "void build(ao::rt::AppRuntime& runtime);\n",

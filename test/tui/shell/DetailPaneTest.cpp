@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
 #include "tui/common/TextCell.h"
 #include "tui/image/CoverArt.h"
 #include "tui/list/NavigationPanel.h"
 #include "tui/shell/Render.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackField.h>

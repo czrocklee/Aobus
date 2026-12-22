@@ -1,7 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//bazel/lint:canary.bzl", "lint_cache_canaries")
 load("//bazel/lint:fixtures.bzl", "lint_fixture_test")
-load("//bazel/lint:graph.bzl", "lint_graph_test")
+load("//bazel/lint:graph.bzl", "lint_graph_gate", "lint_graph_test")
+load(":header_spellings.bzl", "custom_headers", "header_spellings_test")
 load(":replay_launcher_test.bzl", "replay_launcher_py_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -90,6 +91,7 @@ cc_library(
         "-aobus_warnings",
         "-treat_warnings_as_errors",
     ],
+    local_includes = ["."],
     tags = ["manual"],
     deps = ["//bazel:compile_contract"],
 )
@@ -99,7 +101,10 @@ cc_library(
 cc_library(
     name = "werror_replay_virtual_header",
     testonly = True,
-    hdrs = ["scoped_main-group/detail/ReplayValue.h"],
+    hdrs = [
+        "scoped_main-group/detail/ReplayEntry.def",
+        "scoped_main-group/detail/ReplayValue.h",
+    ],
     include_prefix = "aobus-scoped-fixture",
     strip_include_prefix = "scoped_main-group/detail",
     tags = ["manual"],
@@ -114,19 +119,102 @@ cc_library(
     deps = [":werror_replay_virtual_header"],
 )
 
-# The owned warning feature keeps the product's warning promotion in this
-# context, so an analysis-only compiler warning exercises the report gate.
-# The scoped report test selects just the header; its path exercises all group escapes.
+cc_library(
+    name = "isolated_header",
+    testonly = True,
+    srcs = ["scoped_main-group/isolated/WerrorReplay.h"],
+    local_includes = ["scoped_main-group/isolated"],
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+# The paired header exercises compiler warning promotion and group escapes.
+# The source must diagnose noncanonical includes without importing the
+# other owner's local WerrorReplay.h spelling.
 cc_library(
     name = "werror_replay",
     testonly = True,
     srcs = ["scoped_main-group/WerrorReplay.cpp"],
     hdrs = ["scoped_main-group/WerrorReplay.h"],
+    local_includes = ["scoped_main-group"],
     tags = ["manual"],
     deps = [
+        ":isolated_header",
         ":werror_replay_inputs",
         "//bazel:compile_contract",
     ],
+)
+
+cc_library(
+    name = "local_header",
+    testonly = True,
+    srcs = ["scoped_main-group/detail/ReplayValue.h"],
+    local_includes = ["."],
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+cc_library(
+    name = "matching_alias",
+    testonly = True,
+    hdrs = ["scoped_main-group/detail/ReplayValue.h"],
+    include_prefix = "scoped_main-group",
+    includes = ["."],
+    strip_include_prefix = "scoped_main-group",
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+custom_headers(
+    name = "custom_header",
+    testonly = True,
+    hdrs = ["scoped_main-group/detail/ReplayValue.h"],
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+lint_graph_gate(
+    name = "matching_spellings",
+    testonly = True,
+    roots = [
+        ":custom_header",
+        ":local_header",
+        ":matching_alias",
+    ],
+    tags = ["manual"],
+    visibility = ["//visibility:private"],
+)
+
+config_setting(
+    name = "negative_analysis",
+    constraint_values = ["@platforms//os:linux"],
+    values = {"allow_analysis_failures": "true"},
+)
+
+lint_graph_gate(
+    name = "conflicting_spellings",
+    testonly = True,
+    roots = [
+        ":local_header",
+        ":werror_replay_inputs",
+    ],
+    tags = ["manual"],
+    target_compatible_with = select({
+        ":negative_analysis": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = ["//visibility:private"],
+)
+
+# //test:lint_test feeds the production graph; including this analysis test
+# there would make its deliberately unconsumed fixture a production lint input.
+header_spellings_test(
+    name = "header_spellings_test",
+    size = "small",
+    accepted = ":matching_spellings",
+    rejected = ":conflicting_spellings",
+    tags = ["aobus-lint-sdk-host"],
+    target_compatible_with = ["@platforms//os:linux"],
 )
 
 # The actual native action launcher is data: this test starts it, and the

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/component/ComponentRegistrations.h"
-#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 
 #include <catch2/catch_message.hpp>

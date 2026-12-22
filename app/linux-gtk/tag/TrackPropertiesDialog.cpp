@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tag/TrackPropertiesDialog.h"
+#include "linux-gtk/tag/TrackPropertiesDialog.h"
 
-#include "app/AppDialog.h"
-#include "app/FormBuilder.h"
-#include "common/AccessibleLabel.h"
-#include "common/UiWorkflow.h"
-#include "completion/EntryCompletionController.h"
-#include "i18n/GtkText.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/app/FormBuilder.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/completion/EntryCompletionController.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>

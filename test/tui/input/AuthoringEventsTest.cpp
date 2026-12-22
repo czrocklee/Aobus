@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/EventControllerTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
 #include "tui/library/LibraryController.h"
@@ -14,6 +12,8 @@
 #include "tui/preference/Preferences.h"
 #include "tui/preference/SettingsEditor.h"
 #include "tui/shell/ShellInteractionModel.h"
+#include "tui/test/support/EventControllerTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include "tui/track/edit/TrackEditController.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>

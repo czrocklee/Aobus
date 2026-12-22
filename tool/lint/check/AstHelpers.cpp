@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "AstHelpers.h"
+#include "check/AstHelpers.h"
 
 #include <clang-tidy/ClangTidyCheck.h>
 #include <clang-tidy/ClangTidyOptions.h>
@@ -66,7 +66,15 @@ namespace clang::tidy::aobus
 
   PolicySourceScope::PolicySourceScope(ClangTidyCheck const& check, ClangTidyCheck::OptionsView const& options)
     : _sourceRootsJson{options.getLocalOrGlobal("AobusSourceRoots", "[]").str()}
+    , _testPathPattern{options.getLocalOrGlobal("AobusTestPathPattern", "^test/").str()}
+    , _testPath{_testPathPattern}
   {
+    if (_testPathPattern.empty() || !_testPath.isValid())
+    {
+      check.configurationDiag("invalid AobusTestPathPattern");
+      return;
+    }
+
     auto parsedRoots = llvm::json::parse(_sourceRootsJson);
 
     if (!parsedRoots)
@@ -118,6 +126,7 @@ namespace clang::tidy::aobus
                                        ClangTidyOptions::OptionMap& options) const
   {
     view.store(options, "AobusSourceRoots", _sourceRootsJson);
+    view.store(options, "AobusTestPathPattern", _testPathPattern);
   }
 
   bool PolicySourceScope::isPolicySource(SourceManager const& sourceManager, SourceLocation const location) const
@@ -180,7 +189,8 @@ namespace clang::tidy::aobus
     // POSIX spellings remain exact even on case-insensitive volumes: a mismatch
     // must not grant an exemption to a distinct root on a case-sensitive volume.
     // Missing or unusable root metadata likewise retains production policy.
-    bool const isTestSource = startsWith(relativeFilename, "test/", isWindowsPath);
+    bool const isTestSource = !relativeFilename.empty() && (isWindowsPath ? _testPath.match(relativeFilename.lower())
+                                                                          : _testPath.match(relativeFilename));
     bool const isLintFixture = startsWith(relativeFilename, "test/lint/fixture/", isWindowsPath);
     bool const isPolicySource = !isTestSource || isLintFixture;
 

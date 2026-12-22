@@ -3,10 +3,10 @@
 
 #include "tui/library/LibraryTrackRows.h"
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/library/Library.h>

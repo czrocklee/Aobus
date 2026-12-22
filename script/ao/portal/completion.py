@@ -93,8 +93,8 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     required = {
         _NATIVE_POLICY,
         "//test/lint:lint_test",
-        "//test:backend_test",
-        "//test:media_test",
+        "//core/audio:backend_test",
+        "//core/media:media_test",
         "//test:tui_help_smoke",
     }
     if not scoped_lint:
@@ -119,10 +119,10 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     # The ordinary suite expands these Linux-only tests on every host.
     linux_only = {
         "//bazel/header_share:sparse_headers_test",
-        "//test:dictionary_publication_test",
-        "//test:library_import_apply_cancellation_test",
-        "//test:lmdb_max_key_cursor_test",
-        "//test:scan_directory_spelling_fallback_test",
+        "//app/runtime:library_import_apply_cancellation_test",
+        "//app/runtime:scan_directory_spelling_fallback_test",
+        "//core/library:dictionary_publication_test",
+        "//core/lmdb:lmdb_max_key_cursor_test",
     }
     if platform == "linux":
         required.update(linux_only)
@@ -132,6 +132,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
                 "//:native_driver_policy",
                 "//bazel/gcc_asio_warning:source_scope_test",
                 "//bazel/header_share:selector_test",
+                "//test/lint:header_spellings_test",
             )
         )
         required.update(
@@ -154,7 +155,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
         )
     else:
         optional.update(appkit_tests)
-    for feature, label in (("gtk", "//test:gtk_test"), ("system_media", "//test:systemmedia_test")):
+    for feature, label in (("gtk", "//test:gtk_test"), ("system_media", "//app/systemmedia:systemmedia_test")):
         if platform == "linux" and bazel_workflows.feature_enabled(getattr(request, feature), feature):
             required.add(label)
         else:

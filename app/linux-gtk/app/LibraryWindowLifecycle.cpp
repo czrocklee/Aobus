@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/LibraryWindowLifecycle.h"
+#include "linux-gtk/app/LibraryWindowLifecycle.h"
 
-#include "app/AppConfigStore.h"
-#include "app/GtkMainContextExecutor.h"
-#include "app/MainWindow.h"
-#include "app/ShellLayoutComponentStateStore.h"
-#include "app/ShellLayoutStore.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/GtkMainContextExecutor.h"
+#include "linux-gtk/app/MainWindow.h"
+#include "linux-gtk/app/ShellLayoutComponentStateStore.h"
+#include "linux-gtk/app/ShellLayoutStore.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/BackendProvider.h>

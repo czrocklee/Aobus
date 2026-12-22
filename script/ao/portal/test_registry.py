@@ -1,7 +1,7 @@
 """Shared test source conventions for the lexical registration audit.
 
-The audit scans every candidate C++/Objective-C++ file under test/ by content,
-including the headers and include fragments the source tools already govern.
+The audit scans candidate C++/Objective-C++ files in project and component
+test trees by content, including governed headers and include fragments.
 Executable ownership comes from the Bazel graph (bazel_test_ownership), never
 from a text scan of build files.
 """

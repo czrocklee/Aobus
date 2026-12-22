@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "app/DispatcherQueueAdmission.h"
+#include "windows-winui/app/DispatcherQueueAdmission.h"
 #include <ao/async/QueuedExecutorBase.h>
 #include <ao/compat/MoveOnlyFunction.h>
 

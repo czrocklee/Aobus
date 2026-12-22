@@ -4,7 +4,7 @@
 #include "i18n/MessageIds.h"
 #include "i18n/WinUiResourceProjection.h"
 #ifdef AOBUS_BAZEL_TEST_INPUTS
-#include "test/TestFixtureSupport.h"
+#include "testing/TestFixtureSupport.h"
 #endif
 
 #include <catch2/catch_message.hpp>

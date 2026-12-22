@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/fatal/ProbeProcess.h"
 #include "test/fatal/TuiSignalProbeScenario.h"
+#include "testing/ProbeProcess.h"
 
 #ifdef _WIN32
 #include <cstdio>

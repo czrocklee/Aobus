@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/SelectionInfoLabel.h"
+#include "linux-gtk/track/SelectionInfoLabel.h"
 
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ViewIds.h>

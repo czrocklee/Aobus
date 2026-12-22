@@ -14,8 +14,8 @@ from ao.portal import bazel_workspace
 
 CHECKER = "tool/lint/check/LocalInitializationStyleCheck.cpp"
 HEADER = CHECKER.removesuffix(".cpp") + ".h"
-PRODUCT = "lib/utility/Base64.cpp"
-UTILITY = "//lib/utility:utility"
+PRODUCT = "core/utility/src/Base64.cpp"
+UTILITY = "//core/utility:utility"
 ASPECT = "//bazel/lint:lint.bzl%lint_aspect"
 
 
@@ -82,7 +82,7 @@ def check_compile_actions(
     # native aquery command line alone may contain only a response-file reference.
     stems = "|".join(re.escape(r.report.name.removesuffix(".report.json")) for r in reports)
     outputs = f".*([.]aobus-compile-context|/({stems})[.](report|context))[.]json"
-    targets = f'filter("(tool/lint:|lib/utility:utility$)", deps(set({CHECKER_VERIFICATION} {UTILITY})))'
+    targets = f'filter("(tool/lint:|{UTILITY}$)", deps(set({CHECKER_VERIFICATION} {UTILITY})))'
     query = f'outputs("{outputs}", {targets})'
     graph = json.loads(
         subprocess.check_output(

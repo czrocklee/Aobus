@@ -10,5 +10,5 @@ filegroup(
         "single-au-44100.m4a",
         "source-windows.s16le",
     ],
-    visibility = ["//test:__pkg__"],
+    visibility = ["//core/audio:__pkg__"],
 )

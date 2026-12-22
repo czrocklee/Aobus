@@ -62,13 +62,69 @@ def _namespace(name: str, *inner: dict[str, object], file: str = "/tmp/root/incl
 
 
 class ConceptScopeTest(unittest.TestCase):
+    def test_component_headers_coexist_with_legacy_roots_without_promoting_private_or_test_headers(self):
+        core = ["core/async/include/ao/async/Executor.h", "core/utility/include/ao/Error.h", "include/ao/query/Keep.h"]
+        bridge = "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h"
+        application = [
+            "app/i18n/include/ao/i18n/Catalog.h",
+            "app/runtime/include/ao/rt/AppRuntime.h",
+            bridge,
+            "app/uimodel/include/ao/uimodel/field/TrackRowField.h",
+        ]
+        private = [
+            "app/systemmedia/src/linux/MprisBusSession.h",
+            "app/uimodel/src/status/activity/ActivityStatusFeedProjection.h",
+            "app/windows/include/ao/windows/Window.h",
+            "app/windows-winui/include/ao/winui/View.h",
+            "core/async/src/Worker.h",
+            "frontend/cli/src/Command.h",
+        ]
+        tests = [
+            "core/async/test/Fixture.h",
+            "core/async/testing/Fake.h",
+            "frontend/cli/test/Support.h",
+            "app/i18n/test/Test.h",
+            "app/runtime/test/Fixture.h",
+            "app/runtime/testing/AppRuntimeTestSupport.h",
+            "app/systemmedia/test/linux/MprisTestSupport.h",
+            "app/uimodel/test/status/activity/ActivityStatusFeedProjectionTestSupport.h",
+            "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (*core, *application, *private, *tests):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+
+            headers = concept_scope.public_headers(root)
+            self.assertEqual(headers["core"], tuple(root / name for name in core))
+            self.assertEqual(headers["application"], tuple(root / name for name in application))
+            chains = {chain.leaf: chain.path for chain in concept_scope.CONSTRUCTION_CHAINS}
+            self.assertEqual(chains["systemmedia.SmtcBridge"], bridge)
+            manifest = concept_scope.scope_manifest(root)
+            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "core/utility/include/ao", "include/ao"])
+            self.assertEqual(
+                manifest["applicationRoots"],
+                [
+                    "app/i18n/include/ao",
+                    "app/runtime/include/ao",
+                    "app/systemmedia/include/ao",
+                    "app/uimodel/include/ao",
+                ],
+            )
+            self.assertEqual(
+                concept_report.aggregate_headers(root),
+                tuple(sorted(root / name for name in (*core, *application, *private))),
+            )
+
     def test_header_discovery_stays_inside_the_frozen_roots(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            keep = root / "include" / "ao" / "utility" / "Keep.h"
-            skip = root / "lib" / "utility" / "Skip.h"
-            app = root / "app" / "include" / "ao" / "rt" / "App.h"
-            private = root / "app" / "runtime" / "Hidden.h"
+            keep = root / "core" / "utility" / "include" / "ao" / "utility" / "Keep.h"
+            skip = root / "core" / "utility" / "src" / "Skip.h"
+            app = root / "app/runtime/include/ao/rt/AppRuntime.h"
+            private = root / "app/runtime/src/Hidden.h"
             for path in (keep, skip, app, private):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("class X {};\n", encoding="utf-8")
@@ -77,11 +133,11 @@ class ConceptScopeTest(unittest.TestCase):
 
         self.assertEqual(
             [path.relative_to(root).as_posix() for path in headers["core"]],
-            ["include/ao/utility/Keep.h"],
+            ["core/utility/include/ao/utility/Keep.h"],
         )
         self.assertEqual(
             [path.relative_to(root).as_posix() for path in headers["application"]],
-            ["app/include/ao/rt/App.h"],
+            ["app/runtime/include/ao/rt/AppRuntime.h"],
         )
 
 
@@ -647,7 +703,8 @@ class ConceptReportAssemblyTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         core = self.root / "include/ao/A.h"
-        application = self.root / "app/include/ao/B.h"
+        self.application = "app/systemmedia/include/ao/systemmedia/linux/B.h"
+        application = self.root / self.application
         for path in (core, application):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"class;\n")
@@ -661,15 +718,15 @@ class ConceptReportAssemblyTest(unittest.TestCase):
                 include_bytes=7,
             ),
             concept_report.HeaderParse(
-                "app/include/ao/B.h",
+                self.application,
                 "application",
-                declarations=[_decl("class", "ao::B", "app/include/ao/B.h", "application")],
+                declarations=[_decl("class", "ao::B", self.application, "application")],
                 pending_edges=[concept_report.PendingEdge("ao::B", "ao::A", "field")],
-                project_headers=["app/include/ao/B.h", "include/ao/A.h"],
+                project_headers=[self.application, "include/ao/A.h"],
                 include_bytes=14,
             ),
         ]
-        self.fan_out = {"include/ao/A.h": 2, "app/include/ao/B.h": 0}
+        self.fan_out = {"include/ao/A.h": 2, self.application: 0}
 
     def assemble(self, **changes):
         arguments = dict(
@@ -698,7 +755,7 @@ class ConceptReportAssemblyTest(unittest.TestCase):
             report["headerFanOut"],
             [
                 {"header": "include/ao/A.h", "area": "core", "translationUnits": 2},
-                {"header": "app/include/ao/B.h", "area": "application", "translationUnits": 0},
+                {"header": self.application, "area": "application", "translationUnits": 0},
             ],
         )
         self.assertNotIn("rebuildFanOut", report["primary"]["core"])

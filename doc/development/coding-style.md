@@ -15,11 +15,15 @@ Use `#pragma once` in headers. Keep `.cpp` member definitions in header declarat
 Group `#include` blocks, separated by blank lines, in this order:
 
 1. Paired header.
-2. Local headers (`"..."`) followed by project public headers (`<ao/...>`, `<runtime/...>`, `<cli/...>`, `<app/...>`, `<fixture/...>`, `<test/...>`).
+2. Local headers (`"..."`) followed by project public headers (`<ao/...>`).
 3. Third-party and platform headers.
 4. Standard-library headers.
 
-Never create umbrella headers for unrelated fixtures, formatters, adapters, or subsystem implementations; include the narrow owning header at each use site.
+Use the name declared by the header's owner, even from a paired source or sibling header. For example, include `<ao/async/Task.h>` for the public contract and `"audio/detail/DecoderError.h"` for an implementation header. Do not substitute a basename or `../` path just because it resolves locally. Keep SDK and generated include names as declared by their providers.
+
+Use `"cli/test/CliTestSupport.h"` for a component's own test helpers and `"async/testing/ExecutorTestSupport.h"` for a stable fixture interface shared across components. A white-box helper tied to private implementation headers stays under `test/` even when a narrow test-only target grants access to selected consumers. For example, `//app/runtime:transport_test_headers` exposes `"runtime/test/PlaybackTransportTestSupport.h"` to TUI tests.
+
+Project-wide test infrastructure uses `"testing/..."`; project scenarios and workloads use `"test/..."`. A name does not grant access: depend on the narrow owning target, including for white-box tests. Never create umbrella headers for unrelated fixtures, formatters, adapters, or subsystem implementations.
 
 Keep ordinary function and method definitions in `.cpp` files (`aobus-readability-header-function-definition`; see [checker development](lint/checker-development.md)). Header definitions are permitted only for:
 

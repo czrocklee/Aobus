@@ -3,9 +3,9 @@
 
 #include <ao/winui/app/SettingsPersistence.h>
 
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>

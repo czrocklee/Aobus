@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "playback/AobusSoulWindow.h"
+#include "linux-gtk/playback/AobusSoulWindow.h"
 
-#include "app/AobusSoul.h"
+#include "linux-gtk/app/AobusSoul.h"
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 

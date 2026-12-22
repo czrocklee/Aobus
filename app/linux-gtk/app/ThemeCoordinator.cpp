@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
-#include "app/ThemeCoordinator.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
 
-#include "app/AppConfigStore.h"
-#include "app/ThemePreset.h"
+#include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/ThemePreset.h"
 #include <ao/rt/AppState.h>
 #include <ao/uimodel/preference/ThemePreset.h>
 

@@ -1,6 +1,6 @@
 # Workspace
 
-`WorkspaceService` and `ViewService` (`app/include/ao/rt/`) own the interactive runtime's open track-list views, active focus, transient navigation history, custom presentation presets, and per-library workspace session persistence.
+`WorkspaceService` and `ViewService` (`app/runtime/include/ao/rt/`) own the interactive runtime's open track-list views, active focus, transient navigation history, custom presentation presets, and per-library workspace session persistence.
 Persisted YAML fields and compatibility rules belong to the [workspace session-state reference](../reference/workspace/session-state.md); source membership and row projections belong to [library sources and projections](library/sources-and-projections.md), and presentation sorting, grouping, and per-list defaults belong to [track browsing](presentation/track-browsing.md).
 
 ## Ownership, view identity, and commit rules

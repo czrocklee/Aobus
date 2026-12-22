@@ -12,7 +12,7 @@ from unittest import mock
 
 from git_support import GitCheckoutTestCase
 
-from ao.portal import git_files, setup_actions
+from ao.portal import git_files, setup_actions, source_scope
 
 
 class GitFilesTest(unittest.TestCase):
@@ -85,9 +85,10 @@ class GitFilesTest(unittest.TestCase):
         self.assertEqual(git_files.CPP_TRANSLATION_UNIT_SUFFIXES, (".cpp", ".mm"))
         self.assertIn(".def", git_files.CPP_INCLUDE_FRAGMENT_SUFFIXES)
         self.assertNotIn(".def", git_files.CPP_TRANSLATION_UNIT_SUFFIXES)
-        self.assertTrue("app/include/ao/i18n/MessageInventory.def".endswith(git_files.CPP_SUFFIXES))
-        self.assertTrue("app/include/ao/i18n/MessageInventory.def".endswith(git_files.SOURCE_SUFFIXES))
-        self.assertFalse("app/include/ao/i18n/MessageInventory.def".endswith(git_files.CPP_TRANSLATION_UNIT_SUFFIXES))
+        inventory = "app/i18n/include/ao/i18n/MessageInventory.def"
+        self.assertTrue(inventory.endswith(git_files.CPP_SUFFIXES))
+        self.assertTrue(inventory.endswith(git_files.SOURCE_SUFFIXES))
+        self.assertFalse(inventory.endswith(git_files.CPP_TRANSLATION_UNIT_SUFFIXES))
 
     def test_bazel_file_predicate_matches_only_supported_suffixes_and_exact_basenames(self):
         for name in (
@@ -261,12 +262,12 @@ class GitFilesTest(unittest.TestCase):
     def test_changed_files_selects_def_include_fragments(self):
         def git_lines(*args: str, null_terminated: bool = False) -> list[str]:
             if args[:2] == ("diff", "--name-only"):
-                return ["app/include/ao/i18n/MessageInventory.def", "README.md"]
+                return ["app/i18n/include/ao/i18n/MessageInventory.def", "README.md"]
             return []
 
         with (
             mock.patch.object(git_files, "diff_base", return_value="main"),
-            mock.patch.object(git_files, "_git_worktree_files", return_value=["app/i18n/MessageCatalog.cpp"]),
+            mock.patch.object(git_files, "_git_worktree_files", return_value=["app/i18n/src/MessageCatalog.cpp"]),
         ):
             with mock.patch.object(git_files, "_git_lines", side_effect=git_lines):
                 files = git_files.changed_files()
@@ -274,8 +275,8 @@ class GitFilesTest(unittest.TestCase):
         self.assertEqual(
             files,
             [
-                "app/i18n/MessageCatalog.cpp",
-                "app/include/ao/i18n/MessageInventory.def",
+                "app/i18n/include/ao/i18n/MessageInventory.def",
+                "app/i18n/src/MessageCatalog.cpp",
             ],
         )
 
@@ -670,6 +671,38 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
                 git_files.prettier_sources(["doc"]), ["doc/guide.md", "doc/tracked.md", "doc/untracked.md"]
             )
             self.assertTrue(git_files._escapes_checkout("doc/tracked.md"))
+
+    def test_all_and_changed_source_scopes_cover_mixed_layouts(self):
+        unchanged = "lib/Player.cpp"
+        (self.root / "lib").mkdir()
+        (self.root / unchanged).touch()
+        base = self.commit("base")
+        changed = (
+            "app/runtime/include/ao/rt/AppRuntime.h",
+            "app/runtime/src/AppRuntime.cpp",
+            "app/runtime/test/AppRuntimeTest.cpp",
+            "app/runtime/testing/AppRuntimeTestSupport.h",
+            "core/audio/src/Player.cpp",
+            "core/audio/README.md",
+            "frontend/gtk/BUILD.bazel",
+            "frontend/gtk/style.css",
+            "test/audio/Player.cpp",
+            "test/lint/BUILD.bazel",
+            "testing/process/Child.cpp",
+            "testing/process/README.md",
+        )
+        for name in (*changed, "test/lint/fixture/Case.cpp", "core-output/stale.cpp"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        with (
+            mock.patch.object(git_files, "PROJECT_ROOT", self.root),
+            mock.patch.object(source_scope, "PROJECT_ROOT", self.root),
+        ):
+            self.assertEqual(
+                source_scope.resolve(source_scope.Selection(all=True)).files, tuple(sorted((*changed, unchanged)))
+            )
+            self.assertEqual(source_scope.resolve(source_scope.Selection(commit=base)).files, tuple(sorted(changed)))
 
     def test_changed_source_scope_includes_committed_and_worktree_bazel_files_only(self):
         for name in ("BUILD", "nested/WORKSPACE"):
@@ -1131,6 +1164,10 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("bazel/lint/lint.bzl", "false", "true"),
             ("tool/lint/build.bzl", "false", "true"),
             ("bazel/msvc_policy.bzl", "false", "true"),
+            ("bazel/source_layout.bzl", "false", "true"),
+            ("core/utility/BUILD.bazel", "false", "true"),
+            ("core/utility/src/Base64.cpp", "false", "true"),
+            ("script/ao/policy/source_layout.py", "false", "true"),
             ("script/ao/graph/bazel_lint_schema.py", "false", "true"),
             ("script/ao/graph/bazel_lint_reports.py", "false", "true"),
             ("script/ao/portal/bazel_lint.py", "false", "true"),
@@ -1160,7 +1197,14 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             ("tool/lint/nested/README.md", "true"),
             ("tool/lint/check.py", "false"),
             ("app/runtime/nested/README.md", "true"),
-            ("app/runtime/Runtime.cpp", "false"),
+            ("app/runtime/src/AppRuntime.cpp", "false"),
+            ("app/runtime/test/AppRuntimeTest.cpp", "false"),
+            ("core/audio/README.md", "true"),
+            ("core/audio/src/Player.cpp", "false"),
+            ("frontend/gtk/README.md", "true"),
+            ("frontend/gtk/test/View.cpp", "false"),
+            ("testing/process/README.md", "true"),
+            ("testing/process/Child.cpp", "false"),
             ("asset/brand/nested/Soul.md", "true"),
             ("asset/brand/Soul.svg", "false"),
             ("doc/plan/nested/draft.md", "true"),

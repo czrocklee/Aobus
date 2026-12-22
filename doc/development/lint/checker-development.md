@@ -52,7 +52,7 @@ To inspect diagnostics on a compile-owned product or test translation unit (`tes
 ### Source-root scoping (`AobusSourceRoots`)
 
 `aobus-readability-forbid-raw-fatal`, `aobus-readability-forbid-raw-throw`, and `aobus-portability-explicit-path-conversion` classify source paths against the `AobusSourceRoots` JSON array supplied by the portal and fixture runner (excluding system headers).
-Only root-relative `test/` paths (excluding `test/lint/fixture/`) receive ordinary-test exemptions; nested production directories such as `app/x/test/`, unowned external paths, build-tree paths, or invocations without root metadata remain under strict production policy.
+The configured `AobusTestPathPattern` grants ordinary-test exemptions only to root-relative paths in [recognized test directories](../linting.md#scope-behavior), excluding `test/lint/fixture/`. Unowned external paths, build-tree paths, and invocations without root metadata remain under strict production policy.
 Windows drive/UNC roots match case-insensitively; POSIX paths match exact case, including on macOS.
 
 ### Header function definitions

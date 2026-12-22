@@ -3,7 +3,7 @@
 
 #include "app/DispatcherQueueExecutor.h"
 
-#include "app/DispatcherQueueAdmission.h"
+#include "windows-winui/app/DispatcherQueueAdmission.h"
 #include <ao/Contract.h>
 #include <ao/async/QueuedExecutorBase.h>
 #include <ao/compat/MoveOnlyFunction.h>

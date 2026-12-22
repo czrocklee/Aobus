@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ResourceImageLoader.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
 
-#include "image/ImageCache.h"
-#include "image/ImageRenderPolicy.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
-#include "playback/NowPlayingFieldLabel.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/playback/NowPlayingFieldLabel.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/playback/PlaybackService.h>

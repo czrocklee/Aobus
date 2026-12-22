@@ -1,6 +1,6 @@
 # Library sources and projections
 
-`TrackSourceCache`, `TrackSource`, `TrackListProjection`, and `TrackDetailProjection` (`app/include/ao/rt/source/`, `projection/`) turn committed `MusicLibrary` state and `LibraryChanges` revisions into leased ordered `TrackId` sequences, grouped/sorted table rows, and aggregated Inspector/Properties snapshots.
+`TrackSourceCache`, `TrackSource`, `TrackListProjection`, and `TrackDetailProjection` (`app/runtime/include/ao/rt/source/`, `projection/`) turn committed `MusicLibrary` state and `LibraryChanges` revisions into leased ordered `TrackId` sequences, grouped/sorted table rows, and aggregated Inspector/Properties snapshots.
 Storage and publication sequencing belong to [library structure](structure.md) and [mutation and publication](mutation-and-publication.md); predicate compilation belongs to [query evaluation](../query-evaluation.md), and presentation sort/group specs belong to [track browsing](../presentation/track-browsing.md).
 
 ## `TrackSource` leases and source kinds

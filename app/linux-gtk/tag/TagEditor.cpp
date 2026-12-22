@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tag/TagEditor.h"
+#include "linux-gtk/tag/TagEditor.h"
 
-#include "common/AccessibleLabel.h"
-#include "common/DismissController.h"
-#include "common/WidgetMeasure.h"
-#include "i18n/GtkText.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/DismissController.h"
+#include "linux-gtk/common/WidgetMeasure.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

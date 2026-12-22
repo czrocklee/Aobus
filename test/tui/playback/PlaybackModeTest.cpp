@@ -3,9 +3,7 @@
 
 #include <ao/rt/PlaybackMode.h>
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/playback/PlaybackPanel.h"
 #include "tui/shell/PanelResize.h"
@@ -13,6 +11,8 @@
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusActionHitRegion.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>

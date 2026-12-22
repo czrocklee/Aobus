@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/WindowInput.h"
+#include "linux-gtk/app/WindowInput.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gdk/gdkkeysyms.h>

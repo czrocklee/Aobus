@@ -1,7 +1,7 @@
 # UIModel and GTK testing
 
 Test interactive presentation at the lowest layer that expresses the contract: put deterministic
-UI policy in `//test:uimodel_test` and keep `//test:gtk_test` focused on widget binding,
+UI policy in `//app/uimodel:uimodel_test` and keep `//test:gtk_test` focused on widget binding,
 event/input routing, lifecycle teardown ([GTK lifetime](../gtk-lifetime.md)), and targeted layout
 invariants.
 
@@ -16,7 +16,7 @@ invariants.
 
 When a view model or projection exists (`TransportViewModel`, `OutputDeviceViewModel`,
 `AobusSoulViewModel`, `ActivityStatusFeedProjection`), prove all `input state -> view state`
-transitions, signal payloads, and no-op non-emission in `test/uimodel/` with zero GTK includes:
+transitions, signal payloads, and no-op non-emission in `app/uimodel/test/` with zero GTK includes:
 
 ```cpp
 auto changedLists = std::vector<ListId>{};
@@ -54,7 +54,7 @@ observable state:
 3. `g_signal_emit_by_name(...)` reflection only as a last resort when no public hook exists.
 
 Reuse the narrow support headers compiled once in `//test:gtk_test_support` (promoting helpers
-shared by two or more files there, and sharing audio fakes from `test/audio/BackendTestSupport.h`):
+shared by two or more files there, and sharing audio fakes from `core/audio/testing/BackendTestSupport.h`):
 
 - `GtkApplicationTestSupport.h`: `ensureRegisteredGtkApplication()`, `drainGtkEvents()`, event
   pumping, and `GtkWindowFixture`.

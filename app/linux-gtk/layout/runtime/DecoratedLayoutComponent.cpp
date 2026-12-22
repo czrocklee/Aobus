@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/DecoratedLayoutComponent.h"
+#include "linux-gtk/layout/runtime/DecoratedLayoutComponent.h"
 
-#include "layout/runtime/ComponentInteractionController.h"
-#include "layout/runtime/ComponentTooltipController.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/ComponentInteractionController.h"
+#include "linux-gtk/layout/runtime/ComponentTooltipController.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 
 #include <gtkmm/widget.h>
 

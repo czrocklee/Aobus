@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "app/linux-gtk/layout/component/track/TrackCreditsEditor.h"
+#include "linux-gtk/layout/component/track/TrackCreditsEditor.h"
 
-#include "app/linux-gtk/layout/component/track/TrackDetailUndo.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/MusicLibraryTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/linux-gtk/layout/LayoutTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/layout/component/track/TrackDetailUndo.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
 #include <ao/library/Credits.h>

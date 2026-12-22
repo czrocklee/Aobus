@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackDetailUndo.h"
+#include "linux-gtk/layout/component/track/TrackDetailUndo.h"
 
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

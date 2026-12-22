@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "DesktopApplication.h"
+#include "macos-appkit/DesktopApplication.h"
 #include <ao/Error.h>
 #include <ao/desktop/LibrarySuccessorProtocol.h>
 #include <ao/desktop/LibrarySwitch.h>

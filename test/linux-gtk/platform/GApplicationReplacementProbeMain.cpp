@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/fatal/ProbeProcess.h"
-#include "test/linux-gtk/GtkSessionBusTestSupport.h"
+#include "linux-gtk/test/GtkSessionBusTestSupport.h"
+#include "testing/ProbeProcess.h"
 
 #include <gio/gio.h>
 #include <glib-unix.h>

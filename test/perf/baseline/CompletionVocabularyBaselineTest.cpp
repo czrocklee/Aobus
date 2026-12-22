@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/PhysicalStoreTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/LibraryWriteLane.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "runtime/test/library/LibraryWriteLaneTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>
 #include <ao/i18n/IcuCompletionAliases.h>

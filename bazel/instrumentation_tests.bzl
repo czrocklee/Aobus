@@ -21,12 +21,15 @@ load(
     "UNSAFE_GCOV_COUNTER_FLAGS",
     "UNSAFE_GCOV_COUNTER_PREFIXES",
 )
+load("//bazel:source_layout.bzl", "COMPONENT_GROUPS", "TEST_ROOTS", "is_test_path")
 load("//bazel:testing.bzl", "NativeContextInfo")
 
 _LINUX = ["@platforms//os:linux"]
 
 # Keep this identical to the existing coverage command's default filter.
-_INSTRUMENTATION_FILTER = "^//(app|lib|include|test)(/|:)"
+_PRODUCTION_ROOTS = COMPONENT_GROUPS + ["lib", "include"]
+_INSTRUMENTED_ROOTS = _PRODUCTION_ROOTS + TEST_ROOTS
+_INSTRUMENTATION_FILTER = "^//(%s)(/|:)" % "|".join(_INSTRUMENTED_ROOTS)
 
 _PROFILE_FEATURES = {
     "-aobus_release_ipo": True,
@@ -235,7 +238,10 @@ _CoverageFactsInfo = provider(
 )
 
 def _in_instrumentation_filter(label):
-    return label.package.split("/")[0] in ["app", "include", "lib", "test"]
+    return label.package.partition("/")[0] in _INSTRUMENTED_ROOTS
+
+def _application_path(path):
+    return (path.startswith("app/") or path.startswith("frontend/")) and not is_test_path(path)
 
 def _coverage_option(argument):
     option = argument.lstrip("-")
@@ -344,7 +350,8 @@ def _check_private_header_mappings(target, ctx):
         for mapping in _virtual_header_mappings(dependency[CcInfo].compilation_context):
             if mapping not in mappings:
                 fail("coverage drops private implementation-header mapping for %s: %s" % (ctx.label, mapping))
-            count += 1
+            if mapping[1].partition("/")[0] in _PRODUCTION_ROOTS and not is_test_path(mapping[1]):
+                count += 1
     return count
 
 def _coverage_facts_impl(target, ctx):
@@ -447,8 +454,8 @@ def _coverage_facts_impl(target, ctx):
             fail("coverage metadata for %s is not a .gcno file: %s" % (ctx.label, file.path))
     for action in compiles:
         _check_coverage_compile_argv(action.argv, ctx.label)
-        if ctx.label.package.startswith("app/") and any([
-            argument.startswith("app/") and argument.endswith(".cpp")
+        if _application_path(ctx.label.package) and any([
+            argument.endswith(".cpp") and _application_path(argument)
             for argument in action.argv
         ]):
             application_compile += 1
@@ -566,7 +573,7 @@ def instrumentation_tests(
         sanitizer_target: Compiler instrumentation probe to build and link.
         name: Aggregate test suite name and target-name prefix.
         coverage: Existing coverage test suite analyzed with the standard coverage configuration.
-        require_application: Require one app/*.cpp target compile, matching the default suite.
+        require_application: Require a production app/ or frontend/ .cpp compile, matching the default suite.
     """
     for profile in ["asan", "tsan"]:
         alias = name + "_" + profile + "_alias"

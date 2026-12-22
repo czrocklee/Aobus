@@ -17,13 +17,19 @@ from ao.portal.source_scope import SourceScope
 
 
 class SourceClassificationTest(unittest.TestCase):
-    def test_only_checkout_test_prefix_relaxes_policy(self):
+    def test_only_project_and_component_test_roles_relax_policy(self):
         for relative, expected in (
             ("lib/audio/Foo.cpp", "STRICT"),
             ("app/macos-appkit/Application.mm", "STRICT"),
             ("tool/lint/Check.cpp", "STRICT"),
             ("test/audio/FooTest.cpp", "RELAXED"),
-            ("app/x/test/Foo.cpp", "STRICT"),
+            ("app/x/test/Foo.cpp", "RELAXED"),
+            ("testing/Helper.h", "RELAXED"),
+            ("core/x/testing/Helper.h", "RELAXED"),
+            ("frontend/x/test/Foo.cpp", "RELAXED"),
+            ("frontend/x/src/test/Foo.cpp", "STRICT"),
+            ("core/x/tests/Foo.cpp", "STRICT"),
+            ("other/x/test/Foo.cpp", "STRICT"),
             ("lib/test/lint/fixture/Policy.cpp", "STRICT"),
             ("app/test/lint/Helper.cpp", "STRICT"),
             ("te\u017ft/Policy.cpp", "STRICT"),

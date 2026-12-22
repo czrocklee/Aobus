@@ -79,6 +79,38 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertIn("//test:engine_test", errors[0])
         self.assertFalse(required)
 
+    def test_component_registrations_require_an_executed_owner_even_with_root_suites(self):
+        root_case = self.registration("test/product/ScenarioTest.cpp")
+        root_owner = _executable("//test:product", "cc_test", root_case)
+        case = self.registration("core/async/test/WorkerTest.cpp")
+        owner = _executable("//core/async:async_test", "cc_test", case)
+        document = _document(executed=[root_owner])
+        errors, deferred, required = validation.registration_audit([document], self.root)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn(case, errors[0])
+        self.assertFalse(deferred)
+        self.assertEqual(required, ["//test:product"])
+        combined = _document(executed=[root_owner, owner])
+        self.assertEqual(
+            validation.registration_audit([combined], self.root),
+            ([], {}, ["//core/async:async_test", "//test:product"]),
+        )
+
+    def test_runtime_fixture_needs_its_own_execution_beside_the_cross_package_report(self):
+        report = self.registration("test/perf/report/PerformanceReportTest.cpp")
+        runtime = _executable("//app/runtime:runtime_test", "cc_test", report)
+        fixture = self.registration("app/runtime/test/library/MediaFileFixtureTest.cpp")
+        errors, deferred, required = validation.registration_audit([_document(executed=[runtime])], self.root)
+        self.assertEqual(errors, [f"{fixture}: no declared executable owner"])
+        self.assertFalse(deferred)
+        self.assertEqual(required, ["//app/runtime:runtime_test"])
+
+        media = _executable("//app/runtime:media_fixture_test", "cc_test", fixture)
+        self.assertEqual(
+            validation.registration_audit([_document(executed=[runtime, media])], self.root),
+            ([], {}, ["//app/runtime:media_fixture_test", "//app/runtime:runtime_test"]),
+        )
+
     def test_a_tool_configuration_test_does_not_own_a_target_registration(self):
         source = self.registration("test/unit/EngineTest.cpp")
         tool = _executable("//test:engine_test", "cc_test", source, is_tool=True)
@@ -101,7 +133,7 @@ class NativeSourceAuditTest(unittest.TestCase):
 
     def test_a_frontend_disabled_in_only_one_configuration_cannot_excuse_a_missing_registration(self):
         gtk = self.registration("test/linux-gtk/WindowTest.cpp")
-        media = self.registration("test/systemmedia/linux/BackendTest.cpp")
+        media = self.registration("app/systemmedia/test/linux/MprisBridgeTest.cpp")
         disabled = _document(gtk=False, system_media=False)
         errors, deferred, _ = validation.registration_audit([disabled], self.root)
         self.assertFalse(errors)
@@ -113,12 +145,38 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertIn(gtk, errors[0])
         self.assertEqual(set(deferred), {media})
 
+        media_enabled = _document(gtk=False)
+        errors, deferred, _ = validation.registration_audit([disabled, media_enabled], self.root)
+        self.assertEqual(errors, [f"{media}: no declared executable owner"])
+        self.assertEqual(set(deferred), {gtk})
+
+    def test_linux_media_registration_requires_the_public_wrapper_of_its_native_owner(self):
+        source = self.registration("app/systemmedia/test/linux/TuiMprisProcessTest.cpp")
+        label = "//app/systemmedia:systemmedia_test"
+        native = _executable(label + ".native", "cc_test", source)
+        document = _document(executed=[native], wrappers=[(native["label"], label)])
+        self.assertEqual(validation.registration_audit([document], self.root), ([], {}, [label]))
+
+    def test_linux_media_sources_defer_only_if_every_configuration_disables_the_feature(self):
+        paths = [
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBridge.cpp",
+            "app/systemmedia/test/linux/MprisTestSupport.h",
+        ]
+        disabled = _document(system_media=False)
+        self.assertEqual(
+            validation.authored_cpp_audit([disabled], paths),
+            ([], dict.fromkeys(paths, "system-media frontend disabled")),
+        )
+        self.assertEqual(validation.authored_cpp_audit([disabled, _document()], paths), (paths, {}))
+
     def test_tui_system_media_backends_defer_only_while_system_media_is_disabled(self):
         shared = ["app/tui/platform/SystemMedia.h", "app/tui/platform/SystemMediaNone.cpp"]
         for platform, backend in (
             ("linux", "app/tui/platform/SystemMediaLinux.cpp"),
             ("macos", "app/tui/platform/SystemMediaMacos.mm"),
             ("windows", "app/tui/platform/SystemMediaWindows.cpp"),
+            ("windows", "frontend/tui/src/platform/SystemMediaWindows.cpp"),
         ):
             with self.subTest(platform=platform):
                 disabled = _document(platform=platform, gtk=False, system_media=False)
@@ -132,14 +190,18 @@ class NativeSourceAuditTest(unittest.TestCase):
                 self.assertFalse(skipped)
 
     def test_windows_host_requires_an_owner_regardless_of_system_media(self):
-        host = ["app/tui/platform/SystemMediaHostWindows.cpp", "app/tui/platform/SystemMediaHostWindows.h"]
+        host = [
+            f"{directory}/platform/SystemMediaHostWindows.{suffix}"
+            for directory in ("app/tui", "frontend/tui/src")
+            for suffix in ("cpp", "h")
+        ]
         for enabled in (False, True):
             with self.subTest(system_media=enabled):
                 document = _document(platform="windows", gtk=False, system_media=enabled)
                 self.assertEqual(validation.authored_cpp_audit([document], host), (host, {}))
 
     def test_linux_regression_requires_an_owner_even_without_frontends(self):
-        source = self.registration("test/linux/library/DictionaryPublicationTest.cpp")
+        source = self.registration("core/library/test/linux/DictionaryPublicationTest.cpp")
         for platform in ("linux", "macos", "windows"):
             with self.subTest(platform=platform):
                 document = _document(platform=platform, gtk=False, system_media=False)

@@ -3,9 +3,7 @@
 
 #include "tui/shell/PanelResize.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/EventControllerTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
 #include "tui/input/Keymap.h"
@@ -15,6 +13,8 @@
 #include "tui/shell/PanelWidths.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/EventControllerTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>

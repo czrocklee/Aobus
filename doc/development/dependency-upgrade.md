@@ -68,7 +68,7 @@ On Windows, run `ao.bat check --extend` and
   closure, verify `NuGet.Config` signer fingerprints, and smoke
   `bazel run //app/windows-winui:aobus-winui` in an interactive desktop session.
 - **`fast_float`:** Update `dependency-contract.json`, `shell.nix`, and vcpkg
-  together, and run `bazel test //test:utility_test --test_filter="FromChars - *"`
+  together, and run `bazel test //core/utility:utility_test --test_filter="FromChars - *"`
   on all three hosts (subnormals, underflow/overflow, ties-to-even).
 - **LMDB:** LMDB 1.0 data/lock files are incompatible with 0.9; move all three
   hosts together, cross-check `shell.nix`'s archive digest against the vcpkg

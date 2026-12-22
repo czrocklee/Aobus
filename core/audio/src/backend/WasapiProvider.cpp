@@ -1,0 +1,835 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024-2026 Aobus Contributors
+
+#include "audio/backend/WasapiProvider.h"
+
+#include "audio/backend/WasapiSharedBackend.h"
+#include "audio/backend/detail/BackendDeviceRegistry.h"
+#include "audio/backend/detail/BackendObserverDispatcher.h"
+#include "audio/backend/detail/WasapiGraphRegistry.h"
+#include "audio/backend/detail/WasapiProviderMonitorHooks.h"
+#include "audio/backend/detail/WasapiStrings.h"
+#include <ao/Contract.h>
+#include <ao/audio/Backend.h>
+#include <ao/audio/BackendIds.h>
+#include <ao/audio/BackendProvider.h>
+#include <ao/audio/Device.h>
+#include <ao/audio/flow/Graph.h>
+#include <ao/utility/Raii.h>
+#include <ao/utility/ScopedRegistration.h>
+#include <ao/utility/ThreadName.h>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <initguid.h>
+#include <mmdeviceapi.h>
+#include <windows.h>
+
+// Requires the PROPERTYKEY machinery mmdeviceapi.h pulls in; keep it after.
+#include <functiondiscoverykeys_devpkey.h>
+#include <wrl/client.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <condition_variable>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <stop_token>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace ao::audio::backend
+{
+  namespace
+  {
+    using Microsoft::WRL::ComPtr;
+
+    // Plug/unplug bursts fire several endpoint notifications back to back;
+    // wait briefly so one re-enumeration covers the whole burst.
+    constexpr auto kChangeCoalesceDelay = std::chrono::milliseconds{250};
+
+    void invokeHook(std::function<void()> const& hook, char const* const context) noexcept
+    {
+      if (!hook)
+      {
+        return;
+      }
+
+      try
+      {
+        hook();
+      }
+      catch (...)
+      {
+        AO_FATAL_EXCEPTION(std::current_exception(), context);
+      }
+    }
+
+    /**
+     * Threads that never call CoInitializeEx become implicit members of the
+     * MTA while this usage is held, so provider threads can use the MMDevice
+     * interfaces without per-thread apartment management.
+     */
+    class MtaUsage final
+    {
+    public:
+      MtaUsage() noexcept
+        : _active{SUCCEEDED(::CoIncrementMTAUsage(&_cookie))}
+      {
+      }
+
+      ~MtaUsage()
+      {
+        if (_active)
+        {
+          ::CoDecrementMTAUsage(_cookie);
+        }
+      }
+
+      MtaUsage(MtaUsage const&) = delete;
+      MtaUsage& operator=(MtaUsage const&) = delete;
+      MtaUsage(MtaUsage&&) = delete;
+      MtaUsage& operator=(MtaUsage&&) = delete;
+
+    private:
+      CO_MTA_USAGE_COOKIE _cookie{};
+      bool _active = false;
+    };
+
+    std::string friendlyName(IMMDevice* device, std::string const& fallback)
+    {
+      auto store = ComPtr<IPropertyStore>{};
+
+      if (FAILED(device->OpenPropertyStore(STGM_READ, &store)))
+      {
+        return fallback;
+      }
+
+      auto value = PROPVARIANT{};
+      ::PropVariantInit(&value);
+
+      auto name = fallback;
+
+      // PROPVARIANT is a Windows C union; vt is checked before reading pwszVal.
+      // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
+      if (SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) && value.vt == VT_LPWSTR &&
+          value.pwszVal != nullptr)
+      {
+        name = detail::wideToUtf8(value.pwszVal);
+      }
+      // NOLINTEND(cppcoreguidelines-pro-type-union-access)
+
+      ::PropVariantClear(&value);
+      return name;
+    }
+
+    std::wstring defaultEndpointId(IMMDeviceEnumerator* enumerator)
+    {
+      auto device = ComPtr<IMMDevice>{};
+
+      if (FAILED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device)))
+      {
+        return {};
+      }
+
+      auto idPtr = utility::makeUniquePtr<::CoTaskMemFree>(LPWSTR{});
+
+      if (auto const hr = device->GetId(std::out_ptr(idPtr)); FAILED(hr) || !idPtr)
+      {
+        return {};
+      }
+
+      return std::wstring{idPtr.get()};
+    }
+
+    std::vector<Device> enumerateWasapiRenderDevices(IMMDeviceEnumerator* enumerator)
+    {
+      auto devices = std::vector<Device>{};
+
+      auto collection = ComPtr<IMMDeviceCollection>{};
+
+      if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection)))
+      {
+        return devices;
+      }
+
+      UINT count = 0;
+
+      if (FAILED(collection->GetCount(&count)))
+      {
+        return devices;
+      }
+
+      auto const defaultId = defaultEndpointId(enumerator);
+
+      for (UINT index = 0; index < count; ++index)
+      {
+        auto device = ComPtr<IMMDevice>{};
+
+        if (FAILED(collection->Item(index, &device)))
+        {
+          continue;
+        }
+
+        auto idPtr = utility::makeUniquePtr<::CoTaskMemFree>(LPWSTR{});
+
+        if (auto const hr = device->GetId(std::out_ptr(idPtr)); FAILED(hr) || !idPtr)
+        {
+          continue;
+        }
+
+        auto const wideId = std::wstring_view{idPtr.get()};
+
+        auto utf8Id = detail::wideToUtf8(wideId);
+        auto name = friendlyName(device.Get(), utf8Id);
+
+        devices.push_back({
+          .id = DeviceId{std::move(utf8Id)},
+          .displayName = std::move(name),
+          .isDefault = (wideId == defaultId),
+          .backendId = kBackendWasapi,
+        });
+      }
+
+      // PlaybackService auto-selects the first device of the first backend, so
+      // surface the system default endpoint first.
+      std::ranges::stable_partition(devices, std::identity{}, &Device::isDefault);
+
+      return devices;
+    }
+  } // namespace
+
+  struct WasapiProvider::Impl final
+  {
+    /**
+     * Lifetime is owned by Impl (member, no heap refcount): the enumerator is
+     * always unregistered before destruction, so AddRef/Release are inert as
+     * in the documented member-embedded IMMNotificationClient pattern.
+     */
+    class NotificationClient final : public IMMNotificationClient
+    {
+    public:
+      explicit NotificationClient(std::function<void()> onChanged)
+        : _onChanged{std::move(onChanged)}
+      {
+      }
+
+      ~NotificationClient() = default;
+
+      NotificationClient(NotificationClient const&) = delete;
+      NotificationClient& operator=(NotificationClient const&) = delete;
+      NotificationClient(NotificationClient&&) = delete;
+      NotificationClient& operator=(NotificationClient&&) = delete;
+
+      HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override
+      {
+        if (object == nullptr)
+        {
+          return E_POINTER;
+        }
+
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMMNotificationClient))
+        {
+          *object = static_cast<IMMNotificationClient*>(this);
+          AddRef();
+          return S_OK;
+        }
+
+        *object = nullptr;
+        return E_NOINTERFACE;
+      }
+
+      ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+      ULONG STDMETHODCALLTYPE Release() override { return 1; }
+
+      HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR /*deviceId*/, DWORD /*newState*/) override
+      {
+        return notifyChanged();
+      }
+
+      HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR /*deviceId*/) override { return notifyChanged(); }
+
+      HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR /*deviceId*/) override { return notifyChanged(); }
+
+      HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole /*role*/, LPCWSTR /*deviceId*/) override
+      {
+        if (flow == eRender)
+        {
+          return notifyChanged();
+        }
+
+        return S_OK;
+      }
+
+      HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR /*deviceId*/, PROPERTYKEY /*key*/) override
+      {
+        // Friendly-name changes arrive through this callback. Re-enumeration is
+        // coalesced by the monitor thread, so treating all endpoint property
+        // changes alike keeps display names current without callback-side COM.
+        return notifyChanged();
+      }
+
+    private:
+      HRESULT notifyChanged() noexcept
+      {
+        try
+        {
+          _onChanged();
+          return S_OK;
+        }
+        catch (...)
+        {
+          AO_FATAL_EXCEPTION(std::current_exception(), "WASAPI endpoint-notification callback");
+        }
+      }
+
+      std::function<void()> _onChanged;
+    };
+
+    struct MonitorState final
+    {
+      MtaUsage mtaUsage;
+      std::shared_ptr<detail::BackendDeviceRegistry> deviceRegistryPtr;
+      std::shared_ptr<detail::WasapiProviderMonitorHooks> monitorHooksPtr;
+
+      ComPtr<IMMDeviceEnumerator> enumerator;
+      NotificationClient notificationClient;
+      bool notificationsRegistered = false;
+
+      HANDLE stopEvent = nullptr;
+      HANDLE changeEvent = nullptr;
+
+      MonitorState(std::shared_ptr<detail::BackendDeviceRegistry> registryPtr,
+                   std::shared_ptr<detail::WasapiProviderMonitorHooks> hooksPtr)
+        // The notification callback only signals an event: re-enumerating inside
+        // an IMMNotificationClient callback risks deadlocking the MMDevice lock.
+        : deviceRegistryPtr{std::move(registryPtr)}
+        , monitorHooksPtr{std::move(hooksPtr)}
+        , notificationClient{[this]
+                             {
+                               if (changeEvent != nullptr)
+                               {
+                                 ::SetEvent(changeEvent);
+                               }
+                             }}
+        , stopEvent{::CreateEventW(nullptr, TRUE, FALSE, nullptr)}
+        , changeEvent{::CreateEventW(nullptr, FALSE, FALSE, nullptr)}
+      {
+        if (monitorHooksPtr && monitorHooksPtr->enumerateDevices)
+        {
+          deviceRegistryPtr->publish(monitorHooksPtr->enumerateDevices());
+        }
+        else if (SUCCEEDED(
+                   ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator))))
+        {
+          deviceRegistryPtr->publish(enumerateWasapiRenderDevices(enumerator.Get()));
+          notificationsRegistered = SUCCEEDED(enumerator->RegisterEndpointNotificationCallback(&notificationClient));
+        }
+      }
+
+      ~MonitorState()
+      {
+        requestShutdown();
+
+        if (changeEvent != nullptr)
+        {
+          ::CloseHandle(changeEvent);
+        }
+
+        if (stopEvent != nullptr)
+        {
+          ::CloseHandle(stopEvent);
+        }
+
+        if (monitorHooksPtr)
+        {
+          invokeHook(monitorHooksPtr->onMonitorStateDestroyed, "WASAPI monitor destruction observer");
+        }
+      }
+
+      MonitorState(MonitorState const&) = delete;
+      MonitorState& operator=(MonitorState const&) = delete;
+      MonitorState(MonitorState&&) = delete;
+      MonitorState& operator=(MonitorState&&) = delete;
+
+      std::vector<Device> enumerateDevices() const
+      {
+        if (monitorHooksPtr && monitorHooksPtr->enumerateDevices)
+        {
+          return monitorHooksPtr->enumerateDevices();
+        }
+
+        return enumerator.Get() != nullptr ? enumerateWasapiRenderDevices(enumerator.Get()) : std::vector<Device>{};
+      }
+
+      void monitorLoop(std::stop_token const& stop)
+      {
+        auto const handles = std::array<HANDLE, 2>{stopEvent, changeEvent};
+
+        while (!stop.stop_requested())
+        {
+          auto const waited =
+            ::WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(), FALSE, INFINITE);
+
+          if (waited != WAIT_OBJECT_0 + 1)
+          {
+            return; // stop requested or wait failure
+          }
+
+          // Coalesce bursts while remaining immediately interruptible by shutdown.
+          if (::WaitForSingleObject(stopEvent, static_cast<DWORD>(kChangeCoalesceDelay.count())) == WAIT_OBJECT_0)
+          {
+            return;
+          }
+
+          ::ResetEvent(changeEvent); // absorb notifications that arrived while coalescing
+
+          auto newDevices = enumerateDevices();
+
+          if (stop.stop_requested())
+          {
+            return;
+          }
+
+          if (monitorHooksPtr)
+          {
+            invokeHook(monitorHooksPtr->onDeviceCallbacksReady, "WASAPI device-callback readiness observer");
+          }
+
+          deviceRegistryPtr->publish(std::move(newDevices), stop);
+
+          if (!stop.stop_requested() && monitorHooksPtr)
+          {
+            invokeHook(monitorHooksPtr->onRefreshComplete, "WASAPI refresh-completion observer");
+          }
+        }
+      }
+
+      void requestShutdown() noexcept
+      {
+        if (stopEvent != nullptr)
+        {
+          ::SetEvent(stopEvent);
+        }
+
+        if (notificationsRegistered && enumerator.Get() != nullptr)
+        {
+          enumerator->UnregisterEndpointNotificationCallback(&notificationClient);
+          notificationsRegistered = false;
+        }
+      }
+    };
+
+    class Control final : public std::enable_shared_from_this<Control>
+    {
+    public:
+      explicit Control(std::shared_ptr<detail::WasapiProviderMonitorHooks> monitorHooksPtr)
+        : _dispatcherPtr{std::make_shared<detail::BackendObserverDispatcher>()}
+        , _deviceRegistryPtr{std::make_shared<detail::BackendDeviceRegistry>(_dispatcherPtr)}
+        , _graphRegistryPtr{std::make_shared<detail::WasapiGraphRegistry>(_dispatcherPtr)}
+        , _monitorStatePtr{std::make_shared<MonitorState>(_deviceRegistryPtr, std::move(monitorHooksPtr))}
+      {
+      }
+
+      ~Control() = default;
+
+      Control(Control const&) = delete;
+      Control& operator=(Control const&) = delete;
+      Control(Control&&) = delete;
+      Control& operator=(Control&&) = delete;
+
+      void startMonitor()
+      {
+        auto const statePtr = _monitorStatePtr;
+
+        if (statePtr->monitorHooksPtr)
+        {
+          statePtr->monitorHooksPtr->requestRefresh = [weakStatePtr = std::weak_ptr{statePtr}]
+          {
+            if (auto const retainedStatePtr = weakStatePtr.lock();
+                retainedStatePtr && retainedStatePtr->changeEvent != nullptr)
+            {
+              ::SetEvent(retainedStatePtr->changeEvent);
+            }
+          };
+        }
+
+        if ((statePtr->enumerator.Get() == nullptr &&
+             (!statePtr->monitorHooksPtr || !statePtr->monitorHooksPtr->enumerateDevices)) ||
+            statePtr->stopEvent == nullptr || statePtr->changeEvent == nullptr)
+        {
+          markMonitorExited();
+          return;
+        }
+
+        try
+        {
+          auto const retainedControlPtr = shared_from_this();
+          _monitorThread =
+            std::jthread{[retainedControlPtr](std::stop_token const& stop)
+                         {
+                           auto& state = *retainedControlPtr->_monitorStatePtr;
+                           retainedControlPtr->markMonitorStarted();
+
+                           try
+                           {
+                             setCurrentThreadName("WasapiDeviceMonitor");
+                             state.monitorLoop(stop);
+
+                             if (state.monitorHooksPtr)
+                             {
+                               invokeHook(state.monitorHooksPtr->onMonitorExit, "WASAPI monitor-exit observer");
+                             }
+                           }
+                           catch (...)
+                           {
+                             AO_FATAL_EXCEPTION(std::current_exception(), "WASAPI device-monitor thread");
+                           }
+
+                           retainedControlPtr->markMonitorExited();
+                         }};
+        }
+        catch (...)
+        {
+          markMonitorExited();
+          throw;
+        }
+      }
+
+      void shutdown() noexcept
+      {
+        bool returnWithoutWaiting = false;
+        bool const dispatching = _dispatcherPtr->isDispatchingOnThisThread();
+
+        {
+          auto lock = std::unique_lock{_lifecycleMutex};
+          returnWithoutWaiting = dispatching || _monitorThreadId == std::this_thread::get_id();
+
+          if (_lifecycle == Lifecycle::Stopped)
+          {
+            return;
+          }
+
+          if (_lifecycle == Lifecycle::Stopping)
+          {
+            // Dropping a retired registration can call shutdown again on the initiator.
+            if (returnWithoutWaiting || _retiringThread == std::this_thread::get_id())
+            {
+              return;
+            }
+
+            lock.unlock();
+            notifyShutdownWait();
+            lock.lock();
+            _completionChanged.wait(lock, [this] { return _lifecycle == Lifecycle::Stopped; });
+            return;
+          }
+
+          _lifecycle = Lifecycle::Stopping;
+          _retiringThread = std::this_thread::get_id();
+        }
+
+        notifyShutdownStarted();
+        _monitorThread.request_stop();
+        _monitorStatePtr->requestShutdown();
+        _graphRegistryPtr->shutdown(!returnWithoutWaiting);
+        _deviceRegistryPtr->shutdown();
+
+        if (_monitorThread.joinable())
+        {
+          if (returnWithoutWaiting)
+          {
+            _monitorThread.detach();
+          }
+          else
+          {
+            _monitorThread.join();
+          }
+        }
+
+        {
+          auto lock = std::unique_lock{_lifecycleMutex};
+          _retiringThread = {};
+          _registriesRetired = true;
+          updateCompletionLocked();
+
+          if (returnWithoutWaiting)
+          {
+            return;
+          }
+
+          _completionChanged.wait(lock, [this] { return _lifecycle == Lifecycle::Stopped; });
+        }
+      }
+
+      utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback)
+      {
+        if (!callback || !acceptsSubscriptions())
+        {
+          return {};
+        }
+
+        auto const weakControlPtr = weak_from_this();
+        auto sub = _deviceRegistryPtr->subscribe(
+          [weakControlPtr, callback = std::move(callback)](std::vector<Device> const& devices)
+          {
+            if (auto const controlPtr = weakControlPtr.lock(); controlPtr)
+            {
+              controlPtr->invokeDeviceCallback(callback, devices);
+            }
+          });
+
+        if (!acceptsSubscriptions())
+        {
+          sub.reset();
+          return {};
+        }
+
+        return sub;
+      }
+
+      utility::ScopedRegistration subscribeGraph(std::string_view const routeAnchor, OnGraphChangedCallback callback)
+      {
+        if (!callback || !acceptsSubscriptions())
+        {
+          return {};
+        }
+
+        auto const weakControlPtr = weak_from_this();
+        auto sub = _graphRegistryPtr->subscribeWithDelivery(
+          routeAnchor,
+          [weakControlPtr, callback = std::move(callback)](flow::Graph const& graph, bool const isTerminal)
+          {
+            if (auto const controlPtr = weakControlPtr.lock(); controlPtr)
+            {
+              controlPtr->invokeGraphCallback(callback, graph, isTerminal);
+            }
+          });
+
+        if (!acceptsSubscriptions())
+        {
+          sub.reset();
+          return {};
+        }
+
+        return sub;
+      }
+
+      std::vector<Device> devices() const
+      {
+        return acceptsSubscriptions() ? _deviceRegistryPtr->snapshot() : std::vector<Device>{};
+      }
+
+      std::shared_ptr<detail::WasapiGraphRegistry> graphRegistry() const { return _graphRegistryPtr; }
+
+    private:
+      enum class Lifecycle : std::uint8_t
+      {
+        Running,
+        Stopping,
+        Stopped,
+      };
+
+      class [[nodiscard]] CallbackScope final
+      {
+      public:
+        explicit CallbackScope(Control& control, bool const isTerminal = false)
+          : _control{control}
+        {
+          auto const lock = std::scoped_lock{_control._lifecycleMutex};
+
+          if (_control._lifecycle == Lifecycle::Running || (_control._lifecycle == Lifecycle::Stopping && isTerminal))
+          {
+            ++_control._activeCallbackCount;
+            _admitted = true;
+          }
+        }
+
+        ~CallbackScope()
+        {
+          if (!_admitted)
+          {
+            return;
+          }
+
+          auto const lock = std::scoped_lock{_control._lifecycleMutex};
+          --_control._activeCallbackCount;
+          _control.updateCompletionLocked();
+        }
+
+        CallbackScope(CallbackScope const&) = delete;
+        CallbackScope& operator=(CallbackScope const&) = delete;
+        CallbackScope(CallbackScope&&) = delete;
+        CallbackScope& operator=(CallbackScope&&) = delete;
+
+        bool isAdmitted() const noexcept { return _admitted; }
+
+      private:
+        Control& _control;
+        bool _admitted = false;
+      };
+
+      bool acceptsSubscriptions() const
+      {
+        auto const lock = std::scoped_lock{_lifecycleMutex};
+        return _lifecycle == Lifecycle::Running;
+      }
+
+      void invokeDeviceCallback(OnDevicesChangedCallback const& callback, std::vector<Device> const& devices)
+      {
+        auto const scope = CallbackScope{*this};
+
+        if (scope.isAdmitted())
+        {
+          try
+          {
+            callback(devices);
+          }
+          catch (...)
+          {
+            AO_FATAL_EXCEPTION(std::current_exception(), "WASAPI device observer");
+          }
+        }
+      }
+
+      void invokeGraphCallback(OnGraphChangedCallback const& callback, flow::Graph const& graph, bool const isTerminal)
+      {
+        auto const scope = CallbackScope{*this, isTerminal};
+
+        if (scope.isAdmitted())
+        {
+          callback(graph);
+        }
+      }
+
+      void markMonitorStarted() noexcept
+      {
+        auto const lock = std::scoped_lock{_lifecycleMutex};
+        _monitorThreadId = std::this_thread::get_id();
+      }
+
+      void markMonitorExited() noexcept
+      {
+        auto const lock = std::scoped_lock{_lifecycleMutex};
+        _monitorThreadId = {};
+        _monitorExited = true;
+        updateCompletionLocked();
+      }
+
+      void updateCompletionLocked() noexcept
+      {
+        if (_lifecycle == Lifecycle::Stopping && _registriesRetired && _monitorExited && _activeCallbackCount == 0U)
+        {
+          _lifecycle = Lifecycle::Stopped;
+          _completionChanged.notify_all();
+        }
+      }
+
+      void notifyShutdownStarted() const noexcept
+      {
+        if (_monitorStatePtr->monitorHooksPtr)
+        {
+          invokeHook(_monitorStatePtr->monitorHooksPtr->onShutdownStarted, "WASAPI shutdown-start observer");
+        }
+      }
+
+      void notifyShutdownWait() const noexcept
+      {
+        if (_monitorStatePtr->monitorHooksPtr)
+        {
+          invokeHook(_monitorStatePtr->monitorHooksPtr->onShutdownWait, "WASAPI shutdown-wait observer");
+        }
+      }
+
+      std::shared_ptr<detail::BackendObserverDispatcher> _dispatcherPtr;
+      std::shared_ptr<detail::BackendDeviceRegistry> _deviceRegistryPtr;
+      std::shared_ptr<detail::WasapiGraphRegistry> _graphRegistryPtr;
+      std::shared_ptr<MonitorState> _monitorStatePtr;
+      mutable std::mutex _lifecycleMutex;
+      std::condition_variable _completionChanged;
+      std::jthread _monitorThread;
+      std::thread::id _monitorThreadId{};
+      std::thread::id _retiringThread{};
+      std::size_t _activeCallbackCount = 0U;
+      Lifecycle _lifecycle = Lifecycle::Running;
+      bool _registriesRetired = false;
+      bool _monitorExited = false;
+    };
+
+    std::shared_ptr<Control> controlPtr;
+
+    explicit Impl(std::shared_ptr<detail::WasapiProviderMonitorHooks> monitorHooksPtr)
+      : controlPtr{std::make_shared<Control>(std::move(monitorHooksPtr))}
+    {
+      controlPtr->startMonitor();
+    }
+
+    ~Impl() = default;
+
+    Impl(Impl const&) = delete;
+    Impl& operator=(Impl const&) = delete;
+    Impl(Impl&&) = delete;
+    Impl& operator=(Impl&&) = delete;
+  };
+
+  WasapiProvider::WasapiProvider()
+    : WasapiProvider{nullptr}
+  {
+  }
+
+  WasapiProvider::WasapiProvider(std::shared_ptr<detail::WasapiProviderMonitorHooks> monitorHooksPtr)
+    : _implPtr{std::make_unique<Impl>(std::move(monitorHooksPtr))}
+  {
+  }
+
+  WasapiProvider::~WasapiProvider()
+  {
+    shutdown();
+  }
+
+  void WasapiProvider::shutdown() noexcept
+  {
+    auto const controlPtr = _implPtr->controlPtr;
+    controlPtr->shutdown();
+  }
+
+  utility::ScopedRegistration WasapiProvider::subscribeDevices(OnDevicesChangedCallback callback)
+  {
+    auto const controlPtr = _implPtr->controlPtr;
+    return controlPtr->subscribeDevices(std::move(callback));
+  }
+
+  BackendProvider::Status WasapiProvider::status() const
+  {
+    auto const controlPtr = _implPtr->controlPtr;
+    return {
+      .descriptor = {.id = kBackendWasapi, .supportedProfiles = {{.id = kProfileShared}}},
+      .devices = controlPtr->devices(),
+    };
+  }
+
+  std::unique_ptr<Backend> WasapiProvider::createBackend(Device const& device, ProfileId const& /*profile*/)
+  {
+    auto const controlPtr = _implPtr->controlPtr;
+    return std::make_unique<WasapiSharedBackend>(device, kProfileShared, controlPtr->graphRegistry());
+  }
+
+  utility::ScopedRegistration WasapiProvider::subscribeGraph(std::string_view routeAnchor,
+                                                             OnGraphChangedCallback callback)
+  {
+    auto const controlPtr = _implPtr->controlPtr;
+    return controlPtr->subscribeGraph(routeAnchor, std::move(callback));
+  }
+} // namespace ao::audio::backend

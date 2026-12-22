@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--public-root", type=Path)
     parser.add_argument("--uimodel-source-root", type=Path)
     parser.add_argument("--test-root", type=Path)
+    parser.add_argument("--testing-root", type=Path)
     parser.add_argument("--mode", default="enforce")
     for name in ("forbidden", "allowed", "exclude"):
         parser.add_argument("--" + name)
@@ -65,7 +66,9 @@ def main(argv: list[str] | None = None) -> int:
             roots = [Path(root) for root in args.roots_list.split(";")] if args.roots_list else (args.root or ())
             result = guardrails.scan_forbidden(roots, mode=args.mode, **options)
         elif args.kind in ("uimodel-organization", "uimodel-neutrality"):
-            result = guardrails.audit_uimodel(args.kind, args.public_root, args.uimodel_source_root, args.test_root)
+            result = guardrails.audit_uimodel(
+                args.kind, args.public_root, args.uimodel_source_root, args.test_root, args.testing_root
+            )
         elif args.kind in ("gtk-leaf", "winui-leaf", "winui-events", "winui-state"):
             result = guardrails.audit_frontend(args.kind, args.root[0] if args.root else None)
         else:

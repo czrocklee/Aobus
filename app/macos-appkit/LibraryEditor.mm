@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "LibraryEditor.h"
+#include "macos-appkit/LibraryEditor.h"
 
-#include "AppKitText.h"
-#include "ArtworkView.h"
-#include "EntryCompletionAdapter.h"
-#include "NativeCallback.h"
-#include "TrackCreditsEditor.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/ArtworkView.h"
+#include "macos-appkit/EntryCompletionAdapter.h"
+#include "macos-appkit/NativeCallback.h"
+#include "macos-appkit/TrackCreditsEditor.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>

@@ -1,0 +1,138 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
+load("//test:executables.bzl", "cc_test")
+load(":link_closure.bzl", "link_closure_guard")
+
+package(default_visibility = ["//visibility:private"])
+
+cc_library(
+    name = "cli",
+    srcs = [
+        "src/CliRuntime.cpp",
+        "src/CommandError.cpp",
+        "src/DumpOutput.cpp",
+        "src/ImmediateOption.cpp",
+        "src/InitCommand.cpp",
+        "src/LibCommand.cpp",
+        "src/ListCommand.cpp",
+        "src/Output.cpp",
+        "src/QueryHelp.cpp",
+        "src/Run.cpp",
+        "src/ScanCommand.cpp",
+        "src/ScanOutput.cpp",
+        "src/TagCommand.cpp",
+        "src/TrackCommand.cpp",
+        "src/TrackSelection.cpp",
+    ],
+    hdrs = [
+        "src/BooleanFlag.h",
+        "src/CliRuntime.h",
+        "src/CommandError.h",
+        "src/CommandRegistrations.h",
+        "src/DryRunFlag.h",
+        "src/DumpOutput.h",
+        "src/ImmediateOption.h",
+        "src/ListCommand.h",
+        "src/Output.h",
+        "src/QueryHelp.h",
+        "src/Run.h",
+        "src/ScanCommand.h",
+        "src/ScanOutput.h",
+        "src/TrackSelection.h",
+    ],
+    implementation_deps = [
+        "//app/uimodel:tag_text",
+        "//app/version:app_version_header",
+        "//core/query",
+        "@aobus_native_deps//:rapidyaml",
+    ],
+    include_prefix = "cli",
+    linkstatic = True,
+    strip_include_prefix = "src",
+    deps = [
+        "//app/runtime",
+        "//core:ao",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:cli11",
+    ],
+)
+
+cc_binary(
+    name = "aobus",
+    srcs = ["src/main.cpp"],
+    additional_linker_inputs = WINDOWS_UTF8_LINKER_INPUTS,
+    linkopts = WINDOWS_UTF8_LINKOPTS,
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    # Keep allocator initialization first, including after dependency-list sorting.
+    deps = ["//bazel:frontend_allocator"] + [":cli"],
+)
+
+# The CLI stays outside interactive localization. A transitive edge links as
+# surely as a direct include, so the configured closure is checked at analysis.
+link_closure_guard(
+    name = "link_closure",
+    binary = ":aobus",
+    forbidden = ["@aobus_native_deps//:icu"],
+    forbidden_packages = ["app/i18n"],
+    visibility = ["//:__pkg__"],
+)
+
+cc_library(
+    name = "cli_test_support",
+    testonly = True,
+    srcs = ["test/CliTestSupport.cpp"],
+    hdrs = ["test/CliTestSupport.h"],
+    features = ["aobus_test_warnings"],
+    implementation_deps = ["//core/library:resource_store_test_support"],
+    include_prefix = "cli/test",
+    strip_include_prefix = "test",
+    # do not sort: keep fixture archives before the CLI.
+    deps = [
+        "//core/audio:audio_fixture_support",
+        "//core/library:library_test_support",
+        ":cli",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_test(
+    name = "cli_test",
+    srcs = [
+        "test/AudioFingerprintCommandTest.cpp",
+        "test/CliRuntimeTest.cpp",
+        "test/CliSmokeTest.cpp",
+        "test/CommandErrorTest.cpp",
+        "test/CueRelinkCommandTest.cpp",
+        "test/InitCommandTest.cpp",
+        "test/LibCommandTest.cpp",
+        "test/ListCommandTest.cpp",
+        "test/ListDestructiveCommandTest.cpp",
+        "test/OutputTest.cpp",
+        "test/QueryHelpTest.cpp",
+        "test/RunTest.cpp",
+        "test/ScanCommandTest.cpp",
+        "test/TagCommandTest.cpp",
+        "test/TrackCommandTest.cpp",
+        "test/TrackLiteralMetadataCommandTest.cpp",
+        "test/TrackPerformanceMetadataCommandTest.cpp",
+    ],
+    data = [
+        ":aobus",
+        "//test/data/audio:audio_fixtures",
+    ],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: keep the Media builders ahead of the fixture archive.
+    deps = [
+        ":cli_test_support",
+        "//core/media:media_test_support",
+        "//core/audio:audio_fixture_support",
+    ] + [
+        "//app/runtime:disk_cache_test_headers",
+        "//app/version:app_version_header",
+        "@aobus_test_deps//:catch2",
+    ],
+)

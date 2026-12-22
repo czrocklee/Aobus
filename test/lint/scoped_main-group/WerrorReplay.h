@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <aobus-scoped-fixture/ReplayValue.h>
+#include "aobus-scoped-fixture/ReplayValue.h"
 
 #include <cstdint>
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "image/CoverArtView.h"
+#include "linux-gtk/image/CoverArtView.h"
 
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 

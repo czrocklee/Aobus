@@ -1,7 +1,7 @@
 # Application runtime
 
 `//app/runtime:runtime` composes Core mechanisms into frontend-neutral application behavior.
-GTK, TUI, WinUI, AppKit, and CLI consume this layer directly or through UIModel; toolkit objects and rendering policy belong outside it.
+GTK, TUI, WinUI, and AppKit consume this layer directly or through UIModel. The CLI calls Runtime directly. Toolkit objects and rendering policy belong outside Runtime.
 
 ## Work in this layer
 
@@ -15,9 +15,10 @@ Use [design review](../../doc/development/design-review.md) for change review.
 
 ## Headers and consumers
 
-Repository consumers depend on `//app/runtime:runtime`, whose public include directory is `app/include/` and whose API lives under `ao/rt/`.
-Implementation-private headers remain under `app/`; focused tests may include those through their private test include path.
+Repository consumers depend on `//app/runtime:runtime` and include headers from `app/runtime/include/ao/rt/` as `<ao/rt/...>`.
+Implementation-private headers live in `src/`. White-box tests use restricted targets for the headers they need.
+Shared test fixtures live in `testing/`; the Runtime suites and their private helpers live in `test/`.
 These are application interfaces, not an installed or independently versioned Core SDK.
-Core headers remain under `include/ao/`; application dependencies must not leak back into Core.
+Public Core headers live under `core/<component>/include/ao/`; application dependencies must not leak back into Core.
 
 [`BUILD.bazel`](BUILD.bazel) owns sources and target visibility; the shared [architecture audit](../../script/ao/portal/guardrails.py) checks layer boundaries across sources and tests.

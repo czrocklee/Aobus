@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>

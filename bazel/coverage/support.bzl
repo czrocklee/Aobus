@@ -13,7 +13,7 @@ def _support_impl(ctx):
     command = "#!/bin/sh\nexec " + _quote(PYTHON_ACTION_TOOLS["python"])
     command += " -I -S -B -X utf8 \"${ROOT:?}/\"" + _quote(ctx.file.collector.path) + " \"$@\"\n"
     ctx.actions.write(runner, command, is_executable = True)
-    files = [runner, ctx.file.collector]
+    files = [runner, ctx.file.collector, ctx.file.source_layout]
     python = ctx.attr._python_runtime[DefaultInfo]
     return [DefaultInfo(
         executable = runner,
@@ -25,6 +25,7 @@ coverage_support = rule(
     implementation = _support_impl,
     attrs = {
         "collector": attr.label(allow_single_file = [".py"], mandatory = True),
+        "source_layout": attr.label(allow_single_file = [".py"], mandatory = True),
         "_python_runtime": attr.label(default = Label("@aobus_native_tools//:python_action_tools"), cfg = "exec"),
     },
     executable = True,

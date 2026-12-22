@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitText.h"
+#include "macos-appkit/AppKitText.h"
 
 namespace ao::appkit
 {

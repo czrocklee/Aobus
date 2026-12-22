@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/TrackPropertiesEditorTestSupport.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>

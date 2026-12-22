@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "common/AccessibleLabel.h"
-#include "common/UiWorkflow.h"
-#include "i18n/GtkText.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/component/track/TrackCreditsEditor.h"
-#include "layout/component/track/TrackDetailScope.h"
-#include "layout/component/track/TrackDetailUndo.h"
-#include "layout/component/track/TrackFieldGridCustomControls.h"
-#include "layout/component/track/TrackFieldGridOperationProbe.h"
-#include "layout/component/track/TrackFieldGridRows.h"
-#include "layout/component/track/TrackFieldGridText.h"
-#include "layout/component/track/TrackFieldGridWidgets.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
-#include "track/TrackFieldUi.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/UiWorkflow.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/component/track/TrackCreditsEditor.h"
+#include "linux-gtk/layout/component/track/TrackDetailScope.h"
+#include "linux-gtk/layout/component/track/TrackDetailUndo.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridCustomControls.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridOperationProbe.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridRows.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridText.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridWidgets.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/track/TrackFieldUi.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>

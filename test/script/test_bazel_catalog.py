@@ -193,7 +193,7 @@ class BazelCatalogGenerationTest(unittest.TestCase):
         self.assertFalse(list(self.options.private.rglob("*.resw")))
         self.assertTrue((self.options.private / "res/root.res").is_file())
         cpp = self.options.cpp.read_text(encoding="utf-8")
-        self.assertIn('#include "app/i18n/EmbeddedCatalogData.h"', cpp)
+        self.assertIn('#include "i18n/EmbeddedCatalogData.h"', cpp)
         self.assertIn("alignas(16) constexpr std::byte kEmbeddedCatalogData[]", cpp)
         self.assertIn("namespace ao::i18n::detail", cpp)
         self.assertIn("std::span<std::byte const> embeddedCatalogData() noexcept", cpp)

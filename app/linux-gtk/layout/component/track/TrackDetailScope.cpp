@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackDetailScope.h"
+#include "linux-gtk/layout/component/track/TrackDetailScope.h"
 
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/component/track/TrackDetailUndo.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/component/track/TrackDetailUndo.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/async/Subscription.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>

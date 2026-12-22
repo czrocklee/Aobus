@@ -3,17 +3,17 @@
 //
 // Review evidence only: no machine-dependent pass/fail thresholds.
 
-#include "lib/query/detail/Normalize.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "audio/testing/EngineTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
+#include "query/detail/Normalize.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/projection/StringArena.h"
-#include "test/audio/EngineTestSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "runtime/test/library/LibraryWriteLaneTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/RuntimeLibraryTestSupport.h"
-#include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/Error.h>
 #include <ao/async/LoopExecutor.h>
 #include <ao/audio/Backend.h>

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "app/macos-appkit/DesktopApplication.h"
-#include "app/macos-appkit/LibrarySession.h"
+#include "macos-appkit/DesktopApplication.h"
+#include "macos-appkit/LibrarySession.h"
 #include <ao/Error.h>
 
 #import <AppKit/AppKit.h>

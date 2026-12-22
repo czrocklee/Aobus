@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "LayoutTestSupport.h"
+#include "linux-gtk/test/layout/LayoutTestSupport.h"
 
-#include "app/ShellLayoutCollaborators.h"
-#include "app/linux-gtk/layout/runtime/ActionRegistry.h"
-#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
-#include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
-#include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>

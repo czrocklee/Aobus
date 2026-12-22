@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "image/ImageCache.h"
-#include "image/ResourceImageLoader.h"
-#include "layout/LayoutConstants.h"
-#include "track/TrackViewPage.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
+#include "linux-gtk/layout/LayoutConstants.h"
+#include "linux-gtk/track/TrackViewPage.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>

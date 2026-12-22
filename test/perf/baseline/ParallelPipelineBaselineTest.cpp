@@ -6,15 +6,15 @@
 // machine-dependent pass/fail thresholds; each policy's result is checked
 // against the serial result.
 
+#include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/RuntimeOperationProbe.h"
 #include "runtime/source/SmartListEvaluator.h"
 #include "runtime/source/SmartListSource.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/library/WritableLibraryTestSupport.h"
+#include "runtime/testing/source/TrackSourceTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/ChunkRunner.h>

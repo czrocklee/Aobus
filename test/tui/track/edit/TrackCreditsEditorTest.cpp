@@ -3,8 +3,8 @@
 
 #include "tui/track/edit/TrackCreditsEditor.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/library/Credits.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>

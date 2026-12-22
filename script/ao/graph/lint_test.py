@@ -278,7 +278,9 @@ def _tidy_command(fixture: Fixture, build_dir: Path, *extra: str, tools: Fixture
     # A fixed compilation command avoids borrowing a product TU's forced
     # PCH, defines, or compiler flags. Explicit fixtures use the same STRICT
     # check policy as the portal; build_dir is not a tool or compile DB source.
-    config = tidy_config.config_for(tidy_config.checks_for("STRICT", fixture.check))
+    checks = tidy_config.checks_for("STRICT", fixture.check)
+    spelling_map = fixture.path.with_suffix(".includes.json")
+    config = tidy_config.config_for(checks, spelling_map=spelling_map if spelling_map.is_file() else None)
     # FixedCompilationDatabase appends the input after these flags. A .h
     # defaults to C unless -x precedes it; --extra-arg appends too late.
     flags = tools.flags
@@ -305,8 +307,7 @@ def _fixture_tidy_args(include_dir: Path, language: str = "c++", *, windows: boo
                 "/clang:-fdiagnostics-format=clang",
                 "/W0",
                 "/WX-",
-                f"/I{PROJECT_ROOT / 'include'}",
-                f"/I{PROJECT_ROOT / 'lib'}",
+                f"/I{PROJECT_ROOT / 'core/utility/include'}",
                 f"/I{FIXTURE_DIR}",
                 f"/I{include_dir}",
             )
@@ -320,8 +321,7 @@ def _fixture_tidy_args(include_dir: Path, language: str = "c++", *, windows: boo
         f"--tidy-arg=--extra-arg={compiler_policy.unix_standard()}",
         "--tidy-arg=--extra-arg=-x",
         f"--tidy-arg=--extra-arg={language}",
-        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'include'}",
-        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'lib'}",
+        f"--tidy-arg=--extra-arg=-I{PROJECT_ROOT / 'core/utility/include'}",
         f"--tidy-arg=--extra-arg=-I{FIXTURE_DIR}",
         f"--tidy-arg=--extra-arg=-I{include_dir}",
     )
@@ -443,7 +443,12 @@ def _source_policy_cases(root: Path, *, windows: bool = False) -> list[tuple[str
         ("macro-spelling-production-definition", plain / "test/Policy.cpp", (plain,), False),
         ("ordinary-test", plain / "test" / "Policy.cpp", (plain,), False),
         ("fixture", plain / "test/lint/fixture/probe/Policy.cpp", (plain,), True),
-        ("nested-test-component", plain / "app/nested/test/Policy.cpp", (plain,), True),
+        ("component-test", plain / "app/nested/test/Policy.cpp", (plain,), False),
+        ("component-testing", plain / "core/nested/testing/Policy.cpp", (plain,), False),
+        ("frontend-test", plain / "frontend/nested/test/Policy.cpp", (plain,), False),
+        ("shared-testing", plain / "testing/Policy.cpp", (plain,), False),
+        ("nested-test-component", plain / "app/nested/src/test/Policy.cpp", (plain,), True),
+        ("unrelated-test-component", plain / "other/nested/test/Policy.cpp", (plain,), True),
         ("test-ancestor-production", ancestor / "lib/Policy.cpp", (ancestor,), True),
         ("test-ancestor-test", ancestor / "test/Policy.cpp", (ancestor,), False),
         ("test-ancestor-fixture", ancestor / "test/lint/fixture/probe/Policy.cpp", (ancestor,), True),

@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024-2026 Aobus Contributors
+
+#include "uimodel/status/activity/ActivityStatusFeedProjection.h"
+
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/NotificationIds.h>
+#include <ao/rt/NotificationState.h>
+#include <ao/rt/library/LibraryTaskEvents.h>
+#include <ao/uimodel/status/activity/ActivityPresentationText.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewState.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace ao::uimodel
+{
+  namespace
+  {
+    std::int32_t severityRank(rt::NotificationSeverity const severity)
+    {
+      switch (severity)
+      {
+        case rt::NotificationSeverity::Info: return 0;
+        case rt::NotificationSeverity::Warning: return 1;
+        case rt::NotificationSeverity::Error: return 2;
+      }
+
+      return -1;
+    }
+
+    ActivityStatusKind kindForSeverity(rt::NotificationSeverity const severity)
+    {
+      switch (severity)
+      {
+        case rt::NotificationSeverity::Info: return ActivityStatusKind::Info;
+        case rt::NotificationSeverity::Warning: return ActivityStatusKind::Warning;
+        case rt::NotificationSeverity::Error: return ActivityStatusKind::Error;
+      }
+
+      return ActivityStatusKind::Info;
+    }
+
+    bool isPersistentSeverity(rt::NotificationSeverity const severity)
+    {
+      return severity == rt::NotificationSeverity::Warning || severity == rt::NotificationSeverity::Error;
+    }
+
+    bool isDetailEligible(rt::NotificationEntry const& entry)
+    {
+      return isPersistentSeverity(entry.severity) || entry.lifetime.kind() == rt::NotificationLifetimeKind::Pinned;
+    }
+
+    bool isDetailClearable(rt::NotificationEntry const& entry)
+    {
+      return isDetailEligible(entry) && entry.lifetime.kind() != rt::NotificationLifetimeKind::Pinned;
+    }
+
+    std::string groupedText(i18n::MessageCatalog const& textCatalog,
+                            rt::NotificationSeverity const severity,
+                            std::size_t const count)
+    {
+      if (count == 1)
+      {
+        return {};
+      }
+
+      return notificationGroupMessage(textCatalog, severity, count);
+    }
+
+    ActivityDetailItem detailItem(i18n::MessageCatalog const& textCatalog, rt::NotificationEntry const& entry)
+    {
+      return ActivityDetailItem{
+        .id = entry.id,
+        .severity = entry.severity,
+        .message = notificationMessage(textCatalog, entry.message),
+        .dismissible = isDetailClearable(entry),
+      };
+    }
+  } // namespace
+
+  ActivityStatusFeedProjection::ActivityStatusFeedProjection(i18n::MessageCatalog textCatalog,
+                                                             rt::NotificationFeedState const& initialFeed)
+    : _textCatalog{std::move(textCatalog)}
+  {
+    projectDetail(initialFeed);
+    projectPersistentCompact(initialFeed);
+  }
+
+  bool hasDetailContent(ActivityDetailState const& detail) noexcept
+  {
+    return !detail.items.empty() || detail.optLibraryTask;
+  }
+
+  void ActivityStatusFeedProjection::handleFeedUpdated(rt::NotificationFeedUpdate const& update)
+  {
+    if (!update.feedPtr)
+    {
+      return;
+    }
+
+    auto const& feed = *update.feedPtr;
+    projectDetail(feed);
+
+    if (isLibraryTaskActive())
+    {
+      return;
+    }
+
+    if (update.mutationKind == rt::NotificationFeedMutationKind::Posted)
+    {
+      auto const posted = std::ranges::find(feed.entries, update.id, &rt::NotificationEntry::id);
+
+      if (posted == feed.entries.end())
+      {
+        return;
+      }
+
+      projectPersistentCompact(feed);
+
+      if (!isPersistentSeverity(posted->severity) && _state.compact.kind == ActivityStatusKind::Idle)
+      {
+        projectNotificationCompact(*posted);
+      }
+
+      return;
+    }
+
+    auto const* info = visibleInfoSource(feed);
+
+    if (info != nullptr && update.mutationKind == rt::NotificationFeedMutationKind::ReportUpdated &&
+        info->id == update.id)
+    {
+      projectNotificationCompact(*info);
+      return;
+    }
+
+    projectPersistentCompact(feed, info != nullptr);
+  }
+
+  void ActivityStatusFeedProjection::handleLibraryTaskProgress(rt::LibraryTaskProgressUpdated const& event)
+  {
+    if (auto const existing = std::ranges::find(_libraryProgressStates, event.id, &LibraryProgressState::id);
+        existing != _libraryProgressStates.end())
+    {
+      _libraryProgressStates.erase(existing);
+    }
+
+    _libraryProgressStates.push_back(
+      LibraryProgressState{.id = event.id, .kind = event.kind, .subject = event.subject, .fraction = event.fraction});
+    projectLibraryProgress(_libraryProgressStates.back());
+  }
+
+  rt::NotificationEntry const* ActivityStatusFeedProjection::visibleInfoSource(
+    rt::NotificationFeedState const& feed) const
+  {
+    if (_state.compact.kind != ActivityStatusKind::Info || _compactSourceNotificationIds.size() != 1)
+    {
+      return nullptr;
+    }
+
+    auto const id = _compactSourceNotificationIds.front();
+    auto const source = std::ranges::find(feed.entries, id, &rt::NotificationEntry::id);
+    return source == feed.entries.end() || isCompactSourceHidden(id) ? nullptr : &*source;
+  }
+
+  bool ActivityStatusFeedProjection::isLibraryTaskActive() const noexcept
+  {
+    return !_libraryProgressStates.empty();
+  }
+
+  void ActivityStatusFeedProjection::projectLibraryProgress(LibraryProgressState const& progress)
+  {
+    setCompact(ActivityCompactState{
+      .kind = ActivityStatusKind::Processing,
+      .text = libraryTaskProgressCompact(_textCatalog, progress.kind, progress.subject),
+      .optProgressFraction = progress.fraction,
+    });
+    _state.detail.optLibraryTask = ActivityTaskDetail{
+      .message = libraryTaskProgressDetail(_textCatalog, progress.kind, progress.subject),
+      .progressFraction = progress.fraction,
+    };
+  }
+
+  void ActivityStatusFeedProjection::handleLibraryProgressFinished(rt::LibraryTaskProgressFinished const& event,
+                                                                   rt::NotificationFeedState const& feed)
+  {
+    auto const finished = std::ranges::find(_libraryProgressStates, event.id, &LibraryProgressState::id);
+
+    if (finished == _libraryProgressStates.end())
+    {
+      return;
+    }
+
+    auto const finishedCurrent = finished == _libraryProgressStates.end() - 1;
+    _libraryProgressStates.erase(finished);
+
+    if (!finishedCurrent)
+    {
+      return;
+    }
+
+    projectDetail(feed);
+
+    if (isLibraryTaskActive())
+    {
+      projectLibraryProgress(_libraryProgressStates.back());
+    }
+    else
+    {
+      projectPersistentCompact(feed);
+    }
+  }
+
+  void ActivityStatusFeedProjection::dismissCompact(rt::NotificationFeedState const& feed)
+  {
+    rememberHiddenCompactSources();
+    setCompact({});
+    projectDetail(feed);
+  }
+
+  void ActivityStatusFeedProjection::hideDetailNotification(rt::NotificationId const id,
+                                                            rt::NotificationFeedState const& feed)
+  {
+    auto const iter = std::ranges::find(feed.entries, id, &rt::NotificationEntry::id);
+
+    if (iter == feed.entries.end() || !isDetailClearable(*iter))
+    {
+      return;
+    }
+
+    if (!std::ranges::contains(_hiddenDetailIds, id))
+    {
+      _hiddenDetailIds.push_back(id);
+    }
+
+    bool const compactReferencedHiddenSource = std::ranges::contains(_compactSourceNotificationIds, id);
+    projectDetail(feed);
+
+    if (compactReferencedHiddenSource && !isLibraryTaskActive())
+    {
+      projectPersistentCompact(feed);
+    }
+  }
+
+  void ActivityStatusFeedProjection::autoDismissCompact(rt::NotificationFeedState const& feed)
+  {
+    projectDetail(feed);
+    projectPersistentCompact(feed);
+  }
+
+  ActivityStatusViewState const& ActivityStatusFeedProjection::viewState() const noexcept
+  {
+    return _state;
+  }
+
+  void ActivityStatusFeedProjection::projectDetail(rt::NotificationFeedState const& feed)
+  {
+    pruneHiddenSources(feed);
+
+    auto items = std::vector<ActivityDetailItem>{};
+    items.reserve(feed.entries.size());
+
+    for (auto const& entry : feed.entries)
+    {
+      if (!isDetailEligible(entry))
+      {
+        continue;
+      }
+
+      if (std::ranges::contains(_hiddenDetailIds, entry.id))
+      {
+        continue;
+      }
+
+      items.push_back(detailItem(_textCatalog, entry));
+    }
+
+    std::ranges::sort(items, [](auto const& lhs, auto const& rhs) { return lhs.id > rhs.id; });
+
+    auto optLibraryTask = std::optional<ActivityTaskDetail>{};
+
+    if (isLibraryTaskActive())
+    {
+      auto const& progress = _libraryProgressStates.back();
+      optLibraryTask = ActivityTaskDetail{
+        .message = libraryTaskProgressDetail(_textCatalog, progress.kind, progress.subject),
+        .progressFraction = progress.fraction,
+      };
+    }
+
+    _state.detail = ActivityDetailState{.items = std::move(items), .optLibraryTask = std::move(optLibraryTask)};
+  }
+
+  void ActivityStatusFeedProjection::projectPersistentCompact(rt::NotificationFeedState const& feed,
+                                                              bool const keepInfoIfEmpty)
+  {
+    auto ids = std::vector<rt::NotificationId>{};
+    rt::NotificationEntry const* latestEntry = nullptr;
+
+    for (auto const& entry : feed.entries)
+    {
+      if (!isPersistentSeverity(entry.severity))
+      {
+        continue;
+      }
+
+      if (isCompactSourceHidden(entry.id))
+      {
+        continue;
+      }
+
+      if (latestEntry == nullptr || severityRank(entry.severity) > severityRank(latestEntry->severity))
+      {
+        ids.clear();
+        latestEntry = &entry;
+      }
+
+      if (entry.severity == latestEntry->severity)
+      {
+        ids.push_back(entry.id);
+
+        if (entry.id > latestEntry->id)
+        {
+          latestEntry = &entry;
+        }
+      }
+    }
+
+    if (latestEntry == nullptr)
+    {
+      if (!keepInfoIfEmpty)
+      {
+        setCompact({});
+      }
+
+      return;
+    }
+
+    auto text = groupedText(_textCatalog, latestEntry->severity, ids.size());
+
+    if (text.empty())
+    {
+      text = notificationMessage(_textCatalog, latestEntry->message);
+    }
+
+    setCompact(
+      ActivityCompactState{
+        .kind = kindForSeverity(latestEntry->severity),
+        .text = std::move(text),
+        .dismissible = true,
+        .hasDetails = true,
+      },
+      std::move(ids));
+  }
+
+  void ActivityStatusFeedProjection::projectNotificationCompact(rt::NotificationEntry const& entry)
+  {
+    setCompact(
+      ActivityCompactState{
+        .kind = kindForSeverity(entry.severity),
+        .text = notificationMessage(_textCatalog, entry.message),
+        .dismissible = true,
+        .hasDetails = isDetailEligible(entry),
+        .optAutoDismissTimeout =
+          isPersistentSeverity(entry.severity) || entry.lifetime.kind() == rt::NotificationLifetimeKind::Transient
+            ? std::optional<std::chrono::milliseconds>{}
+            : std::optional{kActivityStatusDefaultAutoDismissTimeout},
+      },
+      {entry.id});
+  }
+
+  void ActivityStatusFeedProjection::setCompact(ActivityCompactState compact, std::vector<rt::NotificationId> sourceIds)
+  {
+    if (_compactSourceNotificationIds != sourceIds || _state.compact.kind != compact.kind ||
+        _state.compact.text != compact.text)
+    {
+      ++_state.compactRevision;
+    }
+
+    _state.compact = std::move(compact);
+    _compactSourceNotificationIds = std::move(sourceIds);
+  }
+
+  bool ActivityStatusFeedProjection::isCompactSourceHidden(rt::NotificationId const id) const
+  {
+    return std::ranges::contains(_hiddenCompactIds, id) || std::ranges::contains(_hiddenDetailIds, id);
+  }
+
+  void ActivityStatusFeedProjection::rememberHiddenCompactSources()
+  {
+    for (auto const id : _compactSourceNotificationIds)
+    {
+      if (!std::ranges::contains(_hiddenCompactIds, id))
+      {
+        _hiddenCompactIds.push_back(id);
+      }
+    }
+  }
+
+  void ActivityStatusFeedProjection::pruneHiddenSources(rt::NotificationFeedState const& feed)
+  {
+    auto const isAbsent = [&feed](auto const id)
+    { return !std::ranges::contains(feed.entries, id, &rt::NotificationEntry::id); };
+
+    std::erase_if(_hiddenCompactIds, isAbsent);
+    std::erase_if(_hiddenDetailIds, isAbsent);
+  }
+
+  void ActivityStatusFeedProjection::setTextCatalog(i18n::MessageCatalog textCatalog,
+                                                    rt::NotificationFeedState const& feed)
+  {
+    _textCatalog = std::move(textCatalog);
+    projectDetail(feed);
+
+    if (isLibraryTaskActive())
+    {
+      projectLibraryProgress(_libraryProgressStates.back());
+    }
+    else if (auto const* info = visibleInfoSource(feed); info != nullptr)
+    {
+      projectNotificationCompact(*info);
+    }
+    else
+    {
+      projectPersistentCompact(feed);
+    }
+  }
+} // namespace ao::uimodel

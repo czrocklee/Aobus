@@ -30,6 +30,7 @@ if __package__ in (None, ""):
 
 from ao.graph import bazel_lint_action
 from ao.graph.bazel_lint_schema import Identity, canonical_owner, exec_path, load_json
+from ao.policy.source_layout import is_test_path
 
 SCHEMA = 1
 REPLAY_STATUSES = ("analyzed", "no_consumer")
@@ -66,7 +67,7 @@ def _paths(value: object, label: str) -> list[str]:
 
 def replay_mode(path: str) -> str:
     """Return the lint mode that ``_identity_mode`` in ``bazel/lint/lint.bzl`` gives one replayed main."""
-    return "RELAXED" if path.startswith("test/") and not path.startswith("test/lint/fixture/") else "STRICT"
+    return "RELAXED" if is_test_path(path) and not path.startswith("test/lint/fixture/") else "STRICT"
 
 
 def _consumer(data: dict[str, Any]) -> dict[str, Any]:
@@ -313,13 +314,9 @@ def replay_analyze(args: argparse.Namespace) -> int:
     if consumer is None:
         raise ValueError("analysis requires a selected consumer")
     context = load_json(args.context)
-    # The analyze helper's context is flat: the identity fields sit beside
-    # schema/argv/virtual_headers, exactly as the aspect writes them.
-    if "argv" not in context or "virtual_headers" not in context:
-        raise ValueError("consumer context must carry argv and virtual_headers")
-    identity = Identity.from_json(
-        {key: value for key, value in context.items() if key not in ("schema", "argv", "virtual_headers")}
-    )
+    if "argv" not in context or "virtual_headers" not in context or "header_spellings" not in context:
+        raise ValueError("consumer context must carry argv, virtual_headers and header_spellings")
+    identity = bazel_lint_action.context_identity(context)
     _validate_identity(
         identity,
         {

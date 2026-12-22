@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Aobus Contributors
+
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "uimodel/test/library/track/TrackAuthoringTestSupport.h"
+#include <ao/Error.h>
+#include <ao/rt/TrackField.h>
+#include <ao/rt/TrackMutation.h>
+#include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryAuthoring.h>
+#include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
+#include <ao/uimodel/library/property/TrackPropertiesPreparation.h>
+#include <ao/uimodel/library/track/TrackAuthoringSessions.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+namespace ao::uimodel::test
+{
+  TEST_CASE("TrackAuthoringSession snapshot - prepares an owning mixed baseline at one bound revision")
+  {
+    auto fixture = TrackAuthoringFixture{2};
+    auto const targetIds = std::array{fixture.trackIds()[1], fixture.trackIds()[0], fixture.trackIds()[1]};
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
+    std::uint64_t baselineRevision = 0;
+    auto const session = [&]
+    {
+      auto const snapshot = fixture.library().snapshot();
+      baselineRevision = snapshot.revision();
+      auto sessionRes = prepareTrackProperties(fixture.editing(), snapshot, targetIds, spec, form);
+      REQUIRE(sessionRes);
+      return std::move(*sessionRes);
+    }();
+
+    CHECK(session.boundRevision() == baselineRevision);
+    CHECK(std::ranges::equal(session.targetIds(), targetIds));
+    CHECK(session.isCurrent());
+    CHECK(form.rowView(rt::TrackField::Title).mixed);
+    CHECK(form.rowView(rt::TrackField::Title).editable);
+    CHECK_FALSE(form.canSave());
+    form.setFieldInput(rt::TrackField::Title, std::string{"Draft"});
+    CHECK(form.buildPatch().optTitle == "Draft");
+    CHECK(form.rowView(rt::TrackField::Title).mixed);
+  }
+
+  TEST_CASE("TrackAuthoringSession snapshot - released baseline permits no-op and applied saves but not stale drafts")
+  {
+    auto fixture = TrackAuthoringFixture{1};
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
+    auto session = [&]
+    {
+      auto const snapshot = fixture.library().snapshot();
+      auto sessionRes = prepareTrackProperties(fixture.editing(), snapshot, fixture.trackIds(), spec, form);
+      REQUIRE(sessionRes);
+      return std::move(*sessionRes);
+    }();
+    auto const revision = session.boundRevision();
+    CHECK(form.rowView(rt::TrackField::Title).text == "Old Title");
+    std::size_t invalidatedCount = 0;
+    auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
+
+    auto submitRes = fixture.runTask(session.submitMetadataAsync(rt::MetadataPatch{.optTitle = "Old Title"}));
+    REQUIRE(submitRes);
+    CHECK(submitRes->status == rt::AuthoringStatus::NoOp);
+    CHECK(session.isCurrent());
+    CHECK(session.boundRevision() == revision);
+    CHECK(invalidatedCount == 0);
+    CHECK(fixture.title(fixture.trackIds().front()) == "Old Title");
+
+    form.setFieldInput(rt::TrackField::Title, std::string{"Committed"});
+    submitRes = fixture.runTask(session.submitMetadataAsync(form.buildPatch()));
+    REQUIRE(submitRes);
+    CHECK(submitRes->status == rt::AuthoringStatus::Applied);
+    CHECK(session.isCurrent());
+    CHECK(session.boundRevision() == revision + 1);
+    CHECK(invalidatedCount == 0);
+    CHECK(fixture.title(fixture.trackIds().front()) == "Committed");
+    CHECK(form.rowView(rt::TrackField::Title).text == "Old Title");
+
+    auto otherRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds());
+    REQUIRE(otherRes);
+    auto const otherSubmitRes = fixture.runTask(otherRes->submitMetadataAsync(rt::MetadataPatch{.optTitle = "Newer"}));
+    REQUIRE(otherSubmitRes);
+    CHECK(otherSubmitRes->status == rt::AuthoringStatus::Applied);
+    CHECK_FALSE(session.isCurrent());
+    CHECK(invalidatedCount == 1);
+    form.setFieldInput(rt::TrackField::Title, std::string{"Stale draft"});
+
+    submitRes = fixture.runTask(session.submitMetadataAsync(form.buildPatch()));
+    REQUIRE(submitRes);
+    CHECK(submitRes->status == rt::AuthoringStatus::Stale);
+    CHECK(fixture.title(fixture.trackIds().front()) == "Newer");
+    CHECK(form.buildPatch().optTitle == "Stale draft");
+    CHECK(session.boundRevision() == revision + 1);
+    CHECK(invalidatedCount == 1);
+  }
+
+  TEST_CASE(
+    "TrackAuthoringSession snapshot - a commit during baseline preparation keeps coherent old facts but is stale",
+    "[concurrency]")
+  {
+    auto fixture = TrackAuthoringFixture{2};
+    auto const targetIds = std::array{fixture.trackIds().front()};
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
+    auto session = [&]
+    {
+      auto const snapshot = fixture.library().snapshot();
+      auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), targetIds, snapshot);
+      REQUIRE(sessionRes);
+      auto otherRes = TrackAuthoringSession::begin(fixture.editing(), std::array{fixture.trackIds().back()});
+      REQUIRE(otherRes);
+      auto const submittedRes = fixture.runTask(otherRes->submitMetadataAsync(rt::MetadataPatch{.optTitle = "Other"}));
+      REQUIRE(submittedRes);
+      REQUIRE(submittedRes->status == rt::AuthoringStatus::Applied);
+
+      // A worker commit may occur between binding and baseline reads. The
+      // snapshot still supplies one coherent revision, never a newer baseline
+      // paired with the old binding; the final current check must reject it.
+      REQUIRE(loadTrackPropertiesFormBaseline(snapshot, sessionRes->targetIds(), spec, form));
+      CHECK(sessionRes->boundRevision() == snapshot.revision());
+      CHECK(form.rowView(rt::TrackField::Title).text == "Old Title");
+      CHECK_FALSE(sessionRes->isCurrent());
+      return std::move(*sessionRes);
+    }();
+
+    CHECK_FALSE(session.isCurrent());
+    auto const submittedRes = fixture.runTask(session.submitMetadataAsync(rt::MetadataPatch{.optTitle = "Draft"}));
+    REQUIRE(submittedRes);
+    CHECK(submittedRes->status == rt::AuthoringStatus::Stale);
+    CHECK(fixture.title(targetIds.front()) == "Old Title");
+    CHECK(fixture.title(fixture.trackIds().back()) == "Other");
+  }
+
+  TEST_CASE("TrackAuthoringSession snapshot - rejects foreign storage rather than binding the same local id")
+  {
+    auto const fixture = TrackAuthoringFixture{1};
+    auto const foreign = TrackAuthoringFixture{1};
+    auto const snapshot = foreign.library().snapshot();
+    REQUIRE(fixture.trackIds().front() == foreign.trackIds().front());
+    REQUIRE(snapshot.revision() == fixture.library().authoringAvailability().libraryRevision);
+
+    auto const sessionRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds(), snapshot);
+
+    REQUIRE_FALSE(sessionRes);
+    CHECK(sessionRes.error().code == Error::Code::InvalidInput);
+    CHECK(fixture.title(fixture.trackIds().front()) == "Old Title");
+  }
+
+  TEST_CASE("TrackAuthoringSession snapshot - retained old snapshot never silently rebinds after a commit")
+  {
+    auto fixture = TrackAuthoringFixture{1};
+    auto const snapshot = fixture.library().snapshot();
+    auto const revision = snapshot.revision();
+    auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds(), snapshot);
+    REQUIRE(sessionRes);
+    auto const submitRes = fixture.runTask(sessionRes->submitMetadataAsync(rt::MetadataPatch{.optTitle = "Newer"}));
+    REQUIRE(submitRes);
+    CHECK(submitRes->status == rt::AuthoringStatus::Applied);
+    auto const optOldRow = snapshot.trackRow(fixture.trackIds().front());
+    REQUIRE(optOldRow);
+    CHECK(optOldRow->title == "Old Title");
+    CHECK(snapshot.revision() == revision);
+
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
+    REQUIRE(loadTrackPropertiesFormBaseline(snapshot, fixture.trackIds(), spec, form));
+    form.setFieldInput(rt::TrackField::Title, std::string{"Unsaved draft"});
+    auto const rejectedRes = prepareTrackProperties(fixture.editing(), snapshot, fixture.trackIds(), spec, form);
+
+    REQUIRE_FALSE(rejectedRes);
+    CHECK(rejectedRes.error().code == Error::Code::InvalidState);
+    CHECK(form.buildPatch().optTitle == "Unsaved draft");
+    CHECK(sessionRes->isCurrent());
+    CHECK(sessionRes->boundRevision() == revision + 1);
+    CHECK(fixture.title(fixture.trackIds().front()) == "Newer");
+  }
+} // namespace ao::uimodel::test

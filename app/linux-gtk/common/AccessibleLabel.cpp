@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "common/AccessibleLabel.h"
+#include "linux-gtk/common/AccessibleLabel.h"
 
 #include <glibmm/value.h>
 #include <gtkmm/accessible.h>

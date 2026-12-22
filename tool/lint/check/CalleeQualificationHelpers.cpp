@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "CalleeQualificationHelpers.h"
+#include "check/CalleeQualificationHelpers.h"
 
 #include <clang/AST/Expr.h>
 #include <clang/Basic/SourceLocation.h>

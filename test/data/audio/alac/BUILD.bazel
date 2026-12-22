@@ -60,7 +60,7 @@ filegroup(
         "corpus/syn-32-3ch.m4a",
         "corpus/syn-32-3ch.s32le",
     ],
-    visibility = ["//test:__pkg__"],
+    visibility = ["//core/audio:__pkg__"],
 )
 
 # ALAC packet decoder fuzz seeds; the replay test resolves each listed file.
@@ -114,7 +114,7 @@ filegroup(
         "seeds/wrapped-history-mono-16.bin",
         "seeds/zero-runs-mono-16.bin",
     ],
-    visibility = ["//test:__pkg__"],
+    visibility = ["//core/audio:__pkg__"],
 )
 
 # Music-like reference-encoder streams for the ALAC decode performance workload.

@@ -18,7 +18,7 @@ write_file(
     tags = ["manual"],
 )
 
-_SCALAR_FORMAT = "//include:scalar_format_headers"
+_SCALAR_FORMAT = "//core/query:scalar_format_headers"
 
 _PARSER_HEADER = "ao/query/Parser.h"
 
@@ -29,12 +29,12 @@ _RAW_HEADERS = [
     "ao/query/Serializer.h",
 ]
 
-_RAW_PATHS = ["include/" + path for path in _RAW_HEADERS]
+_RAW_PATHS = ["core/query/include/" + path for path in _RAW_HEADERS]
 
 cc_library(
     name = "query_engine",
     srcs = [":compile_probe_source"],
-    hdrs = ["//include:" + path for path in _RAW_HEADERS],
+    hdrs = ["//core/query:include/" + path for path in _RAW_HEADERS],
     tags = ["manual"],
 )
 
@@ -46,7 +46,7 @@ cc_library(
 
 cc_library(
     name = "scalar_with_parser",
-    hdrs = ["//include:" + _PARSER_HEADER],
+    hdrs = ["//core/query:include/" + _PARSER_HEADER],
     tags = ["manual"],
     deps = [_SCALAR_FORMAT],
 )
@@ -76,7 +76,7 @@ query_header_test_case(
 
 query_header_test_case(
     name = "parser_scalar_export_test",
-    expected_paths = ["include/" + _PARSER_HEADER],
+    expected_paths = ["core/query/include/" + _PARSER_HEADER],
     deps = [":scalar_with_parser"],
 )
 

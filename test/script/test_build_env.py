@@ -26,9 +26,9 @@ class BuildEnvSelectionTest(unittest.TestCase):
             (["check"], True),
             (["check", "--native-only", "--extend"], True),
             (["check", "contracts"], True),
-            (["check", "lint", "lib/utility/Path.cpp"], True),
+            (["check", "lint", "core/utility/src/Path.cpp"], True),
             (["check", "lint", "script/ao/core/proc.py"], False),
-            (["check", "analyzer", "lib/utility/Path.cpp"], True),
+            (["check", "analyzer", "core/utility/src/Path.cpp"], True),
             (["check", "docs"], False),
             (["setup", "bazel"], False),
             (["measure", "coverage"], True),
@@ -114,7 +114,7 @@ class BuildEnvSelectionTest(unittest.TestCase):
             (["format", "script/ao/core/proc.py"], True),
             (["format", "README.md"], False),
             (["check", "lint", "script/ao/core/proc.py"], True),
-            (["check", "lint", "lib/utility/Path.cpp"], False),
+            (["check", "lint", "core/utility/src/Path.cpp"], False),
             (["check", "lint", "--tidy-check", "aobus-no-c-assert", "script/ao/core/proc.py"], False),
         ):
             with self.subTest(argv=argv):

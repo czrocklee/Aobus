@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/linux-gtk/layout/components/ContainerTestHelpers.h"
+#include "linux-gtk/test/layout/components/ContainerTestHelpers.h"
 
-#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>

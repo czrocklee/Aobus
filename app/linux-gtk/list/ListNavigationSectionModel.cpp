@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/ListNavigationSectionModel.h"
+#include "linux-gtk/list/ListNavigationSectionModel.h"
 
 #include <giomm/listmodel.h>
 #include <glib-object.h>

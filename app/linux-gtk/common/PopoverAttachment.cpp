@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "common/PopoverAttachment.h"
+#include "linux-gtk/common/PopoverAttachment.h"
 
 #include <glibmm/main.h>
 #include <gtkmm/popover.h>

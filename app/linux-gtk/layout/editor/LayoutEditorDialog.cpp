@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "LayoutEditorDialog.h"
+#include "linux-gtk/layout/editor/LayoutEditorDialog.h"
 
-#include "LayoutEditorText.h"
-#include "app/AppDialog.h"
-#include "common/AccessibleLabel.h"
-#include "common/ActionMapRegistration.h"
-#include "i18n/GtkText.h"
-#include "layout/document/LayoutDialect.h"
-#include "layout/document/LayoutPresets.h"
-#include "layout/runtime/ActionRegistry.h"
-#include "layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/app/AppDialog.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/layout/document/LayoutDialect.h"
+#include "linux-gtk/layout/document/LayoutPresets.h"
+#include "linux-gtk/layout/editor/LayoutEditorText.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>

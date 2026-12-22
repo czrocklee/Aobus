@@ -29,7 +29,14 @@ from ao.core.build_lock import build_tree_lock
 from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.graph import bazel_lint_reports
 from ao.graph.bazel_lint_schema import canonical_owner
-from ao.policy.lint_ownership import common_prefix, component_parts, consumer_rank
+from ao.policy.lint_ownership import (
+    GTK_PREFIXES,
+    SYSTEM_MEDIA_LINUX_PREFIXES,
+    common_prefix,
+    component_parts,
+    consumer_rank,
+    same_component,
+)
 from ao.policy.tidy_policy import (
     FRAGMENT_SUFFIXES,
     HEADER_SUFFIXES,
@@ -59,8 +66,8 @@ _CQUERY_EXPRESSION = 'str(target.label) + "|" + str("IncompatiblePlatformProvide
 _COMPILE_OWNER_KINDS = frozenset({"cc_library", "cc_binary", "cc_test", "objc_library"})
 _PLATFORM_IMPLEMENTATION_SUFFIXES = ("", "Linux", "Macos", "Posix", "Windows")
 _FEATURE_PATH_PREFIXES = {
-    "gtk": ("app/linux-gtk/", "test/linux-gtk/"),
-    "system-media": ("app/systemmedia/linux/", "app/include/ao/systemmedia/linux/", "test/systemmedia/linux/"),
+    "gtk": GTK_PREFIXES,
+    "system-media": SYSTEM_MEDIA_LINUX_PREFIXES,
 }
 _RETAINED_RUNS = 8
 _NO_CONSUMER = "no analyzed translation unit includes it"
@@ -316,9 +323,7 @@ def _component(path: str) -> tuple[str, ...] | None:
 
 
 def _paired(header: str, source: str) -> bool:
-    header_component = _component(header)
-    source_component = _component(source)
-    if header_component is None or source_component is None or header_component != source_component:
+    if not same_component(header, source):
         return False
     header_stem = PurePosixPath(header).stem.casefold()
     source_stem = PurePosixPath(source).stem.casefold()

@@ -43,18 +43,18 @@ class ForbiddenScanTest(unittest.TestCase):
         examples = (
             (
                 "Y:/",
-                "Y:/lib/library/WriteTransactionAccess.h",
-                "Y:/test/fixture/lib/library/WriteTransactionAccess.h",
+                "Y:/core/library/src/WriteTransactionAccess.h",
+                "Y:/test/fixture/core/library/src/WriteTransactionAccess.h",
             ),
             (
                 "//server/share/",
-                "//server/share/lib/library/WriteTransaction.cpp",
-                "//server/share/test/fixture/lib/library/WriteTransaction.cpp",
+                "//server/share/core/library/src/WriteTransaction.cpp",
+                "//server/share/test/fixture/core/library/src/WriteTransaction.cpp",
             ),
             (
                 "Y:/checkout [guards]+",
-                "Y:/checkout [guards]+/lib/library/detail/WriteTransactionAccess.h",
-                "Y:/checkout [guards]+/test/fixture/lib/library/detail/WriteTransactionAccess.h",
+                "Y:/checkout [guards]+/core/library/src/detail/WriteTransactionAccess.h",
+                "Y:/checkout [guards]+/test/fixture/core/library/src/detail/WriteTransactionAccess.h",
             ),
         )
         for root, owner, fixture in examples:
@@ -68,7 +68,7 @@ class ForbiddenScanTest(unittest.TestCase):
                 rule = next(rule for rule in audit.rules if rule.name == "write_transaction_access")
                 self.assertRegex(owner, rule.exclude)
                 self.assertNotRegex(fixture, rule.exclude)
-                self.assertNotRegex("Z:/lib/library/WriteTransactionAccess.h", rule.exclude)
+                self.assertNotRegex("Z:/core/library/src/WriteTransactionAccess.h", rule.exclude)
 
     def test_allowed_removal_leaves_later_forbidden_text_visible(self):
         path = self.put("Boundary.cpp", "class Access;\nusing Alias = Access;\n")
@@ -111,35 +111,38 @@ class CompletionAuditTest(unittest.TestCase):
         self.output = Path(temporary.name) / "reports"
         # Empty governed domains are valid, but every required domain must exist.
         for relative in (
-            "app/include/ao/desktop",
-            "app/include/ao/i18n",
-            "app/include/ao/rt",
-            "app/include/ao/systemmedia",
-            "app/include/ao/uimodel",
-            "app/uimodel",
-            "app/desktop",
-            "app/i18n",
-            "app/runtime",
+            "app/desktop/include/ao/desktop",
+            "app/i18n/include/ao/i18n",
+            "app/runtime/include/ao/rt",
+            "app/systemmedia/include/ao/systemmedia",
+            "app/uimodel/include/ao/uimodel",
+            "app/uimodel/src",
+            "app/uimodel/test",
+            "app/uimodel/testing",
+            "app/desktop/src",
+            "app/i18n/src",
+            "app/runtime/src",
+            "app/systemmedia/src",
             "app/linux-gtk",
-            "app/systemmedia",
             "app/macos-appkit",
             "app/windows-winui",
             "app/tui",
             "app/cli",
-            "include/ao/yaml",
-            "include/ao/library",
-            "include/ao/media",
-            "lib/media",
-            "lib/library",
-            "test/uimodel",
+            "core/utility/include/ao/yaml",
+            "core/library/include/ao/library",
+            "core/library/src",
+            "core/media/include/ao/media",
+            "core/media/src",
+            "core/audio/src",
+            "test",
             "tool",
         ):
             (self.root / relative).mkdir(parents=True, exist_ok=True)
         for relative in (
-            "app/include/ao/rt/TrackField.h",
-            "app/include/ao/rt/TrackPresentation.h",
-            "app/include/ao/rt/completion/CompletionItem.h",
-            "include/ao/audio/OutputCatalog.h",
+            "app/runtime/include/ao/rt/TrackField.h",
+            "app/runtime/include/ao/rt/TrackPresentation.h",
+            "app/runtime/include/ao/rt/completion/CompletionItem.h",
+            "core/audio/include/ao/audio/OutputCatalog.h",
         ):
             self.put(relative, "")
 
@@ -156,6 +159,269 @@ class CompletionAuditTest(unittest.TestCase):
         source.write_text(allowed, encoding="utf-8")
         self.assertTrue(guardrails.run_audits(self.root, [audit]).ok)
         source.unlink()
+
+    def test_production_guards_skip_test_roots_without_exempting_them_from_test_policy(self):
+        production = (
+            "lib/async/Old.cpp",
+            "core/async/include/ao/async/Task.h",
+            "core/async/src/test/Worker.cpp",
+            "frontend/cli/src/Main.cpp",
+            "app/i18n/include/ao/i18n/Message.h",
+            "app/i18n/src/Message.cpp",
+        )
+        tests = (
+            "core/async/test/WorkerTest.cpp",
+            "core/async/testing/Executor.h",
+            "app/i18n/test/MessageTest.cpp",
+            "app/i18n/testing/Catalog.h",
+            "frontend/cli/test/MainTest.cpp",
+            "frontend/cli/testing/Command.h",
+            "testing/Shared.h",
+        )
+        for path in production:
+            self.put(path, "assert(value);")
+        for path in tests:
+            self.put(path, "assert(value); using Access = WriteTransactionAccess;")
+
+        result = guardrails.run_audits(self.root, ["ao_no_c_assert_check", "ao_library_logical_writer_boundary_check"])
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("c_assert", path) for path in production] + [("write_transaction_access", path) for path in tests],
+        )
+
+    def test_core_boundaries_cover_mixed_public_and_private_roots_but_not_test_contracts(self):
+        reverse = {
+            "include/ao/async/Old.h": "#include <ao/rt/AppRuntime.h>",
+            "lib/async/Old.cpp": '#include "runtime/Adapter.h"',
+            "core/audio/include/ao/audio/Backend.h": "#include <ao/rt/AppRuntime.h>",
+            "core/audio/src/Backend.cpp": '#include "runtime/Adapter.h"',
+            "core/async/include/ao/async/Task.h": "#include <ao/uimodel/field/TrackRowField.h>",
+            "core/utility/include/ao/Contract.h": "#include <ao/rt/AppRuntime.h>",
+            "core/async/src/Worker.cpp": '#include "frontend/cli/src/Command.h"',
+            "core/utility/src/Path.cpp": "#include <ao/desktop/LibraryPath.h>",
+            "core/utility/src/Adapter.cpp": "#include <ao/systemmedia/linux/MprisBridge.h>",
+            "core/async/src/Window.mm": "#import <AppKit/AppKit.h>",
+        }
+        for path, text in reverse.items():
+            self.put(path, text)
+        self.put("core/async/test/WorkerTest.cpp", "#include <ao/rt/AppRuntime.h>")
+        self.put("core/async/testing/Executor.h", '"folder-symbolic"')
+        self.put("core/async/src/Label.cpp", '"folder-symbolic"')
+
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("core_reverse", path) for path in reverse]
+            + [("lower_presentation_vocabulary", "core/async/src/Label.cpp")],
+        )
+
+    def test_audio_descriptor_copy_checks_both_headers_in_a_mixed_tree(self):
+        headers = ("core/audio/include/ao/audio/OutputCatalog.h", "include/ao/audio/OutputCatalog.h")
+        for path in headers:
+            self.put(path, "std::string iconName;")
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors], [("backend_descriptor_copy", path) for path in headers]
+        )
+
+    def assert_missing_input(self, audit, path):
+        result = guardrails.run_audits(self.root, [audit])
+        self.assertEqual([f.rule for f in result.errors], ["audit_input"])
+        self.assertIn(str(path), result.errors[0].detail)
+
+    def test_legacy_audio_cannot_replace_the_component_descriptor(self):
+        self.put("include/ao/audio/OutputCatalog.h", "")
+        self.put("lib/audio/Backend.cpp", "")
+        descriptor = self.root / "core/audio/include/ao/audio/OutputCatalog.h"
+        descriptor.unlink()
+        self.assert_missing_input("ao_application_architecture_audit", descriptor)
+        descriptor.mkdir()
+        self.assert_missing_input("ao_application_architecture_audit", descriptor)
+
+    def test_production_guards_require_core_even_with_legacy_roots(self):
+        self.put("include/ao/audio/OutputCatalog.h", "")
+        self.put("lib/audio/Backend.cpp", "")
+        core = self.root / "core"
+        core.rename(self.root / "moved")
+        self.assert_missing_input("ao_no_c_assert_check", core)
+        core.touch()
+        self.assert_missing_input("ao_no_c_assert_check", core)
+
+    def test_i18n_reverse_boundary_covers_production_but_managed_state_is_public_only(self):
+        public = "app/i18n/include/ao/i18n/Message.h"
+        production = (public, "app/i18n/src/Message.cpp", "app/i18n/Other.cpp", "app/i18n/include/ao/Other.h")
+        for path in (*production, "app/i18n/test/MessageTest.cpp", "app/i18n/testing/Catalog.h"):
+            self.put(path, '#include "systemmedia/Adapter.h"\n#include <ao/yaml/Reflect.h>\n')
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("system_media_reverse", path) for path in production] + [("managed_state_mechanism", public)],
+        )
+
+    def test_desktop_boundaries_cover_all_production_files(self):
+        production = (
+            "app/desktop/include/ao/desktop/LibraryPath.h",
+            "app/desktop/src/LibraryPath.cpp",
+            "app/desktop/Other.cpp",
+            "app/desktop/include/ao/Other.h",
+        )
+        for path in (*production, "app/desktop/test/LibraryPathTest.cpp", "app/desktop/testing/Fixture.h"):
+            self.put(
+                path,
+                "#include <ao/library/MusicLibrary.h>\n#include <ao/systemmedia/Bridge.h>\n"
+                '#include <ao/yaml/Reflect.h>\nPlaybackTransport transport;\n"data.mdb";\n',
+            )
+        self.put("app/desktop/src/Allowed.cpp", "#include <ao/desktop/LibraryPath.h>\nruntime.playback().commands();")
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [
+                (rule, path)
+                for path in production
+                for rule in (
+                    "frontend_core",
+                    "system_media_reverse",
+                    "managed_state_mechanism",
+                    "playback_internal",
+                    "frontend_library_path",
+                )
+            ],
+        )
+
+    def test_system_media_boundaries_cover_all_production_files(self):
+        production = (
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBridge.cpp",
+            "app/systemmedia/linux/Other.cpp",
+            "app/systemmedia/include/ao/Other.h",
+        )
+        for path in (
+            *production,
+            "app/systemmedia/test/linux/MprisBridgeTest.cpp",
+            "app/systemmedia/testing/Fixture.h",
+        ):
+            self.put(
+                path,
+                "#include <gtkmm/widget.h>\n#include <ao/library/MusicLibrary.h>\n"
+                '#include <ao/yaml/Reflect.h>\nPlaybackTransport transport;\n"data.mdb";\n',
+            )
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [
+                (rule, path)
+                for path in production
+                for rule in (
+                    "system_media_frontend",
+                    "managed_state_mechanism",
+                    "playback_internal",
+                    "frontend_core",
+                    "frontend_library_path",
+                )
+            ],
+        )
+
+    def test_legacy_and_sibling_files_cannot_replace_component_roots(self):
+        self.put("app/include/ao/i18n/Message.h", "")
+        self.put("app/i18n/Message.cpp", "")
+        self.put("app/include/ao/desktop/LibraryPath.h", "")
+        self.put("app/desktop/LibraryPath.cpp", "")
+        self.put("app/desktop/include/ao/Other.h", "")
+        self.put("app/desktop/test/LibraryPathTest.cpp", "")
+        self.put("app/include/ao/systemmedia/linux/MprisBridge.h", "")
+        self.put("app/systemmedia/linux/MprisBridge.cpp", "")
+        self.put("app/systemmedia/include/ao/Other.h", "")
+        self.put("app/systemmedia/test/linux/MprisBridgeTest.cpp", "")
+        for relative in (
+            "app/i18n/include/ao/i18n",
+            "app/i18n/src",
+            "app/desktop/include/ao/desktop",
+            "app/desktop/src",
+            "app/systemmedia/include/ao/systemmedia",
+            "app/systemmedia/src",
+        ):
+            with self.subTest(relative=relative):
+                required = self.root / relative
+                required.rmdir()
+                self.assert_missing_input("ao_application_architecture_audit", required)
+                required.mkdir()
+
+    def test_moved_cli_keeps_its_boundaries_with_or_without_the_old_root(self):
+        production = ("frontend/cli/src/Main.cpp", "frontend/cli/Other.cpp", "frontend/cli/include/Command.h")
+        for path in (*production, "frontend/cli/test/MainTest.cpp", "frontend/cli/testing/Command.h"):
+            self.put(
+                path,
+                '#include <ao/i18n/Message.h>\n#include <ao/systemmedia/Adapter.h>\n"data.mdb"; PlaybackTransport t;',
+            )
+        self.put("frontend/cli/src/Commands.cc", "#include <ao/rt/CoreRuntime.h>")
+        legacy = self.put("app/cli/Legacy.cpp", "#include <ao/i18n/Message.h>\n")
+        for mixed in (True, False):
+            with self.subTest(mixed=mixed):
+                if not mixed:
+                    legacy.unlink()
+                    (self.root / "app/cli").rmdir()
+                result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+                self.assertCountEqual(
+                    [(f.rule, f.path) for f in result.errors],
+                    [
+                        (rule, path)
+                        for path in production
+                        for rule in (
+                            "cli_localization",
+                            "system_media_reverse",
+                            "frontend_library_path",
+                            "playback_internal",
+                        )
+                    ]
+                    + [("unsupported_cpp_suffix", "frontend/cli/src/Commands.cc")]
+                    + ([("cli_localization", "app/cli/Legacy.cpp")] if mixed else []),
+                )
+
+    def test_removed_surfaces_follow_public_include_paths_not_basenames(self):
+        retired = (
+            "app/include/ao/yaml/ConfigTraits.h",
+            "include/ao/yaml/ConfigTraits.h",
+            "core/utility/include/ao/yaml/ConfigTraits.h",
+            "app/runtime/include/ao/yaml/ConfigTraits.h",
+            "app/runtime/include/ao/rt/Signal.h",
+            "app/include/ao/rt/Subscription.h",
+            "include/ao/rt/PlaybackService.h",
+            "frontend/cli/include/ao/rt/PlaybackSequenceService.h",
+        )
+        for path in (
+            *retired,
+            "app/runtime/src/ao/yaml/ConfigTraits.h",
+            "app/runtime/include/ao/rt/ConfigTraits.h",
+            "core/utility/test/include/ao/yaml/ConfigTraits.h",
+            "app/runtime/testing/include/ao/rt/Signal.h",
+            "test/include/ao/rt/Subscription.h",
+        ):
+            self.put(path, "#pragma once\n")
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors], [("removed_surface", path) for path in retired]
+        )
+
+    def test_yaml_domain_checks_both_header_roots_during_migration(self):
+        headers = ("include/ao/yaml/Legacy.h", "core/utility/include/ao/yaml/Reflect.h")
+        for path in headers:
+            self.put(path, "#include <ao/CoreIds.h>")
+        self.put("core/utility/include/ao/utility/Path.h", "#include <ao/CoreIds.h>")
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors], [("core_yaml_domain", path) for path in headers]
+        )
+
+    def test_component_directory_alone_cannot_replace_a_required_source_or_header_root(self):
+        for required, other in (
+            ("app/cli", "frontend/cli/test/MainTest.cpp"),
+            ("core/utility/include/ao/yaml", "core/utility/include/ao/Other.h"),
+        ):
+            with self.subTest(required=required):
+                self.put(other, "")
+                (self.root / required).rmdir()
+                self.assert_missing_input("ao_application_architecture_audit", self.root / required)
+                (self.root / required).mkdir()
 
     def test_contract_and_termination_spelling_boundaries(self):
         examples = (
@@ -196,15 +462,20 @@ class CompletionAuditTest(unittest.TestCase):
             for index, spelling in enumerate(rejected):
                 with self.subTest(audit=audit, spelling=spelling):
                     self.assert_audit(audit, f"app/Violation{index}.cpp", spelling, allowed)
-        self.put("lib/utility/Fatal.cpp", "std::abort();")
-        self.assertTrue(guardrails.run_audits(self.root, ["ao_no_raw_fatal_primitive_check"]).ok)
-        self.assert_audit("ao_no_raw_fatal_primitive_check", "app/Fatal.cpp", "std::abort();", "std::exit(0);")
+
+    def test_raw_fatal_exception_is_limited_to_the_utility_backend(self):
+        self.put("core/utility/src/Fatal.cpp", "std::abort();")
+        rejected = ("lib/utility/Fatal.cpp", "core/utility/src/Other.cpp", "app/core/utility/src/Fatal.cpp")
+        for path in rejected:
+            self.put(path, "std::abort();")
+        result = guardrails.run_audits(self.root, ["ao_no_raw_fatal_primitive_check"])
+        self.assertCountEqual([f.path for f in result.errors], rejected)
 
     def test_library_logical_ports_allow_only_declarations_and_implementation_owners(self):
         audit = "ao_library_logical_writer_boundary_check"
         for rejected, allowed in (
             (
-                '#include "lib/library/PhysicalStoreAccess.h"',
+                '#include "library/PhysicalStoreAccess.h"',
                 "class PhysicalStoreAccess; friend class detail::PhysicalStoreAccess;",
             ),
             ("struct ao::library::detail::PhysicalStoreAccess\n{", "PhysicalStoreAccessibility value;"),
@@ -221,19 +492,13 @@ class CompletionAuditTest(unittest.TestCase):
         ):
             with self.subTest(rejected=rejected):
                 self.assert_audit(audit, "app/Violation.cpp", rejected, allowed)
-        for path, text in (
-            ("lib/library/PhysicalStoreAccess.h", "struct PhysicalStoreAccess {"),
-            ("lib/library/TrackWriter.cpp", "createPreparedTrackRecord(writer, hot, cold);"),
-            ("include/ao/library/WriteTransaction.h", "optInjectedCommitFailure"),
-            ("lib/library/MusicLibrary.cpp", "OpenValidationMetrics metrics;"),
-            ("lib/library/detail/LibraryError.cpp", "using Access = WriteTransactionAccess;"),
-        ):
-            self.put(path, text)
-        self.assertTrue(guardrails.run_audits(self.root, [audit]).ok)
         for path in (
-            "test/fixture/lib/library/Escape.cpp",
-            "lib/library/nested/Deep.cpp",
-            "app/runtime/library/Escape.cpp",
+            "test/fixture/core/library/src/Escape.cpp",
+            "core/library/src/nested/Deep.cpp",
+            "core/library/src/detail/nested/Deep.cpp",
+            "core/library/include/ao/library/WriteTransaction.h",
+            "core/library/test/WriteTransactionAccess.h",
+            "app/runtime/src/library/Escape.cpp",
         ):
             with self.subTest(path=path):
                 self.assert_audit(
@@ -243,15 +508,51 @@ class CompletionAuditTest(unittest.TestCase):
                     "friend class detail::WriteTransactionAccess;",
                 )
 
+    def test_storage_exceptions_do_not_follow_nested_copies_or_stale_paths(self):
+        owners = {
+            ("core/library/src", "lib/library"): (
+                ("PhysicalStoreAccess.h", "physical_access", "struct PhysicalStoreAccess {"),
+                ("TrackWriter.cpp", "track_encoding", "createPreparedTrackRecord(writer);"),
+                ("WriteTransaction.cpp", "commit_failure_injection", "optInjectedCommitFailure"),
+                ("MusicLibrary.cpp", "open_validation_metrics", "OpenValidationMetrics metrics;"),
+                ("detail/LibraryError.cpp", "write_transaction_access", "using T = WriteTransactionAccess;"),
+            ),
+            ("core/library/include/ao/library", "include/ao/library"): (
+                ("WriteTransaction.h", "commit_failure_injection", "optInjectedCommitFailure"),
+            ),
+            ("core/lmdb/src", "lib/lmdb"): (
+                ("detail/ReadFaultInjection.h", "read_fault_injection", "ReadFaultInjection"),
+                ("Transaction.cpp", "database_open_admission_probe", "DatabaseOpenAdmissionProbe"),
+                ("Database.cpp", "unvalidated_database", "UnvalidatedDatabase"),
+            ),
+        }
+        expected = []
+        for (current, legacy), examples in owners.items():
+            for name, rule, text in examples:
+                self.put(f"{current}/{name}", text)
+                for path in (f"app/fixture/{current}/{name}", f"{legacy}/{name}"):
+                    self.put(path, text)
+                    expected.append((rule, path))
+        public = "core/lmdb/include/ao/lmdb/detail/ReadFaultInjection.h"
+        self.put(public, "ReadFaultInjection")
+        expected.append(("read_fault_injection", public))
+        self.put("core/lmdb/test/DatabaseTest.cpp", "ReadFaultInjection")
+        result = guardrails.run_audits(self.root)
+        self.assertCountEqual([(f.rule, f.path) for f in result.errors], expected)
+
     def test_test_seams_stay_out_of_production_but_are_available_to_tests(self):
         for audit, identifier, owner in (
-            ("ao_lmdb_read_fault_injection_boundary_check", "ReadFaultInjection", "lib/lmdb/detail/ThrowError.cpp"),
+            (
+                "ao_lmdb_read_fault_injection_boundary_check",
+                "ReadFaultInjection",
+                "core/lmdb/src/detail/ThrowError.cpp",
+            ),
             (
                 "ao_lmdb_database_open_admission_probe_boundary_check",
                 "DatabaseOpenAdmissionProbe",
-                "lib/lmdb/Transaction.cpp",
+                "core/lmdb/src/detail/DatabaseOpenAdmissionProbe.h",
             ),
-            ("ao_lmdb_unvalidated_database_boundary_check", "UnvalidatedDatabase", "lib/lmdb/Database.cpp"),
+            ("ao_lmdb_unvalidated_database_boundary_check", "UnvalidatedDatabase", "core/library/src/MusicLibrary.cpp"),
             (
                 "ao_gtk_field_grid_operation_probe_boundary_check",
                 "TrackFieldGridOperationProbe",
@@ -270,13 +571,13 @@ class CompletionAuditTest(unittest.TestCase):
         for audit, paths, rejected, allowed in (
             (
                 "ao_media_boundary_check",
-                ("include/ao/media/Boundary.h", "lib/media/Boundary.cpp"),
+                ("core/media/include/ao/media/Boundary.h", "core/media/src/Boundary.cpp"),
                 "#include <ao/library/MusicLibrary.h>",
                 "#include <ao/utility/Path.h>",
             ),
             (
                 "ao_library_media_file_boundary_check",
-                ("include/ao/library/Boundary.h", "lib/library/Boundary.cpp"),
+                ("core/library/include/ao/library/Boundary.h", "core/library/src/Boundary.cpp"),
                 '# include "ao/media/file/File.h"',
                 "#include <ao/media/opus/Header.h>",
             ),
@@ -285,12 +586,130 @@ class CompletionAuditTest(unittest.TestCase):
                 with self.subTest(audit=audit, path=path):
                     self.assert_audit(audit, path, rejected, allowed)
 
+    def test_legacy_roots_cannot_replace_media_or_library_boundary_inputs(self):
+        for audit, required, legacy in (
+            ("ao_media_boundary_check", "core/media/include/ao/media", "include/ao/media"),
+            ("ao_media_boundary_check", "core/media/src", "lib/media"),
+            ("ao_library_media_file_boundary_check", "core/library/include/ao/library", "include/ao/library"),
+            ("ao_library_media_file_boundary_check", "core/library/src", "lib/library"),
+        ):
+            with self.subTest(required=required):
+                (self.root / legacy).mkdir(parents=True)
+                (self.root / required).rmdir()
+                self.assert_missing_input(audit, self.root / required)
+                (self.root / required).mkdir()
+
+    def test_legacy_uimodel_files_cannot_replace_the_component_roots(self):
+        self.put("app/include/ao/uimodel/field/TrackRowField.h", "")
+        self.put("app/uimodel/field/TrackRowField.cpp", "")
+        self.put("test/uimodel/field/TrackRowFieldTest.cpp", "")
+        for area in ("include/ao/uimodel", "src", "test", "testing"):
+            with self.subTest(area=area):
+                required = self.root / "app/uimodel" / area
+                required.rmdir()
+                if area in ("include/ao/uimodel", "src"):
+                    with self.assertRaises(guardrails.AuditInputError) as error:
+                        guardrails.audit_architecture_rules(self.root)
+                    self.assertIn(str(required), str(error.exception))
+                self.assert_missing_input("ao_application_architecture_audit", required)
+                required.mkdir()
+
+    def test_uimodel_production_boundaries_do_not_apply_to_either_test_tree(self):
+        production = (
+            "app/uimodel/include/ao/uimodel/field/TrackRowField.h",
+            "app/uimodel/src/field/TrackRowField.cpp",
+            "app/uimodel/field/Other.cpp",
+            "app/uimodel/include/ao/Other.h",
+        )
+        tests = (
+            "app/uimodel/test/field/TrackRowFieldTest.cpp",
+            "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
+        )
+        code = (
+            "#include <ao/library/MusicLibrary.h>\n#include <ao/systemmedia/Bridge.h>\n"
+            '#include <ao/yaml/Reflect.h>\n"folder-symbolic"; PlaybackTransport transport; rt::Signal signal;'
+        )
+        for path in (*production, *tests):
+            self.put(path, code)
+        result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [("application_signal", path) for path in (*production, *tests)]
+            + [
+                (rule, path)
+                for path in production
+                for rule in (
+                    "uimodel_core",
+                    "uimodel_platform",
+                    "system_media_reverse",
+                    "managed_state_mechanism",
+                    "playback_internal",
+                )
+            ],
+        )
+
+    def test_uimodel_layout_and_neutrality_cover_independent_feature_trees(self):
+        paths = (
+            "app/uimodel/include/ao/uimodel/Outside.h",
+            "app/uimodel/src/test/Outside.cpp",
+            "app/uimodel/test/Outside.cpp",
+            "app/uimodel/testing/Outside.h",
+        )
+        for path in paths:
+            self.put(path, "Gtk::Widget widget;")
+        result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [(rule, path) for path in paths for rule in ("uimodel-organization", "uimodel-neutrality")],
+        )
+
+    def test_runtime_policy_requires_both_production_roots_even_with_legacy_files(self):
+        self.put("app/include/ao/rt/TrackField.h", "")
+        self.put("app/runtime/Legacy.cpp", "")
+        for relative in ("app/runtime/include/ao/rt", "app/runtime/src"):
+            with self.subTest(relative=relative):
+                required = self.root / relative
+                moved = required.rename(self.root / "moved")
+                self.assert_missing_input("ao_application_architecture_audit", required)
+                moved.rename(required)
+
+    def test_runtime_policy_separates_public_surface_production_and_test_contracts(self):
+        public = "app/runtime/include/ao/rt/Library.h"
+        production = (
+            public,
+            "app/runtime/src/library/Library.cpp",
+            "app/runtime/library/LibraryWriteLane.cpp",
+            "app/runtime/include/ao/Other.h",
+            "app/runtime/src/test/Other.cpp",
+        )
+        code = (
+            '#include "runtime/library/LibraryYamlImporter.h"\n#include <ao/systemmedia/Bridge.h>\n'
+            '#include <ao/yaml/Reflect.h>\n"folder-symbolic"; PlaybackTransport transport; library.writeTransaction();'
+        )
+        for path in (*production, "app/runtime/test/LibraryTest.cpp", "app/runtime/testing/Fixture.h"):
+            self.put(path, code)
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(finding.rule, finding.path) for finding in result.errors],
+            [(rule, public) for rule in ("runtime_public", "runtime_mechanism_surface", "playback_internal")]
+            + [
+                (rule, path)
+                for path in production
+                for rule in (
+                    "runtime_write_transaction",
+                    "system_media_reverse",
+                    "managed_state_mechanism",
+                    "lower_presentation_vocabulary",
+                )
+            ],
+        )
+
     def test_application_policy_retains_signal_names_and_playback_only_command_access(self):
         audit = "ao_application_architecture_audit"
         for spelling in ("rt::Signal", "ao::rt::Subscription", "::ao::rt::Signal"):
             self.assert_audit(
                 audit,
-                "app/runtime/Signal.cpp",
+                "app/runtime/src/Signal.cpp",
                 spelling,
                 "rt::SignalRouter; rt::SubscriptionScope; Chart::Signal; other::rt::Signal;",
             )
@@ -307,11 +726,10 @@ class CompletionAuditTest(unittest.TestCase):
                 spelling,
                 "runtime.playback().commands(); _playback.commands(); playbackPtr->commands();",
             )
-        self.put("app/runtime/library/LibraryWriteLane.cpp", "library.writeTransaction();")
-        self.assertTrue(guardrails.run_audits(self.root, [audit]).ok)
-        self.assert_audit(
-            audit, "app/runtime/library/Lookalike.cpp", "library.writeTransaction();", "library.readTransaction();"
-        )
+        writer = "app/runtime/src/library/LibraryWriteLane.cpp"
+        self.put(writer, "library.writeTransaction();")
+        for path in ("app/runtime/src/library/Lookalike.cpp", f"app/runtime/src/nested/{writer}"):
+            self.assert_audit(audit, path, "library.writeTransaction();", "library.readTransaction();")
 
     def test_frontend_core_rejects_the_library_command_type_and_header(self):
         audit = "ao_application_architecture_audit"
@@ -340,8 +758,8 @@ class CompletionAuditTest(unittest.TestCase):
 
     def test_receipt_records_all_blockers_and_missing_inputs_fail_closed(self):
         self.put("app/Assert.cpp", "assert(value);")
-        self.put("lib/media/Dependency.cpp", "#include <ao/library/MusicLibrary.h>")
-        self.put("app/include/ao/rt/Signal.h", "")
+        self.put("core/media/src/Dependency.cpp", "#include <ao/library/MusicLibrary.h>")
+        self.put("app/runtime/include/ao/rt/Signal.h", "")
         result = guardrails.run(self.root, self.output, "macos")
         report = json.loads(result.report_path.read_text())
         self.assertEqual(

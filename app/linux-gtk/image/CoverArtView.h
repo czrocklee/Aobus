@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "image/ImageWidget.h"
+#include "linux-gtk/image/ImageWidget.h"
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 
 #include <cairomm/context.h>

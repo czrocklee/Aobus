@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ThreadingPolicyCheck.h"
+#include "check/ThreadingPolicyCheck.h"
 
 #include <clang/AST/ASTContext.h>
 #include <clang/AST/Decl.h>

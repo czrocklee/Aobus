@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
-#include "app/AobusSoul.h"
-#include "common/AccessibleLabel.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
-#include "playback/TransportButton.h"
+#include "linux-gtk/app/AobusSoul.h"
+#include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include "linux-gtk/playback/TransportButton.h"
 #include <ao/Contract.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>

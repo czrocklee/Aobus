@@ -21,6 +21,7 @@ if __package__ in (None, ""):
 
 from ao.graph.bazel_lint_schema import Identity, completed_outcome, exec_path, load_json
 from ao.policy import tidy_config, tidy_policy
+from ao.policy.source_layout import ANALYZER_FOLDERS, COMPONENT_GROUPS, is_test_path
 from ao.policy.tidy_diagnostics import parse_diagnostic_header
 
 
@@ -149,7 +150,7 @@ def _analyzer_checks(policy: dict[str, Any], main: str) -> str:
     if policy["alpha"]:
         groups.append("clang-analyzer-alpha.*")
     checks = ",".join(["-*", *groups])
-    if main.startswith("test/"):
+    if is_test_path(main):
         checks += "," + _ANALYZER_TEST_EXCEPTION
     return checks
 
@@ -516,6 +517,48 @@ def _virtual_key(path: str) -> str | None:
     return f"{directory}{marker}{key}/" if marker and key else None
 
 
+def _spelling_roots(roots: tuple[Path, ...]) -> tuple[Path, ...]:
+    # Clang can absolutize relative search hits through Bazel's lexical PWD.
+    if sys.platform == "linux" and os.environ.get("PWD") == "/proc/self/cwd":
+        alias = Path("/proc/self/cwd")
+        try:
+            if alias.samefile(roots[0]):
+                return (*roots, alias)
+        except OSError:
+            pass
+    return roots
+
+
+def _spelling_map(
+    work: Path,
+    roots: tuple[Path, ...],
+    declarations: list[list[str]],
+    virtual_headers: dict[str, str | None],
+) -> Path | None:
+    """Reject nonportable collisions while preserving exact names for literal includes."""
+    paths: dict[str, str] = {}
+    owners: dict[str, str] = {}
+    for path, name in declarations:
+        artifact = exec_path(path)
+        spelling = exec_path(name)
+        source = virtual_headers.get(artifact, artifact)
+        if source is None:
+            raise ValueError(f"include declaration has no checkout origin: {artifact}")
+        owner = owners.setdefault(_ascii_lower(spelling), source)
+        if owner != source:
+            raise ValueError(f"ambiguous include spelling {spelling}: {owner} and {source}")
+        previous = paths.setdefault(source, spelling)
+        if previous != spelling:
+            raise ValueError(f"conflicting include spellings for {source}: {previous} and {spelling}")
+        paths[artifact] = spelling
+    if not paths:
+        return None
+    # A complete compile closure can exceed the Windows command-line limit.
+    mapping = work / "spellings.json"
+    _json(mapping, {"roots": [root.as_posix() for root in _spelling_roots(roots)], "paths": paths})
+    return mapping
+
+
 def _header_filter(
     identity: Identity, policy: dict[str, Any], roots: tuple[PurePath, ...], virtual_headers: dict[str, str | None]
 ) -> str:
@@ -546,21 +589,25 @@ def _header_filter(
     # Analyzer scopes include test and lint-tool headers, but must still exclude
     # generated/unowned entries in a partially qualifying virtual directory.
     folders = (
-        ("lib", "app", "include", "test", "tool/lint")
+        ANALYZER_FOLDERS
         if analyzer
         else tidy_policy.RELAXED_HEADER_FOLDERS
         if identity.mode == "RELAXED"
         else tidy_policy.STRICT_HEADER_FOLDERS
     )
+    folder_pattern = "(" + "|".join(_spelling(folder, windows=windows) for folder in folders) + ")" + separator
+    if identity.mode == "RELAXED":
+        groups = "|".join(_spelling(group, windows=windows) for group in COMPONENT_GROUPS)
+        component = r"[^/\\]+" if windows else "[^/]+"
+        folder_pattern = f"(({groups}){separator}{component}{separator})?{folder_pattern}"
+    accepted_path = re.compile(folder_pattern)
     qualifies: dict[str, list[tuple[str, bool]]] = {}
     for virtual, original in sorted(virtual_headers.items()):
         directory = _virtual_key(virtual)
         if directory is not None:
-            accepted = original is not None and (
-                _analyzer_header_folder(original) if analyzer else original.partition("/")[0] in folders
-            )
+            accepted = original is not None and accepted_path.match(original) is not None
             qualifies.setdefault(directory, []).append((virtual, accepted))
-    alternatives = ["(" + "|".join(_spelling(folder, windows=windows) for folder in folders) + ")" + separator]
+    alternatives = [folder_pattern]
     for directory, entries in qualifies.items():
         # One directory alternative keeps large header sets within Windows limits.
         if all(accepted for _, accepted in entries):
@@ -568,10 +615,6 @@ def _header_filter(
         else:
             alternatives.extend(_spelling(virtual, windows=windows) + "$" for virtual, accepted in entries if accepted)
     return "^" + prefix + "(" + "|".join(alternatives) + ")"
-
-
-def _analyzer_header_folder(original: str) -> bool:
-    return re.match(r"^(?:lib|app|include|test|tool/lint)(?:/|$)", original) is not None
 
 
 def _report_path(
@@ -678,14 +721,17 @@ def _log_tail(text: str, lines: int = 40) -> str:
     return "".join(text.splitlines(keepends=True)[-lines:])
 
 
+def context_identity(context: dict[str, Any]) -> Identity:
+    fields = ("schema", "argv", "virtual_headers", "header_spellings")
+    return Identity.from_json({key: value for key, value in context.items() if key not in fields})
+
+
 def analyze(args: argparse.Namespace) -> int:
     """Cache completed positive/negative reports; fail without a report otherwise."""
     args.report.unlink(missing_ok=True)
     policy, sdk, host, plugin = load_verified_tools(args)
     context = load_json(args.context)
-    identity = Identity.from_json(
-        {key: value for key, value in context.items() if key not in ("schema", "argv", "virtual_headers")}
-    )
+    identity = context_identity(context)
     if identity.platform != sdk["platform"]:
         raise ValueError("context platform differs from the verified SDK")
     virtual_headers = _virtual_headers(context)
@@ -704,7 +750,6 @@ def analyze(args: argparse.Namespace) -> int:
         config = "{Checks: '" + checks + "'}"
     else:
         checks = tidy_config.checks_for(identity.mode, policy["check"]) + frontend.check_suffix
-        config = tidy_config.config_for(checks, source_roots=roots)
     extra = [f"--extra-arg-before={argument}" for argument in (*sdk["system_arguments"], *sdk["analysis_arguments"])]
     if not windows:
         # Native -Werror would make a header-main-only compiler warning a
@@ -724,6 +769,9 @@ def analyze(args: argparse.Namespace) -> int:
     main = str(Path(identity.source if fragment else identity.main).absolute())
     with tempfile.TemporaryDirectory(prefix=".db-", dir=args.report.parent) as temporary:
         work = Path(temporary)
+        if not analyzer:
+            mapping = _spelling_map(work, roots, context["header_spellings"], virtual_headers)
+            config = tidy_config.config_for(checks, source_roots=roots, spelling_map=mapping)
         if identity.platform == "linux":
             # The wrapper replay keeps the native argv as the context identity;
             # the shared projection drops only the GCC-only producer flags that

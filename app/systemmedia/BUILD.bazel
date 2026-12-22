@@ -1,37 +1,50 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_test")
 
 package(default_visibility = ["//visibility:private"])
 
 cc_library(
-    name = "test_headers",
-    testonly = True,
+    name = "systemmedia_headers",
+    hdrs = glob(["include/ao/systemmedia/linux/*.h"]),
+    strip_include_prefix = "include",
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        "//app/runtime:runtime_headers",
+        "//app/uimodel:uimodel_headers",
+    ] + select({
+        "@platforms//os:linux": ["@aobus_native_deps//:giomm"],
+        "//conditions:default": [],
+    }),
+)
+
+# :linux already supplies systemmedia_headers to its sources and tests.
+# Repeating that edge here changes the ELF dependency order.
+cc_library(
+    name = "private_headers",
     hdrs = [
-        "linux/MprisArtUrlSession.h",
-        "linux/MprisBusSession.h",
-        "linux/MprisPlaybackEndpoint.h",
+        "src/linux/MprisArtUrlSession.h",
+        "src/linux/MprisBusSession.h",
+        "src/linux/MprisPlaybackEndpoint.h",
     ],
     include_prefix = "systemmedia",
-    strip_include_prefix = ".",
+    strip_include_prefix = "src",
     target_compatible_with = ["@platforms//os:linux"],
-    visibility = ["//test:__pkg__"],
-    deps = [":linux"],
 )
 
 cc_library(
     name = "linux",
     srcs = [
-        "linux/MprisArtUrlCache.cpp",
-        "linux/MprisArtUrlSession.cpp",
-        "linux/MprisArtUrlSession.h",
-        "linux/MprisBridge.cpp",
-        "linux/MprisBusSession.cpp",
-        "linux/MprisBusSession.h",
-        "linux/MprisPlaybackEndpoint.cpp",
-        "linux/MprisPlaybackEndpoint.h",
+        "src/linux/MprisArtUrlCache.cpp",
+        "src/linux/MprisArtUrlSession.cpp",
+        "src/linux/MprisBridge.cpp",
+        "src/linux/MprisBusSession.cpp",
+        "src/linux/MprisPlaybackEndpoint.cpp",
     ],
     implementation_deps = [
-        "//lib:ao",
+        ":private_headers",
+        "//core:ao",
         "@aobus_native_deps//:gsl_lite",
     ],
     linkstatic = True,
@@ -42,16 +55,23 @@ cc_library(
         "//test:__pkg__",
     ],
     deps = [
-        "//app/include:systemmedia_headers",
+        ":systemmedia_headers",
         "//app/runtime",
         "//app/uimodel",
         "@aobus_native_deps//:giomm",
     ],
 )
 
+cc_library(
+    name = "macos_systemmedia_headers",
+    hdrs = ["include/ao/systemmedia/macos/MediaPlayerAdapter.h"],
+    strip_include_prefix = "include",
+    target_compatible_with = ["@platforms//os:macos"],
+)
+
 objc_library(
     name = "macos",
-    srcs = ["macos/MediaPlayerAdapter.mm"],
+    srcs = ["src/macos/MediaPlayerAdapter.mm"],
     linkopts = [
         "-framework",
         "AppKit",
@@ -64,23 +84,31 @@ objc_library(
         "//app/tui:__pkg__",
     ],
     deps = [
-        "//app/include:macos_systemmedia_headers",
+        ":macos_systemmedia_headers",
         "//app/runtime",
         "//app/uimodel",
-        "//include:async_headers",
-        "//lib/audio",
+        "//core/async:async_headers",
+        "//core/audio",
     ],
 )
 
 cc_library(
+    name = "windows_systemmedia_headers",
+    hdrs = ["include/ao/systemmedia/windows/SmtcBridge.h"],
+    strip_include_prefix = "include",
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = ["//core/utility:utility_headers"],
+)
+
+cc_library(
     name = "windows",
-    srcs = ["windows/SmtcBridge.cpp"],
+    srcs = ["src/windows/SmtcBridge.cpp"],
     implementation_deps = [
         "//app/runtime",
         "//app/uimodel",
         "//app/windows:memory_stream_storage",
-        "//include:async_headers",
-        "//lib/audio",
+        "//core/async:async_headers",
+        "//core/audio",
     ],
     linkopts = [
         "runtimeobject.lib",
@@ -92,5 +120,62 @@ cc_library(
         "//app/tui:__pkg__",
         "//app/windows-winui:__pkg__",
     ],
-    deps = ["//app/include:windows_systemmedia_headers"],
+    deps = [":windows_systemmedia_headers"],
+)
+
+cc_library(
+    name = "systemmedia_test_headers",
+    testonly = True,
+    hdrs = ["test/linux/MprisTestSupport.h"],
+    include_prefix = "systemmedia/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+# Adapter contracts and the real TUI process share one private audio and D-Bus context.
+cc_test(
+    name = "systemmedia_test",
+    srcs = glob(["test/linux/*Test.cpp"]) + ["test/linux/MprisTestSupport.cpp"],
+    context = ["audio"],
+    copts = TEST_WARNING_COPTS + select({
+        "@platforms//os:linux": PIPEWIRE_SPA_COPTS,
+        "//conditions:default": [],
+    }),
+    data = [
+        "//app/tui:aobus-tui",
+        "//test/data/audio:audio_fixtures",
+    ] + select({
+        "//test:linux_tsan": ["//test:tsan_suppression_file"],
+        "//conditions:default": [],
+    }),
+    local_defines = ["AOBUS_BAZEL_TUI_EXECUTABLE"] + select({
+        "//test:linux_tsan": ["AOBUS_TSAN_TUI_TEST"],
+        "//conditions:default": [],
+    }),
+    tags = ["external"],
+    target_compatible_with = select({
+        "//bazel:linux_system_media_enabled": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = ["//:__pkg__"],
+    # do not sort: preserve fixture archive and header search order.
+    deps = [
+        "//core/audio:audio_fixture_support",
+        "//test:common_test_support",
+        "//app/runtime:runtime_test_support",
+        ":systemmedia_test_headers",
+        "//app/runtime:succession_test_headers",
+        ":linux",
+        ":private_headers",
+        "//app/uimodel",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ] + select({
+        "@platforms//os:linux": [
+            "@aobus_native_deps//:cli11",
+            "@aobus_native_deps//:giomm",
+        ],
+        "//conditions:default": [],
+    }),
 )

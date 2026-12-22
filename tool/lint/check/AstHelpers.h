@@ -6,6 +6,7 @@
 #include <clang-tidy/ClangTidyCheck.h>
 #include <clang-tidy/ClangTidyOptions.h>
 #include <clang/Basic/SourceLocation.h>
+#include <llvm/Support/Regex.h>
 
 #include <string>
 #include <string_view>
@@ -33,7 +34,7 @@ namespace clang::tidy::aobus
   bool isInMacro(SourceRange range);
 
   // Parse the portal's validated source-root option once per check instance.
-  // Root-level ordinary tests and system headers are outside production policy;
+  // Ordinary tests and system headers are outside production policy;
   // lint fixtures remain covered. Unmatched paths never gain a test exemption.
   // Each fresh ClangTidy check/TU owns one scope for a single SourceManager
   // epoch with immutable roots and filename resolution; do not reuse it across
@@ -54,6 +55,8 @@ namespace clang::tidy::aobus
     };
 
     std::string _sourceRootsJson;
+    std::string _testPathPattern;
+    llvm::Regex _testPath;
     std::vector<Root> _roots;
     mutable FileID _cachedFileId;
     mutable bool _cachedFileIsPolicySource = true;

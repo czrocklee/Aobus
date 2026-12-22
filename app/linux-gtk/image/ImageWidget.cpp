@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ImageWidget.h"
+#include "linux-gtk/image/ImageWidget.h"
 
-#include "image/ImageRenderPolicy.h"
-#include "layout/LayoutConstants.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
+#include "linux-gtk/layout/LayoutConstants.h"
 
 #include <gdkmm/pixbuf.h>
 // Gtk::Native returns Gdk::Surface, whose scale API requires this complete public type.

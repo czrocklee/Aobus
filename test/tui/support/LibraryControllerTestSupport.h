@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>

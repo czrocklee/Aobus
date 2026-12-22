@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "ActionRegistry.h"
-#include "common/ActionMapRegistration.h"
+#include "linux-gtk/common/ActionMapRegistration.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 
 #include <giomm/actionmap.h>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "list/ListRowObject.h"
+#include "linux-gtk/list/ListRowObject.h"
 #include <ao/CoreIds.h>
 
 #include <giomm/liststore.h>

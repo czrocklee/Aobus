@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "test/linux-gtk/image/ImageTestSupport.h"
+#include "linux-gtk/test/image/ImageTestSupport.h"
 
+#include "library/testing/ResourceStoreTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "runtime/resource/ResourceByteReader.h"
-#include "test/library/WritableLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/ResourceStore.h>

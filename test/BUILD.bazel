@@ -1,9 +1,9 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_test")
-load("//bazel:compiler_policy.bzl", "GTK_HEADER_SSE_COPTS", "PIPEWIRE_SPA_COPTS", "UNIX_TEST_COPTS")
+load("//bazel:compiler_policy.bzl", "GTK_HEADER_SSE_COPTS", "PIPEWIRE_SPA_COPTS")
 load("//bazel:testing.bzl", "native_context_test", "native_test")
 load("//bazel:windows_utf8_manifest.bzl", "windows_utf8_manifest_checks")
-load(":executables.bzl", "cc_binary", "cc_test", "linux_context_fixture_env", "sanitizer_suppressions")
+load(":executables.bzl", "TEST_WARNING_COPTS", "cc_binary", "cc_test", "linux_context_fixture_env", "sanitizer_suppressions")
 load(":input_files.bzl", "test_input_manifest")
 load(":linux_fixture_env_test.bzl", "LINUX", "linux_fixture_env_test")
 load(":windows_native_context_runfiles.bzl", "WINDOWS", "windows_native_context_runfiles_test")
@@ -23,10 +23,7 @@ exports_files(
     [
         "helper/WinUiLocalizationProbe.cpp",
         "helper/WinUiTrackItemProbe.cpp",
-    ] + glob([
-        "winui/probe/*.cpp",
-        "winui/probe/*.h",
-    ]),
+    ] + glob(["winui/probe/*.cpp"]),
     visibility = ["//app/windows-winui:__pkg__"],
 )
 
@@ -59,20 +56,48 @@ cc_library(
     name = "appkit_smoke_headers",
     testonly = True,
     hdrs = glob(["macos-appkit/*.h"]),
-    includes = ["macos-appkit"],
+    include_prefix = "macos-appkit/test",
+    strip_include_prefix = "macos-appkit",
     visibility = ["//app/macos-appkit:__pkg__"],
 )
 
-STORAGE_TEST_DEPS = [
-    "//lib/library:library",
-    "//lib/library:test_headers",
-    "//lib/lmdb:lmdb",
-    "//lib/lmdb:test_headers",
-    "//lib/utility:utility",
-    "@aobus_native_deps//:boost",
-    "@aobus_native_deps//:lmdb",
-    "@aobus_test_deps//:catch2",
-]
+cc_library(
+    name = "winui_probe_headers",
+    testonly = True,
+    hdrs = [
+        "winui/probe/WinUiSilentAudio.h",
+        "winui/probe/WinUiTrackSelectionProbe.h",
+    ],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "winui",
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//app/windows-winui:__pkg__"],
+)
+
+cc_library(
+    name = "winui_selection_event_headers",
+    testonly = True,
+    hdrs = ["winui/probe/WinUiSelectionEventClient.h"],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "winui",
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//app/windows-winui:__pkg__"],
+)
+
+# Preserve fixture archive order when Buildifier sorts deps.
+ASYNC_TEST_SUPPORT = "//core/async:async_test_support"
+
+RUNTIME_TEST_SUPPORT = "//app/runtime:runtime_test_support"
+
+AUDIO_ENGINE_TEST_SUPPORT = "//core/audio:audio_engine_test_support"
+
+AUDIO_FIXTURE_SUPPORT = "//core/audio:audio_fixture_support"
+
+LIBRARY_TEST_SUPPORT = "//core/library:library_test_support"
+
+MEDIA_TEST_SUPPORT = "//core/media:media_test_support"
+
+MESSAGE_CATALOG_TEST_SUPPORT = "//app/i18n:message_catalog_test_support"
 
 config_setting(
     name = "gtk_x86_64_cpu",
@@ -84,12 +109,6 @@ GTK_HEADER_COPTS = select({
     "//conditions:default": [],
 })
 
-# Test-only compiler warning suppression; this is not a dependency ABI contract.
-TEST_WARNING_COPTS = select({
-    "@platforms//os:windows": [],
-    "//conditions:default": UNIX_TEST_COPTS,
-})
-
 # PipeWire's SPA headers require these flags in their compiling consumers.
 # Transitive availability alone does not make a source a SPA-header consumer.
 AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
@@ -98,34 +117,33 @@ AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
 })
 
 # The same aspect also validates each executable during ordinary build/test/run.
-# Traversing test data includes both same-package probe executables.
 windows_utf8_manifest_checks(
     name = "windows_utf8_manifest_checks",
     testonly = True,
     binaries = [
-        ":utility_test",
+        "//core/utility:utility_test",
         ":sanitizer_profile",
-        ":runtime_test",
-        ":i18n_test",
-        ":desktop_test",
+        "//app/runtime:runtime_test",
+        "//app/i18n:i18n_test",
+        "//app/desktop:desktop_test",
         ":winui_test",
-        ":backend_test",
+        "//core/audio:backend_test",
         ":ao_perf_baseline",
-        ":ao_library_probe",
-        ":ao_audio_fatal_probe",
+        "//core/library:ao_library_probe",
+        "//core/audio:ao_audio_fatal_probe",
         ":ao_tui_signal_probe",
-        ":ao_fatal_probe",
-        ":ao_yaml_emission_probe",
-        ":ao_detached_process_probe",
-        ":library_test",
-        ":query_test",
-        ":async_test",
-        ":media_test",
-        ":media_fixture_test",
-        ":audio_test",
-        ":audio_platform_test",
-        ":uimodel_test",
-        ":cli_test",
+        "//core/utility:ao_fatal_probe",
+        "//core/utility:ao_yaml_emission_probe",
+        "//app/desktop:ao_detached_process_probe",
+        "//core/library:library_test",
+        "//core/query:query_test",
+        "//core/async:async_test",
+        "//core/media:media_test",
+        "//app/runtime:media_fixture_test",
+        "//core/audio:audio_test",
+        "//core/audio:audio_platform_test",
+        "//app/uimodel:uimodel_test",
+        "//frontend/cli:cli_test",
         ":tui_test",
         "//app/tui:aobus-tui",
     ] + select({
@@ -161,11 +179,11 @@ cc_test(
     data = ["//test/data/audio:audio_fixtures"],
     target_compatible_with = ["@platforms//os:macos"],
     deps = [
-        ":async_test_support",
+        ASYNC_TEST_SUPPORT,
         ":common_test_support",
-        ":library_test_support",
-        ":message_catalog_test_support",
-        ":runtime_test_support",
+        LIBRARY_TEST_SUPPORT,
+        MESSAGE_CATALOG_TEST_SUPPORT,
+        RUNTIME_TEST_SUPPORT,
         "//app/macos-appkit:appkit",
         "//app/runtime",
         "@aobus_native_deps//:gsl_lite",
@@ -268,7 +286,7 @@ test_suite(
         ":tui_help_smoke",
         ":winui_localization_probe_test",
         ":winui_track_item_probe_test",
-        ":yaml_emission_test",
+        "//core/utility:yaml_emission_test",
     ],
 )
 
@@ -312,6 +330,7 @@ filegroup(
     name = "tsan_suppression_file",
     testonly = True,
     srcs = ["sanitizer/tsan.supp"],
+    visibility = ["//app/systemmedia:__pkg__"],
 )
 
 cc_binary(
@@ -332,62 +351,13 @@ cc_binary(
     deps = ["//bazel:compile_contract"],
 )
 
-# Shared foundations, compatibility, and fixture behavior use the real utility
-# implementation and the Core-only test entry point. Application and tooling
-# reports stay with the runtime test.
-cc_test(
-    name = "utility_test",
-    srcs = glob([
-        "utility/*Test.cpp",
-        "compat/*Test.cpp",
-        "core/*Test.cpp",
-    ]) + [
-        "CoreTestMain.cpp",
-    ],
-    copts = TEST_WARNING_COPTS,
-    data = [":ao_fatal_probe"],
-    deps = [
-        ":common_test_support",
-        ":fatal_probe_support",
-        "//include:runtime_compat_headers",
-        "//include:yaml_headers",
-        "//lib/utility",
-        "//lib/utility:test_headers",
-        "//lib/utility:unicode_text",
-        "@aobus_native_deps//:boost",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_native_deps//:icu_uc",
-        "@aobus_test_deps//:catch2",
-    ],
+# The fixture contract belongs here but runs in the Core-only executable.
+exports_files(
+    ["TestFixtureSupportTest.cpp"],
+    visibility = ["//core/utility:__pkg__"],
 )
 
-cc_binary(
-    name = "ao_yaml_emission_probe",
-    testonly = True,
-    srcs = ["helper/YamlEmissionProbe.cpp"],
-    deps = [
-        "//include:yaml_headers",
-        "//lib/utility",
-        "@aobus_native_deps//:rapidyaml",
-    ],
-)
-
-py_test(
-    name = "yaml_emission_test",
-    size = "small",
-    srcs = ["utility/yaml_emission_test.py"],
-    args = ["$(rlocationpath :ao_yaml_emission_probe)"],
-    data = [":ao_yaml_emission_probe"],
-    main = "utility/yaml_emission_test.py",
-    deps = [
-        "@aobus_test_pyyaml//:parser",
-        "@rules_python//python/runfiles",
-    ],
-)
-
-# Common filesystem and runfiles fixtures used by storage and media cases.
-# Preserve the existing test/... includes and Windows access-control dependency
-# without pulling library fixtures or fatal-probe objects into the pure media test.
+# Media fixtures need Windows access control but not storage or fatal-probe objects.
 cc_library(
     name = "common_test_support",
     testonly = True,
@@ -402,7 +372,7 @@ cc_library(
         "FilesystemTestSupport.h",
         "TestFixtureSupport.h",
     ],
-    include_prefix = "test",
+    include_prefix = "testing",
     linkopts = select({
         "@platforms//os:windows": ["Advapi32.lib"],
         "//conditions:default": [],
@@ -410,839 +380,42 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = ".",
     deps = [
-        "//lib/utility",
+        "//core/utility",
         "@aobus_test_deps//:catch2",
         "@rules_cc//cc/runfiles",
     ],
 )
 
-# Catch-independent process transport and protocol data. Scenario bodies stay
-# with their owning executables, so this common archive acquires no runtime graph.
 cc_library(
-    name = "fatal_probe_support",
+    name = "probe_process",
     testonly = True,
-    srcs = [
-        "fatal/AudioFatalProbeProtocol.cpp",
-        "fatal/FatalProbeProtocol.cpp",
-        "fatal/LibraryProbeProtocol.cpp",
-        "fatal/RuntimeFatalProbeProtocol.cpp",
-    ] + select({
+    srcs = select({
         "@platforms//os:windows": ["fatal/ProbeProcessWindows.cpp"],
         "//conditions:default": ["fatal/ProbeProcessPosix.cpp"],
     }),
-    hdrs = glob(["fatal/*.h"]),
-    include_prefix = "test",
+    hdrs = ["fatal/ProbeProcess.h"],
+    include_prefix = "testing",
     linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
+    strip_include_prefix = "fatal",
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//core/audio:__pkg__",
+        "//core/library:__pkg__",
+        "//core/utility:__pkg__",
+    ],
     deps = ["//bazel:compile_contract"],
 )
 
-# Storage fixtures and library-probe support retain their original public
-# visibility and transitive common fixture inputs.
 cc_library(
-    name = "library_test_support",
+    name = "tui_signal_probe_headers",
     testonly = True,
-    srcs = [
-        "library/LibraryBinaryTestSupport.cpp",
-        "library/LibraryStoreTestSupport.cpp",
-        "library/MusicLibraryTestSupport.cpp",
-        "library/TrackBuilderTestSupport.cpp",
-        "library/TrackStoreTestSupport.cpp",
-        "library/TrackTestSupport.cpp",
-        "library/TrackViewTestSupport.cpp",
-        "library/WritableLibraryTestSupport.cpp",
-        "lmdb/LmdbProbeScratch.cpp",
-        "lmdb/LmdbTestSupport.cpp",
-    ],
-    hdrs = [
-        "library/LibraryBinaryTestSupport.h",
-        "library/LibraryStoreTestSupport.h",
-        "library/MusicLibraryTestSupport.h",
-        "library/TrackBuilderTestSupport.h",
-        "library/TrackStoreTestSupport.h",
-        "library/TrackTestSupport.h",
-        "library/TrackViewTestSupport.h",
-        "library/WritableLibraryTestSupport.h",
-        "lmdb/LmdbProbeScratch.h",
-        "lmdb/LmdbTestSupport.h",
-    ],
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    deps = STORAGE_TEST_DEPS + [
-        ":common_test_support",
-        ":fatal_probe_support",
-    ],
-)
-
-# siblingProbeExecutablePath("ao_library_probe") replaces the test filename, so
-# this binary must be built in the same package. It has its own main; Catch2's
-# main stays on library_test; application fatal self-reentry is not an input.
-cc_binary(
-    name = "ao_library_probe",
-    testonly = True,
-    srcs = [
-        "fatal/LibraryProbeMain.cpp",
-        "fatal/LibraryProbeScenario.cpp",
-        "fatal/LibraryProbeScenario.h",
-    ],
-    deps = STORAGE_TEST_DEPS + [":library_test_support"],
-)
-
-# Core library and LMDB storage test cases, plus the macOS-only LMDB scratch
-# case. Catch2-with-main supplies main. data builds the probe so the same-package
-# output sits beside this test binary.
-cc_test(
-    name = "library_test",
-    srcs = [
-        "library/AudioIdentityTest.cpp",
-        "library/CarrierAdmissionRegressionTest.cpp",
-        "library/CarrierTrackTest.cpp",
-        "library/CreditsTest.cpp",
-        "library/DictionaryStoreTest.cpp",
-        "library/FileManifestBuilderTest.cpp",
-        "library/FileManifestStoreTest.cpp",
-        "library/FileManifestViewTest.cpp",
-        "library/FileTimeConversionTest.cpp",
-        "library/IdSpaceTest.cpp",
-        "library/LibraryErrorTest.cpp",
-        "library/LibraryProbeTest.cpp",
-        "library/LibraryUriTest.cpp",
-        "library/ListBuilderTest.cpp",
-        "library/ListStoreTest.cpp",
-        "library/ListViewTest.cpp",
-        "library/ListWriterTest.cpp",
-        "library/MetadataStoreTest.cpp",
-        "library/MusicLibraryTest.cpp",
-        "library/RecordingDateTest.cpp",
-        "library/ResourceLayoutTest.cpp",
-        "library/ResourceStoreTest.cpp",
-        "library/TrackBuilderCoverArtTest.cpp",
-        "library/TrackBuilderOverflowTest.cpp",
-        "library/TrackBuilderSerializationTest.cpp",
-        "library/TrackBuilderTagTest.cpp",
-        "library/TrackBuilderTest.cpp",
-        "library/TrackPerformanceTest.cpp",
-        "library/TrackPerformanceValidationTest.cpp",
-        "library/TrackPreparationTest.cpp",
-        "library/TrackStoreIntegrityTest.cpp",
-        "library/TrackStoreRawLayoutTest.cpp",
-        "library/TrackStoreTest.cpp",
-        "library/TrackViewCustomMetadataTest.cpp",
-        "library/TrackViewTagTest.cpp",
-        "library/TrackViewTest.cpp",
-        "library/TrackViewValidationTest.cpp",
-        "library/TrackWriteTest.cpp",
-        "library/TrackWriterTest.cpp",
-        "library/WriteTransactionTest.cpp",
-        "lmdb/DatabaseByteKeyTest.cpp",
-        "lmdb/DatabaseMaxKeyTest.cpp",
-        "lmdb/DatabaseReaderTest.cpp",
-        "lmdb/DatabaseTest.cpp",
-        "lmdb/DatabaseWriterLifetimeTest.cpp",
-        "lmdb/DatabaseWriterTest.cpp",
-        "lmdb/EnvironmentFileGrowthTest.cpp",
-        "lmdb/EnvironmentTest.cpp",
-        "lmdb/LmdbTestSupportTest.cpp",
-        "lmdb/MapCapacityPolicyTest.cpp",
-        "lmdb/ReadOnlyDatabaseLifetimeTest.cpp",
-        "lmdb/ReadOnlyDatabaseTest.cpp",
-        "lmdb/ResultErrorTest.cpp",
-        "lmdb/TransactionTest.cpp",
-    ] + select({
-        "@platforms//os:macos": ["macos/lmdb/LmdbProbeScratchTest.cpp"],
-        "//conditions:default": [],
-    }),
-    data = [":ao_library_probe"],
-    deps = STORAGE_TEST_DEPS + [":library_test_support"],
-)
-
-# Linux linker wrapping keeps cursor observation out of ordinary storage and product links.
-cc_test(
-    name = "lmdb_max_key_cursor_test",
-    size = "small",
-    srcs = ["linux/lmdb/DatabaseMaxKeyCursorTest.cpp"],
-    linkopts = [
-        "-Wl,--wrap=mdb_cursor_close",
-        "-Wl,--wrap=mdb_cursor_open",
-    ],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [
-        ":common_test_support",
-        ":library_test_support",
-        "//lib/lmdb",
-        "//lib/lmdb:test_headers",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_native_deps//:lmdb",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Only the Linux regression executable interposes the native commit and admission calls.
-cc_test(
-    name = "dictionary_publication_test",
-    size = "small",
-    srcs = ["linux/library/DictionaryPublicationTest.cpp"],
-    linkopts = [
-        "-Wl,--wrap=mdb_stat",
-        "-Wl,--wrap=mdb_txn_commit",
-        "-Wl,--wrap=pthread_mutex_lock",
-    ],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = STORAGE_TEST_DEPS + [
-        ":common_test_support",
-        ":library_test_support",
-    ],
-)
-
-cc_library(
-    name = "query_test_support",
-    testonly = True,
-    srcs = [
-        "query/ExecutionPlanTestSupport.cpp",
-        "query/PlanEvaluatorTestSupport.cpp",
-    ],
-    hdrs = [
-        "query/ExecutionPlanTestSupport.h",
-        "query/PlanEvaluatorTestSupport.h",
-    ],
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":common_test_support",
-        ":library_test_support",
-        "//lib/query",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-cc_test(
-    name = "query_test",
-    srcs = [
-        "query/CompletionLogicalOperatorTest.cpp",
-        "query/CompletionOperatorTest.cpp",
-        "query/CompletionTokenizerTest.cpp",
-        "query/CompletionValueTest.cpp",
-        "query/CompletionVariableTest.cpp",
-        "query/CreditPredicateTest.cpp",
-        "query/ExecutionPlanAccessProfileTest.cpp",
-        "query/ExecutionPlanCompileTest.cpp",
-        "query/ExecutionPlanContractTest.cpp",
-        "query/ExecutionPlanDictionaryTest.cpp",
-        "query/ExecutionPlanFieldCatalogTest.cpp",
-        "query/ExecutionPlanMembershipTest.cpp",
-        "query/ExecutionPlanStringExpressionTest.cpp",
-        "query/ExecutionPlanTagBloomTest.cpp",
-        "query/ExecutionPlanUnitLiteralTest.cpp",
-        "query/ExpressionTest.cpp",
-        "query/FormatExpressionTest.cpp",
-        "query/ParserTest.cpp",
-        "query/PlanEvaluatorCollectionTest.cpp",
-        "query/PlanEvaluatorComparisonTest.cpp",
-        "query/PlanEvaluatorDictionaryTest.cpp",
-        "query/PlanEvaluatorExecutionTest.cpp",
-        "query/PlanEvaluatorLogicalTest.cpp",
-        "query/PlanEvaluatorMediaPropertyTest.cpp",
-        "query/PlanEvaluatorStringTest.cpp",
-        "query/PlanEvaluatorTagTest.cpp",
-        "query/PredicateOperandContextTest.cpp",
-        "query/PredicateTest.cpp",
-        "query/QueryErrorTest.cpp",
-        "query/RecordingDatePredicateTest.cpp",
-        "query/SerializerTest.cpp",
-    ],
-    deps = [
-        ":common_test_support",
-        ":library_test_support",
-        ":query_test_support",
-        "//lib/query",
-        "//lib/query:test_headers",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Narrow fixtures for the Core async cases. Not the runtime support library:
-# no application runtime, library fixtures, or fatal-probe objects. include_prefix
-# preserves "test/runtime/..." includes; rules_cc rejects an includes entry that
-# resolves to the workspace root. Windows links winmm.lib for timeBeginPeriod.
-cc_library(
-    name = "async_test_support",
-    testonly = True,
-    srcs = [
-        "runtime/AsyncTestSupport.cpp",
-        "runtime/ExecutorTestSupport.cpp",
-    ],
-    hdrs = [
-        "runtime/AsyncTestSupport.h",
-        "runtime/ExecutorTestSupport.h",
-    ],
-    include_prefix = "test",
-    linkopts = select({
-        "@platforms//os:windows": ["winmm.lib"],
-        "//conditions:default": [],
-    }),
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        "//lib/async",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Core asynchronous runtime and executor test cases. Catch2-with-main supplies
-# main; the application fatal probe is not an input.
-cc_test(
-    name = "async_test",
-    srcs = [
-        "async/AsyncParallelTest.cpp",
-        "async/AsyncRuntimeTest.cpp",
-        "async/ExecutorTestSupportTest.cpp",
-        "async/LifetimeScopeTest.cpp",
-        "async/LoopExecutorTest.cpp",
-        "async/RequestCoalescerTest.cpp",
-        "async/SignalTest.cpp",
-    ],
-    deps = [
-        ":async_test_support",
-        "//lib/async",
-        "@aobus_native_deps//:boost",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Shared UIModel cases have one executable; fixtures retain their layer owners.
-# These sources use no SPA headers. Keep the backend-specific aliasing flags out
-# of their C++ compilation model, including GCC's link-time optimization.
-cc_test(
-    name = "uimodel_test",
-    srcs = glob(["uimodel/**/*Test.cpp"]),
-    copts = TEST_WARNING_COPTS,
-    data = [
-        "//test/data/audio:audio_fixtures",
-    ] + select({
-        "@platforms//os:macos": [":ao_track_field_local_time_probe"],
-        "//conditions:default": [],
-    }),
-    deps = [
-        ":audio_fixture_support",
-        ":common_test_support",
-        ":message_catalog_test_support",
-        ":runtime_test_support",
-        ":uimodel_test_support",
-        "//app/i18n:completion",
-        "//app/i18n:ordering",
-        "//app/runtime:test_headers",
-        "//app/uimodel",
-        "//app/uimodel:layout",
-        "//app/uimodel:test_headers",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "//lib/query",
-        "//lib/utility:unicode_text",
-        "@aobus_test_deps//:catch2",
-    ] + select({
-        "@platforms//os:macos": [":fatal_probe_support"],
-        "//conditions:default": [],
-    }),
-)
-
-# Only the macOS chrono fallback needs a separate libc oracle. Build it beside
-# uimodel_test so siblingProbeExecutablePath can find it.
-cc_binary(
-    name = "ao_track_field_local_time_probe",
-    testonly = True,
-    srcs = ["uimodel/field/TrackFieldLocalTimeProbeMacos.cpp"],
-    target_compatible_with = ["@platforms//os:macos"],
-    visibility = ["//test:__pkg__"],
-    deps = [":fatal_probe_support"],
-)
-
-# One owner for encoded fixture paths/assertions, shared by media and audio.
-# No ao_audio dependency: standard runfiles also supports manifest-only Windows.
-cc_library(
-    name = "audio_fixture_support",
-    testonly = True,
-    srcs = ["audio/AudioFixtureSupport.cpp"],
-    hdrs = [
-        "audio/AudioFixtureDirectory.h",
-        "audio/AudioFixtureSupport.h",
-    ],
-    include_prefix = "test",
-    linkstatic = True,
-    local_defines = ["AOBUS_BAZEL_AUDIO_FIXTURES"],
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":common_test_support",
-        "//lib/utility",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Container builders and fixture mutators are shared with codec tests.
-cc_library(
-    name = "media_test_support",
-    testonly = True,
-    srcs = [
-        "media/file/TestFile.cpp",
-        "media/file/id3v2/TestId3v2.cpp",
-        "media/mp4/TestAtoms.cpp",
-        "media/ogg/TestOgg.cpp",
-        "media/wav/TestWav.cpp",
-    ],
-    hdrs = [
-        "media/file/TestFile.h",
-        "media/file/id3v2/TestId3v2.h",
-        "media/mp4/TestAtoms.h",
-        "media/ogg/TestOgg.h",
-        "media/wav/TestWav.h",
-    ],
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = [
-        "//app/macos-appkit:__pkg__",
-        "//app/windows-winui:__pkg__",
-        "//test:__pkg__",
-    ],
-    deps = [
-        ":audio_fixture_support",
-        "//lib/media",
-        "//lib/media:test_headers",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Core media container, tag, and demuxer test cases. Catch2-with-main supplies
-# main; neither ApplicationTestMain nor the application-runtime fatal probe is
-# an input.
-cc_test(
-    name = "media_test",
-    srcs = [
-        "media/CueSheetTest.cpp",
-        "media/ExactExtentTest.cpp",
-        "media/VorbisCommentTest.cpp",
-        "media/file/ApeTagTest.cpp",
-        "media/file/ContentCreditTest.cpp",
-        "media/file/ContentTextTest.cpp",
-        "media/file/DecoderTest.cpp",
-        "media/file/FileTest.cpp",
-        "media/file/FlacFileTest.cpp",
-        "media/file/Mp4FileTest.cpp",
-        "media/file/MpegFileTest.cpp",
-        "media/file/MpegFileTrailingTagTest.cpp",
-        "media/file/MpegFrameTest.cpp",
-        "media/file/OpusFileTest.cpp",
-        "media/file/VorbisCreditTest.cpp",
-        "media/file/WavCreditContentTest.cpp",
-        "media/file/WavFileTest.cpp",
-        "media/file/id3v2/CreditReaderTest.cpp",
-        "media/file/id3v2/ReaderTest.cpp",
-        "media/mp4/AtomTest.cpp",
-        "media/mp4/DemuxerAlacLayoutTest.cpp",
-        "media/mp4/DemuxerTest.cpp",
-        "media/mp4/SampleDescriptionTest.cpp",
-        "media/ogg/DemuxerTest.cpp",
-        "media/opus/HeaderTest.cpp",
-        "media/opus/TimelineTest.cpp",
-        "media/wav/RiffChannelMaskTest.cpp",
-        "media/wav/RiffTest.cpp",
-    ],
-    data = ["//test/data/audio:audio_fixtures"],
-    deps = [
-        ":common_test_support",
-        ":media_test_support",
-        "//lib/library",
-        "//lib/media",
-        "//lib/media:test_headers",
-        "//lib/utility",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Audio support keeps the Catch-independent engine fakes separate from fixture
-# assertions. The minimal self-reentering fatal child links only this subset.
-cc_library(
-    name = "audio_engine_test_support",
-    testonly = True,
-    srcs = [
-        "audio/EngineTestSupport.cpp",
-        "audio/FakeCapturingBackend.cpp",
-        "audio/ScriptedDecoderSession.cpp",
-    ],
-    hdrs = [
-        "audio/EngineTestSupport.h",
-        "audio/FakeCapturingBackend.h",
-        "audio/ScriptedDecoderSession.h",
-    ],
-    copts = AUDIO_TEST_COPTS,
+    hdrs = ["fatal/TuiSignalProbeScenario.h"],
     include_prefix = "test",
     linkstatic = True,
     strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
-    deps = [
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "@aobus_native_deps//:boost",
-    ],
-)
-
-cc_library(
-    name = "audio_backend_test_support",
-    testonly = True,
-    srcs = ["audio/BackendTestSupport.cpp"],
-    hdrs = ["audio/BackendTestSupport.h"],
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ],
-)
-
-cc_library(
-    name = "audio_test_support",
-    testonly = True,
-    srcs = [
-        "audio/AlacBitstreamTestSupport.cpp",
-        "audio/AlacFrameTestSupport.cpp",
-        "audio/DecoderTestSupport.cpp",
-        "audio/EngineFailureTestSupport.cpp",
-        "audio/FlacFrameTestSupport.cpp",
-    ],
-    hdrs = [
-        "audio/AlacBitstreamTestSupport.h",
-        "audio/AlacFrameTestSupport.h",
-        "audio/DecoderTestSupport.h",
-        "audio/EngineFailureTestSupport.h",
-        "audio/FlacFrameTestSupport.h",
-    ],
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":audio_backend_test_support",
-        ":audio_engine_test_support",
-        ":audio_fixture_support",
-        ":common_test_support",
-        ":media_test_support",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ],
-)
-
-# The macOS scenario object contains both device-free and live reentry paths.
-# Merely linking this helper performs no enumeration or native open. Ordinary
-# cases select only device-free scenarios; the executable is data, not a test.
-cc_library(
-    name = "coreaudio_test_support",
-    testonly = True,
-    srcs = select({
-        "@platforms//os:macos": ["audio/backend/CoreAudioTestSupport.cpp"],
-        "//conditions:default": [],
-    }),
-    hdrs = ["audio/backend/CoreAudioTestSupport.h"],
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = [
-        "//app/macos-appkit:__pkg__",
-        "//test:__pkg__",
-    ],
-    deps = [
-        "//lib/audio",
-        "//lib/audio:test_headers",
-    ],
-)
-
-# siblingProbeExecutablePath requires the original name beside the test binary.
-# No CoreTestMain, application runtime, Catch2 main, or live-output test entry.
-cc_binary(
-    name = "ao_audio_fatal_probe",
-    testonly = True,
-    srcs = [
-        "fatal/AudioFatalProbeMain.cpp",
-        "fatal/AudioFatalProbeScenario.cpp",
-    ] + select({
-        "@platforms//os:macos": ["fatal/AudioFatalProbeScenarioMacos.cpp"],
-        "//conditions:default": [],
-    }),
-    copts = AUDIO_TEST_COPTS,
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":audio_engine_test_support",
-        ":fatal_probe_support",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "@aobus_native_deps//:boost",
-    ] + select({
-        "@platforms//os:macos": [":coreaudio_test_support"],
-        "//conditions:default": [],
-    }),
-)
-
-# Portable Core audio decoder, engine, player, and DSP test cases. Real codecs
-# use declared fixtures; Engine/Player use controlled backends. Platform-provider
-# enumeration smoke behavior is retained, but this binary does not run live
-# backend cases. Native provider construction is in this closure; cached results
-# do not establish the current host state. This is Bazel policy, not a Catch case tag.
-cc_test(
-    name = "audio_test",
-    srcs = [
-        "audio/AacDecoderChannelLayoutTest.cpp",
-        "audio/AacDecoderMalformedMp4Test.cpp",
-        "audio/AacDecoderSessionTest.cpp",
-        "audio/AacImplicitSbrTest.cpp",
-        "audio/AacNativeTestSupport.cpp",
-        "audio/AacNativeTestSupport.h",
-        "audio/AacPresentationDrainTest.cpp",
-        "audio/AacPresentationTest.cpp",
-        "audio/AlacChannelMetadataTest.cpp",
-        "audio/AlacDecoderChannelLayoutTest.cpp",
-        "audio/AlacDecoderCorpusTest.cpp",
-        "audio/AlacDecoderMalformedMp4Test.cpp",
-        "audio/AlacDecoderPacketTest.cpp",
-        "audio/AlacDecoderSessionTest.cpp",
-        "audio/AudioTimeTest.cpp",
-        "audio/ChannelLayoutEvidenceTest.cpp",
-        "audio/ChannelQualityTest.cpp",
-        "audio/DecoderErrorTest.cpp",
-        "audio/DecoderFactoryTest.cpp",
-        "audio/DecoderIntegrationTest.cpp",
-        "audio/DecoderOutputTest.cpp",
-        "audio/EngineAlacChannelLayoutTest.cpp",
-        "audio/EngineBackendFailureTest.cpp",
-        "audio/EngineBackendSwapTest.cpp",
-        "audio/EngineCallbackTest.cpp",
-        "audio/EngineChannelLayoutTest.cpp",
-        "audio/EngineConcurrencyTest.cpp",
-        "audio/EngineControlErrorTest.cpp",
-        "audio/EngineDrainTest.cpp",
-        "audio/EngineEndpointPrecisionTest.cpp",
-        "audio/EngineErrorTest.cpp",
-        "audio/EngineFatalProbeTest.cpp",
-        "audio/EngineFlacChannelLayoutTest.cpp",
-        "audio/EngineFlacTransitionTest.cpp",
-        "audio/EngineGaplessTest.cpp",
-        "audio/EnginePropertyTest.cpp",
-        "audio/EngineRtSignalRingTest.cpp",
-        "audio/EngineSeekErrorTest.cpp",
-        "audio/EngineStereoIdentityTest.cpp",
-        "audio/EngineStereoReuseTest.cpp",
-        "audio/EngineTest.cpp",
-        "audio/EngineTransportTest.cpp",
-        "audio/EngineWavChannelLayoutTest.cpp",
-        "audio/FlacCommentCompatibilityTest.cpp",
-        "audio/FlacDecoderChannelLayoutTest.cpp",
-        "audio/FlacDecoderFormatStabilityTest.cpp",
-        "audio/FlacDecoderMalformedTest.cpp",
-        "audio/FlacDecoderSessionTest.cpp",
-        "audio/FlacDecoderTrailingTagTest.cpp",
-        "audio/FlacMetadataInitializationTest.cpp",
-        "audio/FlacWavMaskCompatibilityTest.cpp",
-        "audio/FormatTest.cpp",
-        "audio/GraphIntegrityTest.cpp",
-        "audio/Mp3DecoderChannelLayoutTest.cpp",
-        "audio/Mp3DecoderMalformedTest.cpp",
-        "audio/Mp3DecoderSessionTest.cpp",
-        "audio/Mp3DecoderTrailingTagTest.cpp",
-        "audio/NullBackendTest.cpp",
-        "audio/OpenedModeValidationTest.cpp",
-        "audio/OpusDecoderChannelLayoutTest.cpp",
-        "audio/OpusDecoderMalformedTest.cpp",
-        "audio/OpusDecoderSessionTest.cpp",
-        "audio/PcmConversionTest.cpp",
-        "audio/PcmFrameRingTest.cpp",
-        "audio/PlatformBackendProvidersTest.cpp",
-        "audio/PlayerGraphObservationTest.cpp",
-        "audio/PlayerTest.cpp",
-        "audio/QualityAnalyzerTest.cpp",
-        "audio/SegmentDecoderSessionTest.cpp",
-        "audio/StreamingPrerollTest.cpp",
-        "audio/StreamingRenderAlignmentTest.cpp",
-        "audio/StreamingSourceTest.cpp",
-        "audio/WavDecoderChannelLayoutTest.cpp",
-        "audio/WavDecoderSessionTest.cpp",
-        "audio/backend/detail/AudioBackendDrainTailTest.cpp",
-        "audio/backend/detail/AudioBackendRenderBufferTest.cpp",
-        "audio/backend/detail/AudioBackendRenderProgressTest.cpp",
-        "audio/backend/detail/BackendDeviceRegistryTest.cpp",
-        "audio/backend/detail/BackendGraphRegistryTest.cpp",
-        "audio/backend/detail/CallbackFenceTest.cpp",
-        "audio/detail/AlacPacketDecoderCompressedTest.cpp",
-        "audio/detail/AlacPacketDecoderFuzzEntry.cpp",
-        "audio/detail/AlacPacketDecoderFuzzEntry.h",
-        "audio/detail/AlacPacketDecoderFuzzReplayTest.cpp",
-        "audio/detail/AlacPacketDecoderRejectionTest.cpp",
-        "audio/detail/AlacPacketDecoderTest.cpp",
-        "audio/detail/DecoderOutputAdapterTest.cpp",
-        "audio/detail/MappedFileCursorTest.cpp",
-        "audio/detail/Mp4PacketSourceTest.cpp",
-        "audio/detail/StreamingBufferPolicyTest.cpp",
-        "audio/detail/TimeConversionTest.cpp",
-        "audio/detail/TrackSessionTest.cpp",
-    ],
-    context = ["audio"],
-    copts = AUDIO_TEST_COPTS,
-    data = [
-        ":ao_audio_fatal_probe",
-        "//test/data/audio:audio_fixtures",
-        "//test/data/audio/aac-presentation:fixtures",
-        "//test/data/audio/alac:corpus",
-        "//test/data/audio/alac:seeds",
-    ],
-    env = {"AOBUS_ALAC_FUZZ_SEEDS": "$(rlocationpaths //test/data/audio/alac:seeds)"},
-    tags = ["external"],
-    deps = [
-        ":async_test_support",
-        ":audio_test_support",
-        ":fatal_probe_support",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "//lib/media:test_headers",
-        "@aobus_native_deps//:boost",
-        "@aobus_native_deps//:fdk_aac",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ],
-)
-
-cc_library(
-    name = "audio_platform_test_support",
-    testonly = True,
-    srcs = select({
-        "@platforms//os:linux": ["audio/backend/AlsaMixerTestSupport.cpp"],
-        "@platforms//os:windows": ["audio/backend/WasapiFormatTestSupport.cpp"],
-        "//conditions:default": [],
-    }),
-    hdrs = select({
-        "@platforms//os:linux": ["audio/backend/AlsaMixerTestSupport.h"],
-        "@platforms//os:windows": ["audio/backend/WasapiFormatTestSupport.h"],
-        "//conditions:default": [],
-    }),
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    linkstatic = True,
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":audio_test_support",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-    ] + select({
-        "@platforms//os:linux": [
-            "@aobus_native_deps//:alsa",
-            "@aobus_native_deps//:pipewire",
-        ],
-        "@platforms//os:macos": [":coreaudio_test_support"],
-        "//conditions:default": [],
-    }),
-)
-
-# Complete host-specific Core SDK/detail/discovery cases. Live endpoint and
-# link-interposition coverage retains the separate backend executable below.
-cc_test(
-    name = "audio_platform_test",
-    srcs = select({
-        "@platforms//os:linux": [
-            "audio/backend/AacAlsaChannelLayoutTest.cpp",
-            "audio/backend/AlsaBackendReuseTest.cpp",
-            "audio/backend/AlsaEnginePropertyTest.cpp",
-            "audio/backend/AlsaExclusiveBackendTest.cpp",
-            "audio/backend/AlsaProviderTest.cpp",
-            "audio/backend/FlacAlsaPipeWireRouteTest.cpp",
-            "audio/backend/OpusAlsaChannelLayoutTest.cpp",
-            "audio/backend/PipeWireBackendTest.cpp",
-            "audio/backend/PipeWireMonitorTest.cpp",
-            "audio/backend/detail/AlsaChannelMapTest.cpp",
-            "audio/backend/detail/AlsaDeviceDiscoveryTest.cpp",
-            "audio/backend/detail/AlsaGraphRegistryTest.cpp",
-            "audio/backend/detail/AlsaLegacyChannelMapTest.cpp",
-            "audio/backend/detail/AlsaMixerSessionTest.cpp",
-            "audio/backend/detail/AlsaModeSelectorTest.cpp",
-            "audio/backend/detail/AlsaPcmErrorTest.cpp",
-            "audio/backend/detail/AlsaPcmFormatTest.cpp",
-            "audio/backend/detail/AlsaPcmVolumeTest.cpp",
-            "audio/backend/detail/AlsaPrewarmCacheTest.cpp",
-            "audio/backend/detail/PipeWireFormatParsingTest.cpp",
-            "audio/backend/detail/PipeWireMonitorParsingTest.cpp",
-            "audio/backend/detail/PipeWireTargetLookupTest.cpp",
-        ],
-        "@platforms//os:macos": [
-            "audio/backend/CoreAudioBackendFatalProbeTest.cpp",
-            "audio/backend/CoreAudioBackendTest.cpp",
-            "audio/backend/CoreAudioProviderTest.cpp",
-            "audio/backend/CoreAudioTestOutputTest.cpp",
-            "audio/backend/detail/CoreAudioChannelLayoutTest.cpp",
-            "audio/backend/detail/CoreAudioControlMailboxTest.cpp",
-            "audio/backend/detail/CoreAudioDeviceDiscoveryTest.cpp",
-            "audio/backend/detail/CoreAudioErrorTest.cpp",
-            "audio/backend/detail/CoreAudioFormatTest.cpp",
-            "audio/backend/detail/CoreAudioGraphTest.cpp",
-            "audio/backend/detail/CoreAudioLatencyTest.cpp",
-            "audio/backend/detail/CoreAudioRenderAdmissionTest.cpp",
-            "audio/backend/detail/CoreAudioRenderBufferTest.cpp",
-            "audio/backend/detail/CoreAudioRunControlTest.cpp",
-            "audio/backend/detail/CoreAudioUnitRunTest.cpp",
-            "audio/backend/detail/CoreFoundationStringTest.cpp",
-        ],
-        "@platforms//os:windows": [
-            "audio/backend/WasapiBackendReuseTest.cpp",
-            "audio/backend/WasapiProviderTest.cpp",
-            "audio/backend/WasapiSharedBackendTest.cpp",
-            "audio/backend/detail/WasapiGraphRegistryTest.cpp",
-            "audio/backend/detail/WasapiMixFormatTest.cpp",
-            "audio/backend/detail/WasapiStringsTest.cpp",
-        ],
-    }),
-    context = ["audio"],
-    copts = AUDIO_TEST_COPTS,
-    data = [
-        ":ao_audio_fatal_probe",
-        "//test/data/audio:audio_fixtures",
-    ] + select({
-        "@platforms//os:macos": [":ao_coreaudio_output_probe"],
-        "//conditions:default": [],
-    }),
-    tags = ["external"],
-    deps = [
-        ":async_test_support",
-        ":audio_platform_test_support",
-        ":audio_test_support",
-        ":fatal_probe_support",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "@aobus_native_deps//:boost",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ] + select({
-        "@platforms//os:linux": [
-            "@aobus_native_deps//:alsa",
-            "@aobus_native_deps//:pipewire",
-        ],
-        "@platforms//os:macos": [":coreaudio_test_support"],
-        "//conditions:default": [],
-    }),
+    deps = [":probe_process"],
 )
 
 # Analysis only: the adjacent launcher program must be a Windows test runfile.
@@ -1251,7 +424,7 @@ windows_native_context_runfiles_test(
     size = "small",
     exec_compatible_with = WINDOWS,
     target_compatible_with = WINDOWS,
-    wrapper = ":audio_platform_test",
+    wrapper = "//core/audio:audio_platform_test",
 )
 
 config_setting(
@@ -1280,163 +453,6 @@ linux_fixture_env_test(
     size = "small",
     target_compatible_with = LINUX,
     wrapper = ":linux_fixture_env_collision_probe",
-)
-
-# Library/runtime integration cases stay distinct from pure encoded-media tests.
-# Use the actual runtime implementation, not a separately compiled test adapter.
-cc_test(
-    name = "media_fixture_test",
-    srcs = [
-        "runtime/library/MediaFileFixtureTest.cpp",
-    ],
-    data = ["//test/data/audio:audio_fixtures"],
-    deps = STORAGE_TEST_DEPS + [
-        ":common_test_support",
-        ":library_test_support",
-        ":media_test_support",
-        "//app/runtime:test_headers",
-        "//lib/media",
-        "//lib/media:test_headers",
-    ],
-)
-
-cc_library(
-    name = "cli_test_support",
-    testonly = True,
-    srcs = ["cli/CliTestSupport.cpp"],
-    hdrs = ["cli/CliTestSupport.h"],
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    deps = [
-        ":audio_fixture_support",
-        ":library_test_support",
-        "//app/cli",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-cc_test(
-    name = "cli_test",
-    srcs = [
-        "cli/AudioFingerprintCommandTest.cpp",
-        "cli/CliRuntimeTest.cpp",
-        "cli/CliSmokeTest.cpp",
-        "cli/CommandErrorTest.cpp",
-        "cli/CueRelinkCommandTest.cpp",
-        "cli/InitCommandTest.cpp",
-        "cli/LibCommandTest.cpp",
-        "cli/ListCommandTest.cpp",
-        "cli/ListDestructiveCommandTest.cpp",
-        "cli/OutputTest.cpp",
-        "cli/QueryHelpTest.cpp",
-        "cli/RunTest.cpp",
-        "cli/ScanCommandTest.cpp",
-        "cli/TagCommandTest.cpp",
-        "cli/TrackCommandTest.cpp",
-        "cli/TrackLiteralMetadataCommandTest.cpp",
-        "cli/TrackPerformanceMetadataCommandTest.cpp",
-    ],
-    data = [
-        "//app/cli:aobus",
-        "//test/data/audio:audio_fixtures",
-    ],
-    deps = [
-        ":cli_test_support",
-        ":media_test_support",
-        "//app/runtime:test_headers",
-        "//include:app_version_header",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-cc_library(
-    name = "message_catalog_test_support",
-    testonly = True,
-    srcs = ["MessageCatalogTestSupport.cpp"],
-    hdrs = ["MessageCatalogTestSupport.h"],
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    deps = [
-        "//app/i18n",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-APP_RUNTIME_TEST_HEADERS = [
-    "runtime/AppRuntimeTestSupport.h",
-    "runtime/PlaybackTestSupport.h",
-    "runtime/PlaybackTransportTestSupport.h",
-    "runtime/RuntimeLibraryTestSupport.h",
-    "runtime/library/LibraryWriteLaneTestSupport.h",
-]
-
-cc_library(
-    name = "app_runtime_test_support",
-    testonly = True,
-    srcs = [
-        "runtime/AppRuntimeTestSupport.cpp",
-        "runtime/PlaybackTestSupport.cpp",
-        "runtime/PlaybackTransportTestSupport.cpp",
-        "runtime/RuntimeLibraryTestSupport.cpp",
-    ],
-    hdrs = APP_RUNTIME_TEST_HEADERS,
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
-    deps = [
-        ":async_test_support",
-        ":audio_backend_test_support",
-        ":audio_fixture_support",
-        ":common_test_support",
-        ":library_test_support",
-        "//app/runtime",
-        "//app/runtime:test_headers",
-        "//lib/audio:test_headers",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ],
-)
-
-cc_library(
-    name = "runtime_test_support",
-    testonly = True,
-    srcs = [
-        "runtime/CueYamlTestSupport.cpp",
-        "runtime/PlaybackSuccessionBaseTestSupport.cpp",
-        "runtime/PlaybackSuccessionSeekTestSupport.cpp",
-        "runtime/PlaybackSuccessionTransportTestSupport.cpp",
-        "runtime/PlaybackUiTestSupport.cpp",
-        "runtime/ViewServiceTestSupport.cpp",
-        "runtime/WorkspaceTestSupport.cpp",
-        "runtime/completion/CompletionTestSupport.cpp",
-        "runtime/library/LibraryYamlTestSupport.cpp",
-        "runtime/library/ScanApplyTestSupport.cpp",
-        "runtime/projection/TrackListProjectionTestSupport.cpp",
-        "runtime/source/ListOrderSourceTestSupport.cpp",
-        "runtime/source/SmartListEvaluatorTestSupport.cpp",
-        "runtime/source/TrackSourceTestSupport.cpp",
-    ],
-    hdrs = glob(
-        ["runtime/**/*.h"],
-        exclude = APP_RUNTIME_TEST_HEADERS + [
-            "runtime/AsyncTestSupport.h",
-            "runtime/ExecutorTestSupport.h",
-        ],
-    ),
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    deps = [
-        ":app_runtime_test_support",
-        ":async_test_support",
-        ":audio_engine_test_support",
-        ":audio_fixture_support",
-        ":library_test_support",
-        "//app/runtime:test_headers",
-        "//lib/utility",
-        "@aobus_test_deps//:catch2",
-    ],
 )
 
 cc_library(
@@ -1471,11 +487,13 @@ cc_library(
         "tui/support/TrackTableTestSupport.h",
     ],
     copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "tui/test",
+    strip_include_prefix = "tui",
     deps = [
-        ":app_runtime_test_support",
-        ":message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//app/runtime:transport_test_headers",
+    ] + [
+        MESSAGE_CATALOG_TEST_SUPPORT,
         "//app/tui",
         "//app/tui:main_loop_wait",
         "@aobus_test_deps//:fakeit",
@@ -1488,10 +506,9 @@ cc_binary(
     srcs = [
         "fatal/TuiSignalProbeMain.cpp",
         "fatal/TuiSignalProbeScenario.cpp",
-        "fatal/TuiSignalProbeScenario.h",
     ],
     deps = [
-        ":fatal_probe_support",
+        ":tui_signal_probe_headers",
         "//app/tui:signal_exit_watcher",
     ],
 )
@@ -1609,13 +626,13 @@ cc_test(
         "//test/data/audio:tui_fixtures",
     ],
     deps = [
-        ":fatal_probe_support",
-        ":media_test_support",
+        ":tui_signal_probe_headers",
+        MEDIA_TEST_SUPPORT,
         ":tui_test_support",
         "//app/i18n:ordering",
         "//app/tui:signal_exit_watcher",
         "//app/tui:system_media_none",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
         "@aobus_test_deps//:catch2",
     ] + select({
         "@platforms//os:macos": ["//app/tui:main_loop_wait_macos"],
@@ -1624,49 +641,10 @@ cc_test(
     }),
 )
 
-# One Linux system-media boundary includes adapter contracts and the real TUI
-# PTY/private-bus consumer; not separate executables for migration milestones.
-cc_test(
-    name = "systemmedia_test",
-    srcs = glob(["systemmedia/linux/*Test.cpp"]) + [
-        "systemmedia/linux/MprisTestSupport.cpp",
-        "systemmedia/linux/MprisTestSupport.h",
-    ],
-    context = ["audio"],
-    copts = AUDIO_TEST_COPTS,
-    data = [
-        "//app/tui:aobus-tui",
-        "//test/data/audio:audio_fixtures",
-    ] + select({
-        ":linux_tsan": [":tsan_suppression_file"],
-        "//conditions:default": [],
-    }),
-    local_defines = ["AOBUS_BAZEL_TUI_EXECUTABLE"] + select({
-        ":linux_tsan": ["AOBUS_TSAN_TUI_TEST"],
-        "//conditions:default": [],
-    }),
-    tags = ["external"],
-    target_compatible_with = select({
-        "//bazel:linux_system_media_enabled": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    deps = [
-        ":audio_fixture_support",
-        ":common_test_support",
-        ":runtime_test_support",
-        "//app/runtime:test_headers",
-        "//app/systemmedia:test_headers",
-        "//app/uimodel",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ] + select({
-        "@platforms//os:linux": [
-            "@aobus_native_deps//:cli11",
-            "@aobus_native_deps//:giomm",
-        ],
-        "//conditions:default": [],
-    }),
+# The report belongs to the performance workload but its cases run in runtime_test.
+exports_files(
+    ["perf/report/PerformanceReportTest.cpp"],
+    visibility = ["//app/runtime:__pkg__"],
 )
 
 cc_library(
@@ -1676,186 +654,10 @@ cc_library(
     hdrs = glob(["perf/report/*.h"]),
     include_prefix = "test",
     strip_include_prefix = ".",
-    visibility = ["//test:__pkg__"],
+    visibility = ["//app/runtime:__pkg__"],
     deps = [
-        "//lib/utility",
+        "//core/utility",
         "@aobus_native_deps//:icu_uc",
-    ],
-)
-
-cc_binary(
-    name = "ao_fatal_probe",
-    testonly = True,
-    srcs = [
-        "fatal/FatalProbeMain.cpp",
-        "fatal/FatalProbeScenario.cpp",
-    ],
-    deps = [
-        ":fatal_probe_support",
-        "//lib/utility:fatal",
-    ],
-)
-
-cc_binary(
-    name = "ao_coreaudio_output_probe",
-    testonly = True,
-    srcs = ["helper/CoreAudioOutputProbeMain.cpp"],
-    target_compatible_with = ["@platforms//os:macos"],
-    deps = [
-        ":coreaudio_test_support",
-        ":fatal_probe_support",
-    ],
-)
-
-cc_binary(
-    name = "ao_detached_process_probe",
-    testonly = True,
-    srcs = ["helper/DetachedProcessProbeWindows.cpp"],
-    linkopts = ["shell32.lib"],
-    target_compatible_with = ["@platforms//os:windows"],
-    deps = ["//bazel:compile_contract"],
-)
-
-# Keep native LMDB interposition out of the ordinary runtime and product binaries.
-cc_test(
-    name = "library_import_apply_cancellation_test",
-    size = "small",
-    srcs = ["linux/runtime/LibraryImportApplyCancellationTest.cpp"],
-    # The callers are in the //lib/lmdb static archive linked into this executable.
-    # --wrap redirects those references at this link; the native LMDB provider may be shared.
-    linkopts = [
-        "-Wl,--wrap=mdb_drop",
-        "-Wl,--wrap=mdb_txn_begin",
-    ],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = [
-        ":async_test_support",
-        ":library_test_support",
-        ":runtime_test_support",
-        "//app/runtime",
-        "//lib/async",
-        "//lib/library",
-        "//lib/utility",
-        "@aobus_native_deps//:lmdb",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-# Linux-only: direct lstat emulation must not enter the ordinary runtime executable.
-cc_test(
-    name = "scan_directory_spelling_fallback_test",
-    size = "small",
-    srcs = ["linux/runtime/ScanDirectorySpellingFallbackTest.cpp"],
-    linkopts = ["-Wl,--wrap=lstat"],
-    target_compatible_with = ["@platforms//os:linux"],
-    deps = STORAGE_TEST_DEPS + [
-        ":common_test_support",
-        ":library_test_support",
-        ":runtime_test_support",
-        "//app/runtime:test_headers",
-    ],
-)
-
-# Shared application-runtime contracts retain ApplicationTestMain's fatal self-reentry.
-cc_test(
-    name = "runtime_test",
-    srcs = glob(
-        ["runtime/**/*Test.cpp"],
-        exclude = [
-            "runtime/library/MediaFileFixtureTest.cpp",
-            "runtime/PlaybackSessionAlsaMuteTest.cpp",
-        ],
-    ) + [
-        "ApplicationTestMain.cpp",
-        "fatal/RuntimeFatalProbeScenario.cpp",
-        "perf/report/PerformanceReportTest.cpp",
-    ] + select({
-        "@platforms//os:linux": ["runtime/PlaybackSessionAlsaMuteTest.cpp"],
-        # This test exercises native Windows filesystem paths across MAX_PATH.
-        "@platforms//os:windows": ["windows/runtime/LibraryLongPathTest.cpp"],
-        "//conditions:default": [],
-    }),
-    copts = AUDIO_TEST_COPTS,
-    data = [
-        ":library_fixtures",
-        "//test/data/audio:audio_fixtures",
-    ],
-    deps = STORAGE_TEST_DEPS + [
-        ":audio_platform_test_support",
-        ":common_test_support",
-        ":fatal_probe_support",
-        ":media_test_support",
-        ":message_catalog_test_support",
-        ":performance_report_support",
-        ":runtime_test_support",
-        "//app/i18n:completion",
-        "//app/i18n:ordering",
-        "//app/runtime:prepared_next_contract",
-        "//app/runtime:test_headers",
-        "//app/uimodel",
-        "//lib/audio:test_headers",
-        "//lib/query:test_headers",
-        "@aobus_test_deps//:fakeit",
-    ] + select({
-        "@platforms//os:linux": ["@aobus_native_deps//:alsa"],
-        "@platforms//os:windows": ["//app/windows-winui:model"],
-        "//conditions:default": [],
-    }),
-)
-
-cc_library(
-    name = "uimodel_test_support",
-    testonly = True,
-    srcs = [
-        "uimodel/library/track/TrackAuthoringTestSupport.cpp",
-        "uimodel/status/activity/ActivityStatusFeedProjectionTestSupport.cpp",
-    ],
-    hdrs = glob(["uimodel/**/*.h"]),
-    copts = AUDIO_TEST_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
-    deps = [
-        ":message_catalog_test_support",
-        ":runtime_test_support",
-        "//app/i18n",
-        "//app/uimodel:test_headers",
-        "@aobus_test_deps//:fakeit",
-    ],
-)
-
-cc_test(
-    name = "i18n_test",
-    srcs = glob(["i18n/*Test.cpp"]),
-    copts = TEST_WARNING_COPTS,
-    deps = [
-        ":message_catalog_test_support",
-        "//app/i18n:catalog_pattern",
-        "//app/i18n:completion",
-        "//app/i18n:ordering",
-        "//app/i18n:test_headers",
-        "//lib/utility",
-        "//lib/utility:unicode_text",
-        "@aobus_native_deps//:icu",
-        "@aobus_test_deps//:catch2",
-    ],
-)
-
-cc_test(
-    name = "desktop_test",
-    # The native launcher case needs Win32 handles and the Windows child probe.
-    srcs = glob(["desktop/*Test.cpp"]) + select({
-        "@platforms//os:windows": ["windows/desktop/DetachedProcessLauncherWindowsTest.cpp"],
-        "//conditions:default": [],
-    }),
-    copts = TEST_WARNING_COPTS,
-    data = select({
-        "@platforms//os:windows": [":ao_detached_process_probe"],
-        "//conditions:default": [],
-    }),
-    deps = [
-        ":common_test_support",
-        "//app/desktop:desktop_launch",
-        "@aobus_test_deps//:catch2",
     ],
 )
 
@@ -1890,20 +692,19 @@ cc_test(
         "//conditions:default": [],
     }),
     local_defines = ["'AOBUS_BAZEL_TEST_INPUTS=\"test/winui_test_inputs.txt\"'"],
-    deps = [
-        ":message_catalog_test_support",
-        ":runtime_test_support",
-        ":uimodel_test_support",
+    deps = ["//app/uimodel:track_presentation_test_support"] + [
+        MESSAGE_CATALOG_TEST_SUPPORT,
+        RUNTIME_TEST_SUPPORT,
         "//app/i18n:catalog_pattern",
         "//app/windows-winui:model",
         "//app/windows-winui:window_placement",
-        "//lib/utility:unicode_text",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:rapidyaml",
         "@aobus_test_deps//:catch2",
         "@aobus_test_deps//:fakeit",
     ] + select({
         "@platforms//os:windows": [
-            ":async_test_support",
+            ASYNC_TEST_SUPPORT,
             "//app/runtime",
             "//app/uimodel",
             "//app/windows:windows_platform",
@@ -1919,8 +720,8 @@ cc_library(
     testonly = True,
     srcs = ["linux-gtk/GtkSessionBusTestSupport.cpp"],
     hdrs = ["linux-gtk/GtkSessionBusTestSupport.h"],
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "linux-gtk",
     target_compatible_with = ["@platforms//os:linux"],
     deps = ["//bazel:compile_contract"],
 )
@@ -1940,13 +741,17 @@ cc_library(
         exclude = ["linux-gtk/GtkSessionBusTestSupport.h"],
     ),
     copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
-    include_prefix = "test",
-    strip_include_prefix = ".",
+    implementation_deps = [
+        "//app/runtime:session_test_headers",
+        "//core/library:resource_store_test_support",
+    ],
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "linux-gtk",
     target_compatible_with = ["@platforms//os:linux"],
     deps = [
         ":gtk_session_bus_test_support",
-        ":message_catalog_test_support",
-        ":runtime_test_support",
+        MESSAGE_CATALOG_TEST_SUPPORT,
+        RUNTIME_TEST_SUPPORT,
         "//app/i18n:ordering",
         "//app/linux-gtk:test_headers",
         "@aobus_test_deps//:catch2",
@@ -1961,8 +766,7 @@ cc_binary(
     srcs = ["linux-gtk/platform/GApplicationReplacementProbeMain.cpp"],
     copts = TEST_WARNING_COPTS + GTK_HEADER_COPTS,
     target_compatible_with = ["@platforms//os:linux"],
-    deps = [
-        ":fatal_probe_support",
+    deps = [":probe_process"] + [
         ":gtk_session_bus_test_support",
         "@aobus_native_deps//:gtkmm",
     ],
@@ -1992,11 +796,13 @@ cc_test(
         "//bazel:linux_gtk_enabled": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    deps = [
-        ":fatal_probe_support",
+    deps = [":probe_process"] + [
         ":gtk_test_support",
-        ":media_test_support",
-        "//app/systemmedia:test_headers",
+        MEDIA_TEST_SUPPORT,
+        AUDIO_FIXTURE_SUPPORT,
+        "//app/runtime:session_test_headers",
+        "//app/runtime:succession_test_headers",
+        "//app/systemmedia:linux",
         "@aobus_native_deps//:giomm",
         "@aobus_native_deps//:gtkmm",
         "@aobus_test_deps//:catch2",
@@ -2023,8 +829,7 @@ cc_binary(
         "//bazel:linux_gtk_enabled": [],
         "//conditions:default": ["@platforms//:incompatible"],
     }),
-    deps = [
-        ":fatal_probe_support",
+    deps = [":probe_process"] + [
         ":gtk_test_support",
         "//app/i18n:completion",
         "//app/linux-gtk:test_headers",
@@ -2058,131 +863,6 @@ native_context_test(
     }),
 )
 
-# Native services, real endpoints and executable-local link interposition have
-# one opt-in platform boundary, separate from the Core SDK/detail contracts.
-cc_test(
-    name = "backend_test",
-    srcs = select({
-        "@platforms//os:linux": [
-            "audio/backend/AlsaChannelObservationTest.cpp",
-            "audio/backend/AlsaExclusiveBackendRestartTest.cpp",
-            "audio/backend/PipeWireBackendAdmissionTest.cpp",
-            "audio/backend/PipeWireChannelObservationTest.cpp",
-            "audio/backend/PipeWireProviderDaemonTest.cpp",
-            "audio/backend/detail/AlsaCardIdentityTest.cpp",
-            "audio/backend/detail/AlsaDiscoveryScanTestSupport.h",
-            "audio/backend/detail/AlsaMixerAdmissionTest.cpp",
-            "linux/audio/AacDecoderWorkerSeekTest.cpp",
-        ],
-        "@platforms//os:macos": [
-            "audio/backend/CoreAudioBackendNativeFatalProbeTest.cpp",
-            "audio/backend/CoreAudioBackendNativeTest.cpp",
-            "audio/backend/CoreAudioBackendRunStateTest.cpp",
-            "audio/backend/CoreAudioChannelObservationTest.cpp",
-            "audio/backend/CoreAudioProviderHardwareTest.cpp",
-            "audio/backend/detail/CoreAudioDeviceDiscoveryNativeTest.cpp",
-        ],
-        "@platforms//os:windows": [
-            "audio/backend/WasapiChannelObservationTest.cpp",
-            "audio/backend/WasapiProviderHardwareTest.cpp",
-        ],
-    }),
-    # Every current Windows case is a hidden hardware observation, so an
-    # unattended run selects none. Other hosts keep Catch2's empty-run failure.
-    args = select({
-        "@platforms//os:windows": ["--allow-running-no-tests"],
-        "//conditions:default": [],
-    }),
-    context = ["audio"],
-    copts = AUDIO_TEST_COPTS,
-    data = [
-        ":ao_audio_fatal_probe",
-        "//test/data/audio:audio_fixtures",
-    ] + select({
-        "@platforms//os:linux": ["//test/data/audio/aac-presentation:fixtures"],
-        "//conditions:default": [],
-    }),
-    env_inherit = select({
-        "@platforms//os:macos": ["AOBUS_TEST_COREAUDIO_DEVICE_UID"],
-        "//conditions:default": [],
-    }),
-    linkopts = select({
-        "@platforms//os:linux": [
-            "-Wl,--wrap=aacDecoder_DecodeFrame",
-            "-Wl,--wrap=aacDecoder_GetStreamInfo",
-            "-Wl,--wrap=pw_stream_add_listener",
-            "-Wl,--wrap=pw_stream_connect",
-            "-Wl,--wrap=pw_stream_set_active",
-            "-Wl,--wrap=pw_stream_dequeue_buffer",
-            "-Wl,--wrap=pw_stream_queue_buffer",
-            "-Wl,--wrap=snd_card_next",
-            "-Wl,--wrap=snd_ctl_card_info",
-            "-Wl,--wrap=snd_ctl_card_info_get_card",
-            "-Wl,--wrap=snd_ctl_card_info_get_name",
-            "-Wl,--wrap=snd_ctl_close",
-            "-Wl,--wrap=snd_ctl_open",
-            "-Wl,--wrap=snd_ctl_pcm_info",
-            "-Wl,--wrap=snd_ctl_pcm_next_device",
-            "-Wl,--wrap=snd_ctl_type",
-            "-Wl,--wrap=snd_hctl_ctl",
-            "-Wl,--wrap=snd_mixer_attach",
-            "-Wl,--wrap=snd_mixer_close",
-            "-Wl,--wrap=snd_mixer_get_hctl",
-            "-Wl,--wrap=snd_mixer_load",
-            "-Wl,--wrap=snd_mixer_open",
-            "-Wl,--wrap=snd_mixer_selem_register",
-            "-Wl,--wrap=snd_pcm_avail_update",
-            "-Wl,--wrap=snd_pcm_hw_params_any",
-            "-Wl,--wrap=snd_pcm_hw_params_set_rate",
-            "-Wl,--wrap=snd_pcm_info",
-            "-Wl,--wrap=snd_pcm_info_get_card",
-            "-Wl,--wrap=snd_pcm_info_get_id",
-            "-Wl,--wrap=snd_pcm_mmap_commit",
-            "-Wl,--wrap=snd_pcm_open",
-            "-Wl,--wrap=snd_pcm_pause",
-            "-Wl,--wrap=snd_pcm_prepare",
-            "-Wl,--wrap=snd_pcm_resume",
-            "-Wl,--wrap=snd_pcm_start",
-            "-Wl,--wrap=snd_pcm_state",
-            "-Wl,--wrap=snd_pcm_type",
-            "-Wl,--wrap=snd_pcm_wait",
-            "-Wl,--wrap=udev_device_get_devtype",
-            "-Wl,--wrap=udev_device_get_parent",
-            "-Wl,--wrap=udev_device_get_parent_with_subsystem_devtype",
-            "-Wl,--wrap=udev_device_get_property_value",
-            "-Wl,--wrap=udev_device_get_subsystem",
-            "-Wl,--wrap=udev_device_get_sysattr_value",
-            "-Wl,--wrap=udev_device_get_sysname",
-            "-Wl,--wrap=udev_device_new_from_subsystem_sysname",
-            "-Wl,--wrap=udev_device_unref",
-        ],
-        "//conditions:default": [],
-    }),
-    local = True,
-    tags = [
-        "external",
-        "manual",
-    ],
-    deps = [
-        ":audio_test_support",
-        ":fatal_probe_support",
-        "@aobus_test_deps//:catch2",
-    ] + select({
-        "@platforms//os:linux": [
-            ":audio_platform_test_support",
-            "@aobus_native_deps//:alsa",
-            "@aobus_native_deps//:fdk_aac",
-            "@aobus_native_deps//:pipewire",
-            "@aobus_native_deps//:udev",
-        ],
-        "@platforms//os:macos": [
-            ":async_test_support",
-            ":coreaudio_test_support",
-        ],
-        "//conditions:default": [],
-    }),
-)
-
 # Independent allocator/sampler mains remain explicit optimized workloads, not
 # ordinary tests, and are never selected by the default suite.
 cc_binary(
@@ -2195,18 +875,20 @@ cc_binary(
     copts = AUDIO_TEST_COPTS,
     data = ["//test/data/audio/alac:perf_fixtures"],
     tags = ["manual"],
-    deps = [
-        ":audio_engine_test_support",
+    deps = ["//core/library:physical_store_test_support"] + [
+        AUDIO_ENGINE_TEST_SUPPORT,
         ":performance_report_support",
-        ":runtime_test_support",
-        ":uimodel_test_support",
+        RUNTIME_TEST_SUPPORT,
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/runtime:perf_test_headers",
         "//app/uimodel",
-        "//lib/audio",
-        "//lib/audio:test_headers",
-        "//lib/query:test_headers",
-        "//lib/utility:unicode_text",
+        "//core/library:perf_headers",
+        "//core/query:perf_headers",
+    ] + [
+        "//core/audio",
+        "//core/audio:perf_headers",
+        "//core/utility:unicode_text",
         "@aobus_native_deps//:icu_uc",
         "@aobus_test_deps//:catch2",
         "@aobus_test_deps//:fakeit",

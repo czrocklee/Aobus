@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "list/ListNavigationPanel.h"
+#include "linux-gtk/list/ListNavigationPanel.h"
 
-#include "i18n/GtkText.h"
-#include "list/ListTreeItem.h"
-#include "list/ListTreeModelBuilder.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/list/ListTreeItem.h"
+#include "linux-gtk/list/ListTreeModelBuilder.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/VirtualListIds.h>

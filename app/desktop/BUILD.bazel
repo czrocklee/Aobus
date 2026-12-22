@@ -1,6 +1,14 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_binary", "cc_test")
 
 package(default_visibility = ["//visibility:private"])
+
+cc_library(
+    name = "desktop_headers",
+    hdrs = glob(["include/ao/desktop/*.h"]),
+    strip_include_prefix = "include",
+    deps = ["//core/utility:utility_headers"],
+)
 
 # ao_desktop_launch: shared pure desktop lifecycle rules and process mechanism.
 # Toolkit registration, windows, dispatchers, stores, and diagnostics stay in
@@ -8,11 +16,11 @@ package(default_visibility = ["//visibility:private"])
 cc_library(
     name = "desktop_launch",
     srcs = [
-        "DetachedProcessLauncher.cpp",
-        "LibraryPath.cpp",
-        "LibraryStartupPlanner.cpp",
-        "LibrarySuccessorProtocol.cpp",
-        "LibrarySwitch.cpp",
+        "src/DetachedProcessLauncher.cpp",
+        "src/LibraryPath.cpp",
+        "src/LibraryStartupPlanner.cpp",
+        "src/LibrarySuccessorProtocol.cpp",
+        "src/LibrarySwitch.cpp",
     ],
     implementation_deps = ["@aobus_native_deps//:boost_process"],
     linkstatic = True,
@@ -28,10 +36,43 @@ cc_library(
         "//app/linux-gtk:__pkg__",
         "//app/macos-appkit:__pkg__",
         "//app/windows-winui:__pkg__",
-        "//test:__pkg__",
     ],
     deps = [
-        "//app/include:desktop_headers",
-        "//lib/utility",
+        ":desktop_headers",
+        "//core/utility",
+    ],
+)
+
+cc_binary(
+    name = "ao_detached_process_probe",
+    testonly = True,
+    srcs = ["test/windows/DetachedProcessProbeWindows.cpp"],
+    linkopts = ["shell32.lib"],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//test:__pkg__"],
+    deps = ["//bazel:compile_contract"],
+)
+
+cc_test(
+    name = "desktop_test",
+    # The native launcher case needs Win32 handles and the Windows child probe.
+    srcs = glob(["test/*Test.cpp"]) + select({
+        "@platforms//os:windows": ["test/windows/DetachedProcessLauncherWindowsTest.cpp"],
+        "//conditions:default": [],
+    }),
+    copts = TEST_WARNING_COPTS,
+    data = select({
+        "@platforms//os:windows": [":ao_detached_process_probe"],
+        "//conditions:default": [],
+    }),
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve fixture archive order.
+    deps = [
+        "//test:common_test_support",
+        ":desktop_launch",
+        "@aobus_test_deps//:catch2",
     ],
 )

@@ -9,28 +9,34 @@ For test authoring, layer placement, tags, and helpers, see [testing](../test.md
 
 ```bash
 bazel test //:tests
-bazel test //test:library_test --test_filter='TrackStore*'
-bazel test //test:uimodel_test --test_filter='Component - behavior*'
+bazel test //core/library:library_test --test_filter='TrackStore*'
+bazel test //app/uimodel:uimodel_test --test_filter='TrackFieldFormatter*'
 bazel test --config=release //:tests
 ```
 
 `//:tests` is the default test suite ([`BUILD.bazel`](../../../BUILD.bazel) also defines
 `//:core_tests`, `//:application_tests`, `//:query_tests`, and `//:tui_tests`):
 
-- **Core tests** cover `async`, `audio`, `library`/`lmdb`, `media`, `query`, `utility`, and
-  device-free platform contracts (PipeWire SDK, ALSA null/fake/refusal, Core Audio, and WASAPI
-  units requiring no live endpoint). On Linux, `//test:lmdb_max_key_cursor_test` and
-  `//test:dictionary_publication_test` isolate `--wrap` linker interposition from ordinary
+- **Core tests** cover `//core/async:async_test`, `//core/utility:utility_test`,
+  `//core/media:media_test`, `//core/query:query_test`, storage, audio (`//core/audio:audio_test`),
+  and device-free platform contracts (`//core/audio:audio_platform_test`):
+  PipeWire SDK, ALSA null/fake/refusal, Core Audio, and WASAPI units requiring no live endpoint.
+  `//core/library:library_test` runs cases from both `core/library/test/` and `core/lmdb/test/`.
+  Keep `//core/library:ao_library_probe` beside the test executable: both components look up
+  the child by sibling path. On Linux, `//core/lmdb:lmdb_max_key_cursor_test` and
+  `//core/library:dictionary_publication_test` isolate `--wrap` linker interposition from ordinary
   storage and product binaries.
-- **Application tests** cover Runtime services, UIModel, `i18n`, desktop launch, the portable
-  WinUI model (`//test:winui_test`), media fixtures, performance reporting, and fatal-probe
-  scenarios. Linux isolates `--wrap` interposition in
-  `//test:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
-  and `//test:scan_directory_spelling_fallback_test`; macOS runs headless
+- **Application tests** cover Runtime services, UIModel, localization (`//app/i18n:i18n_test`),
+  desktop launch, and the portable WinUI model (`//test:winui_test`).
+  `//app/runtime:runtime_test` also runs the performance
+  report cases and re-enters itself for fatal probes. Runtime media ingestion runs separately
+  in `//app/runtime:media_fixture_test`. Linux isolates `--wrap` interposition in
+  `//app/runtime:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
+  and `//app/runtime:scan_directory_spelling_fallback_test`; macOS runs headless
   `//test:appkit_editor_test` alongside [AppKit smoke scenarios](../macos.md#native-desktop-development-slice).
-- **Frontend and system-media tests** cover `cli_test`, `tui_test`, and Linux
-  `//test:systemmedia_test` (MPRIS adapter contracts plus real-TUI PTY/private-bus cases, run
-  normally, under ASan, and under TSan).
+- **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//test:tui_test`, and
+  `//app/systemmedia:systemmedia_test`. The latter runs MPRIS adapter contracts and real-TUI
+  PTY/private-bus cases together in one Linux wrapper, normally, under ASan, and under TSan.
 
 Test executables group sources by runtime and link requirements rather than directory
 ([Decision 0021](../../decision/0021-own-test-executables-by-runtime-needs.md)).
@@ -38,12 +44,17 @@ Filter the single owning executable, escaping commas in Catch2 case names with `
 excluding `[.manual]` probes from broad filters with `~[.]`:
 
 ```bash
-bazel test //test:query_test \
-  --test_filter='FieldCatalog - finds descriptors by canonical name\, alias\, and field' \
-  --test_arg=--list-tests --test_output=all
+filter='FieldCatalog - finds descriptors by canonical name\, alias\, and field'
+bazel run //core/query:query_test -- --list-tests "$filter"
+bazel test //core/query:query_test --test_filter="$filter" --test_output=all
 ```
 
-Most test binaries fail on an empty filter match (`//test:backend_test` on Windows permits
+All three `//core/audio` suites look up `//core/audio:ao_audio_fatal_probe` beside the
+native test executable. On macOS, `audio_platform_test` also needs the sibling
+`//core/audio:ao_coreaudio_output_probe`. Keep `//app/uimodel:ao_track_field_local_time_probe`
+beside `//app/uimodel:uimodel_test` on macOS for [time-zone checks](../macos-portability.md#removable-deviations).
+
+Most test binaries fail on an empty filter match (`//core/audio:backend_test` on Windows permits
 empty unattended runs because all current Windows cases are `[.manual]` hardware probes; see
 [Windows development](../windows.md)). Use `--runs_per_test=20 --nocache_test_results` (plus
 `--notest_keep_going` for early stop) when stress-testing deterministic fixes, never as a
@@ -59,7 +70,7 @@ The [completion gate](../bazel.md#completion-gate) expands beyond `//:tests`, ad
   display, no-activation session bus, and private audio stack from the
   [pinned Linux fixtures](../bazel.md#direct-bazel-without-the-portal); see
   [GTK process isolation](uimodel-and-gtk.md#process-isolation-and-diagnostics).
-- **`//test:backend_test`** owns live daemon/endpoint contracts and link-interposed PipeWire
+- **`//core/audio:backend_test`** owns live daemon/endpoint contracts and link-interposed PipeWire
   admission tests; `[.manual]` hardware probes remain opt-in. Missing repository fixtures fail,
   and only genuinely optional host capabilities may `SKIP()` with a reason (`WARN()`/`SUCCEED()`
   - `return` is forbidden; `AOBUS_REQUIRE_PIPEWIRE=1` makes PipeWire daemon presence mandatory).
@@ -84,7 +95,7 @@ stereo FL/FR endpoint (`>= 16` significant bits), pass its verified persistent I
 
 ```bash
 export AOBUS_TEST_ALSA_DEVICE_ID='alsa:port:v1:…'
-bazel test //test:backend_test \
+bazel test //core/audio:backend_test \
   --test_filter='AlsaExclusiveBackend - native stereo observations admit matching roles and refuse conflicting roles' \
   --test_env=AOBUS_TEST_ALSA_DEVICE_ID \
   --test_output=all
@@ -118,7 +129,7 @@ Line coverage uses the dedicated unsharded `./ao measure coverage` route in
 
 ## Sharded Catch2 execution
 
-Bazel and `test/BUILD.bazel` own test sharding; each shard runs in its own process (with
+Bazel and the owning `BUILD.bazel` files control test sharding; each shard runs in its own process (with
 separate Xvfb displays and session buses for GTK shards, and per-process ASan memory overhead).
 When invoking Catch2 `--shard-count` and zero-based `--shard-index` directly during diagnosis,
 pass an identical numeric `--rng-seed` or lexical `--order` to every shard so random per-process

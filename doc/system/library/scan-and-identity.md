@@ -1,6 +1,6 @@
 # Library scan and audio identity
 
-`LibraryScan`, `ScanPlan`, and `LibraryJobs` (`app/include/ao/rt/library/`) reconcile files under the music root against persisted manifest and Track state, binding CUE sheets, relinking case changes and moves, backfilling pending audio identities, and verifying targeted audio fingerprints without ever modifying audio files ([Decision 0010](../../decision/0010-never-write-to-audio-files.md)).
+`LibraryScan`, `ScanPlan`, and `LibraryJobs` (`app/runtime/include/ao/rt/library/`) reconcile files under the music root against persisted manifest and Track state, binding CUE sheets, relinking case changes and moves, backfilling pending audio identities, and verifying targeted audio fingerprints without ever modifying audio files ([Decision 0010](../../decision/0010-never-write-to-audio-files.md)).
 Supported containers, tag mappings, and payload ranges belong to the [audio file reference](../../reference/media/audio-file.md); CUE syntax, encoding, and file-name precedence belong to the [CUE sheet reference](../../reference/media/cue-sheet.md), and manifest record encodings belong to the [library database reference](../../reference/library/storage/database.md).
 
 ## Core invariants

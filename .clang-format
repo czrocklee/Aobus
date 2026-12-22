@@ -153,7 +153,7 @@ IncludeCategories:
   - Regex:           '^"'
     Priority:        1
     SortPriority:    1
-  - Regex:           '^<(ao|runtime|cli|app|fixture|test)/'
+  - Regex:           '^<ao/'
     Priority:        1
     SortPriority:    2
     CaseSensitive:   true

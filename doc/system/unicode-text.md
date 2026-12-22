@@ -1,12 +1,12 @@
 # Unicode text
 
-`ao::utility` (`include/ao/utility/UnicodeText.h`, target `ao_unicode_text`) provides strict UTF-8 validation, NFC normalization, locale-independent caseless keys, and UTF-8 byte-offset extended grapheme cluster boundaries. ICU (`78.3` with Unicode `17.0` data across Linux, macOS, and Windows; see [dependency governance](../development/dependency-governance.md)) stays private to `lib/utility/UnicodeText.cpp`; public headers expose no ICU types.
+`ao::utility` (`core/utility/include/ao/utility/UnicodeText.h`, target `//core/utility:unicode_text`) provides strict UTF-8 validation, NFC normalization, locale-independent caseless keys, and UTF-8 byte-offset extended grapheme cluster boundaries. ICU (`78.3` with Unicode `17.0` data across Linux, macOS, and Windows; see [dependency governance](../development/dependency-governance.md)) stays private to `core/utility/src/UnicodeText.cpp`; public headers expose no ICU types.
 
 ## Boundaries and invariants
 
 - **Strict scalar-valid UTF-8:** Every operation validates its complete input and rejects overlong sequences, isolated continuation bytes, truncated sequences, UTF-16 surrogates, and code points above `U+10FFFF` without byte replacement or repair. Successful outputs are always scalar-valid UTF-8.
 - **Stateless and non-retaining:** Operations share only immutable ICU data, expose no mutable global state, and never retain iterators or references to caller `std::string_view` storage after returning.
-- **Filesystem paths excluded:** Native paths use `include/ao/utility/Path.h` and must never pass through NFC normalization, case-folding, or grapheme segmentation.
+- **Filesystem paths excluded:** Native paths use `core/utility/include/ao/utility/Path.h` and must never pass through NFC normalization, case-folding, or grapheme segmentation.
 - **Realtime threads excluded:** Unicode operations may allocate and initialize ICU resources and must never run on a realtime audio thread.
 - **Locale and media boundaries:** Caseless keys and root grapheme boundaries are independent of OS locale and UI language ([localization](presentation/localization.md) owns locale-sensitive display behavior). Bytes read from media containers are not assumed valid UTF-8 until validated at library or consumer admission.
 

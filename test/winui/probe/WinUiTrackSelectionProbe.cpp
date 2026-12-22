@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "WinUiTrackSelectionProbe.h"
+#include "windows-winui/test/probe/WinUiTrackSelectionProbe.h"
 
 #include <ao/CoreIds.h>
 

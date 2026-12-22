@@ -3,11 +3,8 @@
 
 #include "tui/command/GoToMenu.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/EventControllerTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/command/Command.h"
 #include "tui/command/GoToMenuHitRegions.h"
 #include "tui/input/EventController.h"
@@ -17,6 +14,9 @@
 #include "tui/shell/ShellInputDraft.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/EventControllerTestSupport.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackPresentation.h>

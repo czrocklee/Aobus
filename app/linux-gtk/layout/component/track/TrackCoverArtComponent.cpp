@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "i18n/GtkText.h"
-#include "image/CoverArtView.h"
-#include "image/ImageWidgetLayout.h"
-#include "image/ResourceImageController.h"
-#include "layout/component/ComponentRegistrations.h"
-#include "layout/component/track/TrackDetailScope.h"
-#include "layout/component/track/TrackDetailSizing.h"
-#include "layout/runtime/ComponentRegistry.h"
-#include "layout/runtime/LayoutBuildContext.h"
-#include "layout/runtime/LayoutComponent.h"
+#include "linux-gtk/i18n/GtkText.h"
+#include "linux-gtk/image/CoverArtView.h"
+#include "linux-gtk/image/ImageWidgetLayout.h"
+#include "linux-gtk/image/ResourceImageController.h"
+#include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/component/track/TrackDetailScope.h"
+#include "linux-gtk/layout/component/track/TrackDetailSizing.h"
+#include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>

@@ -3,7 +3,7 @@
 The library subsystem connects durable Track, List, dictionary, manifest, and cover-resource records in LMDB to asynchronous commands, background jobs, leased track sources, and live UI projections:
 
 ```text
-MusicLibrary storage and transactions (include/ao/library/)
+MusicLibrary storage and transactions (core/library/include/ao/library/)
   -> runtime Library reads, LibraryCommands, LibraryJobs, and LibraryChanges
   -> TrackSourceCache and leased TrackSource sequences
   -> TrackListProjection and TrackDetailProjection

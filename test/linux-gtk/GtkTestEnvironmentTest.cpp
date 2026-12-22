@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "GtkSessionBusTestSupport.h"
-#include "test/fatal/ProbeProcess.h"
+#include "linux-gtk/test/GtkSessionBusTestSupport.h"
+#include "testing/ProbeProcess.h"
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>

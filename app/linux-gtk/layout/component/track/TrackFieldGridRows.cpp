@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackFieldGridRows.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridRows.h"
 
-#include "layout/component/track/TrackFieldGridWidgets.h"
-#include "track/TrackFieldUi.h"
+#include "linux-gtk/layout/component/track/TrackFieldGridWidgets.h"
+#include "linux-gtk/track/TrackFieldUi.h"
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/track/TrackAuthoring.h>
 

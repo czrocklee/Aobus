@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "ShellLayoutComponentStateStore.h"
+#include "linux-gtk/app/ShellLayoutComponentStateStore.h"
 
 #include <ao/Contract.h>
 #include <ao/rt/Log.h>

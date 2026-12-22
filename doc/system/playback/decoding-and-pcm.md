@@ -1,9 +1,9 @@
 # Decoding and PCM representation
 
 `DecoderSession`, `SignalFormat`, `PcmFormat`, `SampleEncoding`, and `OpenedPcmMode`
-(`include/ao/audio/` and `lib/audio/`) govern how Aobus inspects encoded audio, adapts
-decoded output into lossless interleaved PCM, establishes source speaker identities, bounds
-CUE segments, and classifies recoverable media errors.
+(`core/audio/include/ao/audio/` and `core/audio/src/`) govern how Aobus inspects encoded
+audio, adapts decoded output into lossless interleaved PCM, establishes source speaker
+identities, bounds CUE segments, and classifies recoverable media errors.
 
 ## Signal, PCM format, and lossless encodings
 

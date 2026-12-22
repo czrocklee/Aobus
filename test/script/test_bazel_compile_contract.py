@@ -128,7 +128,7 @@ class BazelAqueryContractTest(unittest.TestCase):
         )
 
     @staticmethod
-    def runtime_compile(action, source="app/runtime/library/LibraryCommands.cpp"):
+    def runtime_compile(action, source="app/runtime/src/library/LibraryCommands.cpp"):
         return replace(action, label="//app/runtime:runtime", argv=(*action.argv[:-1], source))
 
     def test_cpp_standard_is_required_and_later_downgrades_are_rejected(self):
@@ -368,7 +368,7 @@ class BazelAqueryContractTest(unittest.TestCase):
         for condition, action, overrides in (
             (
                 "same basename outside source path",
-                self.runtime_compile(gcc, "other/app/runtime/library/LibraryCommands.cpp"),
+                self.runtime_compile(gcc, "other/app/runtime/src/library/LibraryCommands.cpp"),
                 {},
             ),
             ("newer GCC patch", self.runtime_compile(gcc), {"gcc_version": "16.2.1"}),
@@ -831,7 +831,7 @@ class BazelActionEnvironmentTest(unittest.TestCase):
     def document():
         # This is the real artifact-free shape: no artifact/input tables or IDs.
         return {
-            "targets": [{"id": 1, "label": "//lib/utility:utility"}],
+            "targets": [{"id": 1, "label": "//core/utility:utility"}],
             "actions": [
                 {
                     "mnemonic": "CppCompile",
@@ -847,7 +847,7 @@ class BazelActionEnvironmentTest(unittest.TestCase):
             extract_compile_actions(self.document()),
             [
                 CompileAction(
-                    "//lib/utility:utility",
+                    "//core/utility:utility",
                     ("clang++", "source.cpp"),
                     environment=(("CPATH", ""), ("POLICY", "captured")),
                 )

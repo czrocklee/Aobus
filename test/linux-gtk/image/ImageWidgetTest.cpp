@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ImageWidget.h"
+#include "linux-gtk/image/ImageWidget.h"
 
-#include "image/CoverArtView.h"
-#include "image/ImageCache.h"
-#include "image/ImageRenderPolicy.h"
-#include "image/ResourceImageController.h"
-#include "image/ResourceImageLoader.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkLayoutTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "test/linux-gtk/image/ImageTestSupport.h"
+#include "linux-gtk/image/CoverArtView.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
+#include "linux-gtk/image/ResourceImageController.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/image/ImageTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/AppRuntime.h>

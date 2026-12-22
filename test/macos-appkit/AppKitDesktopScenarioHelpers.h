@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/DesktopApplication.h"
+#include "macos-appkit/DesktopApplication.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 
 #import <AppKit/AppKit.h>
 

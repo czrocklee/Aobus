@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "platform/SuccessorProcessLauncher.h"
+#include "linux-gtk/platform/SuccessorProcessLauncher.h"
 
 #include <ao/Error.h>
 #include <ao/desktop/DetachedProcessLauncher.h>

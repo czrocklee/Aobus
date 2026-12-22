@@ -1,6 +1,6 @@
 # Shell
 
-The shell layer connects platform-neutral UIModel layout documents, component-state guards, and keyboard maps (`app/include/ao/uimodel/layout/`, `input/`) to native frontend widget trees, action bindings, and accelerator dispatch.
+The shell layer connects platform-neutral UIModel layout documents, component-state guards, and keyboard maps (`layout/` and `input/` under `app/uimodel/include/ao/uimodel/`) to native frontend widget trees, action bindings, and accelerator dispatch.
 Exact YAML grammar, node budgets, component-state entries, component/action vocabularies, and chord spellings belong to the [layout document](../reference/shell/layout-document.md), [layout schema](../reference/shell/layout-schema.md), and [keymap](../reference/shell/keymap.md) references; frontend window and modal workflows belong to [frontend composition](frontend/README.md).
 
 ## Declarative composition vs native frontend adapters
@@ -42,7 +42,7 @@ Structural layout operates strictly in GTK logical pixels; display scale influen
 
 ## Keyboard shortcut merge, conflict checking, and projection
 
-`KeymapModel` (`app/include/ao/uimodel/input/`) joins layout actions, preferences, and native accelerators by stable action ID without toolkit key symbols:
+`KeymapModel` (`app/uimodel/include/ao/uimodel/input/`) joins layout actions, preferences, and native accelerators by stable action ID without toolkit key symbols:
 
 - **Override delta merge:** `applyOverrides()` always re-derives the effective map fresh from shipped defaults plus `KeymapOverrides` (`actionId -> vector<string>`). An absent action keeps its defaults; a present empty list explicitly unbinds all chords for that action; duplicate equivalent chords within an action are deduplicated. After strict YAML group validation (rejecting non-maps, empty/duplicate action IDs, or non-scalar chord entries as one failed load), unparseable chord strings are skipped with diagnostics while valid siblings apply. `toOverrides()` emits only actions whose effective bindings differ from defaults. Only actions requiring neither an anchor nor a menu are eligible for global shortcuts.
 - **GTK editing and reconciliation:** The Preferences Keyboard page requires explicit Reassign or Cancel when a captured non-modifier chord already belongs to another action. Accepted edits save fail-closed via `ConfigStore` before updating the live model and reconciling `win.*` accelerators (clearing removed descriptions before installing the new map). A failed save leaves live accelerators unchanged, displays Retry/Discard, protects the pending editor across Preferences close/reopen, and resolves the current window at Retry time. Saved-List order shortcuts apply `KeyRepeatGuard` at the GTK dispatch edge to allow one mutation per physical key-down/key-up cycle ([authoring](presentation/authoring.md)).

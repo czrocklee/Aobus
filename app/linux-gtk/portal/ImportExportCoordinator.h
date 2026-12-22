@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "app/ThemeCoordinator.h"
-#include "common/MainContextCallbackScope.h"
-#include "portal/ImportExportActions.h"
-#include "portal/ImportExportCallbacks.h"
-#include "portal/LibraryImportExportWorkflow.h"
+#include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
+#include "linux-gtk/portal/ImportExportActions.h"
+#include "linux-gtk/portal/ImportExportCallbacks.h"
+#include "linux-gtk/portal/LibraryImportExportWorkflow.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/library/LibraryTransfer.h>
 

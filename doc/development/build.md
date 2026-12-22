@@ -41,7 +41,7 @@ own private `dbus-daemon`, `pipewire`, `wireplumber`, and `Xvfb` fixtures from
 the pinned Nix SDK.
 
 ```bash
-bazel build //app/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
 bazel run //app/tui:aobus-tui
 bazel test //:tests
 ./ao check --extend
@@ -114,7 +114,7 @@ Sanitizer profiles (`asan`, `tsan`) require `dbg` and cannot combine with
 
 ```bash
 # Linux
-bazel build --config=release //app/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build --config=release //frontend/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
 bazel build --config=profile //app/tui:aobus-tui
 
 # macOS (use the isolated launch in macos.md for AppKit)

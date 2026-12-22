@@ -1,6 +1,6 @@
 # CLI execution
 
-The Aobus CLI (`app/cli/`) is a non-interactive adapter over `CoreRuntime`. It parses CLI11 arguments, resolves targets, runs synchronous or `LoopExecutor`-driven runtime commands on the invocation thread, and emits structured or plain output without constructing interactive UIModel state or `MessageCatalog`. Exact subcommands, flags, and DTO schemas belong to the [CLI command reference](../../reference/cli/command.md).
+The Aobus CLI (`frontend/cli/src/`) is a non-interactive adapter over `CoreRuntime`. It parses CLI11 arguments, resolves targets, runs synchronous or `LoopExecutor`-driven runtime commands on the invocation thread, and emits structured or plain output without constructing interactive UIModel state or `MessageCatalog`. Exact subcommands, flags, and DTO schemas belong to the [CLI command reference](../../reference/cli/command.md).
 
 ## Runtime lifecycle and stream discipline
 

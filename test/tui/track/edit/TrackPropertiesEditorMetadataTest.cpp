@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
-#include "test/tui/support/TrackPropertiesEditorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
+#include "tui/test/support/TrackPropertiesEditorTestSupport.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/RecordingDate.h>

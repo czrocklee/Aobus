@@ -4,7 +4,7 @@ Aobus organizes `test/` directories by functional contract while assigning test 
 
 ## Context
 
-Testing a subsystem such as `test/audio/backend` combines pure data and
+Testing a subsystem such as the audio backends combines pure data and
 fake-collaborator tests, device-free SDK and error-refusal checks, tests that
 must open a live OS audio endpoint or service, and tests that depend on
 binary-specific symbol interposition.

@@ -9,7 +9,39 @@ from unittest import mock
 
 from git_support import GitCheckoutTestCase
 
+from ao.policy.lint_ownership import platform_incompatible
 from ao.portal import git_files, lint_scope
+
+
+class ComponentTestPlatformTest(unittest.TestCase):
+    def test_platform_tests_retain_their_native_owner_after_relocation(self):
+        for group, component, owner, source in (
+            ("core", "library", "linux", "DictionaryPublicationTest.cpp"),
+            ("core", "lmdb", "linux", "DatabaseMaxKeyCursorTest.cpp"),
+            ("core", "lmdb", "macos", "LmdbProbeScratchTest.cpp"),
+            ("app", "runtime", "linux", "LibraryImportApplyCancellationTest.cpp"),
+            ("app", "runtime", "linux", "ScanDirectorySpellingFallbackTest.cpp"),
+            ("app", "runtime", "windows", "LibraryLongPathTest.cpp"),
+            ("frontend", "tui", "macos", "support/Probe.h"),
+        ):
+            for path in (f"test/{owner}/{component}/{source}", f"{group}/{component}/test/{owner}/{source}"):
+                with self.subTest(path=path):
+                    self.assertEqual(
+                        [host for host in ("linux", "macos", "windows") if not platform_incompatible(path, host)],
+                        [owner],
+                    )
+
+    def test_only_platform_directories_at_the_test_root_defer_storage_tests(self):
+        for path in (
+            "core/library/test/DictionaryPublicationTest.cpp",
+            "core/lmdb/test/support/macos/Probe.h",
+            "core/library/src/test/linux/Fixture.cpp",
+            "core/library/testing/linux/Fixture.h",
+            "core/lmdb/test/linuxish/CursorTest.cpp",
+        ):
+            for host in ("linux", "macos", "windows"):
+                with self.subTest(path=path, host=host):
+                    self.assertFalse(platform_incompatible(path, host))
 
 
 class LintScopeTest(GitCheckoutTestCase):
@@ -47,7 +79,8 @@ class LintScopeTest(GitCheckoutTestCase):
                 "app/macos-appkit/Window.mm": "// implementation\n",
                 "include/Detail.def": "// fragment\n",
                 "shared/Native.hpp": "// header outside the traditional source roots\n",
-                "test/uimodel/WindowTest.cpp": "// test\n",
+                "app/uimodel/test/field/TrackRowFieldTest.cpp": "// test\n",
+                "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h": "// helper\n",
                 "tool/lint/AobusLintModule.cpp": "// checker module\n",
                 "test/lint/fixture/case.cpp": "// negative fixture\n",
                 "test/lint/Infrastructure.h": "// fixture infrastructure\n",
@@ -58,11 +91,12 @@ class LintScopeTest(GitCheckoutTestCase):
             base,
             (
                 "app/macos-appkit/Window.mm",
+                "app/uimodel/test/field/TrackRowFieldTest.cpp",
+                "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
                 "include/Api.hxx",
                 "include/Detail.def",
                 "lib/Input.cc",
                 "shared/Native.hpp",
-                "test/uimodel/WindowTest.cpp",
                 "tool/lint/AobusLintModule.cpp",
             ),
         )
@@ -196,10 +230,10 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_verified_comparisons_include_existing_xaml_and_catalog_tool_headers(self):
         headers = (
-            "app/i18n/MessageIds.h",
+            "app/i18n/src/MessageIds.h",
             "app/windows-winui/MainWindow.xaml.h",
-            "include/ao/Contract.h",
-            "include/ao/utility/Path.h",
+            "core/utility/include/ao/Contract.h",
+            "core/utility/include/ao/utility/Path.h",
         )
         base = self.commit_files(dict.fromkeys(headers, "// old declaration\n"))
         self.commit_files(dict.fromkeys(headers, "// new declaration\n"))

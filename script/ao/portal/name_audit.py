@@ -1,5 +1,6 @@
 """Mechanical naming checks for class/file role vocabulary."""
 
+import os
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -7,14 +8,15 @@ from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT
 from ao.core.proc import die
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.portal import git_files
 
-AUDIT_FOLDERS = ("app", "include", "lib", "test", "tool")
+AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
 ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
-    "ViewModel": ("app/include/ao/uimodel/", "app/uimodel/", "test/uimodel/"),
-    "Service": ("app/include/ao/rt/", "app/runtime/", "test/runtime/"),
+    "ViewModel": ("app/uimodel/include/ao/uimodel/", "app/uimodel/src/", "app/uimodel/test/", "app/uimodel/testing/"),
+    "Service": ("app/runtime/include/ao/rt/", "app/runtime/src/", "app/runtime/test/", "app/runtime/testing/"),
     "Component": (
         "app/linux-gtk/layout/",
         "app/windows-winui/layout/",
@@ -28,9 +30,11 @@ ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "Coordinator": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
     "Host": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
     "Bridge": (
-        "app/include/ao/systemmedia/",
         "app/linux-gtk/",
-        "app/systemmedia/",
+        "app/systemmedia/include/ao/systemmedia/",
+        "app/systemmedia/src/",
+        "app/systemmedia/test/",
+        "app/systemmedia/testing/",
         "app/tui/",
         "app/windows-winui/",
         "test/linux-gtk/",
@@ -91,7 +95,7 @@ def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]
     files: list[Path] = []
     seen: set[Path] = set()
     for name in selected:
-        path = Path(name)
+        path = Path(os.path.normpath(name))
         if not path.is_absolute():
             path = root / path
         if not path.exists():
@@ -173,7 +177,7 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
         relative = _relative(record.path, root)
         rel = relative.as_posix()
 
-        if TEST_DOUBLE_RE.match(record.name) is not None and not rel.startswith("test/"):
+        if TEST_DOUBLE_RE.match(record.name) is not None and not is_test_path(rel):
             issues.append(Issue(record.path, record.line, "test-double", "Fake/Mock/Spy/Stub types belong in tests"))
 
         if record.name.endswith("TestAccess"):
@@ -191,7 +195,7 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
         if suffix is None:
             continue
 
-        if not rel.startswith(ROLE_ALLOWED_PREFIXES[suffix]):
+        if not _role_path(relative).startswith(ROLE_ALLOWED_PREFIXES[suffix]):
             prefixes = ", ".join(ROLE_ALLOWED_PREFIXES[suffix])
             issues.append(
                 Issue(
@@ -205,6 +209,22 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
     return issues
 
 
+def _role_path(relative: Path) -> str:
+    """Map component paths to the corresponding legacy role prefixes."""
+    rel = relative.as_posix()
+    if len(relative.parts) < 4:
+        return rel
+    group, component, area, *rest = relative.parts
+    if group == "frontend" and component in ("linux-gtk", "windows-winui", "tui"):
+        if is_test_path(rel):
+            owner = "winui" if component == "windows-winui" else component
+            return "/".join(("test", owner, *rest))
+        if area == "src":
+            return "/".join(("app", component, *rest))
+        return "/".join(("app", component, area, *rest))
+    return rel
+
+
 def _role_suffix(name: str) -> str | None:
     for suffix in ROLE_SUFFIXES:
         if name.endswith(suffix) and name != suffix:
@@ -214,7 +234,7 @@ def _role_suffix(name: str) -> str | None:
 
 def _helpers_file_is_scoped(path: Path) -> bool:
     rel = path.as_posix()
-    return rel.startswith("test/") or rel.startswith("tool/") or "/detail/" in rel
+    return is_test_path(rel) or rel.startswith("tool/") or "/detail/" in rel
 
 
 def _is_auditable_file(path: Path) -> bool:

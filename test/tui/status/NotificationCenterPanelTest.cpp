@@ -3,13 +3,13 @@
 
 #include "tui/status/NotificationCenterPanel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/common/AnchoredOverlay.h"
 #include "tui/input/HitRegions.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>

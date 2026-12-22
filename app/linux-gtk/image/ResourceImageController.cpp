@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ResourceImageController.h"
+#include "linux-gtk/image/ResourceImageController.h"
 
-#include "image/CoverArtView.h"
-#include "image/ImageRenderPolicy.h"
-#include "image/ImageWidget.h"
-#include "image/ResourceImageLoader.h"
+#include "linux-gtk/image/CoverArtView.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
+#include "linux-gtk/image/ImageWidget.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
 #include <ao/CoreIds.h>
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 

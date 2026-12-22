@@ -3,14 +3,14 @@
 
 #include "tui/list/ListAuthoringController.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
-#include "test/tui/support/ListAuthoringControllerTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include "tui/list/SmartListEditor.h"
+#include "tui/test/support/ListAuthoringControllerTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>

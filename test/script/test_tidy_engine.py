@@ -58,10 +58,11 @@ class PlatformIncompatibilityTest(unittest.TestCase):
         for relative in (
             "test/winui/ThemeTest.cpp",
             "test/winui/layout/LayoutDialectTest.cpp",
+            "frontend/windows-winui/test/layout/LayoutDialectTest.cpp",
+            "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/windows-winui/MainWindow.xaml.cpp",
             "app/windows/Platform.cpp",
-            "app/include/ao/systemmedia/windows/SmtcBridge.h",
-            "app/systemmedia/windows/SmtcBridge.cpp",
+            "app/systemmedia/src/windows/SmtcBridge.cpp",
             "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -70,10 +71,11 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_linux_sources_stay_compatible_with_the_linux_native_graph(self):
         for relative in (
             "app/linux-gtk/MainWindow.cpp",
-            "app/systemmedia/linux/MprisBusSession.cpp",
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBusSession.cpp",
             "test/linux-gtk/GtkTest.cpp",
-            "test/systemmedia/linux/TuiMprisProcessTest.cpp",
-            "lib/utility/Path.cpp",
+            "app/systemmedia/test/linux/TuiMprisProcessTest.cpp",
+            "core/utility/src/Path.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
@@ -81,9 +83,12 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_posix_and_linux_sources_are_incompatible_with_the_windows_native_graph(self):
         for relative in (
             "app/linux-gtk/MainWindow.cpp",
-            "app/systemmedia/linux/MprisBusSession.cpp",
+            "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
+            "app/systemmedia/src/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
-            "lib/utility/AtomicFilePosix.cpp",
+            "frontend/linux-gtk/src/MainWindow.cpp",
+            "app/systemmedia/test/linux/MprisBusSessionTest.cpp",
+            "core/utility/src/AtomicFilePosix.cpp",
             "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -93,10 +98,10 @@ class PlatformIncompatibilityTest(unittest.TestCase):
         for relative in (
             "app/windows-winui/MainWindow.xaml.cpp",
             "test/winui/ThemeTest.cpp",
-            "lib/utility/AtomicFileWindows.cpp",
+            "core/utility/src/AtomicFileWindows.cpp",
             "lib/audio/backend/WasapiProvider.cpp",
-            "app/include/ao/systemmedia/windows/SmtcBridge.h",
-            "app/systemmedia/windows/SmtcBridge.cpp",
+            "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
+            "app/systemmedia/src/windows/SmtcBridge.cpp",
             "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -105,10 +110,12 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_macos_ownership_is_exclusive_to_the_macos_native_graph(self):
         for relative in (
             "app/macos-appkit/AppKitAdapter.mm",
-            "app/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
-            "app/systemmedia/macos/MediaPlayerAdapter.mm",
+            "frontend/macos-appkit/src/AppKitAdapter.mm",
+            "app/systemmedia/src/macos/MediaPlayerAdapter.mm",
+            "app/systemmedia/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
             "test/macos/CoreAudioOutputTest.cpp",
             "test/macos-appkit/AppKitSmokeMain.mm",
+            "app/uimodel/test/field/TrackFieldLocalTimeProbeMacos.cpp",
             "test/tui/platform/MainLoopWaitMacosTest.cpp",
             "lib/audio/backend/CoreAudioProvider.cpp",
         ):
@@ -124,8 +131,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_shared_posix_sources_stay_compatible_with_the_macos_native_graph(self):
         for relative in (
-            "lib/utility/AtomicFilePosix.cpp",
-            "lib/utility/FileAllocationPosix.cpp",
+            "core/utility/src/AtomicFilePosix.cpp",
+            "core/utility/src/FileAllocationPosix.cpp",
             "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
@@ -148,11 +155,14 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 class ComponentMappingTest(unittest.TestCase):
     def test_public_include_roots_map_to_their_implementation_components(self):
         cases = (
-            (("include", "ao", "utility", "Path.h"), ("lib", "utility", "Path.h")),
+            (("core", "utility", "include", "ao", "utility", "Path.h"), ("core", "utility", "Path.h")),
             (("include", "ao", "library", "MusicLibrary.h"), ("lib", "library", "MusicLibrary.h")),
-            (("app", "include", "ao", "rt", "Signal.h"), ("app", "runtime", "Signal.h")),
-            (("app", "include", "ao", "uimodel", "Field.h"), ("app", "uimodel", "Field.h")),
-            (("app", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
+            (("app", "runtime", "include", "ao", "rt", "library"), ("app", "runtime", "library")),
+            (("app", "runtime", "src", "library"), ("app", "runtime", "library")),
+            (("app", "uimodel", "include", "ao", "uimodel", "field"), ("app", "uimodel", "field")),
+            (("app", "uimodel", "src", "field"), ("app", "uimodel", "field")),
+            (("app", "systemmedia", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
+            (("app", "systemmedia", "src", "macos"), ("app", "systemmedia", "macos")),
             (("app", "linux-gtk", "include", "ao", "gtk", "Leaf.h"), ("app", "linux-gtk", "Leaf.h")),
         )
         for parent, expected in cases:

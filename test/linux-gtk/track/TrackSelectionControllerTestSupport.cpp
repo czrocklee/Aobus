@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "TrackSelectionControllerTestSupport.h"
+#include "linux-gtk/test/track/TrackSelectionControllerTestSupport.h"
 
-#include "test/linux-gtk/GtkWidgetTestSupport.h"
-#include "track/TrackFieldUi.h"
-#include "track/TrackListItem.h"
-#include "track/TrackRowBinding.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/track/TrackFieldUi.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackRowBinding.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <gdkmm/graphene_point.h>

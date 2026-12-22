@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/TrackInspector.h"
-#include "test/media/wav/TestWav.h"
+#include "macos-appkit/TrackInspector.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
+#include "media/testing/wav/TestWav.h"
 #include <ao/Contract.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/library/Library.h>

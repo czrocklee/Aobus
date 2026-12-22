@@ -103,7 +103,12 @@ def _lint_graph_gate_impl(ctx):
     # owner has a declared direct report. The gate still validates that report.
     direct_mains = {}
     items = {}
+    spellings = {}
     for record in ordered:
+        for source, name in record["spellings"]:
+            previous, owner = spellings.setdefault(source, (name, record["owner"]))
+            if previous != name:
+                fail("Conflicting include spellings for %s: %s (%s) and %s (%s)" % (source, previous, owner, name, record["owner"]))
         owner_uncovered = {item["path"]: None for item in record["uncovered"]}
         for path in record["sources"]:
             if path not in owner_uncovered:

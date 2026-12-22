@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitPlaybackScenario.h"
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/ActivityPopover.h"
-#include "app/macos-appkit/AppKitKeys.h"
-#include "app/macos-appkit/AppKitText.h"
-#include "app/macos-appkit/DesktopControls.h"
-#include "app/macos-appkit/LibraryBrowser.h"
-#include "app/macos-appkit/LibraryBrowserModel.h"
-#include "app/macos-appkit/LibrarySession.h"
-#include "app/macos-appkit/TrackInspector.h"
+#include "macos-appkit/ActivityPopover.h"
+#include "macos-appkit/AppKitKeys.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/DesktopControls.h"
+#include "macos-appkit/LibraryBrowser.h"
+#include "macos-appkit/LibraryBrowserModel.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/TrackInspector.h"
+#include "macos-appkit/test/AppKitPlaybackScenario.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>

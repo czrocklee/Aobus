@@ -50,6 +50,7 @@ lint_checker(
         "check/IdentifierNamingExtensionsCheck.cpp",
         "check/ImplicitBoolConversionInInitCheck.cpp",
         "check/IncludeConventionCheck.cpp",
+        "check/IncludeSpellingMap.cpp",
         "check/LambdaParamsCheck.cpp",
         "check/LocalInitializationStyleCheck.cpp",
         "check/MemberOrderCheck.cpp",

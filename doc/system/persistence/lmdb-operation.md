@@ -1,6 +1,6 @@
 # LMDB operations
 
-`ao::lmdb` (`include/ao/lmdb/`, `lib/lmdb/`) wraps native LMDB environments, transactions, typed databases, cursors, and integer-key allocation for Core library storage without exposing `<lmdb.h>`, raw handles, or transaction-scoped byte spans to runtime, UIModel, or frontends. Concrete music-library schemas and alignment rules live in the [library database reference](../../reference/library/storage/database.md).
+`ao::lmdb` (`core/lmdb/include/ao/lmdb/`, `core/lmdb/src/`) wraps native LMDB environments, transactions, typed databases, cursors, and integer-key allocation for Core library storage without exposing `<lmdb.h>`, raw handles, or transaction-scoped byte spans to runtime, UIModel, or frontends. Concrete music-library schemas and alignment rules live in the [library database reference](../../reference/library/storage/database.md).
 
 ## Environment opening, sparse growth, and map capacity
 

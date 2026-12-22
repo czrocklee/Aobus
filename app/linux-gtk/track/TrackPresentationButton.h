@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/TrackPresentationPickerViewModel.h>

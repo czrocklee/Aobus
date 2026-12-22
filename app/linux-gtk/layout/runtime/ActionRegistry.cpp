@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "layout/runtime/ActionRegistry.h"
+#include "linux-gtk/layout/runtime/ActionRegistry.h"
 
 #include <ao/rt/Log.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>

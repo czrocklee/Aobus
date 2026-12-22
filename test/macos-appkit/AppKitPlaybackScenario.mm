@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "AppKitPlaybackScenario.h"
+#include "macos-appkit/test/AppKitPlaybackScenario.h"
 
-#include "AppKitScenarioSupport.h"
-#include "app/macos-appkit/AppKitText.h"
-#include "app/macos-appkit/DesktopViewState.h"
-#include "app/macos-appkit/LibraryEditorModel.h"
-#include "app/macos-appkit/LibrarySession.h"
-#include "app/macos-appkit/PlaybackBar.h"
-#include "app/macos-appkit/PlaybackSeekIntent.h"
-#include "app/macos-appkit/SoulButton.h"
+#include "macos-appkit/AppKitText.h"
+#include "macos-appkit/DesktopViewState.h"
+#include "macos-appkit/LibraryEditorModel.h"
+#include "macos-appkit/LibrarySession.h"
+#include "macos-appkit/PlaybackBar.h"
+#include "macos-appkit/PlaybackSeekIntent.h"
+#include "macos-appkit/SoulButton.h"
+#include "macos-appkit/test/AppKitScenarioSupport.h"
 #include <ao/Contract.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Quality.h>

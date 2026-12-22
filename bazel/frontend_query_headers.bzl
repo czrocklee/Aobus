@@ -38,15 +38,14 @@ frontend_query_headers = rule(
     attrs = {
         "owners": attr.label_list(mandatory = True, allow_empty = False, providers = [CcInfo], aspects = [_compile_inputs]),
         "require_format_plan": attr.bool(),
-        "_format_plan": attr.label(default = Label("//include:ao/query/FormatPlan.h"), allow_single_file = True),
-        # Independent of query_public_headers: moving a parser header into the
-        # scalar target must not remove that header from the check.
+        "_format_plan": attr.label(default = Label("//core/query:include/ao/query/FormatPlan.h"), allow_single_file = True),
+        # Moving a parser header into the scalar target must not remove it from the check.
         "_raw_headers": attr.label_list(
             default = [
-                Label("//include:ao/query/Expression.h"),
-                Label("//include:ao/query/FormatExpression.h"),
-                Label("//include:ao/query/Parser.h"),
-                Label("//include:ao/query/Serializer.h"),
+                Label("//core/query:include/ao/query/Expression.h"),
+                Label("//core/query:include/ao/query/FormatExpression.h"),
+                Label("//core/query:include/ao/query/Parser.h"),
+                Label("//core/query:include/ao/query/Serializer.h"),
             ],
             allow_files = [".h"],
         ),

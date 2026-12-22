@@ -1,0 +1,221 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:gperf.bzl", "gperf_header")
+load("//test:executables.bzl", "cc_test")
+
+package(default_visibility = ["//visibility:private"])
+
+# The frontend guard checks source identities independently of their header targets.
+exports_files(
+    [
+        "include/ao/query/Expression.h",
+        "include/ao/query/FormatExpression.h",
+        "include/ao/query/FormatPlan.h",
+        "include/ao/query/Parser.h",
+        "include/ao/query/Serializer.h",
+    ],
+    visibility = [
+        "//bazel:__pkg__",
+        "//bazel/frontend_query_tests:__pkg__",
+    ],
+)
+
+SCALAR_FORMAT_HEADERS = [
+    "include/ao/query/FieldIds.h",
+    "include/ao/query/FormatPlan.h",
+]
+
+cc_library(
+    name = "scalar_format_headers",
+    hdrs = SCALAR_FORMAT_HEADERS,
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = ["//core/utility:utility_headers"],
+)
+
+# Bytecode.h includes Boost.Unordered.
+cc_library(
+    name = "query_headers",
+    hdrs = glob(
+        ["include/ao/query/**/*.h"],
+        exclude = SCALAR_FORMAT_HEADERS,
+    ),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":scalar_format_headers",
+        "//core/library:library_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+gperf_header(
+    name = "unit_dispatch",
+    src = "src/UnitDispatch.gperf",
+    out = "generated/query/UnitDispatch.h",
+)
+
+cc_library(
+    name = "unit_dispatch_header",
+    hdrs = [":unit_dispatch"],
+    includes = ["generated"],
+)
+
+cc_library(
+    name = "implementation_headers",
+    hdrs = [
+        "src/detail/CompletionPredicate.h",
+        "src/detail/CompletionTokenRules.h",
+        "src/detail/CreditField.h",
+        "src/detail/Lexical.h",
+        "src/detail/OperatorTable.h",
+    ],
+    include_prefix = "query",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "shared_headers",
+    hdrs = [
+        "src/detail/CompletionTokenizer.h",
+        "src/detail/FieldResolver.h",
+        "src/detail/Predicate.h",
+        "src/detail/QueryError.h",
+    ],
+    include_prefix = "query",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "normalize_headers",
+    hdrs = ["src/detail/Normalize.h"],
+    include_prefix = "query",
+    strip_include_prefix = "src",
+)
+
+cc_library(
+    name = "query",
+    srcs = [
+        "src/Completion.cpp",
+        "src/ExecutionPlan.cpp",
+        "src/Expression.cpp",
+        "src/Field.cpp",
+        "src/FieldCatalog.cpp",
+        "src/FormatExpression.cpp",
+        "src/Parser.cpp",
+        "src/PlanEvaluator.cpp",
+        "src/Predicate.cpp",
+        "src/Serializer.cpp",
+        "src/detail/CompletionTokenizer.cpp",
+        "src/detail/QueryError.cpp",
+    ],
+    implementation_deps = [
+        ":implementation_headers",
+        ":normalize_headers",
+        ":shared_headers",
+        ":unit_dispatch_header",
+        "//core/utility",
+        "//core/utility:unicode_text",
+        "@aobus_native_deps//:lexy",
+    ],
+    linkstatic = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        ":query_headers",
+        "//core/library",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+# Link the same compiler but expose only text-to-scalar compilation and its plan.
+cc_library(
+    name = "scalar_format",
+    implementation_deps = [":query"],
+    visibility = ["//visibility:public"],
+    deps = [":scalar_format_headers"],
+)
+
+cc_library(
+    name = "perf_headers",
+    testonly = True,
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":normalize_headers",
+        ":query_headers",
+    ],
+)
+
+cc_library(
+    name = "query_test_support",
+    testonly = True,
+    srcs = [
+        "test/ExecutionPlanTestSupport.cpp",
+        "test/PlanEvaluatorTestSupport.cpp",
+    ],
+    hdrs = [
+        "test/ExecutionPlanTestSupport.h",
+        "test/PlanEvaluatorTestSupport.h",
+    ],
+    features = ["aobus_test_warnings"],
+    implementation_deps = ["//core/library:physical_store_test_support"],
+    include_prefix = "query/test",
+    strip_include_prefix = "test",
+    # do not sort: preserve fixture archive order before Query.
+    deps = [
+        "//test:common_test_support",
+        "//core/library:library_test_support",
+        ":query",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_test(
+    name = "query_test",
+    srcs = [
+        "test/CompletionLogicalOperatorTest.cpp",
+        "test/CompletionOperatorTest.cpp",
+        "test/CompletionTokenizerTest.cpp",
+        "test/CompletionValueTest.cpp",
+        "test/CompletionVariableTest.cpp",
+        "test/CreditPredicateTest.cpp",
+        "test/ExecutionPlanAccessProfileTest.cpp",
+        "test/ExecutionPlanCompileTest.cpp",
+        "test/ExecutionPlanContractTest.cpp",
+        "test/ExecutionPlanDictionaryTest.cpp",
+        "test/ExecutionPlanFieldCatalogTest.cpp",
+        "test/ExecutionPlanMembershipTest.cpp",
+        "test/ExecutionPlanStringExpressionTest.cpp",
+        "test/ExecutionPlanTagBloomTest.cpp",
+        "test/ExecutionPlanUnitLiteralTest.cpp",
+        "test/ExpressionTest.cpp",
+        "test/FormatExpressionTest.cpp",
+        "test/ParserTest.cpp",
+        "test/PlanEvaluatorCollectionTest.cpp",
+        "test/PlanEvaluatorComparisonTest.cpp",
+        "test/PlanEvaluatorDictionaryTest.cpp",
+        "test/PlanEvaluatorExecutionTest.cpp",
+        "test/PlanEvaluatorLogicalTest.cpp",
+        "test/PlanEvaluatorMediaPropertyTest.cpp",
+        "test/PlanEvaluatorStringTest.cpp",
+        "test/PlanEvaluatorTagTest.cpp",
+        "test/PredicateOperandContextTest.cpp",
+        "test/PredicateTest.cpp",
+        "test/QueryErrorTest.cpp",
+        "test/RecordingDatePredicateTest.cpp",
+        "test/SerializerTest.cpp",
+    ],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve fixture archive order before Query.
+    deps = [
+        "//test:common_test_support",
+        "//core/library:library_test_support",
+        ":query_test_support",
+        "//core/library:physical_store_test_support",
+        ":query",
+        ":normalize_headers",
+        ":shared_headers",
+        "@aobus_test_deps//:catch2",
+    ],
+)

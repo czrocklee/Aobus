@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "app/AobusSoul.h"
+#include "linux-gtk/app/AobusSoul.h"
 
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
 #include <catch2/catch_approx.hpp>

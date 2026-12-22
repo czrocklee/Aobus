@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "LibraryEditorModel.h"
+#include "macos-appkit/LibraryEditorModel.h"
 
 #import <AppKit/AppKit.h>
 

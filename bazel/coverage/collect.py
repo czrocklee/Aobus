@@ -21,6 +21,13 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+# The isolated run-under process imports the declared execroot view, not the checkout symlink target.
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).absolute().parents[2] / "script"))
+
+from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
+
+_PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "lib", "include")
 _SOURCE_SUFFIXES = {".h", ".hpp", ".hh", ".hxx", ".inc", ".cpp", ".cc", ".c", ".cxx", ".m", ".mm"}
 
 
@@ -89,7 +96,7 @@ def source_name(
     for view in (root, authored_root or root):
         if path.is_relative_to(view):
             relative = path.relative_to(view)
-            if relative.parts and relative.parts[0] in {"app", "lib", "include"}:
+            if relative.parts and relative.parts[0] in _PRODUCTION_ROOTS:
                 if ".." in reported.parts and reported.is_absolute() and not reported.is_relative_to(view):
                     continue
                 # Execroot paths identify authored names, not readable runtime
@@ -97,13 +104,15 @@ def source_name(
                 # never prefer or fall back to an execroot copy's contents.
                 # DSL inputs named by generated #line directives are not
                 # authored C/C++ lines; their counters still require parsing.
-                authored = (authored_root or root) / relative if relative.suffix in _SOURCE_SUFFIXES else None
-                return relative.as_posix(), authored
+                name = relative.as_posix()
+                if is_test_path(name) or relative.suffix not in _SOURCE_SUFFIXES:
+                    return name, None
+                return name, (authored_root or root) / relative
     if ".." in reported.parts:
         raise ValueError(f"parent-relative report source is not authored: {value}")
     if path.is_relative_to(root):
         relative = path.relative_to(root)
-        if not relative.parts or relative.parts[0] not in {"test", "external", "bazel-out"}:
+        if not relative.parts or relative.parts[0] not in (*TEST_ROOTS, "external", "bazel-out"):
             raise ValueError(f"unknown relative coverage source namespace: {value}")
         return relative.as_posix(), None
     # Absolute sources outside the declared authored views are foreign inputs,
@@ -261,7 +270,8 @@ def collect(
         "profiles": [],
         "sources": {},
         "source_identity_scope": (
-            "authored C/C++/Objective-C app/, lib/, include/ only; all source/line records remain checked"
+            f"authored production C/C++/Objective-C under {', '.join(_PRODUCTION_ROOTS)}; "
+            "excludes test/ and testing/; all source/line records remain checked"
         ),
     }
     save(receipt_path, receipt)

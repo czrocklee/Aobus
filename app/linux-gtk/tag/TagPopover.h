@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "tag/TagEditor.h"
+#include "linux-gtk/tag/TagEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 

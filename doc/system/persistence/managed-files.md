@@ -4,7 +4,7 @@ Managed application files combine three layers: `ao::rt::ConfigStore` caches and
 
 ## Grouped configuration store (`ao::rt::ConfigStore`)
 
-`ConfigStore` (`app/include/ao/rt/ConfigStore.h`, `app/runtime/ConfigStore.cpp`) owns one lazily loaded top-level YAML mapping and is non-copyable, non-movable, synchronous, and unsynchronized (callers confine an instance to one executor or external lock). Two instances targeting the same path do not coordinate and will overwrite each other from cached whole-file snapshots.
+`ConfigStore` (`app/runtime/include/ao/rt/ConfigStore.h`, `app/runtime/src/ConfigStore.cpp`) owns one lazily loaded top-level YAML mapping and is non-copyable, non-movable, synchronous, and unsynchronized (callers confine an instance to one executor or external lock). Two instances targeting the same path do not coordinate and will overwrite each other from cached whole-file snapshots.
 
 ### Open modes and lazy initialization
 
@@ -33,7 +33,7 @@ When a backing file exists, the first operation checks any configured `optMaxFil
 
 ## Reusable YAML adapter (`ao::yaml`)
 
-`RymlAdapter.h` and `Serialization.h` (`include/ao/yaml/`, `lib/utility/`) wrap RapidYAML without global state, reflection-based readers, or payload policy.
+`RymlAdapter.h` and `Serialization.h` (`core/utility/include/ao/yaml/`, `core/utility/src/`) wrap RapidYAML without global state, reflection-based readers, or payload policy.
 
 - **Parsing, callbacks, and file reads:** `parseInPlace(tree, buffer, state)` mutates and borrows `buffer` (which must outlive reads of source-backed nodes); `parseInArena(tree, source, state)` copies `source` into the tree arena. Both operations and `resolve()` borrow `ErrorCallbackState` only during the call, convert RapidYAML parse/resolve failures into `FormatRejected` (with line/column on syntax errors), and restore fail-fast `callbacks()` on every exit (RapidYAML callbacks outside those boundaries abort via AO fatal). `readFileResult(path, optMaxBytes)` reads regular files completely (`ValueTooLarge` before allocation when exceeding `optMaxBytes`; `IoError` on non-regular files or open/seek/read failures).
 
@@ -59,7 +59,7 @@ Callers emit trees through RapidYAML's emitters over Aobus's patched RapidYAML b
 
 ## Atomic file replacement (`ao::utility::AtomicFile`)
 
-`writeAtomically(targetPath, data)` and `publishAtomically(targetPath, data)` (`include/ao/utility/AtomicFile.h`) write an opaque `std::string_view` (including empty or NUL-containing bytes) to a newly created owner-only temporary file in `targetPath`'s parent directory, close it, and replace `targetPath` in one OS call so readers observe either the previous target or the complete replacement.
+`writeAtomically(targetPath, data)` and `publishAtomically(targetPath, data)` (`core/utility/include/ao/utility/AtomicFile.h`) write an opaque `std::string_view` (including empty or NUL-containing bytes) to a newly created owner-only temporary file in `targetPath`'s parent directory, close it, and replace `targetPath` in one OS call so readers observe either the previous target or the complete replacement.
 
 | Step / property                    | `writeAtomically` (managed state & exports)                                                                                                                                                                                                         | `publishAtomically` (reproducible derived caches)                                                                  |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

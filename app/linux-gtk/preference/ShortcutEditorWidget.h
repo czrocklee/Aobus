@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "common/MainContextCallbackScope.h"
+#include "linux-gtk/common/MainContextCallbackScope.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/input/KeyChord.h>

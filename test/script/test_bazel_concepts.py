@@ -41,7 +41,7 @@ def _compile(*, source="lib/Use.cpp", output="bazel-out/target/bin/Use.o", owner
     argv = [
         "clang++",
         "-Iinclude",
-        "-Iapp/include",
+        "-Iapp/systemmedia/include",
         "-std=c++26",
         "-Werror",
         "-flto=thin",
@@ -334,8 +334,9 @@ class ConceptConsumerTest(unittest.TestCase):
     """Run the real cohort, dependency, AST and report consumers over a tiny graph."""
 
     source = "lib/Use.cpp"
+    extra_sources = ()
     core = "include/ao/Used.h"
-    application = "app/include/ao/Unused.h"
+    application = "app/systemmedia/include/ao/systemmedia/linux/Unused.h"
     script = "script/smoke.py"
     wrapper = "bazel-out/target/bin/wrapper"
     inner = "bazel-out/target/bin/fixture.native"
@@ -399,13 +400,7 @@ class ConceptConsumerTest(unittest.TestCase):
         self.compile = _compile(inputs=(self.core, self.application, self.compiler_relative))
         self.compile["arguments"][0] = self.compiler_relative
         self.compile["environmentVariables"] = [{"key": "ONLY_DECLARED", "value": "native"}]
-        self.graph = _document(
-            [
-                self.compile,
-                _action(self.test_label, "CppLink", self.compile["outputs"][:1], [self.inner]),
-                _action(self.test_label, "TemplateExpand", [], [self.wrapper]),
-            ]
-        )
+        self.compiles = [self.compile]
         self.labels = [*concepts._ROOTS, self.test_label]
         self.fail_native = False
 
@@ -477,7 +472,16 @@ class ConceptConsumerTest(unittest.TestCase):
         ]:
             return "<query/>"
         if action == "aquery" and expression == f"deps(set({compatible}))":
-            return json.dumps(self.graph)
+            objects = [action["outputs"][0] for action in self.compiles]
+            return json.dumps(
+                _document(
+                    [
+                        *self.compiles,
+                        _action(self.test_label, "CppLink", objects, [self.inner]),
+                        _action(self.test_label, "TemplateExpand", [], [self.wrapper]),
+                    ]
+                )
+            )
         if action == "info" and arguments == ["execution_root"]:
             return str(self.execution_root)
         if action == "build":
@@ -487,12 +491,20 @@ class ConceptConsumerTest(unittest.TestCase):
         raise AssertionError(f"unexpected Bazel command: {action} {arguments}")
 
     def materialize(self, arguments):
-        for name in (self.source, self.core, self.application, self.script, self.compiler_relative):
+        for name in (
+            self.source,
+            *self.extra_sources,
+            self.core,
+            self.application,
+            self.script,
+            self.compiler_relative,
+        ):
             original = self.compiler if name == self.compiler_relative else self.root / name
             alias = self.execution_root / name
             alias.parent.mkdir(parents=True, exist_ok=True)
             os.link(original, alias)
-        for name in (self.wrapper, self.inner, *self.compile["outputs"]):
+        outputs = [name for action in self.compiles for name in action["outputs"]]
+        for name in (self.wrapper, self.inner, *outputs):
             _write(self.execution_root, name, "original native output")
         bep = Path(next(arg.partition("=")[2] for arg in arguments if arg.startswith("--build_event_json_file=")))
         events = [
@@ -519,10 +531,11 @@ class ConceptConsumerTest(unittest.TestCase):
         self.assertEqual(environment, {"ONLY_DECLARED": "native"})
         if "-E" in argv:
             self.assertEqual(argv[0], self.compiler_relative)
-            self.assertEqual(argv[argv.index("-E") + 1], self.source)
+            source = argv[argv.index("-E") + 1]
+            self.assertIn(source, (self.source, *self.extra_sources))
             output = Path(argv[argv.index("-o") + 1])
             output.write_bytes(b"// fresh preprocess\n")
-            dependency_text = f"{_make_word(str(output))}: {self.source} {self.core}\n"
+            dependency_text = f"{_make_word(str(output))}: {source} {self.core}\n"
         else:
             self.assertEqual(argv[0], str(self.compiler))
             self.assertIn("-fsyntax-only", argv)
@@ -568,7 +581,7 @@ class ConceptConsumerTest(unittest.TestCase):
                 realpath = os.path.realpath
                 aliases = {
                     os.path.normcase(str(self.execution_root / name)): self.root / name
-                    for name in (self.source, self.core, self.application, self.script)
+                    for name in (self.source, *self.extra_sources, self.core, self.application, self.script)
                 }
 
                 def resolve(path, *args, **kwargs):
@@ -587,6 +600,27 @@ class ConceptConsumerTest(unittest.TestCase):
             return concepts.write_bazel_report(
                 Request(config="debug", path=str(self.tree), jobs=1), sdk_facts=self.sdk, root=self.root
             )
+
+    def test_production_context_beats_lexically_earlier_component_test_consumers(self):
+        self.extra_sources = ("core/async/testing/Fake.cpp", "frontend/cli/test/UseTest.cpp")
+        for source in self.extra_sources:
+            _write(self.root, source, "#include <ao/Used.h>\n")
+            action = _compile(
+                source=source,
+                owner=f"//{source.rsplit('/', 1)[0]}:consumer",
+                output=f"bazel-out/target/bin/{Path(source).stem}.o",
+                inputs=(self.core, self.application, self.compiler_relative),
+                environmentVariables=self.compile["environmentVariables"],
+            )
+            action["arguments"][0] = self.compiler_relative
+            self.compiles.append(action)
+        report = self.run_consumer()
+        self.assertEqual(report["headerFanOut"][0]["translationUnits"], 3)
+        contexts = report["measurement"]["headerContexts"]
+        self.assertEqual(
+            {row["header"]: row["owner"] for row in contexts},
+            {self.core: "//lib:consumer", self.application: "//lib:consumer"},
+        )
 
     def test_wrapped_cpp_output_counts_actual_includes_and_retains_the_unused_public_header(self):
         report = self.run_consumer()

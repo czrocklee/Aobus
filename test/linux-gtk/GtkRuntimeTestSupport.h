@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "GtkApplicationTestSupport.h"
-#include "test/runtime/AppRuntimeTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>

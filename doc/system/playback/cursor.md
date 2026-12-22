@@ -1,6 +1,6 @@
 # Playback succession cursor
 
-`PlaybackSuccession` and `PlaybackCursorSession` (`app/runtime/playback/`) own live-list
+`PlaybackSuccession` and `PlaybackCursorSession` (`app/runtime/src/playback/`) own live-list
 track succession over a detached `TrackListProjection`
 ([sources and projections](../library/sources-and-projections.md)). Frontends launch
 playback with view and track identities rather than materialized queues, and live membership

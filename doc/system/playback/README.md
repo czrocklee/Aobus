@@ -53,13 +53,13 @@ Player / Engine
   `-- DecoderSession -> StreamingSource -> PcmFrameRing -> RenderTarget
 ```
 
-| Responsibility                                     | Layer               | Owning boundary                                                                                 |
-| -------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------- |
-| Coherent snapshots, succession, transport, restore | Application runtime | [`app/include/ao/rt/`](../../../app/include/ao/rt/) and [`app/runtime/`](../../../app/runtime/) |
-| Command availability, formatting, and Soul state   | UIModel             | [`app/include/ao/uimodel/playback/`](../../../app/include/ao/uimodel/playback/)                 |
-| Public Player, Engine, decoder, PCM, and backends  | Core libraries      | [`include/ao/audio/`](../../../include/ao/audio/)                                               |
-| Concrete decoding, buffering, routing, and output  | Core libraries      | [`lib/audio/`](../../../lib/audio/)                                                             |
-| Native widgets, system media, and host lifecycle   | Frontends           | [GTK, TUI, WinUI, and AppKit frontends](../frontend/README.md)                                  |
+| Responsibility                                     | Layer               | Owning boundary                                                                                                         |
+| -------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Coherent snapshots, succession, transport, restore | Application runtime | [`app/runtime/include/ao/rt/`](../../../app/runtime/include/ao/rt/) and [`app/runtime/src/`](../../../app/runtime/src/) |
+| Command availability, formatting, and Soul state   | UIModel             | [`app/uimodel/include/ao/uimodel/playback/`](../../../app/uimodel/include/ao/uimodel/playback/)                         |
+| Public Player, Engine, decoder, PCM, and backends  | Core libraries      | [`core/audio/include/ao/audio/`](../../../core/audio/include/ao/audio/)                                                 |
+| Concrete decoding, buffering, routing, and output  | Core libraries      | [`core/audio/src/`](../../../core/audio/src/)                                                                           |
+| Native widgets, system media, and host lifecycle   | Frontends           | [GTK, TUI, WinUI, and AppKit frontends](../frontend/README.md)                                                          |
 
 - **`PlaybackService`** is the sole public playback boundary exposed by `AppRuntime`.
   Consumers cannot borrow `PlaybackTransport` or `PlaybackSuccession` directly, and public

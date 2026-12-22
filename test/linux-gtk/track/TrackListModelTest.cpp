@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackListModel.h"
+#include "linux-gtk/track/TrackListModel.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/TestFixtureSupport.h"
-#include "test/library/TrackTestSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/runtime/source/TrackSourceTestSupport.h"
-#include "track/TrackListItem.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackRowObject.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackRowObject.h"
+#include "runtime/testing/source/TrackSourceTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackEditScript.h>

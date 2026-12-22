@@ -3,7 +3,7 @@
 
 #include <ao/winui/track/TrackPropertiesAdapter.h>
 
-#include "test/MessageCatalogTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/Credits.h>

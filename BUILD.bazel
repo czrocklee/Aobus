@@ -33,6 +33,7 @@ exports_files([
     "script/ao/policy/compiler_policy.py",
     "script/ao/policy/dedup.py",
     "script/ao/policy/lint_ownership.py",
+    "script/ao/policy/source_layout.py",
     "script/ao/core/paths.py",
     "script/ao/policy/windows_llvm_sdk.py",
     "script/ao/graph/__init__.py",
@@ -95,27 +96,27 @@ native_validation_tests(python = "ao_python_validation")
 test_suite(
     name = "tests",
     tests = [
+        "//app/desktop:desktop_test",
+        "//app/i18n:i18n_test",
+        "//app/runtime:library_import_apply_cancellation_test",
+        "//app/runtime:media_fixture_test",
+        "//app/runtime:runtime_test",
+        "//app/runtime:scan_directory_spelling_fallback_test",
+        "//app/systemmedia:systemmedia_test",
+        "//app/uimodel:uimodel_test",
         "//bazel/header_share:sparse_headers_test",
-        "//test:async_test",
-        "//test:audio_platform_test",
-        "//test:audio_test",
-        "//test:cli_test",
-        "//test:desktop_test",
-        "//test:dictionary_publication_test",
-        "//test:i18n_test",
-        "//test:library_import_apply_cancellation_test",
-        "//test:library_test",
-        "//test:lmdb_max_key_cursor_test",
-        "//test:media_fixture_test",
-        "//test:media_test",
+        "//core/async:async_test",
+        "//core/audio:audio_platform_test",
+        "//core/audio:audio_test",
+        "//core/library:dictionary_publication_test",
+        "//core/library:library_test",
+        "//core/lmdb:lmdb_max_key_cursor_test",
+        "//core/media:media_test",
+        "//core/query:query_test",
+        "//core/utility:utility_test",
+        "//frontend/cli:cli_test",
         "//test:native_process_tests",
-        "//test:query_test",
-        "//test:runtime_test",
-        "//test:scan_directory_spelling_fallback_test",
-        "//test:systemmedia_test",
         "//test:tui_test",
-        "//test:uimodel_test",
-        "//test:utility_test",
         "//test:winui_test",
     ],
 )
@@ -124,13 +125,13 @@ test_suite(
 test_suite(
     name = "portable_core_tests",
     tests = [
-        "//test:async_test",
-        "//test:audio_platform_test",
-        "//test:audio_test",
-        "//test:library_test",
-        "//test:media_test",
-        "//test:query_test",
-        "//test:utility_test",
+        "//core/async:async_test",
+        "//core/audio:audio_platform_test",
+        "//core/audio:audio_test",
+        "//core/library:library_test",
+        "//core/media:media_test",
+        "//core/query:query_test",
+        "//core/utility:utility_test",
     ],
 )
 
@@ -138,18 +139,18 @@ test_suite(
     name = "core_tests",
     tests = [
         ":portable_core_tests",
-        "//test:dictionary_publication_test",
+        "//core/library:dictionary_publication_test",
     ],
 )
 
 test_suite(
     name = "portable_application_tests",
     tests = [
-        "//test:desktop_test",
-        "//test:i18n_test",
-        "//test:media_fixture_test",
-        "//test:runtime_test",
-        "//test:uimodel_test",
+        "//app/desktop:desktop_test",
+        "//app/i18n:i18n_test",
+        "//app/runtime:media_fixture_test",
+        "//app/runtime:runtime_test",
+        "//app/uimodel:uimodel_test",
         "//test:winui_test",
     ],
 )
@@ -158,7 +159,7 @@ test_suite(
     name = "application_tests",
     tests = [
         ":portable_application_tests",
-        "//test:library_import_apply_cancellation_test",
+        "//app/runtime:library_import_apply_cancellation_test",
     ],
 )
 
@@ -168,10 +169,10 @@ test_suite(
     tests = [
         ":application_tests",
         ":core_tests",
-        "//test:backend_test",
-        "//test:cli_test",
+        "//app/systemmedia:systemmedia_test",
+        "//core/audio:backend_test",
+        "//frontend/cli:cli_test",
         "//test:gtk_test",
-        "//test:systemmedia_test",
         "//test:tui_test",
     ],
 )
@@ -181,9 +182,9 @@ test_suite(
     tests = [
         ":application_tests",
         ":core_tests",
-        "//test:backend_test",
+        "//app/systemmedia:systemmedia_test",
+        "//core/audio:backend_test",
         "//test:gtk_test",
-        "//test:systemmedia_test",
     ],
 )
 
@@ -201,7 +202,7 @@ test_suite(
 
 test_suite(
     name = "coverage_backend_tests",
-    tests = ["//test:backend_test"],
+    tests = ["//core/audio:backend_test"],
 )
 
 test_suite(
@@ -217,7 +218,7 @@ test_suite(
     name = "coverage_all_tests",
     tests = [
         ":coverage_default_tests",
-        "//test:cli_test",
+        "//frontend/cli:cli_test",
         "//test:gtk_test",
         "//test:tui_test",
     ],
@@ -230,7 +231,7 @@ test_suite(
 
 test_suite(
     name = "coverage_cli_tests",
-    tests = ["//test:cli_test"],
+    tests = ["//frontend/cli:cli_test"],
 )
 
 test_suite(
@@ -240,35 +241,35 @@ test_suite(
 
 test_suite(
     name = "utility_tests",
-    tests = ["//test:utility_test"],
+    tests = ["//core/utility:utility_test"],
 )
 
 test_suite(
     name = "library_tests",
     tests = [
-        "//test:dictionary_publication_test",
-        "//test:library_test",
+        "//core/library:dictionary_publication_test",
+        "//core/library:library_test",
     ],
 )
 
 test_suite(
     name = "query_tests",
-    tests = ["//test:query_test"],
+    tests = ["//core/query:query_test"],
 )
 
 test_suite(
     name = "async_tests",
-    tests = ["//test:async_test"],
+    tests = ["//core/async:async_test"],
 )
 
 test_suite(
     name = "uimodel_tests",
-    tests = ["//test:uimodel_test"],
+    tests = ["//app/uimodel:uimodel_test"],
 )
 
 test_suite(
     name = "cli_tests",
-    tests = ["//test:cli_test"],
+    tests = ["//frontend/cli:cli_test"],
 )
 
 test_suite(
@@ -281,22 +282,22 @@ test_suite(
 
 test_suite(
     name = "tui_system_media_tests",
-    tests = ["//test:systemmedia_test"],
+    tests = ["//app/systemmedia:systemmedia_test"],
 )
 
 test_suite(
     name = "audio_tests",
     tests = [
-        "//test:audio_platform_test",
-        "//test:audio_test",
+        "//core/audio:audio_platform_test",
+        "//core/audio:audio_test",
     ],
 )
 
 test_suite(
     name = "media_tests",
     tests = [
-        "//test:media_fixture_test",
-        "//test:media_test",
+        "//app/runtime:media_fixture_test",
+        "//core/media:media_test",
     ],
 )
 
@@ -306,7 +307,7 @@ test_suite(
     name = "check_tests",
     tests = [
         ":tests",
-        "//test:backend_test",
+        "//core/audio:backend_test",
         "//test:gtk_test",
         "//test:lint_test",
     ],
@@ -317,7 +318,7 @@ test_suite(
 filegroup(
     name = "check_native_tests",
     testonly = True,
-    srcs = ["//test:backend_test"],
+    srcs = ["//core/audio:backend_test"],
 )
 
 # Build-only benchmark coverage; no timing acceptance is implied.
@@ -371,19 +372,19 @@ filegroup(
     srcs = [
         ":portable_application_tests",
         ":portable_core_tests",
-        "//test:backend_test",
-        "//test:cli_test",
+        "//core/audio:backend_test",
+        "//core/utility:yaml_emission_test",
+        "//frontend/cli:cli_test",
         "//test:lint_test",
         "//test:sanitizer_profile",
         "//test:tui_test",
-        "//test:yaml_emission_test",
     ] + select({
         "@platforms//os:linux": [
+            "//app/runtime:library_import_apply_cancellation_test",
+            "//app/runtime:scan_directory_spelling_fallback_test",
             "//bazel/header_share:sparse_headers_test",
-            "//test:dictionary_publication_test",
-            "//test:library_import_apply_cancellation_test",
-            "//test:lmdb_max_key_cursor_test",
-            "//test:scan_directory_spelling_fallback_test",
+            "//core/library:dictionary_publication_test",
+            "//core/lmdb:lmdb_max_key_cursor_test",
         ],
         "@platforms//os:macos": ["//test:appkit_editor_test"],
         "//conditions:default": [],
@@ -391,7 +392,7 @@ filegroup(
         "//bazel:linux_gtk_enabled": ["//test:gtk_test"],
         "//conditions:default": [],
     }) + select({
-        "//bazel:linux_system_media_enabled": ["//test:systemmedia_test"],
+        "//bazel:linux_system_media_enabled": ["//app/systemmedia:systemmedia_test"],
         "//conditions:default": [],
     }),
 )
@@ -410,9 +411,9 @@ filegroup(
         ":check_benchmarks",
         ":check_gui",
         ":check_runs",
-        "//app/cli:aobus",
+        "//frontend/cli:aobus",
         # Builds no file; its analysis enforces the CLI link-closure boundary.
-        "//app/cli:link_closure",
+        "//frontend/cli:link_closure",
         "//app/tui:aobus-tui",
         "//app/tui:leaf_query_header_check",
         "//app/tui:query_header_check",

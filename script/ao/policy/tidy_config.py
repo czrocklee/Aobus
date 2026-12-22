@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT
+from ao.policy.source_layout import TEST_PATH_PATTERN
 
 # The identifier-naming method exemption exempts exactly two WinRT metadata ABI
 # accessors (GetXamlType, GetXmlnsDefinitions) beyond the existing external-method
@@ -35,7 +36,7 @@ from ao.core.paths import PROJECT_ROOT
 CONFIG_BASE = """
 {Checks: 'PLACEHOLDER',
  CheckOptions: [
-  {key: 'AobusSourceRoots', value: SOURCE_ROOTS_JSON},
+  SOURCE_OPTIONS,
   {key: 'readability-identifier-length.MinimumVariableNameLength', value: 2},
   {key: 'readability-identifier-length.MinimumParameterNameLength', value: 2},
   {key: 'readability-identifier-length.IgnoredVariableNames', value: '^[_]([^_].*)?$'},
@@ -171,14 +172,24 @@ def source_roots_or_default(roots: tuple[Path, ...] | None, *, project_root: Pat
     return (project_root,) if roots is None else roots
 
 
-def config_for(checks: str, *, source_roots: tuple[Path, ...] | None = None) -> str:
+def config_for(
+    checks: str,
+    *,
+    source_roots: tuple[Path, ...] | None = None,
+    spelling_map: Path | None = None,
+) -> str:
     """Serialize check policy and the caller's nonempty validated source roots."""
     config = " ".join(CONFIG_BASE.replace("PLACEHOLDER", checks).split())
     roots = source_roots_or_default(source_roots, project_root=PROJECT_ROOT)
     # A JSON array inside the option preserves spaces, semicolons and native
     # separators; compact only the static policy, never the caller's paths.
     value = json.dumps(json.dumps([root.as_posix() for root in roots]))
-    return config.replace("SOURCE_ROOTS_JSON", value)
+    options = "{key: 'AobusSourceRoots', value: " + value + "}"
+    options += ", {key: 'AobusTestPathPattern', value: " + json.dumps(TEST_PATH_PATTERN) + "}"
+    if spelling_map is not None:
+        path = json.dumps(spelling_map.absolute().as_posix())
+        options += ", {key: 'aobus-include-convention.SpellingMap', value: " + path + "}"
+    return config.replace("SOURCE_OPTIONS", options)
 
 
 # Clang-tidy option names without leading dashes. Dashes are stripped only for

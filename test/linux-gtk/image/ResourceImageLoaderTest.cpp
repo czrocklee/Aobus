@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "image/ResourceImageLoader.h"
+#include "linux-gtk/image/ResourceImageLoader.h"
 
-#include "image/ImageCache.h"
-#include "image/ImageRenderPolicy.h"
-#include "test/TestFixtureSupport.h"
-#include "test/linux-gtk/GtkApplicationTestSupport.h"
-#include "test/linux-gtk/GtkRuntimeTestSupport.h"
-#include "test/linux-gtk/image/ImageTestSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
+#include "linux-gtk/image/ImageCache.h"
+#include "linux-gtk/image/ImageRenderPolicy.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
+#include "linux-gtk/test/GtkRuntimeTestSupport.h"
+#include "linux-gtk/test/image/ImageTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #ifdef AOBUS_HAS_SYSTEM_MEDIA
 #include <ao/systemmedia/linux/MprisArtUrlCache.h>
 #endif

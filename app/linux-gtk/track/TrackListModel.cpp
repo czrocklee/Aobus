@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "track/TrackListModel.h"
+#include "linux-gtk/track/TrackListModel.h"
 
-#include "track/TrackListItem.h"
-#include "track/TrackRowCache.h"
-#include "track/TrackRowPathDemand.h"
+#include "linux-gtk/track/TrackListItem.h"
+#include "linux-gtk/track/TrackRowCache.h"
+#include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/rt/ScopedTimer.h>

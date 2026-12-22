@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "app/AobusSoul.h"
+#include "linux-gtk/app/AobusSoul.h"
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
 #include <gtkmm/window.h>

@@ -3,9 +3,7 @@
 
 #include "tui/shell/Render.h"
 
-#include "test/MessageCatalogTestSupport.h"
-#include "test/tui/support/KeymapTestSupport.h"
-#include "test/tui/support/RenderTestSupport.h"
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/command/CommandCompletion.h"
 #include "tui/command/CommandPalettePanel.h"
 #include "tui/common/MouseBindings.h"
@@ -19,6 +17,8 @@
 #include "tui/shell/ShellText.h"
 #include "tui/status/NotificationCenterPanel.h"
 #include "tui/status/StatusBar.h"
+#include "tui/test/support/KeymapTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include "tui/track/PresentationPanel.h"
 #include "tui/track/PresentationRowHitRegion.h"
 #include "tui/track/TrackPresentationNavigation.h"

@@ -14,6 +14,21 @@ Fixtures live under `test/lint/fixture/`.
 `bazel test //test/lint:lint_test --nocache_test_results` verifies diagnostics on native Linux, macOS, and Windows, including optional message assertions and mandatory compiler-error detection while Clang parses the original fixtures.
 A focused `./ao check lint --tidy-check <alias> <owned-source>` invocation inspects compile-owned source diagnostics; it cannot select fixtures or replace those assertions.
 
+## Checking declared include names
+
+Bazel supplies `aobus-include-convention.SpellingMap` for each lint context with declared checkout headers, including header replays. The option names a JSON file. For example:
+
+```json
+{
+  "roots": ["."],
+  "paths": { "src/io/Reader.h": "io/Reader.h" }
+}
+```
+
+The checker looks up the **resolved file** relative to the longest matching root, then compares the literal include name with the declared value, without delimiters. Use absolute roots or `.` for the map's directory. The producer must map each verified alias of the same file to the same value and reject competing providers. Unmapped files and macro-generated names do not acquire a spelling rule.
+
+The delimiter and declaration-order rules apply with or without a map. To test spelling in a fixture, place `<stem>.includes.json` beside the source file.
+
 ## Native tool boundary
 
 Linux and macOS build a module loaded by the matching native `clang-tidy` executable.
