@@ -14,6 +14,15 @@ from ao.portal import git_files
 AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
+FRONTEND_ROLE_PREFIXES = (
+    "app/linux-gtk/",
+    "app/windows-winui/",
+    "frontend/tui/src/",
+    "frontend/tui/test/",
+    "frontend/tui/testing/",
+    "test/linux-gtk/",
+)
+
 ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "ViewModel": ("app/uimodel/include/ao/uimodel/", "app/uimodel/src/", "app/uimodel/test/", "app/uimodel/testing/"),
     "Service": ("app/runtime/include/ao/rt/", "app/runtime/src/", "app/runtime/test/", "app/runtime/testing/"),
@@ -25,20 +34,16 @@ ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     ),
     "Dialog": ("app/linux-gtk/", "test/linux-gtk/"),
     "Widget": ("app/linux-gtk/", "test/linux-gtk/"),
-    "Panel": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
-    "Controller": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
-    "Coordinator": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
-    "Host": ("app/linux-gtk/", "app/tui/", "app/windows-winui/", "test/linux-gtk/", "test/tui/"),
+    "Panel": FRONTEND_ROLE_PREFIXES,
+    "Controller": FRONTEND_ROLE_PREFIXES,
+    "Coordinator": FRONTEND_ROLE_PREFIXES,
+    "Host": FRONTEND_ROLE_PREFIXES,
     "Bridge": (
-        "app/linux-gtk/",
+        *FRONTEND_ROLE_PREFIXES,
         "app/systemmedia/include/ao/systemmedia/",
         "app/systemmedia/src/",
         "app/systemmedia/test/",
         "app/systemmedia/testing/",
-        "app/tui/",
-        "app/windows-winui/",
-        "test/linux-gtk/",
-        "test/tui/",
     ),
 }
 
@@ -215,7 +220,7 @@ def _role_path(relative: Path) -> str:
     if len(relative.parts) < 4:
         return rel
     group, component, area, *rest = relative.parts
-    if group == "frontend" and component in ("linux-gtk", "windows-winui", "tui"):
+    if group == "frontend" and component in ("linux-gtk", "windows-winui"):
         if is_test_path(rel):
             owner = "winui" if component == "windows-winui" else component
             return "/".join(("test", owner, *rest))

@@ -29,6 +29,8 @@ class NameAuditTest(unittest.TestCase):
                 "app/runtime/testing/SpyService.h": "class SpyService final {};",
                 "frontend/linux-gtk/src/layout/FooComponent.cpp": "class FooComponent final {};",
                 "frontend/windows-winui/test/layout/FooComponentTest.cpp": "class FooComponent final {};",
+                "frontend/tui/src/input/FooController.h": "class FooController final {};",
+                "frontend/tui/test/platform/Host.h": "class FakeHost final {};",
                 "frontend/tui/testing/Panel.h": "class FakePanel final {};",
             }
             for name, source in files.items():
@@ -67,39 +69,27 @@ class NameAuditTest(unittest.TestCase):
     def test_reports_generic_files_role_drift_and_production_test_doubles(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            files = {
-                "app/FooUtils.h": "struct Foo final {};",
-                "app/FooHelpers.h": "struct Foo final {};",
-                "lib/audio/BadController.cpp": "class BadController final {};",
-                "include/ao/FakeBackend.h": "class FakeBackend final {};",
-                "include/ao/SpyProbe.h": "class SpyProbe final {};",
-            }
-            for name, source in files.items():
+            controller = "class BadController final {};"
+            files = [
+                ("app/FooUtils.h", "struct Foo final {};", "generic-file"),
+                ("app/FooHelpers.h", "struct Foo final {};", "generic-file"),
+                ("lib/audio/BadController.cpp", controller, "role-location"),
+                ("app/tui/BadController.h", controller, "role-location"),
+                ("test/tui/BadController.h", controller, "role-location"),
+                ("frontend/tui/include/BadController.h", controller, "role-location"),
+                ("include/ao/FakeBackend.h", "class FakeBackend final {};", "test-double"),
+                ("include/ao/SpyProbe.h", "class SpyProbe final {};", "test-double"),
+            ]
+            for name, source, _ in files:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(source, encoding="utf-8")
 
             issues = name_audit.audit_paths([], root)
 
-        self.assertEqual(
-            [(issue.kind, issue.message) for issue in issues],
-            [
-                (
-                    "generic-file",
-                    "Helpers files must live in test, tool, or a detail implementation area",
-                ),
-                (
-                    "generic-file",
-                    "file names must use a concrete domain concept, not Utils/Util/Utility/Types",
-                ),
-                ("test-double", "Fake/Mock/Spy/Stub types belong in tests"),
-                ("test-double", "Fake/Mock/Spy/Stub types belong in tests"),
-                (
-                    "role-location",
-                    "Controller types must live under one of: app/linux-gtk/, app/tui/, app/windows-winui/, "
-                    "test/linux-gtk/, test/tui/",
-                ),
-            ],
+        self.assertCountEqual(
+            [(issue.path, issue.kind) for issue in issues],
+            [(root / name, kind) for name, _, kind in files],
         )
 
     def test_shared_media_bridge_location_does_not_admit_runtime_or_sibling_bridges(self):

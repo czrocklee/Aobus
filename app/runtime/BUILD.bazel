@@ -8,7 +8,10 @@ cc_library(
     name = "runtime_headers",
     hdrs = glob(["include/ao/rt/**/*.h"]),
     strip_include_prefix = "include",
-    visibility = ["//app:__subpackages__"],
+    visibility = [
+        "//app:__subpackages__",
+        "//frontend/tui:__pkg__",
+    ],
     deps = [
         "//core/async:async_headers",
         "//core/audio:audio_headers",
@@ -241,6 +244,7 @@ cc_library(
         "//app:__subpackages__",
         "//bazel/gcc_asio_warning:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
     # Keep the Core aggregate ahead of Async in the native link order.
@@ -291,7 +295,7 @@ cc_library(
     hdrs = TRANSPORT_FIXTURES,
     include_prefix = "runtime/test",
     strip_include_prefix = "test",
-    visibility = ["//test:__pkg__"],
+    visibility = ["//frontend/tui:__pkg__"],
     deps = [":playback_headers"],
 )
 
@@ -388,7 +392,7 @@ cc_library(
     strip_include_prefix = "testing",
     visibility = [
         "//app/uimodel:__pkg__",
-        "//test:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
     # do not sort: preserve fixture archive order in the application tests.
     deps = [

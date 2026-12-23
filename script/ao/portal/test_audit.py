@@ -105,9 +105,10 @@ REGISTRATION_MACROS = SUPPORTED_REGISTRATION_MACROS | UNSUPPORTED_REGISTRATION_M
 # names. Bounded to the current workload consumers only; test/perf/report/
 # is ordinary core correctness and stays outside this rule.
 WORKLOAD_BENCHMARKS = frozenset(
-    f"{prefix}/{benchmark}"
-    for prefix in ("test/tui", "frontend/tui/test")
-    for benchmark in ("library/LibraryControllerBenchmark.cpp", "track/TrackTableBenchmark.cpp")
+    {
+        "frontend/tui/test/library/LibraryControllerBenchmark.cpp",
+        "frontend/tui/test/track/TrackTableBenchmark.cpp",
+    }
 )
 
 # String-literal prefixes: a raw string may use a custom delimiter, an

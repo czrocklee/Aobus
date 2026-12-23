@@ -37,7 +37,7 @@ class ArchitectureAuditTest(unittest.TestCase):
                 media_src,
                 "app/macos-appkit",
                 "app/windows-winui",
-                "app/tui",
+                "frontend/tui/src",
                 "app/cli",
                 "core/audio/include/ao/audio",
                 "core/utility/include/ao/yaml",
@@ -49,14 +49,14 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/runtime/include/ao/rt/TrackField.h",
                 "app/runtime/include/ao/rt/TrackPresentation.h",
                 "app/runtime/include/ao/rt/completion/CompletionItem.h",
-                "app/tui/input/EventController.h",
+                "frontend/tui/src/input/EventController.h",
                 f"{media_src}/input/EventController.h",
             ):
                 path = source_root / relative_file
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
 
-            violation = source_root / "app/tui/Violation.cpp"
+            violation = source_root / "frontend/tui/src/Violation.cpp"
             violation.write_text("#include <ao/rt/CoreRuntime.h>\n", encoding="utf-8")
             violation.with_suffix(".mm").write_text("#include <ao/rt/CoreRuntime.h>\n", encoding="utf-8")
             media = source_root / media_src
@@ -93,9 +93,9 @@ class ArchitectureAuditTest(unittest.TestCase):
             (source_root / descriptor).write_text("std::string description{};\n", encoding="utf-8")
             yaml_header = "core/utility/include/ao/yaml/Reflect.h"
             (source_root / yaml_header).write_text("#include <spdlog/spdlog.h>\n", encoding="utf-8")
-            managed_state_violation = source_root / "app/tui/ManagedState.def"
+            managed_state_violation = source_root / "frontend/tui/src/ManagedState.def"
             managed_state_violation.write_text("#include <ao/yaml/Reflect.h>\n", encoding="utf-8")
-            suffix_violation = source_root / "app/tui/Unsupported.cc"
+            suffix_violation = source_root / "frontend/tui/src/Unsupported.cc"
             suffix_violation.write_text("// unsupported suffix\n", encoding="utf-8")
             suffix_violation.with_suffix(".m").write_text("// unsupported suffix\n", encoding="utf-8")
             (source_root / source_field / "Native.mm").write_text("#import <AppKit/AppKit.h>\n", encoding="utf-8")
@@ -172,12 +172,12 @@ class ArchitectureAuditTest(unittest.TestCase):
             self.assertNotIn(("system_media_frontend", f"{media_src}/{name}"), findings)
         for reverse in ("app/runtime/src/Reverse.cpp", "app/cli/Reverse.cpp", f"{public_field}/Reverse.h"):
             self.assertIn(("system_media_reverse", reverse), findings)
-        self.assertIn(("frontend_core", "app/tui/Violation.cpp"), findings)
-        self.assertIn(("frontend_core", "app/tui/Violation.mm"), findings)
-        self.assertIn(("managed_state_mechanism", "app/tui/ManagedState.def"), findings)
+        self.assertIn(("frontend_core", "frontend/tui/src/Violation.cpp"), findings)
+        self.assertIn(("frontend_core", "frontend/tui/src/Violation.mm"), findings)
+        self.assertIn(("managed_state_mechanism", "frontend/tui/src/ManagedState.def"), findings)
         self.assertIn(("managed_state_mechanism", f"{media_public}/Frontend.h"), findings)
-        self.assertIn(("unsupported_cpp_suffix", "app/tui/Unsupported.cc"), findings)
-        self.assertIn(("unsupported_cpp_suffix", "app/tui/Unsupported.m"), findings)
+        self.assertIn(("unsupported_cpp_suffix", "frontend/tui/src/Unsupported.cc"), findings)
+        self.assertIn(("unsupported_cpp_suffix", "frontend/tui/src/Unsupported.m"), findings)
         self.assertIn(("uimodel_platform", f"{source_field}/Native.mm"), findings)
         self.assertIn(("uimodel_platform", f"{source_field}/NativeModule.h"), findings)
         self.assertNotIn(("uimodel_platform", f"{source_field}/Documented.h"), findings)

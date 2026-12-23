@@ -34,7 +34,7 @@ bazel test --config=release //:tests
   `//app/runtime:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
   and `//app/runtime:scan_directory_spelling_fallback_test`; macOS runs headless
   `//test:appkit_editor_test` alongside [AppKit smoke scenarios](../macos.md#native-desktop-development-slice).
-- **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//test:tui_test`, and
+- **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//frontend/tui:tui_test`, and
   `//app/systemmedia:systemmedia_test`. The latter runs MPRIS adapter contracts and real-TUI
   PTY/private-bus cases together in one Linux wrapper, normally, under ASan, and under TSan.
 

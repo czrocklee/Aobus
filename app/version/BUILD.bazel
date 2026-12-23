@@ -9,8 +9,8 @@ cc_library(
     strip_include_prefix = ".",
     visibility = [
         "//app/linux-gtk:__pkg__",
-        "//app/tui:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
     deps = ["//bazel:compile_contract"],
 )

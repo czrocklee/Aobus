@@ -50,7 +50,7 @@ namespace ao::systemmedia::test
     std::string tuiExecutablePath()
     {
 #ifdef AOBUS_BAZEL_TUI_EXECUTABLE
-      auto const path = ao::test::resolveBazelTestRunfile("app/tui/aobus-tui");
+      auto const path = ao::test::resolveBazelTestRunfile("frontend/tui/aobus-tui");
 
       if (path.empty() || !std::filesystem::is_regular_file(path))
       {

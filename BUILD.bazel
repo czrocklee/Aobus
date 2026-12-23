@@ -115,8 +115,8 @@ test_suite(
         "//core/query:query_test",
         "//core/utility:utility_test",
         "//frontend/cli:cli_test",
+        "//frontend/tui:tui_test",
         "//test:native_process_tests",
-        "//test:tui_test",
         "//test:winui_test",
     ],
 )
@@ -172,8 +172,8 @@ test_suite(
         "//app/systemmedia:systemmedia_test",
         "//core/audio:backend_test",
         "//frontend/cli:cli_test",
+        "//frontend/tui:tui_test",
         "//test:gtk_test",
-        "//test:tui_test",
     ],
 )
 
@@ -219,14 +219,14 @@ test_suite(
     tests = [
         ":coverage_default_tests",
         "//frontend/cli:cli_test",
+        "//frontend/tui:tui_test",
         "//test:gtk_test",
-        "//test:tui_test",
     ],
 )
 
 test_suite(
     name = "coverage_tui_tests",
-    tests = ["//test:tui_test"],
+    tests = ["//frontend/tui:tui_test"],
 )
 
 test_suite(
@@ -275,8 +275,8 @@ test_suite(
 test_suite(
     name = "tui_tests",
     tests = [
+        "//frontend/tui:tui_test",
         "//test:tui_help_smoke",
-        "//test:tui_test",
     ],
 )
 
@@ -326,8 +326,8 @@ filegroup(
     name = "check_benchmarks",
     testonly = True,
     srcs = [
+        "//frontend/tui:ao_tui_bench",
         "//test:ao_perf_baseline",
-        "//test:ao_tui_bench",
     ] + select({
         "//bazel:linux_gtk_enabled": ["//test:ao_gtk_bench"],
         "//conditions:default": [],
@@ -375,9 +375,9 @@ filegroup(
         "//core/audio:backend_test",
         "//core/utility:yaml_emission_test",
         "//frontend/cli:cli_test",
+        "//frontend/tui:tui_test",
         "//test:lint_test",
         "//test:sanitizer_profile",
-        "//test:tui_test",
     ] + select({
         "@platforms//os:linux": [
             "//app/runtime:library_import_apply_cancellation_test",
@@ -414,9 +414,9 @@ filegroup(
         "//frontend/cli:aobus",
         # Builds no file; its analysis enforces the CLI link-closure boundary.
         "//frontend/cli:link_closure",
-        "//app/tui:aobus-tui",
-        "//app/tui:leaf_query_header_check",
-        "//app/tui:query_header_check",
+        "//frontend/tui:aobus-tui",
+        "//frontend/tui:leaf_query_header_check",
+        "//frontend/tui:query_header_check",
     ] + select({
         "@platforms//os:linux": ["//tool/audio:alsa_outputs"],
         "//conditions:default": [],
