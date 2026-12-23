@@ -66,6 +66,9 @@ jobs:
             echo 'Release checks need a logged-in console user for Core Audio tests.' >&2
             exit 1
           fi
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1
+          fi
           brew install cmake ninja pkgconf python@3.14 autoconf autoconf-archive automake libtool
       - name: Prepare Release dependencies and check tools
         run: |
