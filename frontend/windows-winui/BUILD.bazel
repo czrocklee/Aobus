@@ -1,0 +1,957 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
+load("//bazel:msvc_policy.bzl", "MSVC_MSBUILD_LANGUAGE_STANDARD", "MSVC_WINUI_COPTS")
+load("//bazel:testing.bzl", "native_test")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_test")
+load(":input_files.bzl", "test_input_manifest")
+load(":winui.bzl", "winui_app", "winui_codegen", "winui_probe", "winui_resources")
+
+package(default_visibility = ["//visibility:private"])
+
+STRING_RESOURCE_SOURCES = [
+    "src/platform/StableResourceString.cpp",
+    "src/platform/StringResources.cpp",
+]
+
+# Runtime services operate on built elements, not the factory's per-build context.
+LAYOUT_RUNTIME_SOURCES = [
+    "src/layout/runtime/ActionRegistry.cpp",
+    "src/layout/runtime/CommonLayoutProps.cpp",
+    "src/layout/runtime/FocusedDetail.cpp",
+    "src/layout/runtime/LayoutHost.cpp",
+    "src/layout/runtime/ResourceLookup.cpp",
+]
+
+LAYOUT_RUNTIME_HEADERS = [src.removesuffix(".cpp") + ".h" for src in LAYOUT_RUNTIME_SOURCES] + ["src/layout/runtime/LayoutComponent.h"]
+
+# Sources partitioned among the model, layout, track and XAML archives below.
+# Independent native libraries declare their own sources at their rules.
+WINUI_SOURCES = [
+    "src/App.xaml.cpp",
+    "src/app/DestructiveLibraryRestart.cpp",
+    "src/app/DesktopOutputSelection.cpp",
+    "src/app/DesktopSettingsYamlSchema.cpp",
+    "src/app/DispatcherQueueAdmission.cpp",
+    "src/app/DispatcherQueueExecutor.cpp",
+    "src/app/LibraryWindowSession.cpp",
+    "src/app/LibrarySession.cpp",
+    "src/app/SelectedRootCommit.cpp",
+    "src/app/SettingsPersistence.cpp",
+    "src/app/StartupWarnings.cpp",
+    "src/image/CoverArtPresenter.cpp",
+    "src/image/CoverArtPlaceholderRenderer.cpp",
+    "src/image/GroupCoverPresenters.cpp",
+    "src/input/KeyChordAccelerator.cpp",
+    "src/input/KeymapAcceleratorPlan.cpp",
+    "src/input/KeymapAccelerators.cpp",
+    "src/library/LibraryTransferAdapter.cpp",
+    "src/library/LibraryTransferCoordinator.cpp",
+    "src/list/ListAuthoringAdapter.cpp",
+    "src/list/ListAuthoringCoordinator.cpp",
+    "src/layout/ElementKind.cpp",
+    "src/layout/LayoutSchema.cpp",
+    "src/layout/LayoutDialect.cpp",
+    "src/layout/PlacementPlan.cpp",
+    "src/layout/ShellCommands.cpp",
+    "src/layout/ShellDocument.cpp",
+    "src/layout/ShellState.cpp",
+    "src/layout/StyleLookup.cpp",
+    "src/layout/ThemeSurface.cpp",
+    "src/layout/component/container/ContainerComponents.cpp",
+    "src/layout/component/generic/GenericComponents.cpp",
+    "src/layout/component/playback/NowPlayingInfo.cpp",
+    "src/layout/component/playback/PlaybackComponents.cpp",
+    "src/layout/component/playback/SoulButton.cpp",
+    "src/layout/component/shell/NavigationPane.cpp",
+    "src/layout/component/shell/ShellComponents.cpp",
+    "src/layout/component/status/StatusComponents.cpp",
+    "src/layout/component/track/TrackCoverArt.cpp",
+    "src/layout/component/track/TrackDetail.cpp",
+    "src/layout/component/track/TrackComponents.cpp",
+    "src/layout/component/track/TrackListSelectionEvents.cpp",
+    "src/layout/component/track/TrackListView.cpp",
+    "src/layout/component/track/TrackTable.cpp",
+    "src/layout/runtime/ActionBinder.cpp",
+    "src/layout/runtime/ComponentRegistry.cpp",
+    "src/layout/ShellBuilder.cpp",
+    "src/platform/AppWindowActivity.cpp",
+    "src/platform/ProcessLauncher.cpp",
+    "src/playback/AobusSoulControl.cpp",
+    "src/playback/AudioPipelineToolTip.cpp",
+    "src/playback/FullscreenSoulWindow.cpp",
+    "src/playback/PlaybackTimeControl.cpp",
+    "src/playback/SeekControl.cpp",
+    "src/playback/SoulTransportButton.cpp",
+    "src/playback/TransportButton.cpp",
+    "src/playback/VolumeControl.cpp",
+    "src/status/ActivityStatusControl.cpp",
+    "src/theme/Theme.cpp",
+    "src/theme/SurfaceBrushes.cpp",
+    "src/track/MainWindowTrack.cpp",
+    "src/track/TrackCellItem.cpp",
+    "src/track/TrackCreditsEditorControl.cpp",
+    "src/track/TrackPropertiesCredits.cpp",
+    "src/track/TrackDetailControl.cpp",
+    "src/track/TrackItemView.cpp",
+    "src/track/QuickFilterCompletionAdapter.cpp",
+    "src/track/QuickFilterEditState.cpp",
+    "src/track/TrackListController.cpp",
+    "src/track/TrackListSelection.cpp",
+    "src/track/TrackSelectionNotifications.cpp",
+    "src/track/TrackPropertiesAdapter.cpp",
+    "src/track/TrackPropertiesCoordinator.cpp",
+    "src/track/TrackPropertiesPresenter.cpp",
+    "src/track/TrackQuickFilterControl.cpp",
+    "src/track/TrackRevealAdapter.cpp",
+    "src/track/TrackRowItem.cpp",
+    "src/MainWindow.xaml.cpp",
+] + STRING_RESOURCE_SOURCES + LAYOUT_RUNTIME_SOURCES
+
+WINUI_HEADERS = glob(["src/**/*.h"])
+
+STRING_RESOURCE_HEADERS = [
+    "src/platform/ResourceLanguage.h",
+    "src/platform/StringResourceFormat.h",
+    "src/platform/StringResources.h",
+    "src/platform/WinRtStringResources.h",
+]
+
+# These portable model rules compile on every host without WinRT or generated XAML.
+MODEL_SOURCES = [
+    "src/app/DesktopOutputSelection.cpp",
+    "src/app/DesktopSettingsYamlSchema.cpp",
+    "src/app/DestructiveLibraryRestart.cpp",
+    "src/app/DispatcherQueueAdmission.cpp",
+    "src/app/SelectedRootCommit.cpp",
+    "src/app/SettingsPersistence.cpp",
+    "src/app/StartupWarnings.cpp",
+    "src/layout/ElementKind.cpp",
+    "src/layout/LayoutSchema.cpp",
+    "src/layout/LayoutDialect.cpp",
+    "src/layout/PlacementPlan.cpp",
+    "src/layout/ShellCommands.cpp",
+    "src/layout/ShellDocument.cpp",
+    "src/layout/ShellState.cpp",
+    "src/layout/StyleLookup.cpp",
+    "src/layout/ThemeSurface.cpp",
+    "src/theme/Theme.cpp",
+    "src/input/KeyChordAccelerator.cpp",
+    "src/input/KeymapAcceleratorPlan.cpp",
+    "src/library/LibraryTransferAdapter.cpp",
+    "src/track/QuickFilterCompletionAdapter.cpp",
+    "src/track/QuickFilterEditState.cpp",
+    "src/track/TrackSelectionNotifications.cpp",
+    "src/track/TrackRevealAdapter.cpp",
+    "src/track/TrackPropertiesAdapter.cpp",
+    "src/list/ListAuthoringAdapter.cpp",
+]
+
+WINDOW_PLACEMENT_HEADER = "include/ao/winui/WindowPlacement.h"
+
+MODEL_HEADERS = glob(
+    ["include/ao/winui/**/*.h"],
+    exclude = [
+        WINDOW_PLACEMENT_HEADER,
+        "include/ao/winui/MemoryRandomAccessStream.h",
+        "include/ao/winui/WinUiErrorBoundary.h",
+    ],
+)
+
+# Native window operations share the geometry type, not its persistence schema.
+cc_library(
+    name = "window_placement",
+    hdrs = [WINDOW_PLACEMENT_HEADER],
+    includes = ["include"],
+)
+
+# Admission tests need this private header, not the entire src/ include root.
+cc_library(
+    name = "admission_headers",
+    hdrs = ["src/app/DispatcherQueueAdmission.h"],
+    include_prefix = "windows-winui",
+    strip_include_prefix = "src",
+    deps = ["//bazel:compile_contract"],
+)
+
+cc_library(
+    name = "model",
+    srcs = MODEL_SOURCES,
+    hdrs = MODEL_HEADERS,
+    implementation_deps = [
+        "//app/i18n",
+        "//core/utility:unicode_text",
+        "//core/utility:yaml_headers",
+    ],
+    includes = ["include"],
+    linkstatic = True,
+    deps = [
+        ":admission_headers",
+        ":window_placement",
+        "//app/uimodel",
+        "//app/uimodel:layout",
+        "@aobus_native_deps//:rapidyaml",
+    ],
+)
+
+# Runtime's Windows fatal scenarios exercise destructive restart through the portable model.
+cc_library(
+    name = "restart_probe_support",
+    testonly = True,
+    visibility = ["//app/runtime:__pkg__"],
+    deps = [":model"],
+)
+
+cc_library(
+    name = "error_boundary",
+    srcs = ["src/platform/WinUiErrorBoundary.cpp"],
+    hdrs = ["include/ao/winui/WinUiErrorBoundary.h"],
+    includes = ["include"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        "//app/runtime",
+    ],
+)
+
+# Controlled source runfiles for existing shell-document/wiring tests. These
+# are observations of authored inputs, not a checkout-root runtime fallback.
+filegroup(
+    name = "model_test_inputs",
+    testonly = True,
+    srcs = [
+        "src/MainWindow.xaml.cpp",
+        "src/layout/ShellBuilder.cpp",
+        "src/layout/windows_classic_layout.yaml",
+        "src/layout/windows_modern_layout.yaml",
+    ],
+)
+
+# XAML and C++/WinRT generation. CcInfo keeps project-generated headers
+# distinct from external SDK projections. The "cpp" output group supplies
+# wrappers for the SDK's four standalone generated translation units. Only the
+# XAML, paired headers and IDL are authored inputs to the generator.
+winui_codegen(
+    name = "generated",
+    codebehind_hdrs = [
+        "src/App.xaml.h",
+        "src/MainWindow.xaml.h",
+    ],
+    idl = "src/Project.idl",
+    language_standard = MSVC_MSBUILD_LANGUAGE_STANDARD,
+    target_compatible_with = ["@platforms//os:windows"],
+    # The analysis test reads the declared roots without building the generator.
+    visibility = ["//frontend/windows-winui/test/projection:__pkg__"],
+    xaml = [
+        "src/App.xaml",
+        "src/MainWindow.xaml",
+    ],
+)
+
+cc_library(
+    name = "windows_platform",
+    srcs = ["src/MemoryRandomAccessStream.cpp"],
+    hdrs = ["include/ao/winui/MemoryRandomAccessStream.h"],
+    includes = ["include"],
+    linkopts = [
+        "ole32.lib",
+        "runtimeobject.lib",
+        "shcore.lib",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    # The installed Windows SDK headers can carry a different WinRT ABI.
+    # do not sort: keep the storage dependency before the shared projection.
+    deps = [
+        "//app/windows:memory_stream_storage",
+        ":generated",
+        "//bazel:compile_contract",
+    ],
+)
+
+# The generated standalone translation units enter compilation only through
+# this forwarding filegroup. Other generated fragments are included by their
+# authored or generated owners and must never be compiled separately.
+filegroup(
+    name = "generated_cpp",
+    srcs = [":generated"],
+    output_group = "cpp",
+)
+
+# MRT lookup uses the generated resource projection, not the UI implementation.
+cc_library(
+    name = "string_resources",
+    srcs = STRING_RESOURCE_SOURCES,
+    hdrs = STRING_RESOURCE_HEADERS,
+    includes = ["src"],
+    linkopts = ["runtimeobject.lib"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//frontend/windows-winui/test/projection:__pkg__"],
+    deps = [
+        ":generated",
+        "//core/utility:utility_headers",
+    ],
+)
+
+cc_library(
+    name = "scoped_boolean_flag",
+    srcs = ["src/platform/ScopedBooleanFlag.cpp"],
+    hdrs = ["src/platform/ScopedBooleanFlag.h"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = ["//bazel:compile_contract"],
+)
+
+cc_library(
+    name = "theme_coordinator",
+    srcs = ["src/theme/ThemeCoordinator.cpp"],
+    hdrs = ["src/theme/ThemeCoordinator.h"],
+    implementation_deps = [
+        ":string_resources",
+        "//core/utility:path",
+        "//core/utility:yaml_headers",
+    ],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//frontend/windows-winui/test/projection:__pkg__"],
+    deps = [":model"],
+)
+
+# The output selector uses the SDK controls projection, not XAML implementation
+# types. Both the window and the authored playback component consume it.
+cc_library(
+    name = "output_device_control",
+    srcs = ["src/playback/OutputDeviceControl.cpp"],
+    hdrs = ["src/playback/OutputDeviceControl.h"],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [":string_resources"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        "//app/i18n",
+        "//app/uimodel",
+    ],
+)
+
+# The frame owns this adapter by value. It holds the shared SMTC bridge, and
+# its button dispatch header also serves the native playback probe.
+cc_library(
+    name = "main_window_playback",
+    srcs = ["src/playback/MainWindowPlayback.cpp"],
+    hdrs = [
+        "src/platform/SmtcButton.h",
+        "src/playback/MainWindowPlayback.h",
+    ],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = ["//app/uimodel"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        "//app/systemmedia:windows",
+        "//core/utility:utility_headers",
+    ],
+)
+
+# HWND operations use the SDK projection in the implementation only. The
+# interface forward-declares the projected window and uses model placement.
+cc_library(
+    name = "native_window",
+    srcs = ["src/platform/NativeWindow.cpp"],
+    hdrs = ["src/platform/NativeWindow.h"],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [
+        ":generated",
+        "//app/runtime",
+        "@aobus_winui_sdk//:headers",
+    ],
+    includes = ["src"],
+    linkopts = ["user32.lib"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":window_placement"],
+)
+
+# Reading the packaged shell document uses Win32 file location and the model,
+# not the generated XAML projection or the factory's borrowed build context.
+cc_library(
+    name = "shell_preset_source",
+    srcs = ["src/layout/ShellPresetSource.cpp"],
+    hdrs = ["src/layout/ShellPresetSource.h"],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = ["//core/utility:path"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":model",
+        "//app/uimodel",
+        "//core/utility:utility_headers",
+    ],
+)
+
+cc_library(
+    name = "named_control",
+    hdrs = ["src/platform/NamedControl.h"],
+    includes = ["src"],
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        "//core/utility:utility_headers",
+    ],
+)
+
+# Navigation and inspector components use this control through callbacks; only
+# their factories need the per-build context. The control exposes SDK types.
+cc_library(
+    name = "pane_splitter",
+    srcs = ["src/layout/component/shell/PaneSplitter.cpp"],
+    hdrs = ["src/layout/component/shell/PaneSplitter.h"],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [":named_control"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":generated"],
+)
+
+# The shell resolves characters through Win32 before installing WinRT accelerators.
+# The resolver only needs the portable model contract, not generated projections.
+cc_library(
+    name = "system_character_key",
+    srcs = ["src/input/SystemCharacterKey.cpp"],
+    hdrs = ["src/input/SystemCharacterKey.h"],
+    copts = MSVC_WINUI_COPTS,
+    includes = ["src"],
+    linkopts = ["user32.lib"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":model"],
+)
+
+# Remaining native sources are partitioned into the layout, track and XAML archives.
+XAML_SOURCES = [
+    source
+    for source in WINUI_SOURCES
+    if source not in MODEL_SOURCES + STRING_RESOURCE_SOURCES + LAYOUT_RUNTIME_SOURCES
+]
+
+# Values shared by the shell and its components, without the factory's full
+# per-build context. Neither the shell interface nor the theme needs that context.
+LAYOUT_SHELL_INPUTS = [
+    "src/layout/runtime/SurfaceBrushResolver.h",
+    "src/layout/runtime/WindowActivityState.h",
+]
+
+cc_library(
+    name = "layout_shell_inputs",
+    hdrs = LAYOUT_SHELL_INPUTS,
+    includes = ["src"],
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        ":model",
+    ],
+)
+
+cc_library(
+    name = "layout_runtime",
+    srcs = LAYOUT_RUNTIME_SOURCES,
+    hdrs = LAYOUT_RUNTIME_HEADERS,
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = ["//app/runtime"],
+    includes = ["src"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        ":layout_shell_inputs",
+        ":model",
+        "//app/uimodel",
+        "//core/utility:utility_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
+
+LAYOUT_BUILD_CONTEXT = "src/layout/runtime/LayoutBuildContext.h"
+
+cc_library(
+    name = "layout_build_context",
+    hdrs = [LAYOUT_BUILD_CONTEXT],
+    includes = ["src"],
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":generated",
+        ":layout_shell_inputs",
+        ":model",
+        "//app/uimodel",
+    ],
+)
+
+# Shared native declarations and SDK context for the implementation archives.
+# Keep layout and track as their existing responsibilities: one /GL archive
+# containing the entire frontend exceeds MSVC's COFF archive size limit.
+cc_library(
+    name = "winui_headers",
+    hdrs = [header for header in WINUI_HEADERS if header not in STRING_RESOURCE_HEADERS + LAYOUT_SHELL_INPUTS + LAYOUT_RUNTIME_HEADERS + [
+        LAYOUT_BUILD_CONTEXT,
+        "src/app/DispatcherQueueAdmission.h",
+        "src/input/SystemCharacterKey.h",
+        "src/layout/ShellPresetSource.h",
+        "src/layout/component/shell/PaneSplitter.h",
+        "src/platform/NamedControl.h",
+        "src/platform/NativeWindow.h",
+        "src/platform/ScopedBooleanFlag.h",
+        "src/platform/SmtcButton.h",
+        "src/playback/MainWindowPlayback.h",
+        "src/playback/OutputDeviceControl.h",
+        "src/theme/ThemeCoordinator.h",
+    ]],
+    # do not sort: search private WinUI headers before the model include root.
+    includes = [
+        "src",
+        "include",
+    ],
+    linkopts = [
+        "runtimeobject.lib",
+        "shell32.lib",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    # do not sort: preserve the native archive order.
+    deps = [
+        ":error_boundary",
+        ":generated",
+        ":layout_runtime",
+        ":layout_shell_inputs",
+        ":main_window_playback",
+        ":model",
+        "//app/desktop:desktop_launch",
+        "//app/runtime",
+        "//app/uimodel",
+        ":windows_platform",
+        "@aobus_native_deps//:rapidyaml",
+        "@aobus_winui_sdk//:headers",
+    ],
+)
+
+cc_library(
+    name = "winui_layout",
+    srcs = [
+        source
+        for source in XAML_SOURCES
+        if source.startswith("src/layout/")
+    ],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [
+        ":layout_build_context",
+        ":named_control",
+        ":output_device_control",
+        ":pane_splitter",
+        ":scoped_boolean_flag",
+        ":shell_preset_source",
+        ":system_character_key",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//core/utility:unicode_text",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":string_resources",
+        ":winui_headers",
+    ],
+)
+
+cc_library(
+    name = "winui_track",
+    srcs = [
+        source
+        for source in XAML_SOURCES
+        if source.startswith("src/track/")
+    ],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [
+        ":scoped_boolean_flag",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//core/utility:unicode_text",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":string_resources",
+        ":winui_headers",
+    ],
+)
+
+cc_library(
+    name = "winui",
+    srcs = [
+        source
+        for source in XAML_SOURCES
+        if not source.startswith("src/layout/")
+        if not source.startswith("src/track/")
+    ] + [":generated_cpp"],
+    copts = MSVC_WINUI_COPTS,
+    implementation_deps = [
+        ":named_control",
+        ":native_window",
+        ":output_device_control",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//core/utility:unicode_text",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":scoped_boolean_flag",
+        ":string_resources",
+        ":theme_coordinator",
+        ":winui_headers",
+        ":winui_layout",
+        ":winui_track",
+    ],
+)
+
+# The merged PRI indexes compiled XAML, localized RESW, and the packaged assets.
+# Only the PRI, XBFs, and content assets are staged alongside the executable.
+# The assets attr carries the brand and no-cover artwork; the shell layout
+# YAML files are owned by this package and declared explicitly.
+winui_resources(
+    name = "resources",
+    srcs = [
+        "src/layout/windows_classic_layout.yaml",
+        "src/layout/windows_modern_layout.yaml",
+    ],
+    assets = ["//asset:winui_assets"],
+    catalog = "//app/i18n:catalog_resw",
+    generated = ":generated",
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
+# The final shipping link. App.xaml.g.hpp defines wWinMain in the generated
+# XamlTypeInfo object; the Unicode CRT entry extracts it from the real winui
+# archive without whole-archiving duplicate XAML metadata providers. The GUI
+# manifest already owns UTF-8, DPI and long paths; do not merge the separate
+# console assembly identity into it. MRT requires the canonical Aobus name.
+cc_binary(
+    name = "Aobus",
+    srcs = [],
+    additional_linker_inputs = ["app.manifest"],
+    linkopts = [
+        "/MANIFEST:EMBED",
+        "/ENTRY:wWinMainCRTStartup",
+        "/MANIFESTINPUT:$(execpath app.manifest)",
+        "/SUBSYSTEM:WINDOWS",
+        "runtimeobject.lib",
+        "shell32.lib",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [
+        ":winui",
+        "@aobus_winui_sdk//:bootstrap",
+    ],
+)
+
+cc_library(
+    name = "winui_probe_headers",
+    testonly = True,
+    hdrs = [
+        "test/probe/WinUiSilentAudio.h",
+        "test/probe/WinUiTrackSelectionProbe.h",
+    ],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
+cc_library(
+    name = "winui_selection_event_headers",
+    testonly = True,
+    hdrs = ["test/probe/WinUiSelectionEventClient.h"],
+    include_prefix = "windows-winui/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:windows"],
+)
+
+# Independently entered native probes, never switches on the shipping app.
+# All reuse the actual archives, generated projection and catalog/PRI owner.
+# Localization reaches :string_resources through :winui, not a second
+# compilation of the product unit. GUI probes remain explicitly manual.
+winui_probe(
+    name = "ao_winui_localization_probe",
+    srcs = ["test/probe/WinUiLocalizationProbe.cpp"],
+    console = True,
+    deps = ["//app/i18n"],
+)
+
+winui_probe(
+    name = "ao_winui_track_item_probe",
+    srcs = ["test/probe/WinUiTrackItemProbe.cpp"],
+    console = True,
+    deps = [
+        "//app/i18n",
+        "//core/utility:unicode_text",
+    ],
+)
+
+winui_probe(
+    name = "ao_winui_soul_probe",
+    srcs = ["test/probe/WinUiSoulProbe.cpp"],
+)
+
+winui_probe(
+    name = "ao_winui_track_table_probe",
+    srcs = [
+        "test/probe/WinUiSilentAudio.cpp",
+        "test/probe/WinUiTrackSelectionProbe.cpp",
+        "test/probe/WinUiTrackTableProbe.cpp",
+    ],
+    # do not sort: preserve probe dependencies after the production archives.
+    deps = [
+        ":layout_build_context",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
+        ":winui_probe_headers",
+    ],
+)
+
+winui_probe(
+    name = "ao_winui_quality_tooltip_probe",
+    srcs = ["test/probe/WinUiQualityToolTipProbe.cpp"],
+    checkout_root = True,
+    deps = [
+        "//app/i18n",
+        "//app/runtime",
+        "//app/uimodel",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
+    ],
+)
+
+winui_probe(
+    name = "ao_winui_automation_probe",
+    srcs = [
+        "test/probe/WinUiAutomationProbe.cpp",
+        "test/probe/WinUiSelectionEventClient.cpp",
+        "test/probe/WinUiSilentAudio.cpp",
+        "test/probe/WinUiTrackSelectionProbe.cpp",
+    ],
+    linkopts = ["comctl32.lib"],
+    # do not sort: preserve probe dependencies after the production archives.
+    deps = [
+        ":main_window_playback",
+        ":named_control",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//core/audio:null_backend_test_headers",
+        "//core/utility:unicode_text",
+    ] + [
+        "//core/media:media_test_support",
+        ":winui_probe_headers",
+        ":winui_selection_event_headers",
+        "@aobus_native_deps//:icu_uc",
+        "@rules_cc//cc/runfiles",
+    ],
+)
+
+winui_probe(
+    name = "ao_winui_activity_status_probe",
+    srcs = ["test/probe/WinUiActivityStatusProbe.cpp"],
+    deps = [
+        ":layout_build_context",
+        "//app/i18n",
+        "//core/utility:unicode_text",
+    ],
+)
+
+winui_probe(
+    name = "ao_winui_credits_probe",
+    srcs = ["test/probe/WinUiCreditsProbe.cpp"],
+    deps = [
+        "//app/i18n",
+        "//core/utility:unicode_text",
+    ],
+)
+
+# A runnable development product with executable-local PRI/XBF/assets and the
+# SDK's selected bootstrap payload, not a launcher around a CMake build.
+winui_app(
+    name = "aobus-winui",
+    resources = ":resources",
+    runtime = "@aobus_winui_sdk//:runtime",
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//visibility:public"],
+    deps = [":Aobus"],
+)
+
+test_input_manifest(
+    name = "winui_test_inputs",
+    testonly = True,
+    srcs = glob(
+        [
+            "include/**/*.h",
+            "src/**/*.cpp",
+            "src/**/*.h",
+            "src/**/*.xaml",
+            "src/**/*.yaml",
+        ],
+        exclude = [
+            "include/ao/winui/MemoryRandomAccessStream.h",
+            "src/MemoryRandomAccessStream.cpp",
+        ],
+    ),
+    output_name = "winui_test_inputs.txt",
+)
+
+WINDOWS_TEST_SOURCES = [
+    "test/platform/MemoryRandomAccessStreamTest.cpp",
+    "test/FrameResourceTest.cpp",
+    "test/StringResourceTest.cpp",
+    "test/WinUiErrorBoundaryTest.cpp",
+    "test/playback/MainWindowPlaybackTest.cpp",
+]
+
+cc_test(
+    name = "winui_test",
+    srcs = glob(
+        ["test/**/*Test.cpp"],
+        exclude = WINDOWS_TEST_SOURCES,
+    ) + select({
+        "@platforms//os:windows": WINDOWS_TEST_SOURCES,
+        "//conditions:default": [],
+    }),
+    copts = TEST_WARNING_COPTS + select({
+        "@platforms//os:linux": PIPEWIRE_SPA_COPTS,
+        "//conditions:default": [],
+    }),
+    data = [":model_test_inputs"] + select({
+        "@platforms//os:windows": [
+            ":winui_test_inputs",
+            "//test/data/audio:audio_fixtures",
+        ],
+        "//conditions:default": [],
+    }),
+    local_defines = ["'AOBUS_BAZEL_TEST_INPUTS=\"frontend/windows-winui/winui_test_inputs.txt\"'"],
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    # do not sort: preserve the fixture and native archive order.
+    deps = [
+        "//app/uimodel:track_presentation_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:runtime_test_support",
+        "//app/i18n:catalog_pattern",
+        ":model",
+        ":window_placement",
+        "//core/utility:unicode_text",
+        "@aobus_native_deps//:rapidyaml",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ] + select({
+        "@platforms//os:windows": [
+            "//core/async:async_test_support",
+            "//app/runtime",
+            "//app/uimodel",
+            ":windows_platform",
+            ":error_boundary",
+            ":main_window_playback",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+# The two console probes resolve the App Runtime natively and carry the staged
+# SDK DLLs beside their executables; neither searches the caller's PATH.
+native_test(
+    name = "winui_localization_probe_test",
+    size = "small",
+    timeout = "short",
+    exe = ":ao_winui_localization_probe",
+    tags = [
+        "external",
+        "local",
+    ],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//test:__pkg__"],
+)
+
+native_test(
+    name = "winui_track_item_probe_test",
+    size = "small",
+    timeout = "short",
+    exe = ":ao_winui_track_item_probe",
+    tags = [
+        "external",
+        "local",
+    ],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//test:__pkg__"],
+)
+
+# The automation probe owns the interactive UIA contract. The desktop flag is
+# false by default, so headless wildcards skip it; Windows desktop CI enables
+# the same graph and fails when the console/desktop is absent.
+native_test(
+    name = "winui_uia_test",
+    size = "large",
+    timeout = "long",
+    context = ["uia"],
+    data = ["//:VERSION.txt"],
+    # The UIA runner queries the current user's App Runtime via PowerShell.
+    env_inherit = ["PATH"],
+    exe = ":ao_winui_automation_probe",
+    tags = [
+        "exclusive",
+        "external",
+        "local",
+    ],
+    target_compatible_with = select({
+        "//bazel:desktop_tests_enabled": ["@platforms//os:windows"],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)
+
+# Audit selection events from an external client against a single private fixture,
+# including a native range beyond the item-event budget.
+native_test(
+    name = "winui_uia_selection_test",
+    size = "large",
+    timeout = "long",
+    args = [
+        "--selection-events",
+        "$(rlocationpath :test/probe/WinUiSelectionEvents.ps1)",
+    ],
+    context = ["uia"],
+    data = [
+        "test/probe/WinUiSelectionEvents.ps1",
+        "//:VERSION.txt",
+    ],
+    env_inherit = ["PATH"],
+    exe = ":ao_winui_automation_probe",
+    tags = [
+        "exclusive",
+        "external",
+        "local",
+    ],
+    target_compatible_with = select({
+        "//bazel:desktop_tests_enabled": ["@platforms//os:windows"],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+)

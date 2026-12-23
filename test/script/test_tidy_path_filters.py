@@ -163,7 +163,7 @@ class TidyPathLineFilterTest(unittest.TestCase):
         names = self.names(["include/ao/Player.h"], windows=True)
         self.assertEqual(names, ["include/ao/Player.h", r"include\ao\Player.h"])
         self.assertNotIn("Player.h", names)
-        self.assertNotIn("app/windows-winui/Player.h", names)
+        self.assertNotIn("frontend/windows-winui/src/Player.h", names)
 
 
 class SelectedFileContextTest(unittest.TestCase):

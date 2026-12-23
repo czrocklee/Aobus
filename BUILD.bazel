@@ -116,8 +116,8 @@ test_suite(
         "//core/utility:utility_test",
         "//frontend/cli:cli_test",
         "//frontend/tui:tui_test",
+        "//frontend/windows-winui:winui_test",
         "//test:native_process_tests",
-        "//test:winui_test",
     ],
 )
 
@@ -151,7 +151,7 @@ test_suite(
         "//app/runtime:media_fixture_test",
         "//app/runtime:runtime_test",
         "//app/uimodel:uimodel_test",
-        "//test:winui_test",
+        "//frontend/windows-winui:winui_test",
     ],
 )
 
@@ -340,12 +340,12 @@ filegroup(
     srcs = select({
         "@platforms//os:macos": ["//frontend/macos-appkit:ao_appkit_smoke"],
         "@platforms//os:windows": [
-            "//app/windows-winui:ao_winui_activity_status_probe",
-            "//app/windows-winui:ao_winui_automation_probe",
-            "//app/windows-winui:ao_winui_credits_probe",
-            "//app/windows-winui:ao_winui_quality_tooltip_probe",
-            "//app/windows-winui:ao_winui_soul_probe",
-            "//app/windows-winui:ao_winui_track_table_probe",
+            "//frontend/windows-winui:ao_winui_activity_status_probe",
+            "//frontend/windows-winui:ao_winui_automation_probe",
+            "//frontend/windows-winui:ao_winui_credits_probe",
+            "//frontend/windows-winui:ao_winui_quality_tooltip_probe",
+            "//frontend/windows-winui:ao_winui_soul_probe",
+            "//frontend/windows-winui:ao_winui_track_table_probe",
         ],
         "//conditions:default": [],
     }),
@@ -357,8 +357,8 @@ filegroup(
     testonly = True,
     srcs = select({
         "@platforms//os:windows": [
-            "//app/windows-winui:ao_winui_localization_probe",
-            "//app/windows-winui:ao_winui_track_item_probe",
+            "//frontend/windows-winui:ao_winui_localization_probe",
+            "//frontend/windows-winui:ao_winui_track_item_probe",
         ],
         "//conditions:default": [],
     }),
@@ -426,7 +426,7 @@ filegroup(
             "//frontend/linux-gtk:query_header_check",
         ],
         "@platforms//os:macos": ["//frontend/macos-appkit:aobus-appkit"],
-        "@platforms//os:windows": ["//app/windows-winui:aobus-winui"],
+        "@platforms//os:windows": ["//frontend/windows-winui:aobus-winui"],
         "//conditions:default": [],
     }),
 )

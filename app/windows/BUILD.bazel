@@ -6,7 +6,7 @@ package(default_visibility = ["//visibility:public"])
 # media adapters and the WinUI projection wrapper.
 cc_library(
     name = "memory_stream_storage",
-    srcs = ["MemoryStreamStorage.cpp"],
+    srcs = ["src/MemoryStreamStorage.cpp"],
     hdrs = ["include/ao/windows/MemoryStreamStorage.h"],
     includes = ["include"],
     linkopts = ["ole32.lib"],
@@ -14,36 +14,9 @@ cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     visibility = [
         "//app/systemmedia:__pkg__",
-        "//app/windows:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = ["//bazel:compile_contract"],
-)
-
-# Shared Windows platform utilities and WinRT stream plumbing used by the
-# Windows frontend and tests, along with their required Windows system libraries.
-cc_library(
-    name = "windows_platform",
-    srcs = ["MemoryRandomAccessStream.cpp"],
-    hdrs = ["include/ao/winui/MemoryRandomAccessStream.h"],
-    includes = ["include"],
-    linkopts = [
-        "ole32.lib",
-        "runtimeobject.lib",
-        "shcore.lib",
-    ],
-    linkstatic = True,
-    target_compatible_with = ["@platforms//os:windows"],
-    visibility = [
-        "//app/windows-winui:__pkg__",
-        "//test:__pkg__",
-    ],
-    # Share the actual C++/WinRT projection with the WinUI consumer. The
-    # installed Windows SDK headers can carry a different runtime ABI.
-    deps = [
-        ":memory_stream_storage",
-        "//app/windows-winui:generated",
-        "//bazel:compile_contract",
-    ],
 )
 
 exports_files(["utf8-process.manifest"])

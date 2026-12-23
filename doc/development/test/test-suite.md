@@ -27,7 +27,7 @@ bazel test --config=release //:tests
   `//core/library:dictionary_publication_test` isolate `--wrap` linker interposition from ordinary
   storage and product binaries.
 - **Application tests** cover Runtime services, UIModel, localization (`//app/i18n:i18n_test`),
-  desktop launch, and the portable WinUI model (`//test:winui_test`).
+  desktop launch, and the portable WinUI model (`//frontend/windows-winui:winui_test`).
   `//app/runtime:runtime_test` also runs the performance
   report cases and re-enters itself for fatal probes. Runtime media ingestion runs separately
   in `//app/runtime:media_fixture_test`. Linux isolates `--wrap` interposition in
@@ -78,8 +78,9 @@ The [completion gate](../bazel.md#completion-gate) expands beyond `//:tests`, ad
   - `return` is forbidden; `AOBUS_REQUIRE_PIPEWIRE=1` makes PipeWire daemon presence mandatory).
 - **Desktop GUI probes:** [AppKit GUI smokes](../macos.md#native-desktop-development-slice) run on
   explicit request (macOS Core Audio also requires an active console login session even over SSH),
-  and Windows `ao.bat check --desktop-tests` enables `//test:winui_uia_test` and
-  `//test:winui_uia_selection_test` on an interactive desktop ([Windows development](../windows.md)).
+  and Windows `ao.bat check --desktop-tests` enables
+  `//frontend/windows-winui:winui_uia_test` and
+  `//frontend/windows-winui:winui_uia_selection_test` on an interactive desktop ([Windows development](../windows.md)).
 
 ## Diagnose ALSA output discovery on Linux
 

@@ -34,7 +34,7 @@ if ($scenario.kind -eq 'stage') {
     $repo = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $ProductionSource) '..\..'))
     $mirror = Join-Path $WorkDirectory 'Aobus [offline]'
     $scriptDirectory = Join-Path $mirror 'script\windows'
-    $helperDirectory = Join-Path $mirror 'app\windows-winui\deployment'
+    $helperDirectory = Join-Path $mirror 'frontend\windows-winui\deployment'
     [IO.Directory]::CreateDirectory($scriptDirectory) | Out-Null
     [IO.Directory]::CreateDirectory($helperDirectory) | Out-Null
     $stager = Join-Path $scriptDirectory 'stage-prerequisites.ps1'
@@ -42,7 +42,7 @@ if ($scenario.kind -eq 'stage') {
     foreach ($name in @('Install-Prerequisites.ps1','Prerequisites.cmd','README.md')) {
         # Omit only from the isolated mirror, never from the real checkout.
         if ($name -eq 'README.md' -and $scenario.stage.missingReadme) { continue }
-        [IO.File]::Copy((Join-Path $repo ('app\windows-winui\deployment\' + $name)), (Join-Path $helperDirectory $name))
+        [IO.File]::Copy((Join-Path $repo ('frontend\windows-winui\deployment\' + $name)), (Join-Path $helperDirectory $name))
     }
     $vcInput = Join-Path $WorkDirectory 'vc [fixture].exe'
     $runtimeInput = Join-Path $WorkDirectory 'runtime [fixture].exe'

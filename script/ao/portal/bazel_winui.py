@@ -36,7 +36,7 @@ def _json_output(text: str) -> dict[str, Any]:
 
 
 def _locked_packages(root: Path) -> list[tuple[str, str, Path]]:
-    lock = PROJECT_ROOT / "app/windows-winui/packages.config"
+    lock = PROJECT_ROOT / "frontend/windows-winui/packages.config"
     locked = dependency_policy._packages_config(lock)
     contract = dependency_policy.load_contract()
     for name, definition in contract["dependencies"].items():
@@ -73,7 +73,7 @@ def _interface_project(
     # The resolver audits this source read into watches. Use the module's own
     # location, not the independently supplied lock/policy root; load lazily so
     # non-Windows SDK stubs never evaluate project support.
-    path = Path(__file__).resolve().parents[3] / "app/windows-winui/msbuild_project.py"
+    path = Path(__file__).resolve().parents[3] / "frontend/windows-winui/msbuild_project.py"
     builder = ModuleType("aobus_msbuild_project")
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), builder.__dict__)
     project: ET.Element = builder.project(
@@ -221,7 +221,10 @@ def _evaluated_imports(project: Path, msbuild: Path, query: dict[str, Any]) -> t
             raise ValueError("selected MSBuild assemblies/config were not inventoried")
     except (ValueError, OSError, RuntimeError) as exc:
         raise BazelWorkspaceError(f"WinUI evaluated imports query returned invalid evidence: {exc}") from exc
-    sources = [Path(__file__).resolve(), Path(__file__).resolve().parents[3] / "app/windows-winui/msbuild_project.py"]
+    sources = [
+        Path(__file__).resolve(),
+        Path(__file__).resolve().parents[3] / "frontend/windows-winui/msbuild_project.py",
+    ]
     # Query project/source identities are provenance, not generation tools.
     # Actual action helpers are declared by their WinUI rules independently.
     inputs = list(dict.fromkeys([*dependencies, *imports]))
@@ -272,7 +275,7 @@ def resolve_sdk(tree: Path, request: dict[str, Any], environment: Mapping[str, s
     # against the real locked archive and lock. Product generation can then
     # suppress that repeat check without copying whole nupkg archives into
     # each action. Both original inputs remain repository-rule watch files.
-    (tree / "packages.config").write_bytes((PROJECT_ROOT / "app/windows-winui/packages.config").read_bytes())
+    (tree / "packages.config").write_bytes((PROJECT_ROOT / "frontend/windows-winui/packages.config").read_bytes())
     (tree / "tmp").mkdir(exist_ok=True)
     compiler_keys = {
         "INCLUDE",

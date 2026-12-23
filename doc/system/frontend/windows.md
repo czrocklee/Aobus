@@ -1,6 +1,6 @@
 # Windows desktop
 
-The WinUI 3 frontend (`app/windows-winui/`) composes one `LibraryWindowSession` pairing a `MainWindow` with a single `LibrarySession` and `AppRuntime`. All runtime and UIModel callbacks touching XAML state execute on the window dispatcher, and `MainWindow` detaches all observers, modals, and secondary surfaces (including any open fullscreen Soul window) before `LibrarySession` destroys the runtime. Persisted schema fields belong to the [Windows desktop state reference](../../reference/windows/desktop-state.md).
+The WinUI 3 frontend (`frontend/windows-winui/src/`) composes one `LibraryWindowSession` pairing a `MainWindow` with a single `LibrarySession` and `AppRuntime`. All runtime and UIModel callbacks touching XAML state execute on the window dispatcher, and `MainWindow` detaches all observers, modals, and secondary surfaces (including any open fullscreen Soul window) before `LibrarySession` destroys the runtime. Persisted schema fields belong to the [Windows desktop state reference](../../reference/windows/desktop-state.md).
 
 ## Shell generations, layout modes, and track table
 

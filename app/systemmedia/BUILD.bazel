@@ -116,8 +116,8 @@ cc_library(
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
     visibility = [
-        "//app/windows-winui:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [":windows_systemmedia_headers"],
 )

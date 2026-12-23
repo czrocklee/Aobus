@@ -482,17 +482,31 @@ class LintActionTest(unittest.TestCase):
                 self.assertEqual("--extra-arg=-Wno-format-nonliteral" in self.calls[-1], gtk)
                 self.assertFalse(any(arg.startswith("-line-filter=") for arg in self.calls[-1]))
 
-        self.context["source"] = self.context["main"] = "app/windows-winui/MainWindow.cpp"
-        Path(self.context["source"]).parent.mkdir(parents=True)
-        Path(self.context["source"]).write_text("// declared input\n", encoding="utf-8")
-        self.use_windows_sdk()
-        self.verified()
-        self.assertEqual(self.run_phase("analyze"), 0)
-        self.assertIn("--extra-arg-before=-Wno-nonportable-include-path", self.calls[-1])
-        line_filter = next(arg for arg in self.calls[-1] if arg.startswith("-line-filter="))
-        names = {entry["name"] for entry in json.loads(line_filter.removeprefix("-line-filter="))}
-        self.assertEqual(names, {"app/windows-winui/MainWindow.cpp", "app\\windows-winui\\MainWindow.cpp"})
-        self.assertNotIn("owning-memory", next(arg for arg in self.calls[-1] if arg.startswith("-config=")))
+    def test_winui_filter_and_warning_follow_the_compile_source_not_the_selected_header(self):
+        for source, main, winui in (
+            ("src/MainWindow.xaml.cpp", "src/MainWindow.xaml.cpp", True),
+            ("test/probe/WinUiAutomationProbe.cpp", "test/probe/WinUiSelectionEventClient.h", True),
+            ("test/ThemeTest.cpp", "include/ao/winui/Theme.h", False),
+        ):
+            with self.subTest(source=source):
+                self.context["source"] = "frontend/windows-winui/" + source
+                self.context["main"] = selected = "frontend/windows-winui/" + main
+                self.context["mode"] = action.tidy_policy.classify_relative(selected, explicit=False)
+                for path in {self.context["source"], selected}:
+                    Path(path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(path).write_text("// declared input\n", encoding="utf-8")
+                self.use_windows_sdk()
+                self.verified()
+                self.assertEqual(self.run_phase("analyze"), 0)
+                self.assertEqual("--extra-arg-before=-Wno-nonportable-include-path" in self.calls[-1], winui)
+                filters = [
+                    arg.removeprefix("-line-filter=") for arg in self.calls[-1] if arg.startswith("-line-filter=")
+                ]
+                self.assertEqual(len(filters), int(winui))
+                if winui:
+                    names = {entry["name"] for entry in json.loads(filters[0])}
+                    self.assertEqual(names, {selected, selected.replace("/", "\\")})
+                self.assertNotIn("owning-memory", self.analyzer_config())
 
     def test_incomplete_analysis_keeps_the_analyzer_output_in_the_failure(self):
         self.verified()
@@ -1551,19 +1565,15 @@ class LintActionTest(unittest.TestCase):
         self.sdk["resource_dir"] = str(resource)
         self.sdk["host_kind"] = "standalone"
         self.sdk["analysis_arguments"] = [f"-resource-dir={resource}", "-D_USE_STD_VECTOR_ALGORITHMS=0"]
-        self.context["owner"] = "@@//app/windows-winui:winui"
-        self.context["source"] = "app/windows-winui/App.xaml.cpp"
-        for path in (
-            "app/windows-winui/App.xaml.cpp",
-            "app/windows-winui/pch.h",
-            "app/windows-winui/MainWindow.h",
-            "app/windows-winui/other.h",
-            "other/sub/pch.h",
-        ):
+        self.context["owner"] = "@@//frontend/windows-winui:winui"
+        self.context["source"] = source = "frontend/windows-winui/src/App.xaml.cpp"
+        pch = "frontend/windows-winui/src/pch.h"
+        window = "frontend/windows-winui/src/MainWindow.xaml.h"
+        include = "/Ifrontend/windows-winui/src"
+        for path in (source, pch, window, "frontend/windows-winui/src/other.h", "other/sub/pch.h"):
             target = Path(path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("// declared input\n", encoding="utf-8")
-        source = self.context["source"]
 
         def header_arguments(main):
             return [
@@ -1576,90 +1586,75 @@ class LintActionTest(unittest.TestCase):
         cases = (
             (
                 "self forced include resolves through an include directory",
-                "app/windows-winui/pch.h",
-                ["cl.exe", "/c", "/FIpch.h", "/Iapp/windows-winui", "/W4", source],
-                ["cl.exe", "/Iapp/windows-winui", "/W4", *header_arguments("app/windows-winui/pch.h")],
+                pch,
+                ["cl.exe", "/c", "/FIpch.h", include, "/W4", source],
+                ["cl.exe", include, "/W4", *header_arguments(pch)],
             ),
             (
                 "split self forced include resolves through the main file directory",
-                "app/windows-winui/pch.h",
+                pch,
                 ["cl.exe", "/FI", "pch.h", "/W4", source],
-                ["cl.exe", "/W4", *header_arguments("app/windows-winui/pch.h")],
+                ["cl.exe", "/W4", *header_arguments(pch)],
             ),
             (
                 "lowercase flag spelling still names the self forced include",
-                "app/windows-winui/pch.h",
+                pch,
                 ["cl.exe", "/fipch.h", source],
-                ["cl.exe", *header_arguments("app/windows-winui/pch.h")],
+                ["cl.exe", *header_arguments(pch)],
             ),
             (
                 "ordinary source replay keeps the native forced include",
-                "app/windows-winui/App.xaml.cpp",
+                source,
                 ["cl.exe", "/FIpch.h", source],
                 ["cl.exe", "/FIpch.h", str(self.root / source)],
             ),
             (
                 "another header main keeps the forced prefix",
-                "app/windows-winui/MainWindow.h",
-                ["cl.exe", "/FIpch.h", "/Iapp/windows-winui", source],
-                [
-                    "cl.exe",
-                    "/FIpch.h",
-                    "/Iapp/windows-winui",
-                    *header_arguments("app/windows-winui/MainWindow.h"),
-                ],
+                window,
+                ["cl.exe", "/FIpch.h", include, source],
+                ["cl.exe", "/FIpch.h", include, *header_arguments(window)],
             ),
             (
                 "same basename in another file is not the selected header",
-                "app/windows-winui/pch.h",
+                pch,
                 ["cl.exe", "/FIsub/pch.h", "/Iother", source],
-                ["cl.exe", "/FIsub/pch.h", "/Iother", *header_arguments("app/windows-winui/pch.h")],
+                ["cl.exe", "/FIsub/pch.h", "/Iother", *header_arguments(pch)],
             ),
             (
                 "unresolved forced include fails closed",
-                "app/windows-winui/pch.h",
+                pch,
                 ["cl.exe", "/FImissing.h", source],
-                ["cl.exe", "/FImissing.h", *header_arguments("app/windows-winui/pch.h")],
+                ["cl.exe", "/FImissing.h", *header_arguments(pch)],
             ),
             (
                 "value-less split flag fails closed",
-                "app/windows-winui/pch.h",
+                pch,
                 ["cl.exe", "/W4", source, "/FI"],
-                ["cl.exe", "/W4", *header_arguments("app/windows-winui/pch.h"), "/FI"],
+                ["cl.exe", "/W4", *header_arguments(pch), "/FI"],
             ),
             (
                 "only the proven self include drops among multiple forced includes",
-                "app/windows-winui/pch.h",
-                ["cl.exe", "/FIother.h", "/FIpch.h", "/Iapp/windows-winui", "/W4", source],
-                [
-                    "cl.exe",
-                    "/FIother.h",
-                    "/Iapp/windows-winui",
-                    "/W4",
-                    *header_arguments("app/windows-winui/pch.h"),
-                ],
+                pch,
+                ["cl.exe", "/FIother.h", "/FIpch.h", include, "/W4", source],
+                ["cl.exe", "/FIother.h", include, "/W4", *header_arguments(pch)],
             ),
             (
                 "include directory resolves a path-component forced include",
-                "app/windows-winui/pch.h",
-                ["cl.exe", "/FIwindows-winui/pch.h", "/Iapp", source],
-                ["cl.exe", "/Iapp", *header_arguments("app/windows-winui/pch.h")],
+                pch,
+                ["cl.exe", "/FIsrc/pch.h", "/Ifrontend/windows-winui", source],
+                ["cl.exe", "/Ifrontend/windows-winui", *header_arguments(pch)],
             ),
             (
                 "absolute include directory resolves through the physical root",
-                "app/windows-winui/pch.h",
-                ["cl.exe", "/FIwindows-winui/pch.h", f"/I{self.root / 'app'}", source],
-                ["cl.exe", f"/I{self.root / 'app'}", *header_arguments("app/windows-winui/pch.h")],
+                pch,
+                ["cl.exe", "/FIsrc/pch.h", f"/I{self.root / 'frontend/windows-winui'}", source],
+                ["cl.exe", f"/I{self.root / 'frontend/windows-winui'}", *header_arguments(pch)],
             ),
             (
                 "absolute forced include value fails closed",
-                "app/windows-winui/pch.h",
-                ["cl.exe", "/FI" + str(self.root / "app/windows-winui/pch.h"), source],
-                [
-                    "cl.exe",
-                    "/FI" + str(self.root / "app/windows-winui/pch.h"),
-                    *header_arguments("app/windows-winui/pch.h"),
-                ],
+                pch,
+                ["cl.exe", "/FI" + str(self.root / pch), source],
+                ["cl.exe", "/FI" + str(self.root / pch), *header_arguments(pch)],
             ),
         )
         self.verified()
@@ -1680,10 +1675,10 @@ class LintActionTest(unittest.TestCase):
         self.sdk["resource_dir"] = str(resource)
         self.sdk["host_kind"] = "standalone"
         self.sdk["analysis_arguments"] = [f"-resource-dir={resource}", "-D_USE_STD_VECTOR_ALGORITHMS=0"]
-        self.context["owner"] = "@@//app/windows-winui:winui"
-        self.context["source"] = "app/windows-winui/App.xaml.cpp"
-        self.context["main"] = "app/windows-winui/pch.h"
-        for path in ("app/windows-winui/App.xaml.cpp", "app/windows-winui/pch.h"):
+        self.context["owner"] = "@@//frontend/windows-winui:winui"
+        self.context["source"] = "frontend/windows-winui/src/App.xaml.cpp"
+        self.context["main"] = "frontend/windows-winui/src/pch.h"
+        for path in (self.context["source"], self.context["main"]):
             target = Path(path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("// declared input\n", encoding="utf-8")
@@ -1691,19 +1686,19 @@ class LintActionTest(unittest.TestCase):
         # directory before the main file's directory, so a different
         # same-named header there is the file the native context includes.
         Path("pch.h").write_text("// a different working-directory header\n", encoding="utf-8")
-        self.context["argv"] = ["cl.exe", "/FIpch.h", "/Iapp/windows-winui", self.context["source"]]
+        self.context["argv"] = ["cl.exe", "/FIpch.h", "/Ifrontend/windows-winui/src", self.context["source"]]
         self.verified()
         self.assertEqual(self.run_phase("analyze"), 0)
         arguments = self.database["arguments"]
         self.assertIn("/FIpch.h", arguments)
-        self.assertIn("/Iapp/windows-winui", arguments)
+        self.assertIn("/Ifrontend/windows-winui/src", arguments)
         self.assertIn("-DAOBUS_LINT_HEADER_MAIN=1", arguments)
 
     def test_self_forced_include_consumer_is_windows_only(self):
-        self.context["owner"] = "@@//app/windows-winui:winui"
-        self.context["source"] = "app/windows-winui/App.xaml.cpp"
-        self.context["main"] = "app/windows-winui/pch.h"
-        for path in ("app/windows-winui/App.xaml.cpp", "app/windows-winui/pch.h"):
+        self.context["owner"] = "@@//frontend/windows-winui:winui"
+        self.context["source"] = "frontend/windows-winui/src/App.xaml.cpp"
+        self.context["main"] = "frontend/windows-winui/src/pch.h"
+        for path in (self.context["source"], self.context["main"]):
             target = Path(path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("// declared input\n", encoding="utf-8")
@@ -1711,14 +1706,14 @@ class LintActionTest(unittest.TestCase):
             "/native/clang++",
             "-std=c++26",
             "/FIpch.h",
-            "/Iapp/windows-winui",
+            "/Ifrontend/windows-winui/src",
             self.context["source"],
         ]
         self.verified()
         self.assertEqual(self.run_phase("analyze"), 0)
         arguments = self.database["arguments"]
         self.assertIn("/FIpch.h", arguments)
-        self.assertIn("/Iapp/windows-winui", arguments)
+        self.assertIn("/Ifrontend/windows-winui/src", arguments)
         self.assertIn("-DAOBUS_LINT_HEADER_MAIN=1", arguments)
         self.assertIn("c++-header", arguments)
 

@@ -77,8 +77,8 @@ cc_library(
     implementation_deps = [":uimodel"],
     linkstatic = True,
     visibility = [
-        "//app/windows-winui:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [":layout_headers"],
 )
@@ -178,6 +178,7 @@ cc_library(
         "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
@@ -192,7 +193,7 @@ cc_library(
     hdrs = ["testing/library/presentation/TrackPresentationTestSupport.h"],
     include_prefix = "uimodel/testing",
     strip_include_prefix = "testing",
-    visibility = ["//test:__pkg__"],
+    visibility = ["//frontend/windows-winui:__pkg__"],
     # do not sort: preserve the WinUI test's include search order.
     deps = [
         ":uimodel",

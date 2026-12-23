@@ -56,12 +56,11 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_winui_sources_are_incompatible_with_the_linux_native_graph(self):
         for relative in (
-            "test/winui/ThemeTest.cpp",
-            "test/winui/layout/LayoutDialectTest.cpp",
+            "frontend/windows-winui/test/ThemeTest.cpp",
             "frontend/windows-winui/test/layout/LayoutDialectTest.cpp",
             "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
-            "app/windows-winui/MainWindow.xaml.cpp",
-            "app/windows/Platform.cpp",
+            "frontend/windows-winui/src/MainWindow.xaml.cpp",
+            "app/windows/src/MemoryStreamStorage.cpp",
             "app/systemmedia/src/windows/SmtcBridge.cpp",
             "frontend/tui/test/platform/MainLoopWaitWindowsTest.cpp",
         ):
@@ -96,8 +95,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_windows_sources_stay_compatible_with_the_windows_native_graph(self):
         for relative in (
-            "app/windows-winui/MainWindow.xaml.cpp",
-            "test/winui/ThemeTest.cpp",
+            "frontend/windows-winui/src/MainWindow.xaml.cpp",
+            "frontend/windows-winui/test/ThemeTest.cpp",
             "core/utility/src/AtomicFileWindows.cpp",
             "lib/audio/backend/WasapiProvider.cpp",
             "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
@@ -133,7 +132,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
 
     def test_foreign_frontends_are_incompatible_with_the_macos_native_graph(self):
-        for relative in ("frontend/linux-gtk/src/MainWindow.cpp", "app/windows-winui/MainWindow.xaml.cpp"):
+        for relative in ("frontend/linux-gtk/src/MainWindow.cpp", "frontend/windows-winui/src/MainWindow.xaml.cpp"):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
 

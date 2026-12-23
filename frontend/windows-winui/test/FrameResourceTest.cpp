@@ -56,8 +56,8 @@ namespace ao::winui::test
 
     std::string readShippedDocument(ShellPreset const preset)
     {
-      return readFile(
-        ao::test::testInputPath(std::string{"app/windows-winui/layout/"} + std::string{shellPresetResource(preset)}));
+      return readFile(ao::test::testInputPath(std::string{"frontend/windows-winui/src/layout/"} +
+                                              std::string{shellPresetResource(preset)}));
     }
 
     std::optional<std::string> attribute(std::string_view const tag, std::string_view const name)
@@ -174,7 +174,7 @@ namespace ao::winui::test
      */
     std::vector<FrameResource> windowScopeResources()
     {
-      auto const tags = xamlTags(readFile(ao::test::testInputPath("app/windows-winui/MainWindow.xaml")));
+      auto const tags = xamlTags(readFile(ao::test::testInputPath("frontend/windows-winui/src/MainWindow.xaml")));
       auto const opening = std::ranges::find_if(
         tags, [](std::string const& tag) { return !isClosingTag(tag) && tagName(tag) == "Grid.Resources"; });
 
@@ -353,7 +353,7 @@ namespace ao::winui::test
 
   TEST_CASE("FrameResource - track column events bind their required field id")
   {
-    auto const tags = xamlTags(readFile(ao::test::testInputPath("app/windows-winui/MainWindow.xaml")));
+    auto const tags = xamlTags(readFile(ao::test::testInputPath("frontend/windows-winui/src/MainWindow.xaml")));
     auto const tagForHandler = [&tags](std::string_view const eventName,
                                        std::string_view const handler) -> std::optional<std::string>
     {

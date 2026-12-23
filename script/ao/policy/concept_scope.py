@@ -109,7 +109,7 @@ CONSTRUCTION_CHAINS: tuple[ConstructionChain, ...] = (
     ),
     ConstructionChain(
         leaf="winui.TrackListController",
-        path="app/windows-winui/track/TrackListController.h",
+        path="frontend/windows-winui/src/track/TrackListController.h",
         steps=("TrackListController(ViewService&, WorkspaceService&, Library&, TrackColumnLayouts&, MessageCatalog)",),
     ),
     ConstructionChain(

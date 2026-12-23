@@ -38,7 +38,7 @@ $vcVersion = New-Object Version($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPa
 $minimumToolset = New-Object Version($toolset.Major,$toolset.Minor,$toolset.Build,[Math]::Max($toolset.Revision,0))
 if ($v.OriginalFilename -ine 'vc_redist.x64.exe') {throw 'Expected the x64 Visual C++ redistributable, not another signed executable'}
 if ($vcVersion.Major -ne $minimumToolset.Major -or $vcVersion -lt $minimumToolset) {throw 'VC redistributable predates the consumed MSVC toolset version'}
-$helperRoot = Join-Path $root 'app\windows-winui\deployment'
+$helperRoot = Join-Path $root 'frontend\windows-winui\deployment'
 $helperNames = @('Install-Prerequisites.ps1','Prerequisites.cmd','README.md')
 foreach ($name in $helperNames) {
     if (-not (Test-Path -LiteralPath (Join-Path $helperRoot $name) -PathType Leaf)) {throw "Deployment helper missing: $name"}

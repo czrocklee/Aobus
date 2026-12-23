@@ -50,7 +50,7 @@ namespace ao::winui::layout::test
 
   TEST_CASE("ShellCommandWiring - builder source installs owning commands and anchored selector")
   {
-    auto const builder = readSource(ao::test::testInputPath("app/windows-winui/layout/ShellBuilder.cpp"));
+    auto const builder = readSource(ao::test::testInputPath("frontend/windows-winui/src/layout/ShellBuilder.cpp"));
     auto const constructor =
       compactSource(std::string{between(builder, "ShellBuilder::ShellBuilder(", "ShellBuilder::~ShellBuilder(")});
     auto const registration = compactSource(
@@ -70,7 +70,7 @@ namespace ao::winui::layout::test
 
   TEST_CASE("ShellCommandWiring - window source supplies frame commands and weak anchored selector")
   {
-    auto const window = readSource(ao::test::testInputPath("app/windows-winui/MainWindow.xaml.cpp"));
+    auto const window = readSource(ao::test::testInputPath("frontend/windows-winui/src/MainWindow.xaml.cpp"));
     auto const create =
       compactSource(std::string{between(window, "MainWindow::createShellBuilder()", "MainWindow::shutdown()")});
     auto const config = between(create,

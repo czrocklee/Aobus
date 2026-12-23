@@ -24,7 +24,7 @@ _OWNER = "@@//lib/sample:sample"
 _CONFIGURATION = "bazel-out/k8-dbg/bin"
 _SOURCE = "lib/sample/Sample.cpp"
 _HEADER = "include/ao/sample/Sample.h"
-_FOREIGN = "app/windows-winui/View.h"
+_FOREIGN = "frontend/windows-winui/src/View.h"
 _GENERATED = f"{_CONFIGURATION}/lib/sample/generated.cpp"
 
 

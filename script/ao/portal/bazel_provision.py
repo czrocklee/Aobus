@@ -30,7 +30,7 @@ from ao.portal import bazel_providers as providers
 from ao.portal import build_dir
 from ao.portal.downloads import download, file_sha256
 
-NUGET_LOCK = PROJECT_ROOT / "app/windows-winui/packages.config"
+NUGET_LOCK = PROJECT_ROOT / "frontend/windows-winui/packages.config"
 # Every tree's restore writes and reads this marker and lock beside the shared packages.
 _NUGET_MARKER = ".aobus-nuget-complete"
 _NUGET_LOCK_FILE = "restore.lock"

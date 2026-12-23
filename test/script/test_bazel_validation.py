@@ -214,7 +214,7 @@ class NativeSourceAuditTest(unittest.TestCase):
                     self.assertEqual(set(skipped), {source})
 
     def test_orphans_follow_the_configured_universe_not_the_running_host(self):
-        winui = "app/windows-winui/App.cpp"
+        winui = "frontend/windows-winui/src/App.xaml.cpp"
         gtk = "frontend/linux-gtk/src/Shell.cpp"
         declared = "app/core/Engine.cpp"
         orphan = "app/core/Orphan.cpp"

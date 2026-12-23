@@ -99,7 +99,8 @@ class FrontendContentTest(unittest.TestCase):
 
     def test_winui_leaf_scans_the_whole_frontend(self):
         rejected = {
-            "playback/TransportButton.cpp": "void build(ao::winui::LibrarySession& session);\n",
+            "src/playback/TransportButton.cpp": "void build(ao::winui::LibrarySession& session);\n",
+            "MainWindow.xaml.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
             "platform/MediaBridge.h": "void bind(ao::rt::AppRuntime& runtime);\n",
             "platform/Leaf.h": "/**\n * doc\n */ void bind(ao::winui::LibrarySession& session);\n",
             "platform/NativeWindow.cpp": "void restore(ao::winui::LibrarySession& session);\n",
@@ -118,20 +119,20 @@ class FrontendContentTest(unittest.TestCase):
         # track/ holds a named root, so its other files must still be governed.
         self.put(
             {
-                "track/MainWindowTrack.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
-                "track/TrackListController.cpp": "void drive(ao::rt::AppRuntime& runtime);\n",
+                "src/track/MainWindowTrack.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
+                "src/track/TrackListController.cpp": "void drive(ao::rt::AppRuntime& runtime);\n",
             }
         )
         result = guardrails.audit_frontend("winui-leaf", self.root)
-        self.assertFalse(result.ok, result.errors)
-        self.assertIn("track/TrackListController.cpp", result.errors[0].path)
-        self.assertNotIn("track/MainWindowTrack.cpp", {finding.path for finding in result.errors})
+        self.assertEqual(
+            [finding.path for finding in result.errors], [(self.root / "src/track/TrackListController.cpp").as_posix()]
+        )
 
-        for relative in ("track/MainWindowTrack.cpp", "track/TrackListController.cpp"):
+        for relative in ("src/track/MainWindowTrack.cpp", "src/track/TrackListController.cpp"):
             (self.root / relative).unlink()
         self.put(
             {
-                "MainWindow.xaml.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
+                "src/MainWindow.xaml.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
                 # Prose naming the rule is not a reach for the types it names.
                 "platform/Documented.h": (
                     "/**\n"
@@ -141,8 +142,8 @@ class FrontendContentTest(unittest.TestCase):
                     # A block comment need not mark its continuation lines.
                     "/*\nLibrarySession composes this from AppRuntime.\n*/\n"
                 ),
-                "app/LibrarySession.h": "class LibrarySession;\n",
-                "layout/ShellBuilder.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
+                "src/app/LibrarySession.h": "class LibrarySession;\n",
+                "src/layout/ShellBuilder.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
                 "platform/MediaBridge.h": "void bind(ao::rt::PlaybackService& playback);\n",
                 "playback/TransportButton.cpp": "void build(ao::rt::PlaybackService& playback);\n",
             }

@@ -38,6 +38,27 @@ class SourceClassificationTest(unittest.TestCase):
             with self.subTest(relative=relative):
                 self.assertEqual(tidy_policy.classify_relative(relative, explicit=False), expected)
 
+    def test_winui_compile_policy_follows_the_production_root_and_exact_auxiliary_sources(self):
+        for path, expected in (
+            ("src/MainWindow.xaml.cpp", True),
+            ("src/MemoryRandomAccessStream.cpp", False),
+            ("src/other/MemoryRandomAccessStream.cpp", True),
+            ("test/ThemeTest.cpp", False),
+            ("test/probe/WinUiLocalizationProbe.cpp", True),
+            ("test/probe/WinUiSilentAudio.cpp", True),
+            ("test/probe/WinUiTrackItemProbe.cpp", True),
+            ("test/probe/WinUiSelectionEventClient.cpp", False),
+            ("test/probe/WinUiTrackSelectionProbe.cpp", False),
+            ("test/probe/sub/WinUiSilentAudio.cpp", False),
+            ("test/probe/WinUiNewProbe.cpp", False),
+            ("src2/Window.cpp", False),
+        ):
+            with self.subTest(path=path):
+                relative = "frontend/windows-winui/" + path
+                self.assertEqual(tidy_policy.winui_compile_context(relative), expected)
+                self.assertEqual(tidy_policy.winui_compile_context(relative.replace("/", "\\")), expected)
+                self.assertEqual(tidy_policy.winui_compile_context(relative.upper()), expected and os.name == "nt")
+
     def test_lint_fixtures_are_strict_only_when_individually_selected(self):
         fixture = "test/lint/fixture/aobus-check/case.cpp"
         self.assertEqual(tidy_policy.classify_relative(fixture, True), "STRICT")

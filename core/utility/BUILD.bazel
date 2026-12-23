@@ -75,7 +75,7 @@ cc_library(
     srcs = ["src/Path.cpp"],
     linkstatic = True,
     visibility = [
-        "//app/windows-winui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
         "//tool/catalog:__pkg__",
     ],
     deps = [":utility_headers"],

@@ -31,8 +31,8 @@ It must never depend on GTK/GDK/Glibmm/Gio, FTXUI, WinRT/XAML, or AppKit/Cocoa/C
 
 Compiling as portable C++ does not make one frontend's vocabulary shared:
 
-- Code that names or serves one frontend (`app/windows-winui/include/ao/winui/layout/LayoutSchema.h`, GTK theme surfaces, or TUI frame policies) belongs to that frontend's target and namespace (`ao::winui`, `ao::gtk`, `ao::tui`), never `ao::uimodel`.
-- Target ownership is separate from host test gating: WinRT-free Windows policy in `app/windows-winui:model` stays Windows-owned while compiling into `//test:winui_test` on every host, reserving native Windows gating for true WinRT/XAML dependencies.
+- Code that names or serves one frontend (`frontend/windows-winui/include/ao/winui/layout/LayoutSchema.h`, GTK theme surfaces, or TUI frame policies) belongs to that frontend's target and namespace (`ao::winui`, `ao::gtk`, `ao::tui`), never `ao::uimodel`.
+- Target ownership is separate from host test gating: WinRT-free Windows policy in `//frontend/windows-winui:model` stays Windows-owned while compiling into `//frontend/windows-winui:winui_test` on every host, reserving native Windows gating for true WinRT/XAML dependencies.
 - When frontends extend a shared traversal, pass the frontend variation as data (such as `LayoutDialect`) rather than branching on frontend names.
 - `guardrails.py` (`uimodel-neutrality`) rejects frontend-prefixed filenames (`Gtk*`, `WinUi*`, `Tui*`, `AppKit*`, etc.) and frontend toolkit symbols in UIModel code; comments explaining why a neutral field is optional for a given frontend remain valid.
 

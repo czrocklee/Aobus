@@ -46,7 +46,7 @@ fi
 while IFS= read -r -d '' status && IFS= read -r -d '' path; do
   file_count=$((file_count + 1))
   case "$path" in
-    app/windows-winui/deployment/README.md)
+    frontend/windows-winui/deployment/README.md)
       # Deployment requires these instructions at this path.
       if [[ "$status" == D || "$status" == T ]]; then
         docs_only=false

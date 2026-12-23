@@ -77,10 +77,9 @@ def platform_incompatible(path: str, platform: str) -> bool:
     # belongs with FooWindows.cpp.
     stem = PurePosixPath(path).stem.casefold().removesuffix("test")
     owned_by_windows = (
-        parts[:2] in {("app", "windows"), ("app", "windows-winui"), ("frontend", "windows-winui")}
+        parts[:2] in {("app", "windows"), ("frontend", "windows-winui")}
         or directory[:3] == ("app", "systemmedia", "windows")
         or test_root == ("test", "windows")
-        or parts[:2] == ("test", "winui")
         or "wasapi" in joined
         or "win32" in joined
         or "winui" in joined

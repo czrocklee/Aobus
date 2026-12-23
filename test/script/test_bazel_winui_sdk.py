@@ -141,13 +141,13 @@ def _representative_contract():
             "winappsdk": {
                 "platforms": ["windows"],
                 "policy": {"kind": "exact", "version": APPSDK_VERSION},
-                "nuget": {"package": APPSDK_ID, "lock": "app/windows-winui/packages.config"},
+                "nuget": {"package": APPSDK_ID, "lock": "frontend/windows-winui/packages.config"},
                 "msbuild": {},
             },
             "cppwinrt": {
                 "platforms": ["windows"],
                 "policy": {"kind": "exact", "version": CPPWINRT_VERSION},
-                "nuget": {"package": CPPWINRT_ID, "lock": "app/windows-winui/packages.config"},
+                "nuget": {"package": CPPWINRT_ID, "lock": "frontend/windows-winui/packages.config"},
                 "msbuild": {},
             },
         },
@@ -176,7 +176,7 @@ class LockedPackagesTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.tmp = Path(temporary.name).resolve()
         self.project_root = self.tmp / "repo"
-        self.lock = self.project_root / "app/windows-winui/packages.config"
+        self.lock = self.project_root / "frontend/windows-winui/packages.config"
         self.packages_root = self.tmp / "packages"
         self.contract = _representative_contract()
         self.enterContext(mock.patch.object(bazel_winui, "PROJECT_ROOT", self.project_root))
@@ -281,7 +281,7 @@ class WindowsProjectionTest(unittest.TestCase):
         self.tmp = Path(temporary.name).resolve()
         self.tree = self.tmp / "tree"
         self.project_root = self.tmp / "repo"
-        self.lock = self.project_root / "app/windows-winui/packages.config"
+        self.lock = self.project_root / "frontend/windows-winui/packages.config"
         _write_lock(self.lock, LOCKED)
         self.contract = _representative_contract()
         self.enterContext(mock.patch.object(bazel_winui, "PROJECT_ROOT", self.project_root))

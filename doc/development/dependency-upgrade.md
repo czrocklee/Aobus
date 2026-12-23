@@ -64,9 +64,9 @@ On Windows, run `ao.bat check --extend` and
   installed Boost ports share one release.
 - **Windows App SDK and C++/WinRT:** Update `config/dependency-contract.json`
   (including the Windows App Runtime URL, SHA-256, and minimum version when
-  needed), regenerate the complete transitive `app/windows-winui/packages.config`
+  needed), regenerate the complete transitive `frontend/windows-winui/packages.config`
   closure, verify `NuGet.Config` signer fingerprints, and smoke
-  `bazel run //app/windows-winui:aobus-winui` in an interactive desktop session.
+  `bazel run //frontend/windows-winui:aobus-winui` in an interactive desktop session.
 - **`fast_float`:** Update `dependency-contract.json`, `shell.nix`, and vcpkg
   together, and run `bazel test //core/utility:utility_test --test_filter="FromChars - *"`
   on all three hosts (subnormals, underflow/overflow, ties-to-even).

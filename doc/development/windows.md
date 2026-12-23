@@ -1,7 +1,7 @@
 # Windows development
 
 The native Windows profile builds Core, CLI, the FTXUI terminal frontend, the
-WinUI 3 desktop application (`//app/windows-winui:aobus-winui`), native tests,
+WinUI 3 desktop application (`//frontend/windows-winui:aobus-winui`), native tests,
 and `tool/lint/AobusClangTidy.exe`; GTK is Linux-only. Runtime WinUI contracts
 belong to the [Windows frontend](../system/frontend/windows.md), and end-user
 desktop workflows live in [use Windows desktop](../user/use-windows-desktop.md).
@@ -42,8 +42,8 @@ ao.bat setup prettier
 Run everyday builds, tests, and checks with pinned `bazel` and `ao.bat`:
 
 ```bat
-bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/windows-winui:aobus-winui
-bazel build --config=release //app/windows-winui:aobus-winui
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //frontend/windows-winui:aobus-winui
+bazel build --config=release //frontend/windows-winui:aobus-winui
 bazel run //frontend/cli:aobus -- --help
 bazel run //frontend/tui:aobus-tui
 
@@ -130,7 +130,7 @@ Runtime explicitly:
 ao.bat check winui
 ao.bat check winui --build-only
 ao.bat setup winui-runtime
-bazel run //app/windows-winui:aobus-winui
+bazel run //frontend/windows-winui:aobus-winui
 ```
 
 `ao.bat setup winui-runtime` verifies the governed SHA-256 and Microsoft
@@ -139,7 +139,7 @@ four-part host package version; newer serviced versions in the same Microsoft
 family satisfy `check winui`). Launching `aobus-winui` or GUI probes requires an
 authenticated interactive local or RDP desktop session.
 
-For offline target-machine prerequisite staging (`app/windows-winui/deployment/README.md`),
+To stage [offline Windows prerequisites](../../frontend/windows-winui/deployment/README.md),
 package the build's matching signed x64 VC redistributable (`VC\Tools\MSVC`
 directory version, not `cl.exe` version) and Windows App Runtime installer into
 a new destination directory:
@@ -172,12 +172,12 @@ interactive console with the Windows App Runtime installed (missing sessions
 fail closed rather than skipping):
 
 ```bat
-bazel run //app/windows-winui:ao_winui_automation_probe
+bazel run //frontend/windows-winui:ao_winui_automation_probe
 ao.bat check --desktop-tests
 ```
 
-`--desktop-tests` enables `//test:winui_uia_test` and
-`//test:winui_uia_selection_test`. The default English run verifies nonblank
+`--desktop-tests` enables `//frontend/windows-winui:winui_uia_test` and
+`//frontend/windows-winui:winui_uia_selection_test`. The default English run verifies nonblank
 `AutomationPeer.Name` values, roles, and scopes across Modern and Classic
 shells, grouped and flat track rows, popups, Rescan, and List preview. Pass
 `-- --list-preview zh-Hans` (or `zh-Hant`) to inspect localized New List counts
@@ -188,19 +188,19 @@ interactively instead of running the English audit.
 Close running WinUI binaries before rebuilding. For a portal-built tree `$tree`,
 locate staged executables under `bazel --bazelrc="$tree\configuration\aobus.bazelrc" info bazel-bin`.
 
-| Probe command                                                                                                       | Verified contract                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bazel test //test:winui_track_item_probe_test`                                                                     | Unattended `TrackRowItem` projection, lazy views, compact Credits counts, and row automation text (runs in default `ao.bat check`).                                       |
-| `bazel run //app/windows-winui:ao_winui_soul_probe`                                                                 | Soul pause-coast and aura-fade settlement across `Unloaded`/`Loaded` (20 s deadline).                                                                                     |
-| `bazel run //app/windows-winui:ao_winui_quality_tooltip_probe -- "C:\scratch\state" "C:\fixtures\track.flac"`       | Quality tooltip/HelpText publication, resize, and teardown using absolute paths canonically outside the checkout (`STATE_ROOT` absent; invalid inputs exit `2` pre-XAML). |
-| `bazel run //app/windows-winui:ao_winui_track_table_probe` (`-- --row-identity`, `-- --fragmented-selection 1000`)  | Selection across filtering/sorting, column visibility persistence, COM row eviction/identity, and UIA `Selection` queries without scroll jumps (90 s deadline).           |
-| `bazel run //app/windows-winui:ao_winui_activity_status_probe`                                                      | Activity strip styles, theme updates, accessible names, and warning/idle detail lifecycle (30 s deadline).                                                                |
-| `bazel run //app/windows-winui:ao_winui_credits_probe`                                                              | Scoped Credits editing and batch Properties staging, field withdrawal, composed Save, and stale-draft reload (90 s deadline).                                             |
-| `bazel run //app/windows-winui:ao_winui_automation_probe -- --classic-output`                                       | Missing-WASAPI-endpoint recovery to the discard route and Classic SMTC Play-flag lifecycle.                                                                               |
-| `bazel run //app/windows-winui:ao_winui_automation_probe -- --primary-play "C:\fixtures\private.wav"`               | Modern primary Play (new row vs paused resume across Lists) and direct SMTC Play handler (`1 s..16 MiB` PCM `.wav`).                                                      |
-| `bazel run //app/windows-winui:ao_winui_automation_probe -- --seek-steps "C:\fixtures\private.wav"`                 | Focused-window arrow-key step seeks, pre-play `00:00` disabled slider, and unknown-duration `--:--` deferred restore (`> 11 s`, `<= 16 MiB` PCM `.wav`).                  |
-| `bazel run //app/windows-winui:ao_winui_automation_probe -- --seek-range classic\|modern "C:\fixtures\private.wav"` | Coalesced UIA `RangeValue` seeks across bounds and interior targets (`> 11 s`, `<= 16 MiB` PCM `.wav`).                                                                   |
-| `powershell.exe -NoProfile -Mta -File .\test\winui\probe\WinUiAlbumColumns.ps1 -AppExe $app -SeedExe $probe`        | Out-of-process UIA Album column visibility and empty-columns recovery across app restarts using disposable `--seed-album-columns` state.                                  |
+| Probe command                                                                                                                 | Verified contract                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bazel test //frontend/windows-winui:winui_track_item_probe_test`                                                             | Unattended `TrackRowItem` projection, lazy views, compact Credits counts, and row automation text (runs in default `ao.bat check`).                                       |
+| `bazel run //frontend/windows-winui:ao_winui_soul_probe`                                                                      | Soul pause-coast and aura-fade settlement across `Unloaded`/`Loaded` (20 s deadline).                                                                                     |
+| `bazel run //frontend/windows-winui:ao_winui_quality_tooltip_probe -- "C:\scratch\state" "C:\fixtures\track.flac"`            | Quality tooltip/HelpText publication, resize, and teardown using absolute paths canonically outside the checkout (`STATE_ROOT` absent; invalid inputs exit `2` pre-XAML). |
+| `bazel run //frontend/windows-winui:ao_winui_track_table_probe` (`-- --row-identity`, `-- --fragmented-selection 1000`)       | Selection across filtering/sorting, column visibility persistence, COM row eviction/identity, and UIA `Selection` queries without scroll jumps (90 s deadline).           |
+| `bazel run //frontend/windows-winui:ao_winui_activity_status_probe`                                                           | Activity strip styles, theme updates, accessible names, and warning/idle detail lifecycle (30 s deadline).                                                                |
+| `bazel run //frontend/windows-winui:ao_winui_credits_probe`                                                                   | Scoped Credits editing and batch Properties staging, field withdrawal, composed Save, and stale-draft reload (90 s deadline).                                             |
+| `bazel run //frontend/windows-winui:ao_winui_automation_probe -- --classic-output`                                            | Missing-WASAPI-endpoint recovery to the discard route and Classic SMTC Play-flag lifecycle.                                                                               |
+| `bazel run //frontend/windows-winui:ao_winui_automation_probe -- --primary-play "C:\fixtures\private.wav"`                    | Modern primary Play (new row vs paused resume across Lists) and direct SMTC Play handler (`1 s..16 MiB` PCM `.wav`).                                                      |
+| `bazel run //frontend/windows-winui:ao_winui_automation_probe -- --seek-steps "C:\fixtures\private.wav"`                      | Focused-window arrow-key step seeks, pre-play `00:00` disabled slider, and unknown-duration `--:--` deferred restore (`> 11 s`, `<= 16 MiB` PCM `.wav`).                  |
+| `bazel run //frontend/windows-winui:ao_winui_automation_probe -- --seek-range classic\|modern "C:\fixtures\private.wav"`      | Coalesced UIA `RangeValue` seeks across bounds and interior targets (`> 11 s`, `<= 16 MiB` PCM `.wav`).                                                                   |
+| `powershell.exe -NoProfile -Mta -File .\frontend\windows-winui\test\probe\WinUiAlbumColumns.ps1 -AppExe $app -SeedExe $probe` | Out-of-process UIA Album column visibility and empty-columns recovery across app restarts using disposable `--seed-album-columns` state.                                  |
 
 MSVC supports ASan (`bazel test --config=asan --nocache_test_results //:asan_tests`),
 not UBSan or TSan (`--config=tsan` and `--compiler clang` are rejected on

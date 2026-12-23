@@ -125,7 +125,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/systemmedia/src",
             "frontend/linux-gtk/src",
             "frontend/macos-appkit/src",
-            "app/windows-winui",
+            "frontend/windows-winui/src",
             "frontend/tui/src",
             "app/cli",
             "core/utility/include/ao/yaml",
@@ -289,7 +289,7 @@ class CompletionAuditTest(unittest.TestCase):
         )
 
     def test_frontend_boundaries_cover_misplaced_production_files_but_not_test_helpers(self):
-        components = ("frontend/tui", "frontend/linux-gtk", "frontend/macos-appkit")
+        components = ("frontend/tui", "frontend/linux-gtk", "frontend/macos-appkit", "frontend/windows-winui")
         production = [
             f"{root}/{path}" for root in components for path in ("Main.cpp", "include/Command.h", "src/test/Panel.cpp")
         ]
@@ -308,6 +308,38 @@ class CompletionAuditTest(unittest.TestCase):
                 for rule in ("frontend_core", "managed_state_mechanism", "playback_internal", "frontend_library_path")
             ],
         )
+
+    def test_winui_contracts_scan_the_component_but_not_test_trees_or_windows_storage(self):
+        component = "frontend/windows-winui"
+        production = (
+            f"{component}/src/MemoryRandomAccessStream.cpp",
+            f"{component}/include/ao/winui/MemoryRandomAccessStream.h",
+            f"{component}/src/test/Leaf.cpp",
+            f"{component}/app/LibrarySession.cpp",
+        )
+        for path in (
+            *production,
+            f"{component}/test/probe/WinUiSelectionEventClient.cpp",
+            f"{component}/testing/Fixture.h",
+            "app/windows/src/MemoryStreamStorage.cpp",
+        ):
+            self.put(path, "LibrarySession& session;\nbutton.Click([this] {});\nonShellStateChanged();")
+        self.put(f"{component}/src/app/LibrarySession.cpp", "AppRuntime& runtime;")
+        result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"], gtk=False)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [(rule, path) for path in production for rule in ("winui-leaf", "winui-events", "winui-state")],
+        )
+
+    def test_system_media_rejects_winui_headers_but_allows_windows_storage(self):
+        for prefix in ("ao/winui", "windows-winui"):
+            with self.subTest(prefix=prefix):
+                self.assert_audit(
+                    "ao_application_architecture_audit",
+                    "app/systemmedia/src/windows/Adapter.cpp",
+                    f"#include <{prefix}/MemoryRandomAccessStream.h>",
+                    "#include <ao/windows/MemoryStreamStorage.h>",
+                )
 
     def test_system_media_boundaries_cover_all_production_files(self):
         production = (
@@ -359,6 +391,9 @@ class CompletionAuditTest(unittest.TestCase):
         self.put("frontend/linux-gtk/test/MainTest.cpp", "")
         self.put("app/macos-appkit/DesktopMain.mm", "")
         self.put("frontend/macos-appkit/test/AppKitSmokeMain.mm", "")
+        self.put("app/windows-winui/MainWindow.xaml.cpp", "")
+        self.put("frontend/windows-winui/test/MainTest.cpp", "")
+        self.put("frontend/windows-winui/include/ao/winui/Theme.h", "")
         for relative in (
             "app/i18n/include/ao/i18n",
             "app/i18n/src",
@@ -369,6 +404,7 @@ class CompletionAuditTest(unittest.TestCase):
             "frontend/linux-gtk/src",
             "frontend/macos-appkit/src",
             "frontend/tui/src",
+            "frontend/windows-winui/src",
         ):
             with self.subTest(relative=relative):
                 required = self.root / relative

@@ -11,7 +11,7 @@ filegroup(
         "ui/no-cover/note.svg",
         "ui/no-cover/vinyl.svg",
     ],
-    visibility = ["//app/windows-winui:__pkg__"],
+    visibility = ["//frontend/windows-winui:__pkg__"],
 )
 
 # The AppKit bundle consumes brand/Aobus.icns and brand/LICENSE.txt; no other

@@ -22,7 +22,7 @@ from unittest import mock
 
 from ao.core.paths import PROJECT_ROOT
 
-_SPEC = importlib.util.spec_from_file_location("build_winui", PROJECT_ROOT / "app/windows-winui/build_winui.py")
+_SPEC = importlib.util.spec_from_file_location("build_winui", PROJECT_ROOT / "frontend/windows-winui/build_winui.py")
 assert _SPEC is not None and _SPEC.loader is not None
 winui = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(winui)
@@ -394,6 +394,14 @@ class GenerationActionTest(unittest.TestCase):
         options.header.remove(self.source / "App.xaml.h")
         with mock.patch.object(winui.subprocess, "run") as execute:
             with self.assertRaisesRegex(ValueError, "code-behind headers as content"):
+                winui.run(options)
+        execute.assert_not_called()
+
+    def test_generation_rejects_a_matching_header_outside_the_xaml_directory(self):
+        options = self.generation_options()
+        options.header[0] = shutil.copyfile(options.header[0], self.root / options.header[0].name)
+        with mock.patch.object(winui.subprocess, "run", side_effect=self.fake_msbuild) as execute:
+            with self.assertRaisesRegex(ValueError, "Project.idl beside the XAML and code-behind headers"):
                 winui.run(options)
         execute.assert_not_called()
 

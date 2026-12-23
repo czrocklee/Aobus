@@ -20,6 +20,7 @@ from ao.portal.source_scope import SourceScope
 
 CHECKSUM = "c" * 64
 UNIT_TEST = "//test:unit"
+WINUI_UIA_TESTS = {"//frontend/windows-winui:winui_uia_test", "//frontend/windows-winui:winui_uia_selection_test"}
 REPOSITORY_SUITE = "//test/script:standalone_repository_checks"
 PRODUCTION_LINT = "//test/lint:production_lint"
 LINT_BASE = "b" * 40
@@ -264,17 +265,21 @@ class CheckInvocationTest(unittest.TestCase):
             ),
             mock.patch.object(completion, "_verify_required_checks") as verify,
         ):
-            self.assertEqual(self.check("--desktop-tests", "--extend"), 0)
-        self.assertEqual(self.bazel.call_args.args[0][-1], "//...")
-        rc = (self.tree / "configuration" / "aobus.bazelrc").read_text(encoding="utf-8")
-        self.assertIn("build --//bazel:desktop_tests=true", rc.splitlines())
-        self.assertTrue(callable(self.bazel.call_args.kwargs["observe"]))
-        trace = verify.call_args.args[0].with_name("phases.jsonl")
-        self.assertEqual(json.loads(trace.read_text(encoding="utf-8").splitlines()[-1])["phase"], "verified")
-        selection = verify.call_args.args[1]
-        self.assertLessEqual(
-            {"//test:winui_uia_test", "//test:winui_uia_selection_test"}, selection.required - selection.optional
-        )
+            for flags, targets in (((), ["//..."]), (("--native-only",), ["--", "//...", "-" + REPOSITORY_SUITE])):
+                with self.subTest(flags=flags):
+                    self.bazel.reset_mock()
+                    verify.reset_mock()
+                    self.assertEqual(self.check(*flags, "--desktop-tests", "--extend"), 0)
+                    self.assertEqual(self.bazel.call_args.args[0][-len(targets) :], targets)
+                    rc = (self.tree / "configuration" / "aobus.bazelrc").read_text(encoding="utf-8")
+                    self.assertIn("build --//bazel:desktop_tests=true", rc.splitlines())
+                    self.assertTrue(callable(self.bazel.call_args.kwargs["observe"]))
+                    trace = verify.call_args.args[0].with_name("phases.jsonl")
+                    self.assertEqual(
+                        json.loads(trace.read_text(encoding="utf-8").splitlines()[-1])["phase"], "verified"
+                    )
+                    selection = verify.call_args.args[1]
+                    self.assertLessEqual(WINUI_UIA_TESTS, selection.required - selection.optional)
 
     def test_clean_failure_stops_before_tests(self):
         self.bazel.return_value = 9
@@ -396,12 +401,10 @@ class RequiredScopeTest(unittest.TestCase):
                 self.assertEqual(label in selection.optional, platform != "windows")
 
     def test_without_desktop_tests_neither_interactive_probe_is_required(self):
-        probes = {"//test:winui_uia_test", "//test:winui_uia_selection_test"}
-        for platform in ("windows", "linux", "macos"):
-            for native_only in (False, True):
-                with self.subTest(platform=platform, native_only=native_only):
-                    selection = completion._selection(platform, completion.Request(native_only=native_only))
-                    self.assertTrue(probes.isdisjoint(selection.required))
+        for platform, native_only in product(("windows", "linux", "macos"), (False, True)):
+            with self.subTest(platform=platform, native_only=native_only):
+                selection = completion._selection(platform, completion.Request(native_only=native_only))
+                self.assertTrue(WINUI_UIA_TESTS.isdisjoint(selection.required))
 
     def test_appkit_supervision_requires_evidence_in_both_macos_partitions(self):
         supervisors = {"//test/script:test_appkit_process", "//test/script:test_appkit_scenarios"}
@@ -410,12 +413,18 @@ class RequiredScopeTest(unittest.TestCase):
                 selection = completion._selection("macos", completion.Request(native_only=native_only))
                 self.assertLessEqual(supervisors, selection.required - selection.optional)
 
-    def test_winui_projection_is_required_only_on_windows(self):
-        label = "//test/winui/projection:winui_projection_test"
+    def test_winui_headless_checks_are_required_only_on_windows(self):
+        checks = {
+            "//frontend/windows-winui:winui_localization_probe_test",
+            "//frontend/windows-winui:winui_track_item_probe_test",
+            "//frontend/windows-winui/test/projection:winui_projection_test",
+        }
         for platform in ("linux", "macos", "windows"):
-            with self.subTest(platform=platform):
-                selection = completion._selection(platform, completion.Request())
-                self.assertEqual(label in selection.required - selection.optional, platform == "windows")
+            for native_only in (False, True):
+                with self.subTest(platform=platform, native_only=native_only):
+                    selection = completion._selection(platform, completion.Request(native_only=native_only))
+                    self.assertEqual(checks & selection.required, checks if platform == "windows" else set())
+                    self.assertEqual(checks & selection.optional, set() if platform == "windows" else checks)
 
 
 def _summary(label=UNIT_TEST, *, status="PASSED", cached=0, config=CHECKSUM):
@@ -664,41 +673,38 @@ class CompletionEvidenceTest(unittest.TestCase):
                     ]
                 )
 
+    def verify_independent_passes(self, labels):
+        base = [
+            self.expanded_check_suites(),
+            self.policy_result([UNIT_TEST]),
+            _summary(),
+            *(_summary(item) for item in self.scope.required.difference(labels)),
+        ]
+        self.verify([*base, *(_summary(label) for label in labels), self.finish, self.last])
+        for label in labels:
+            others = [_summary(item) for item in labels if item != label]
+            for evidence, reason in (
+                ([], "missing required passing checks"),
+                ([_skipped(label, "skip-cfg")], "skipped required checks"),
+            ):
+                with (
+                    self.subTest(label=label, reason=reason),
+                    self.assertRaisesRegex(bazel_native.BazelWorkspaceError, f"{reason}: {label}"),
+                ):
+                    self.verify([*base, *others, *evidence, self.finish, self.last])
+
     def test_appkit_tests_require_a_macos_pass_even_without_suite_discovery(self):
         for native_only in (False, True):
             with self.subTest(native_only=native_only):
                 self.scope = completion._selection("macos", completion.Request(native_only=native_only))
-                base = [
-                    self.expanded_check_suites(),
-                    self.policy_result([UNIT_TEST]),
-                    _summary(),
-                    *(_summary(item) for item in self.scope.required.difference(self.APPKIT_TESTS)),
-                ]
-                self.verify([*base, *(_summary(label) for label in self.APPKIT_TESTS), self.finish, self.last])
-                for label in self.APPKIT_TESTS:
-                    others = [_summary(item) for item in self.APPKIT_TESTS if item != label]
-                    for evidence, reason in (
-                        ([], "missing required passing checks"),
-                        ([_skipped(label, "skip-cfg")], "skipped required checks"),
-                    ):
-                        with (
-                            self.subTest(label=label, reason=reason),
-                            self.assertRaisesRegex(bazel_native.BazelWorkspaceError, f"{reason}: {label}"),
-                        ):
-                            self.verify([*base, *others, *evidence, self.finish, self.last])
+                self.verify_independent_passes(self.APPKIT_TESTS)
 
-    def test_windows_desktop_tests_require_a_passing_selection_probe_even_when_the_other_uia_probe_passes(self):
-        label = "//test:winui_uia_selection_test"
-        self.scope = completion._selection("windows", completion.Request(desktop_tests=True))
-        events = [
-            self.expanded_check_suites(),
-            self.policy_result([UNIT_TEST]),
-            _summary(),
-            *(_summary(item) for item in self.scope.required - {label}),
-        ]
-        with self.assertRaisesRegex(bazel_native.BazelWorkspaceError, f"missing required passing checks: {label}"):
-            self.verify([*events, self.finish, self.last])
-        self.verify([*events, _summary(label), self.finish, self.last])
+    def test_windows_desktop_tests_require_both_uia_passes_even_without_suite_discovery(self):
+        for native_only in (False, True):
+            with self.subTest(native_only=native_only):
+                request = completion.Request(native_only=native_only, desktop_tests=True)
+                self.scope = completion._selection("windows", request)
+                self.verify_independent_passes(WINUI_UIA_TESTS)
 
     def test_a_required_member_must_have_one_unambiguous_pass(self):
         for summaries in (

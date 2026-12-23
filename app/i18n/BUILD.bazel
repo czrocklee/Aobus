@@ -46,7 +46,7 @@ cc_library(
     include_prefix = "i18n",
     linkstatic = True,
     strip_include_prefix = "src",
-    visibility = ["//test:__pkg__"],
+    visibility = ["//frontend/windows-winui:__pkg__"],
     deps = [
         "//app/i18n/include:catalog_headers",
         "//core/utility:utility_headers",
@@ -103,7 +103,7 @@ filegroup(
     name = "catalog_resw",
     srcs = [":catalog_codegen"],
     output_group = "resw",
-    visibility = ["//app/windows-winui:__pkg__"],
+    visibility = ["//frontend/windows-winui:__pkg__"],
 )
 
 filegroup(
@@ -208,7 +208,7 @@ cc_library(
         "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
-        "//test:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         ":i18n",

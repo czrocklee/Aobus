@@ -79,7 +79,7 @@ cc_library(
         "//app/runtime:__pkg__",
         "//core/audio:__pkg__",
         "//frontend/macos-appkit:__pkg__",
-        "//test:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         ":async",

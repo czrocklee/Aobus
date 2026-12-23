@@ -71,11 +71,13 @@ class ConceptScopeTest(unittest.TestCase):
             bridge,
             "app/uimodel/include/ao/uimodel/field/TrackRowField.h",
         ]
+        controller = "frontend/windows-winui/src/track/TrackListController.h"
         private = [
+            controller,
             "app/systemmedia/src/linux/MprisBusSession.h",
             "app/uimodel/src/status/activity/ActivityStatusFeedProjection.h",
-            "app/windows/include/ao/windows/Window.h",
-            "app/windows-winui/include/ao/winui/View.h",
+            "app/windows/include/ao/windows/MemoryStreamStorage.h",
+            "frontend/windows-winui/include/ao/winui/MemoryRandomAccessStream.h",
             "core/async/src/Worker.h",
             "frontend/cli/src/Command.h",
         ]
@@ -83,6 +85,7 @@ class ConceptScopeTest(unittest.TestCase):
             "core/async/test/Fixture.h",
             "core/async/testing/Fake.h",
             "frontend/cli/test/Support.h",
+            "frontend/windows-winui/test/probe/WinUiSelectionEventClient.h",
             "app/i18n/test/Test.h",
             "app/runtime/test/Fixture.h",
             "app/runtime/testing/AppRuntimeTestSupport.h",
@@ -102,6 +105,7 @@ class ConceptScopeTest(unittest.TestCase):
             self.assertEqual(headers["application"], tuple(root / name for name in application))
             chains = {chain.leaf: chain.path for chain in concept_scope.CONSTRUCTION_CHAINS}
             self.assertEqual(chains["systemmedia.SmtcBridge"], bridge)
+            self.assertEqual(chains["winui.TrackListController"], controller)
             manifest = concept_scope.scope_manifest(root)
             self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "core/utility/include/ao", "include/ao"])
             self.assertEqual(

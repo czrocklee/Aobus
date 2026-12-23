@@ -103,7 +103,7 @@ Platform Release IPO policies:
 - **macOS:** C++ translation units and final links use Clang ThinLTO;
   Objective-C++ translation units use normal `-O2` Release optimization.
 - **Windows:** MSVC compiles with `/GL` and links with `/LTCG`, with a per-file
-  `/GL-` exception only on authored `app/windows-winui/MainWindow.xaml.cpp`
+  `/GL-` exception only on authored `frontend/windows-winui/src/MainWindow.xaml.cpp`
   under the `14.51.*` MSVC toolset. Because Bazel 9.2 platform flags replace
   repeatable flags, Windows Release replaces caller `--cxxopt`, `--linkopt`, and
   `--per_file_copt` values rather than merging them.
@@ -122,7 +122,7 @@ bazel build --config=release //frontend/macos-appkit:aobus-appkit
 bazel build --config=profile //frontend/tui:aobus-tui
 
 # Windows (launching WinUI requires an interactive desktop session)
-bazel build --config=release //app/windows-winui:aobus-winui
+bazel build --config=release //frontend/windows-winui:aobus-winui
 ```
 
 Validate Release and IPO changes on every affected host (locally or via

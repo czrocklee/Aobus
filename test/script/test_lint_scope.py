@@ -231,9 +231,9 @@ class LintScopeTest(GitCheckoutTestCase):
     def test_verified_comparisons_include_existing_xaml_and_catalog_tool_headers(self):
         headers = (
             "app/i18n/src/MessageIds.h",
-            "app/windows-winui/MainWindow.xaml.h",
             "core/utility/include/ao/Contract.h",
             "core/utility/include/ao/utility/Path.h",
+            "frontend/windows-winui/src/MainWindow.xaml.h",
         )
         base = self.commit_files(dict.fromkeys(headers, "// old declaration\n"))
         self.commit_files(dict.fromkeys(headers, "// new declaration\n"))
@@ -304,13 +304,18 @@ class LintScopeTest(GitCheckoutTestCase):
         self.write_file("include/Unstaged.hpp", "working tree")
         self.write_file("lib/Staged.cpp", "new source")
         self.git("add", "lib/Staged.cpp")
-        self.write_file("app/windows-winui/new source.cpp", "")
+        self.write_file("frontend/windows-winui/src/new source.cpp", "")
 
         index = self.root / ".git" / "index"
         before = index.read_bytes()
         self.assertEqual(
             lint_scope.plan(None).files,
-            ("app/windows-winui/new source.cpp", "include/Unstaged.hpp", "lib/Committed.cpp", "lib/Staged.cpp"),
+            (
+                "frontend/windows-winui/src/new source.cpp",
+                "include/Unstaged.hpp",
+                "lib/Committed.cpp",
+                "lib/Staged.cpp",
+            ),
         )
         self.assertEqual(index.read_bytes(), before)
 

@@ -190,12 +190,12 @@ from `bazel/compiler_policy.bzl`.
   - `//frontend/macos-appkit:aobus-appkit` builds Objective-C++26 ARC targets and
     packages `Aobus.app` separately from `//frontend/macos-appkit:ao_appkit_smoke`
     without signing or notarization.
-  - `//app/windows-winui:aobus-winui` uses SDK MSBuild strictly for metadata,
+  - `//frontend/windows-winui:aobus-winui` uses SDK MSBuild strictly for metadata,
     MIDL, C++/WinRT, XAML, and PRI generation from `@aobus_winui_sdk`
     (`AOBUS_NUGET_PACKAGES_DIR` overrides the restored NuGet cache), while Bazel
     MSVC compiles all C++ and stages `Aobus.exe`, `Aobus.pri`, XBFs, `Assets`,
     `runtime_dynamic_libraries`, and WinAppSDK DLLs side by side.
-    `//app/windows:windows_platform` shares that generated WinRT projection
+    `//frontend/windows-winui:windows_platform` shares that generated WinRT projection
     (`CcInfo`). On Windows, `cc_import` `shared_library` dependencies deploy
     adjacent DLLs (`data` alone does not).
 - **Generated sources:** `bazel/gperf.bzl` generates query unit and media
@@ -293,10 +293,11 @@ Gate isolation and host requirements:
   but non-manual `//:check_tests` expands and requires them in `check`.
 - **Windows gates:** Completion always requires the two unattended WinUI console
   probes (`//test:native_process_tests`),
-  `//test/winui/projection:winui_projection_test`, and
+  `//frontend/windows-winui/test/projection:winui_projection_test`, and
   `//bazel/windows_header_share:mode_interfaces_test`. Passing `--desktop-tests`
   sets `--//bazel:desktop_tests=true` and additionally requires
-  `//test:winui_uia_test` and `//test:winui_uia_selection_test` on an
+  `//frontend/windows-winui:winui_uia_test` and
+  `//frontend/windows-winui:winui_uia_selection_test` on an
   authenticated interactive console
   ([WinUI UIA gate](windows.md#ui-automation-naming-gate)).
 
