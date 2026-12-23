@@ -14,14 +14,17 @@
 #include <ao/utility/ScopedRegistration.h>
 
 #include <gdk/gdkkeysyms.h>
+#include <gdkmm/display.h>
 #include <gdkmm/enums.h>
 #include <giomm/liststore.h>
 #include <glib.h>
 #include <glibmm/objectbase.h>
+#include <glibmm/quark.h>
 #include <glibmm/refptr.h>
 #include <glibmm/ustring.h>
 #include <gtk/gtk.h>
 #include <gtkmm/box.h>
+#include <gtkmm/cssprovider.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/eventcontroller.h>
@@ -36,6 +39,7 @@
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/signallistitemfactory.h>
 #include <gtkmm/singleselection.h>
+#include <gtkmm/stylecontext.h>
 #include <gtkmm/text.h>
 #include <pangomm/layout.h>
 #include <sigc++/scoped_connection.h>
@@ -57,6 +61,24 @@ namespace ao::gtk
   namespace
   {
     constexpr guint kInvalidListPosition = std::numeric_limits<guint>::max();
+
+    void ensureCompletionStyle(Glib::RefPtr<Gdk::Display> const& displayPtr)
+    {
+      static auto const kStyle = Glib::Quark{"ao-completion-scrollbar-style"};
+
+      if (displayPtr->get_data(kStyle) != nullptr)
+      {
+        return;
+      }
+
+      // GTK rounds the overlay slider's animated margins and borders separately. Re-presenting at
+      // the transient minimum height makes GTK close the popup when the minimum grows back.
+      auto const providerPtr = Gtk::CssProvider::create();
+      providerPtr->load_from_string(".ao-query-completion-popover scrollbar.vertical slider { "
+                                    "transition-property: background-color, border-color; }");
+      Gtk::StyleContext::add_provider_for_display(displayPtr, providerPtr, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+      displayPtr->set_data(kStyle, providerPtr->gobj());
+    }
 
     struct ActivePreedit final
     {
@@ -316,6 +338,7 @@ namespace ao::gtk
     _popover.set_child(_scrolledWindow);
     _popover.set_parent(_entry);
     _popover.add_css_class("ao-query-completion-popover");
+    _popover.signal_realize().connect([&popover = _popover] { ensureCompletionStyle(popover.get_display()); });
     _closeConnection = _popover.signal_closed().connect(
       [this]
       {

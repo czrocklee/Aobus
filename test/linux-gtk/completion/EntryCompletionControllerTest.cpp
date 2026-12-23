@@ -20,6 +20,7 @@
 #include <gdk/gdkenums.h>
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/enums.h>
+#include <gdkmm/frameclock.h>
 #include <giomm/listmodel.h>
 #include <glib-object.h>
 #include <glibmm/refptr.h>
@@ -38,12 +39,14 @@
 #include <gtkmm/listview.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
+#include <gtkmm/settings.h>
 #include <gtkmm/singleselection.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 #include <sigc++/scoped_connection.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -554,6 +557,59 @@ namespace ao::gtk::test
         CHECK(queries.size() == settled);
         CHECK_FALSE(popover->get_visible());
       }
+    }
+
+    SECTION("Replacing a single match keeps the popup open through the overlay scrollbar transition")
+    {
+      Glib::RefPtr<Gtk::Settings> const settingsPtr = entry.get_settings();
+      auto const animations = settingsPtr->property_gtk_enable_animations().get_value();
+      auto const overlay = settingsPtr->property_gtk_overlay_scrolling().get_value();
+      auto const restoreSettings = gsl_lite::finally(
+        [&]
+        {
+          settingsPtr->property_gtk_enable_animations() = animations;
+          settingsPtr->property_gtk_overlay_scrolling() = overlay;
+        });
+      settingsPtr->property_gtk_enable_animations() = true;
+      settingsPtr->property_gtk_overlay_scrolling() = true;
+
+      auto* const list = findWidget<Gtk::ListView>(*popover);
+      REQUIRE(list != nullptr);
+      auto& items = response.optResult->items;
+      auto next = std::move(items.back());
+      items.pop_back();
+      controller.refreshPending();
+      REQUIRE(popover->get_mapped());
+      auto const surfacePtr = popover->get_surface();
+      Glib::RefPtr<Gdk::FrameClock> const clockPtr = surfacePtr->get_frame_clock();
+      bool unmapped = false;
+      auto const unmap = sigc::scoped_connection{popover->signal_unmap().connect([&] { unmapped = true; })};
+      bool laidOut = false;
+      auto const layout =
+        sigc::scoped_connection{surfacePtr->signal_layout().connect([&](auto, auto) { laidOut = true; })};
+      auto const requireVisibleMatch = [&]
+      {
+        REQUIRE(tryPumpGtkEventsUntil([&] { return laidOut || unmapped; }));
+        REQUIRE_FALSE(unmapped);
+        REQUIRE(isSuggestionInView(*list, items.front().displayText));
+        laidOut = false;
+      };
+      requireVisibleMatch();
+
+      // GTK's default slider animates for 300 ms. A refresh can fit its first layout and close on a later one.
+      auto const start = clockPtr->get_frame_time();
+      auto elapsed = std::chrono::microseconds::zero();
+
+      while (elapsed <= std::chrono::milliseconds{300})
+      {
+        std::swap(items.front(), next);
+        controller.refreshPending();
+        requireVisibleMatch();
+        elapsed = std::chrono::microseconds{clockPtr->get_frame_time() - start};
+      }
+
+      REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+      CHECK(entry.get_text() == items.front().insertText);
     }
 
     SECTION("Appending matches without changing selection preserves manual scrolling")
