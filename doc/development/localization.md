@@ -9,7 +9,7 @@ CLI output stays outside `MessageCatalog`, and Unicode normalization or collatio
 ## Choose the text owner
 
 Trace displayed text from its UI consumer back to its semantic producer before editing.
-Follow [music and audio terminology](../../.agents/skills/localize-aobus/references/music-audio-terminology.md) and normative [Chinese metadata terminology](../system/presentation/text-catalog.md#chinese-metadata-terminology):
+Follow [music and audio terminology](music-audio-terminology.md) and normative [Chinese metadata terminology](../system/presentation/text-catalog.md#chinese-metadata-terminology):
 
 - Store only authored interactive UI copy in `MessageCatalog`; keep stable IDs, query/command tokens, user-authored names, file paths, OS device names, and diagnostic/protocol strings outside it per the [text ownership boundary](../system/presentation/text-catalog.md#text-ownership-boundary).
 - Share a prefixless key (`common_*`, `settings_*`, `shell_*`, `list_*`, `playback_*`) only when meaning, grammatical role, arguments, and behavior match across frontends; use `gtk_*`, `tui_*`, `winui_*`, or `appkit_*` for frontend-specific interactions or platform menu conventions (`appkit_menu_*`).
