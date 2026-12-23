@@ -353,15 +353,16 @@ class RequiredScopeTest(unittest.TestCase):
 
     def test_gtk_and_system_media_can_be_disabled_independently(self):
         media_test = "//app/systemmedia:systemmedia_test"
+        gtk_test = "//frontend/linux-gtk:gtk_test"
         for gtk, media, enabled, disabled in (
-            ("off", "on", media_test, "//test:gtk_test"),
-            ("on", "off", "//test:gtk_test", media_test),
+            ("off", "on", media_test, gtk_test),
+            ("on", "off", gtk_test, media_test),
         ):
             scope = completion._selection("linux", completion.Request(gtk=gtk, system_media=media))
             self.assertIn(enabled, scope.required - scope.optional)
             self.assertIn(disabled, scope.optional)
         default = completion._selection("linux", completion.Request())
-        self.assertLessEqual({"//test:gtk_test", media_test}, default.required - default.optional)
+        self.assertLessEqual({gtk_test, media_test}, default.required - default.optional)
         for platform in ("macos", "windows"):
             self.assertIn(media_test, completion._selection(platform, completion.Request()).optional)
 

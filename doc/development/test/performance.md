@@ -1,7 +1,7 @@
 # Performance review
 
 This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline`,
-`//frontend/tui:ao_tui_bench` and `//test:gtk_bench_test`), sampling controls, structured JSON reports,
+`//frontend/tui:ao_tui_bench` and `//frontend/linux-gtk:gtk_bench_test`), sampling controls, structured JSON reports,
 and standing review budgets.
 `./ao check` compiles manual performance targets to prevent bitrot without executing them; use
 [build guide](../build.md) for optimized build modes and [Windows development](../windows.md)
@@ -63,10 +63,10 @@ micro-benchmarks linked with `mimalloc`, build and run the manual `//frontend/tu
 
 For GTK per-keystroke completion, list-model item lookups, and filter commits through real gtkmm
 widgets, run
-`bazel test --config=release --nocache_test_results //test:gtk_bench_test --test_output=all` on
+`bazel test --config=release --nocache_test_results //frontend/linux-gtk:gtk_bench_test --test_output=all` on
 Linux with GTK enabled and read the `BENCH` lines from the log. Without `--config=release` the
 timings come from the default fastbuild, and without `--nocache_test_results` a repeated run
-prints the cached log of an earlier one. The manual `//test:ao_gtk_bench` binary needs the owned
+prints the cached log of an earlier one. The manual `//frontend/linux-gtk:ao_gtk_bench` binary needs the owned
 Xvfb display and private session bus that only this wrapper starts, so do not launch it with
 `bazel run`.
 

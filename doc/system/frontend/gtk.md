@@ -1,6 +1,6 @@
 # GTK desktop
 
-The GTK frontend (`app/linux-gtk/`) adapts the [shared desktop library lifecycle](../desktop-library-lifecycle.md), [application shell](../shell.md), and [presentation](../presentation/README.md) policies to `gtkmm` / `Gio::Application`. A process owns at most one active `MainWindow` / `AppRuntimeOwner` pair, retained together by a C++ shared owner so C++ observers, dialogs, and media producers tear down deterministically before the runtime, stores, and `Gtk::Application` unwind.
+The GTK frontend (`frontend/linux-gtk/src/`) adapts the [shared desktop library lifecycle](../desktop-library-lifecycle.md), [application shell](../shell.md), and [presentation](../presentation/README.md) policies to `gtkmm` / `Gio::Application`. A process owns at most one active `MainWindow` / `AppRuntimeOwner` pair, retained together by a C++ shared owner so C++ observers, dialogs, and media producers tear down deterministically before the runtime, stores, and `Gtk::Application` unwind.
 
 ## Active-library lifecycle and GApplication registration
 
@@ -40,7 +40,7 @@ When Open Library selects the already active normalized root (including a symlin
 
 ### Saved-List dialog assembly
 
-`MainWindow` owns `ListNavigationController` for the window's lifetime (across shell layout rebuilds) as an explicit bounded composition root exempted in `gtk-leaf` (`app/linux-gtk/list/ListNavigationController.{h,cpp}`):
+`MainWindow` owns `ListNavigationController` for the window's lifetime (across shell layout rebuilds) as an explicit bounded composition root exempted in `gtk-leaf` (`frontend/linux-gtk/src/list/ListNavigationController.{h,cpp}`):
 
 - It borrows `AppRuntime` (`rt::Library`, `rt::WorkspaceService`, `rt::ViewService`, `rt::TrackSourceCache`, `rt::CompletionService`, and `async::Runtime`) plus window-owned `TrackRowCache` and `LibraryEditing` to wire the List tree, List actions, and `SmartListDialog` create/edit/delete workflows, delegating navigation and per-List preference persistence through `MainWindow` callbacks.
 - `MainWindow` revokes List action registrations before destroying the controller, and controller destruction cancels its task scope before detaching workspace subscriptions. Closing a dialog invalidates its guarded result-presentation callback without revoking an already-admitted runtime write; if cancellation races after commit, the List mutation remains durable while post-save preference/selection callbacks are skipped.

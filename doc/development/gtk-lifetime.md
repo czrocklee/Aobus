@@ -1,6 +1,6 @@
 # GTK lifetime and wiring
 
-This guide governs GTK object ownership, signal connections, Gio action export, replaceable dependencies, rebuildable widget generations, transient attachments, and async callbacks under `app/linux-gtk/` and `test/linux-gtk/`.
+This guide governs GTK object ownership, signal connections, Gio action export, replaceable dependencies, rebuildable widget generations, transient attachments, and async callbacks under `frontend/linux-gtk/src/` and `frontend/linux-gtk/test/`.
 Cross-layer boundaries live in [presentation](../system/presentation/README.md), [shell](../system/shell.md), and [GTK frontend](../system/frontend/gtk.md).
 
 GTK wiring aligns every connection and parent attachment with the shortest lifetime on which it depends:
@@ -70,7 +70,7 @@ When wiring or diagnosing GTK lifetimes, classify each participant (host, genera
 
 ## Validation
 
-Cover GTK lifecycle changes at the lowest surface in `//test:gtk_test` ([UIModel and GTK testing](test/uimodel-and-gtk.md)):
+Cover GTK lifecycle changes at the lowest surface in `//frontend/linux-gtk:gtk_test` ([UIModel and GTK testing](test/uimodel-and-gtk.md)):
 
 - **Replaceable sources:** verify the new instance drives updates and the retired instance no longer does.
 - **Transient attachments:** open/close the transient, retire its anchor or generation, and verify zero GTK finalization warnings (`still has children`) or sanitizer faults.

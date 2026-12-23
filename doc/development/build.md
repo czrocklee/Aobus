@@ -41,7 +41,7 @@ own private `dbus-daemon`, `pipewire`, `wireplumber`, and `Xvfb` fixtures from
 the pinned Nix SDK.
 
 ```bash
-bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //frontend/linux-gtk:aobus-gtk
 bazel run //frontend/tui:aobus-tui
 bazel test //:tests
 ./ao check --extend
@@ -67,7 +67,7 @@ independently in the build graph (`--gtk on|off` and `--system-media on|off` on
 
 ```bash
 bazel build --//bazel:gtk_enabled=false --//bazel:system_media_enabled=true //frontend/tui:aobus-tui
-bazel build --//bazel:gtk_enabled=true --//bazel:system_media_enabled=false //app/linux-gtk:aobus-gtk
+bazel build --//bazel:gtk_enabled=true --//bazel:system_media_enabled=false //frontend/linux-gtk:aobus-gtk
 ```
 
 On Windows, `--//bazel:system_media_enabled=false` (or `--system-media off` on
@@ -114,7 +114,7 @@ Sanitizer profiles (`asan`, `tsan`) require `dbg` and cannot combine with
 
 ```bash
 # Linux
-bazel build --config=release //frontend/cli:aobus //frontend/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build --config=release //frontend/cli:aobus //frontend/tui:aobus-tui //frontend/linux-gtk:aobus-gtk
 bazel build --config=profile //frontend/tui:aobus-tui
 
 # macOS (use the isolated launch in macos.md for AppKit)

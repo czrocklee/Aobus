@@ -467,16 +467,21 @@ class LintActionTest(unittest.TestCase):
         self.assertFalse(any("Wno-error" in argument for argument in self.calls[-1]))
 
     def test_frontend_policy_matches_the_tidy_route(self):
-        self.context["source"] = self.context["main"] = "app/linux-gtk/Window.cpp"
-        self.context["argv"][-1] = self.context["source"]
-        Path(self.context["source"]).parent.mkdir(parents=True)
-        Path(self.context["source"]).write_text("// declared input\n", encoding="utf-8")
-        self.verified()
-        self.assertEqual(self.run_phase("analyze"), 0)
-        config = next(arg for arg in self.calls[-1] if arg.startswith("-config="))
-        self.assertIn(",-cppcoreguidelines-owning-memory", config)
-        self.assertIn("--extra-arg=-Wno-format-nonliteral", self.calls[-1])
-        self.assertFalse(any(arg.startswith("-line-filter=") for arg in self.calls[-1]))
+        for source, gtk in (
+            ("frontend/linux-gtk/src/Window.cpp", True),
+            ("app/fixture/frontend/linux-gtk/src/Window.cpp", False),
+        ):
+            with self.subTest(source=source):
+                self.context["source"] = self.context["main"] = source
+                self.context["argv"][-1] = source
+                Path(source).parent.mkdir(parents=True)
+                Path(source).write_text("// declared input\n", encoding="utf-8")
+                self.verified()
+                self.assertEqual(self.run_phase("analyze"), 0)
+                self.assertEqual(",-cppcoreguidelines-owning-memory" in self.analyzer_config(), gtk)
+                self.assertEqual("--extra-arg=-Wno-format-nonliteral" in self.calls[-1], gtk)
+                self.assertFalse(any(arg.startswith("-line-filter=") for arg in self.calls[-1]))
+
         self.context["source"] = self.context["main"] = "app/windows-winui/MainWindow.cpp"
         Path(self.context["source"]).parent.mkdir(parents=True)
         Path(self.context["source"]).write_text("// declared input\n", encoding="utf-8")
@@ -1047,7 +1052,8 @@ class LintActionTest(unittest.TestCase):
         expression = action._header_filter(self.analyzer_identity(), self.policy, (self.root,), virtual)
         accepted = (
             "lib/util/Span.h",
-            "app/linux-gtk/Window.h",
+            "app/runtime/src/Session.h",
+            "frontend/linux-gtk/src/Window.h",
             "include/ao/util/Span.h",
             "test/unit/SpanTest.h",
             "frontend/cli/test/Support.h",
@@ -1068,7 +1074,7 @@ class LintActionTest(unittest.TestCase):
             self.assertIsNone(re.search(expression, path), path)
 
     def test_analyzer_mode_keeps_frontend_arguments_without_the_lint_suffix_or_line_filter(self):
-        self.context["source"] = self.context["main"] = "app/linux-gtk/Window.cpp"
+        self.context["source"] = self.context["main"] = "frontend/linux-gtk/src/Window.cpp"
         self.context["argv"][-1] = self.context["source"]
         Path(self.context["source"]).parent.mkdir(parents=True, exist_ok=True)
         Path(self.context["source"]).write_text("// declared input\n", encoding="utf-8")

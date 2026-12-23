@@ -123,7 +123,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/i18n/src",
             "app/runtime/src",
             "app/systemmedia/src",
-            "app/linux-gtk",
+            "frontend/linux-gtk/src",
             "app/macos-appkit",
             "app/windows-winui",
             "frontend/tui/src",
@@ -288,9 +288,13 @@ class CompletionAuditTest(unittest.TestCase):
             ],
         )
 
-    def test_tui_boundaries_cover_misplaced_production_files_but_not_test_helpers(self):
-        production = ("frontend/tui/Main.cpp", "frontend/tui/include/Command.h", "frontend/tui/src/test/Panel.cpp")
-        for path in (*production, "frontend/tui/test/PanelTest.cpp", "frontend/tui/testing/Fixture.h"):
+    def test_frontend_boundaries_cover_misplaced_production_files_but_not_test_helpers(self):
+        components = ("frontend/tui", "frontend/linux-gtk")
+        production = [
+            f"{root}/{path}" for root in components for path in ("Main.cpp", "include/Command.h", "src/test/Panel.cpp")
+        ]
+        helpers = [f"{root}/{path}" for root in components for path in ("test/PanelTest.cpp", "testing/Fixture.h")]
+        for path in (*production, *helpers):
             self.put(
                 path,
                 '#include <ao/library/MusicLibrary.h>\n#include <ao/yaml/Reflect.h>\nPlaybackTransport t; "data.mdb";',
@@ -351,6 +355,8 @@ class CompletionAuditTest(unittest.TestCase):
         self.put("app/systemmedia/test/linux/MprisBridgeTest.cpp", "")
         self.put("app/tui/Main.cpp", "")
         self.put("frontend/tui/test/MainTest.cpp", "")
+        self.put("app/linux-gtk/Main.cpp", "")
+        self.put("frontend/linux-gtk/test/MainTest.cpp", "")
         for relative in (
             "app/i18n/include/ao/i18n",
             "app/i18n/src",
@@ -358,6 +364,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/desktop/src",
             "app/systemmedia/include/ao/systemmedia",
             "app/systemmedia/src",
+            "frontend/linux-gtk/src",
             "frontend/tui/src",
         ):
             with self.subTest(relative=relative):
@@ -576,12 +583,13 @@ class CompletionAuditTest(unittest.TestCase):
             (
                 "ao_gtk_field_grid_operation_probe_boundary_check",
                 "TrackFieldGridOperationProbe",
-                "app/linux-gtk/layout/component/track/TrackFieldGridComponent.cpp",
+                "frontend/linux-gtk/src/layout/component/track/TrackFieldGridComponent.cpp",
             ),
         ):
             with self.subTest(audit=audit):
                 for spelling in (f'#include "private/{identifier}.h"', f"auto seam = {identifier}{{}};"):
                     self.assert_audit(audit, "app/Violation.cpp", spelling, f"{identifier}Policy policy;")
+                self.assert_audit(audit, f"app/fixture/{owner}", f"{identifier} seam;", "")
                 self.put(owner, f"{identifier} seam;")
                 self.put("test/SeamTest.cpp", f"{identifier} seam;")
                 self.assertTrue(guardrails.run_audits(self.root, [audit]).ok)
@@ -760,7 +768,9 @@ class CompletionAuditTest(unittest.TestCase):
         )
 
     def test_disabled_gtk_probe_does_not_disable_cross_frontend_architecture_policy(self):
-        path = self.put("app/linux-gtk/Probe.cpp", "TrackFieldGridOperationProbe probe;")
+        self.put("frontend/linux-gtk/test/ProbeTest.cpp", "AppRuntime& runtime; TrackFieldGridOperationProbe probe;")
+        self.put("frontend/linux-gtk/src/app/MainWindow.cpp", "AppRuntime& runtime;")
+        path = self.put("frontend/linux-gtk/src/Probe.cpp", "TrackFieldGridOperationProbe probe;")
         enabled = guardrails.run(self.root, self.output, "linux")
         self.assertEqual(enabled.exit_code, 1)
         report = json.loads(enabled.report_path.read_text())
@@ -770,7 +780,8 @@ class CompletionAuditTest(unittest.TestCase):
         report = json.loads(disabled.report_path.read_text())
         self.assertEqual(report["failed"], [])
         self.assertFalse(next(a for a in report["inventory"] if a["condition"] == "gtk")["enabled"])
-        path.write_text("AppRuntime& runtime;\n", encoding="utf-8")
+        path.write_text("", encoding="utf-8")
+        self.put("frontend/linux-gtk/app/MainWindow.cpp", "AppRuntime& runtime;")
         result = guardrails.run(self.root, self.output, "windows")
         self.assertEqual(result.exit_code, 1)
         self.assertEqual({f.audit for f in result.errors}, {"ao_application_architecture_audit"})

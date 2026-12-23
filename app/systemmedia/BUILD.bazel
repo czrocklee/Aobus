@@ -50,9 +50,8 @@ cc_library(
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
     visibility = [
-        "//app/linux-gtk:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
-        "//test:__pkg__",
     ],
     deps = [
         ":systemmedia_headers",

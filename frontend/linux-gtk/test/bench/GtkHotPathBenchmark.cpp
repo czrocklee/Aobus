@@ -3,10 +3,10 @@
 
 // Opt-in micro-benchmarks for the GTK frontend's hot paths (per-keystroke
 // completion, per-commit model deltas, per-cell identity lookups). Built as the
-// standalone ao_gtk_bench target and run through //test:gtk_bench_test under the
-// owned Xvfb display, so the numbers reflect the real gtkmm widget path rather
-// than a headless approximation. Timings are printed as "BENCH <name> ..." lines
-// and read from the test log.
+// standalone ao_gtk_bench target and run through //frontend/linux-gtk:gtk_bench_test
+// under the owned Xvfb display, so the numbers reflect the real gtkmm widget path
+// rather than a headless approximation. Timings are printed as "BENCH <name> ..."
+// lines and read from the test log.
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"

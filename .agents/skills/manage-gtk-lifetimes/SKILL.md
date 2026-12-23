@@ -1,6 +1,6 @@
 ---
 name: manage-gtk-lifetimes
-description: Review or change GTK widget lifetimes, signals, Gio actions, view rebuilds, replaceable dependencies, async callbacks, or popover first layout in app/linux-gtk/. Skip pure UIModel policy and static layout or styling.
+description: Review or change GTK widget lifetimes, signals, Gio actions, view rebuilds, replaceable dependencies, async callbacks, or popover first layout in frontend/linux-gtk/. Skip pure UIModel policy and static layout or styling.
 ---
 
 # Manage GTK lifetimes

@@ -132,7 +132,7 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertFalse(deferred or required)
 
     def test_a_frontend_disabled_in_only_one_configuration_cannot_excuse_a_missing_registration(self):
-        gtk = self.registration("test/linux-gtk/WindowTest.cpp")
+        gtk = self.registration("frontend/linux-gtk/test/WindowTest.cpp")
         media = self.registration("app/systemmedia/test/linux/MprisBridgeTest.cpp")
         disabled = _document(gtk=False, system_media=False)
         errors, deferred, _ = validation.registration_audit([disabled], self.root)
@@ -215,7 +215,7 @@ class NativeSourceAuditTest(unittest.TestCase):
 
     def test_orphans_follow_the_configured_universe_not_the_running_host(self):
         winui = "app/windows-winui/App.cpp"
-        gtk = "app/linux-gtk/Shell.cpp"
+        gtk = "frontend/linux-gtk/src/Shell.cpp"
         declared = "app/core/Engine.cpp"
         orphan = "app/core/Orphan.cpp"
         paths = [winui, gtk, declared, orphan]
@@ -237,7 +237,7 @@ class NativeSourceAuditTest(unittest.TestCase):
 
     def test_only_configured_authored_sources_are_checked_for_stale_suppressions(self):
         source = "app/core/Engine.cpp"
-        deferred = "app/linux-gtk/Shell.cpp"
+        deferred = "frontend/linux-gtk/src/Shell.cpp"
         check = "bugprone-easily-swappable-parameters"
         self.write(deferred, f"int f(); // NOLINT({check})\n")
         self.write(source, f"\nint f(); // NOLINT({check})\nint g(); // NOLINT(aobus-license-header)\n")
@@ -315,11 +315,11 @@ class NativeSourceAuditTest(unittest.TestCase):
 
 class FoldedActionSelectionTest(unittest.TestCase):
     def test_generated_c_is_exempt_but_explicit_cpp_compiled_from_dot_c_is_not(self):
-        c_source = "bazel-out/k8-fastbuild/bin/gtk/resources.c"
+        c_source = "bazel-out/k8-fastbuild/bin/frontend/linux-gtk/resources.c"
         c_argv = ["clang++", "-c", c_source]
         captured = [c_argv, ["clang++", "-x", "c++", "-c", c_source], ["clang++", "-c", "lib/Engine.cpp"]]
         record = {
-            "label": "//app:resources",
+            "label": "//frontend/linux-gtk:resources",
             "is_tool": False,
             "quote_includes": [],
             "winui_projections": [],

@@ -70,10 +70,10 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_linux_sources_stay_compatible_with_the_linux_native_graph(self):
         for relative in (
-            "app/linux-gtk/MainWindow.cpp",
+            "frontend/linux-gtk/src/MainWindow.cpp",
             "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
             "app/systemmedia/src/linux/MprisBusSession.cpp",
-            "test/linux-gtk/GtkTest.cpp",
+            "frontend/linux-gtk/test/GtkTest.cpp",
             "app/systemmedia/test/linux/TuiMprisProcessTest.cpp",
             "core/utility/src/Path.cpp",
         ):
@@ -82,7 +82,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_posix_and_linux_sources_are_incompatible_with_the_windows_native_graph(self):
         for relative in (
-            "app/linux-gtk/MainWindow.cpp",
+            "frontend/linux-gtk/test/GtkTest.cpp",
             "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
             "app/systemmedia/src/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
@@ -125,7 +125,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
 
     def test_foreign_frontends_are_incompatible_with_the_macos_native_graph(self):
-        for relative in ("app/linux-gtk/MainWindow.cpp", "app/windows-winui/MainWindow.xaml.cpp"):
+        for relative in ("frontend/linux-gtk/src/MainWindow.cpp", "app/windows-winui/MainWindow.xaml.cpp"):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
 
@@ -165,7 +165,7 @@ class ComponentMappingTest(unittest.TestCase):
             (("app", "uimodel", "src", "field"), ("app", "uimodel", "field")),
             (("app", "systemmedia", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
             (("app", "systemmedia", "src", "macos"), ("app", "systemmedia", "macos")),
-            (("app", "linux-gtk", "include", "ao", "gtk", "Leaf.h"), ("app", "linux-gtk", "Leaf.h")),
+            (("frontend", "linux-gtk", "src", "layout"), ("frontend", "linux-gtk", "layout")),
         )
         for parent, expected in cases:
             with self.subTest(parent=parent):

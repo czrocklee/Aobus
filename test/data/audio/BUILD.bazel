@@ -27,6 +27,7 @@ filegroup(
         "//core/audio:__pkg__",
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//test:__pkg__",
     ],
 )

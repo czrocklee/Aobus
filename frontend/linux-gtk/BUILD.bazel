@@ -1,0 +1,437 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:compiler_policy.bzl", "GRESOURCE_WARNING_COPTS", "GTK_HEADER_SSE_COPTS", "PIPEWIRE_SPA_COPTS")
+load("//bazel:frontend_query_headers.bzl", "frontend_query_headers")
+load("//bazel:testing.bzl", "native_context_test")
+load("//test:executables.bzl", "TEST_WARNING_COPTS", "cc_test", "linux_context_fixture_env", cc_test_binary = "cc_binary")
+load(":gresource.bzl", "gresource_c")
+
+package(default_visibility = ["//visibility:private"])
+
+GTK_COMPATIBILITY = select({
+    "//bazel:linux_gtk_enabled": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+config_setting(
+    name = "gtk_x86_64_cpu",
+    constraint_values = ["@platforms//cpu:x86_64"],
+)
+
+# The SDK's gtkmm-4.0 pkg-config Cflags contain exactly these x86_64 SSE
+# options. GTK-interface consumers restate that admitted consumer obligation
+# locally instead of forwarding the interface's flags blindly.
+GTK_HEADER_COPTS = select({
+    ":gtk_x86_64_cpu": GTK_HEADER_SSE_COPTS,
+    "//conditions:default": [],
+})
+
+# Ordered (source file, public alias) inventory. The resource rule derives its
+# inputs and generated GLib XML from this sequence alone.
+gresource_c(
+    name = "generated_resources",
+    out = "resources.c",
+    resources = [
+        ("app.css", "app.css"),
+        ("css/_variables.css", "css/_variables.css"),
+        ("css/_utilities.css", "css/_utilities.css"),
+        ("css/_common.css", "css/_common.css"),
+        ("css/_classic.css", "css/_classic.css"),
+        ("css/_modern.css", "css/_modern.css"),
+        ("layout/default_layout.yaml", "layout/default_layout.yaml"),
+        ("layout/modern_layout.yaml", "layout/modern_layout.yaml"),
+        ("//asset:ui/no-cover/note.svg", "image/no-cover/note.svg"),
+        ("//asset:ui/no-cover/vinyl.svg", "image/no-cover/vinyl.svg"),
+        ("//asset:ui/no-cover/equalizer.svg", "image/no-cover/equalizer.svg"),
+        ("//asset:brand/SoulMark.svg", "image/no-cover/soul.svg"),
+        ("//asset:brand/LICENSE.txt", "brand/LICENSE.txt"),
+    ],
+    target_compatible_with = GTK_COMPATIBILITY,
+)
+
+# Standard C compilation of the generated bundle, kept separate so only the
+# generated GResource C source carries -Wno-overlength-strings. alwayslink owns
+# constructor registration in every final consumer, so binaries need no
+# explicit -Wl,-u symbol anchor for the bundle's entry point.
+cc_library(
+    name = "resources",
+    srcs = [":generated_resources"],
+    copts = GTK_HEADER_COPTS + GRESOURCE_WARNING_COPTS,
+    implementation_deps = ["@aobus_native_deps//:gtkmm"],
+    linkstatic = True,
+    target_compatible_with = GTK_COMPATIBILITY,
+    alwayslink = True,
+)
+
+# aobus-gtk-lib: the complete Linux GTK implementation over the shared desktop
+# launch, UIModel, and runtime interfaces.
+cc_library(
+    name = "gtk",
+    srcs = [
+        "src/app/AobusSoul.cpp",
+        "src/app/AppConfigStore.cpp",
+        "src/app/AppDialog.cpp",
+        "src/app/FormBuilder.cpp",
+        "src/app/GtkAccelTranslator.cpp",
+        "src/app/GtkLayoutStateStore.cpp",
+        "src/app/GtkMainContextExecutor.cpp",
+        "src/app/GtkStartupPlan.cpp",
+        "src/app/GtkStyleRuntime.cpp",
+        "src/app/KeymapApplicator.cpp",
+        "src/app/LibraryWindowLifecycle.cpp",
+        "src/app/MainWindow.cpp",
+        "src/app/MenuController.cpp",
+        "src/app/ShellLayoutComponentStateStore.cpp",
+        "src/app/ShellLayoutController.cpp",
+        "src/app/ShellLayoutStore.cpp",
+        "src/app/ThemeCoordinator.cpp",
+        "src/app/ThemePreset.cpp",
+        "src/app/WindowActionRegistry.cpp",
+        "src/app/WindowInput.cpp",
+        "src/app/WindowState.cpp",
+        "src/common/AccessibleLabel.cpp",
+        "src/common/ActionMapRegistration.cpp",
+        "src/common/DismissController.cpp",
+        "src/common/MainContextCallbackScope.cpp",
+        "src/common/PopoverAttachment.cpp",
+        "src/common/WidgetMeasure.cpp",
+        "src/completion/EntryCompletionController.cpp",
+        "src/i18n/GtkText.cpp",
+        "src/image/CoverArtView.cpp",
+        "src/image/ImageCache.cpp",
+        "src/image/ImageWidget.cpp",
+        "src/image/ImageWidgetLayout.cpp",
+        "src/image/ResourceImageController.cpp",
+        "src/image/ResourceImageLoader.cpp",
+        "src/layout/component/common/CommonLayoutProps.cpp",
+        "src/layout/component/container/AbsoluteCanvasComponent.cpp",
+        "src/layout/component/container/AllocationObserver.cpp",
+        "src/layout/component/container/BoxComponent.cpp",
+        "src/layout/component/container/CenterBoxComponent.cpp",
+        "src/layout/component/container/CollapsibleSplitComponent.cpp",
+        "src/layout/component/container/ContainerRegistrations.cpp",
+        "src/layout/component/container/ResponsiveClassComponent.cpp",
+        "src/layout/component/container/ScrollComponent.cpp",
+        "src/layout/component/container/SeparatorComponent.cpp",
+        "src/layout/component/container/SpacerComponent.cpp",
+        "src/layout/component/container/SplitComponent.cpp",
+        "src/layout/component/container/TabsComponent.cpp",
+        "src/layout/component/playback/AudioPipelinePanelComponent.cpp",
+        "src/layout/component/playback/NowPlayingFieldComponent.cpp",
+        "src/layout/component/playback/OutputDeviceSelectorComponent.cpp",
+        "src/layout/component/playback/PlaybackImageComponent.cpp",
+        "src/layout/component/playback/PlaybackRegistrations.cpp",
+        "src/layout/component/playback/QualityIndicatorComponent.cpp",
+        "src/layout/component/playback/SeekSliderComponent.cpp",
+        "src/layout/component/playback/SoulButtonComponent.cpp",
+        "src/layout/component/playback/SoulTransportButtonComponent.cpp",
+        "src/layout/component/playback/TimeLabelComponent.cpp",
+        "src/layout/component/playback/TransportButtonComponent.cpp",
+        "src/layout/component/playback/VolumeControlComponent.cpp",
+        "src/layout/component/semantic/ActionButtonComponent.cpp",
+        "src/layout/component/semantic/LabelComponent.cpp",
+        "src/layout/component/semantic/ListTreeComponent.cpp",
+        "src/layout/component/semantic/MenuBarComponent.cpp",
+        "src/layout/component/semantic/MenuButtonComponent.cpp",
+        "src/layout/component/semantic/OpenLibraryButtonComponent.cpp",
+        "src/layout/component/semantic/SemanticRegistrations.cpp",
+        "src/layout/component/semantic/TracksTableComponent.cpp",
+        "src/layout/component/semantic/WorkspaceWithDetailPaneComponent.cpp",
+        "src/layout/component/status/ActivityStatusComponent.cpp",
+        "src/layout/component/status/LibraryTrackCountComponent.cpp",
+        "src/layout/component/status/NowPlayingStatusComponent.cpp",
+        "src/layout/component/status/PlaybackDetailsComponent.cpp",
+        "src/layout/component/status/SelectionInfoComponent.cpp",
+        "src/layout/component/status/StatusMessageLabelComponent.cpp",
+        "src/layout/component/status/StatusRegistrations.cpp",
+        "src/layout/component/track/TrackCoverArtComponent.cpp",
+        "src/layout/component/track/TrackCreditsEditor.cpp",
+        "src/layout/component/track/TrackDetailScope.cpp",
+        "src/layout/component/track/TrackDetailSizing.cpp",
+        "src/layout/component/track/TrackDetailUndo.cpp",
+        "src/layout/component/track/TrackDetailUndoBarComponent.cpp",
+        "src/layout/component/track/TrackFieldGridComponent.cpp",
+        "src/layout/component/track/TrackFieldGridCustomControls.cpp",
+        "src/layout/component/track/TrackFieldGridRows.cpp",
+        "src/layout/component/track/TrackFieldGridText.cpp",
+        "src/layout/component/track/TrackFieldGridWidgets.cpp",
+        "src/layout/component/track/TrackPresentationButtonComponent.cpp",
+        "src/layout/component/track/TrackQuickFilterComponent.cpp",
+        "src/layout/component/track/TrackRegistrations.cpp",
+        "src/layout/component/track/TrackSelectionRegionComponent.cpp",
+        "src/layout/component/track/TrackTagEditorComponent.cpp",
+        "src/layout/document/LayoutDialect.cpp",
+        "src/layout/document/LayoutPresets.cpp",
+        "src/layout/editor/LayoutEditorDialog.cpp",
+        "src/layout/editor/LayoutEditorText.cpp",
+        "src/layout/runtime/ActionBinder.cpp",
+        "src/layout/runtime/ActionRegistry.cpp",
+        "src/layout/runtime/ComponentInteractionController.cpp",
+        "src/layout/runtime/ComponentRegistry.cpp",
+        "src/layout/runtime/ComponentTooltipController.cpp",
+        "src/layout/runtime/DecoratedLayoutComponent.cpp",
+        "src/layout/runtime/GioActionBridge.cpp",
+        "src/layout/runtime/LayoutHost.cpp",
+        "src/layout/runtime/LayoutRuntime.cpp",
+        "src/list/ListNavigationController.cpp",
+        "src/list/ListNavigationPanel.cpp",
+        "src/list/ListNavigationSectionModel.cpp",
+        "src/list/ListRowObject.cpp",
+        "src/list/ListTreeItem.cpp",
+        "src/list/ListTreeModelBuilder.cpp",
+        "src/list/QueryExpressionBox.cpp",
+        "src/list/SmartListDialog.cpp",
+        "src/platform/SuccessorProcessLauncher.cpp",
+        "src/playback/AobusSoulWindow.cpp",
+        "src/playback/AudioPipelinePanel.cpp",
+        "src/playback/AudioQualityCss.cpp",
+        "src/playback/NowPlayingFieldLabel.cpp",
+        "src/playback/NowPlayingStatusLabel.cpp",
+        "src/playback/OutputDeviceListItems.cpp",
+        "src/playback/OutputDevicePopover.cpp",
+        "src/playback/PlaybackDetailsWidget.cpp",
+        "src/playback/SeekControlWidget.cpp",
+        "src/playback/TimeLabel.cpp",
+        "src/playback/TransportButton.cpp",
+        "src/playback/VolumeControlWidget.cpp",
+        "src/portal/ImportExportCoordinator.cpp",
+        "src/portal/LibraryImportExportWorkflow.cpp",
+        "src/preference/PreferencesWindow.cpp",
+        "src/preference/ShortcutEditorWidget.cpp",
+        "src/status/ActivityStatusWidget.cpp",
+        "src/tag/TagEditController.cpp",
+        "src/tag/TagEditor.cpp",
+        "src/tag/TagPopover.cpp",
+        "src/tag/TrackPropertiesDialog.cpp",
+        "src/track/LibraryTrackCountLabel.cpp",
+        "src/track/SelectionInfoLabel.cpp",
+        "src/track/TrackColumnController.cpp",
+        "src/track/TrackColumnFactoryBuilder.cpp",
+        "src/track/TrackColumnViewHost.cpp",
+        "src/track/TrackCustomViewDialog.cpp",
+        "src/track/TrackFieldUi.cpp",
+        "src/track/TrackListItem.cpp",
+        "src/track/TrackListModel.cpp",
+        "src/track/TrackOrderDragController.cpp",
+        "src/track/TrackPageHost.cpp",
+        "src/track/TrackPresentationButton.cpp",
+        "src/track/TrackQuickFilter.cpp",
+        "src/track/TrackRowCache.cpp",
+        "src/track/TrackRowObject.cpp",
+        "src/track/TrackSelectionController.cpp",
+        "src/track/TrackViewPage.cpp",
+    ],
+    hdrs = glob(["src/**/*.h"]),
+    copts = GTK_HEADER_COPTS,
+    implementation_deps = [
+        ":resources",
+        "//app/i18n",
+        "//core:ao",
+        "//core/audio",
+        "//core/utility:unicode_text",
+        "@aobus_native_deps//:boost_process",
+        "@aobus_native_deps//:cli11",
+        "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gsl_lite",
+        "@aobus_native_deps//:gtkmm",
+    ] + select({
+        "//bazel:linux_system_media_enabled": ["//app/systemmedia:linux"],
+        "//conditions:default": [],
+    }),
+    include_prefix = "linux-gtk",
+    linkstatic = True,
+    local_defines = select({
+        "//bazel:linux_system_media_enabled": ["AOBUS_HAS_SYSTEM_MEDIA=1"],
+        "//conditions:default": [],
+    }),
+    strip_include_prefix = "src",
+    target_compatible_with = GTK_COMPATIBILITY,
+    deps = [
+        "//app/desktop:desktop_launch",
+        "//app/i18n/include:i18n_headers",
+        "//app/runtime",
+        "//app/uimodel",
+        "//app/uimodel:layout",
+    ],
+)
+
+frontend_query_headers(
+    name = "query_header_check",
+    testonly = True,
+    owners = [
+        ":aobus-gtk",
+        ":gtk",
+    ],
+    target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//:__pkg__"],
+)
+
+cc_binary(
+    name = "aobus-gtk",
+    srcs = ["src/main.cpp"],
+    copts = GTK_HEADER_COPTS,
+    linkstatic = True,
+    target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//visibility:public"],
+    # Keep the allocator after the GTK dependencies when sorting this list.
+    deps = [
+        ":gtk",
+        "//app/i18n",
+        "//app/i18n:completion",
+        "//app/i18n:ordering",
+        "//app/version:app_version_header",
+        "//core:ao",
+        "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gtkmm",
+    ] + ["//bazel:frontend_allocator"],
+)
+
+AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
+    "@platforms//os:linux": PIPEWIRE_SPA_COPTS,
+    "//conditions:default": [],
+})
+
+cc_library(
+    name = "gtk_session_bus_test_support",
+    testonly = True,
+    srcs = ["test/GtkSessionBusTestSupport.cpp"],
+    hdrs = ["test/GtkSessionBusTestSupport.h"],
+    features = ["aobus_test_warnings"],
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["//bazel:compile_contract"],
+)
+
+cc_library(
+    name = "gtk_test_support",
+    testonly = True,
+    srcs = glob(
+        ["test/**/*TestSupport.cpp"],
+        exclude = ["test/GtkSessionBusTestSupport.cpp"],
+    ) + [
+        "test/layout/components/ContainerTestHelpers.cpp",
+        "test/layout/state/FakeLayoutComponentStateStore.cpp",
+    ],
+    hdrs = glob(
+        ["test/**/*.h"],
+        exclude = ["test/GtkSessionBusTestSupport.h"],
+    ),
+    copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
+    features = ["aobus_test_warnings"],
+    implementation_deps = [
+        "//app/runtime:session_test_headers",
+        "//core/library:resource_store_test_support",
+    ],
+    include_prefix = "linux-gtk/test",
+    strip_include_prefix = "test",
+    target_compatible_with = ["@platforms//os:linux"],
+    # do not sort: preserve the fixture archive order.
+    deps = [
+        ":gtk_session_bus_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:runtime_test_support",
+        "//app/i18n:ordering",
+        ":gtk",
+        "@aobus_native_deps//:gtkmm",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+        "@aobus_test_deps//:xtest",
+    ],
+)
+
+cc_test_binary(
+    name = "ao_gapplication_probe",
+    testonly = True,
+    srcs = ["test/platform/GApplicationReplacementProbeMain.cpp"],
+    copts = TEST_WARNING_COPTS + GTK_HEADER_COPTS,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = ["//test:probe_process"] + [
+        ":gtk_session_bus_test_support",
+        "@aobus_native_deps//:gtkmm",
+    ],
+)
+
+# Explicit selection requires an owned Xvfb display and private session bus.
+# The original main owns self-reentry and fatal-warning environment tests.
+cc_test(
+    name = "gtk_test",
+    srcs = glob(["test/**/*Test.cpp"]) + ["test/GtkTestMain.cpp"],
+    context = ["gtk"],
+    copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
+    data = [
+        ":ao_gapplication_probe",
+        "//test/data/audio:audio_fixtures",
+    ],
+    local = True,
+    local_defines = select({
+        "//bazel:linux_system_media_enabled": ["AOBUS_HAS_SYSTEM_MEDIA=1"],
+        "//conditions:default": [],
+    }),
+    tags = [
+        "external",
+        "manual",
+    ],
+    target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//:__pkg__"],
+    # do not sort: preserve the probe and fixture archive order.
+    deps = [
+        "//test:probe_process",
+        ":gtk_test_support",
+        "//core/media:media_test_support",
+        "//core/audio:audio_fixture_support",
+        "//app/runtime:session_test_headers",
+        "//app/runtime:succession_test_headers",
+        "//app/systemmedia:linux",
+        "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gtkmm",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+        "@aobus_test_deps//:xtest",
+    ],
+)
+
+# GtkTestMain needs the wrapper's private display and session bus. Run
+# `bazel test //frontend/linux-gtk:gtk_bench_test`, not the binary directly.
+cc_test_binary(
+    name = "ao_gtk_bench",
+    testonly = True,
+    srcs = [
+        "test/GtkTestMain.cpp",
+        "test/bench/GtkHotPathBenchmark.cpp",
+    ],
+    copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
+    tags = ["manual"],
+    target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//:__pkg__"],
+    # do not sort: preserve the probe and fixture archive order.
+    deps = [
+        "//test:probe_process",
+        ":gtk_test_support",
+        "//app/i18n:completion",
+        ":gtk",
+        "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gtkmm",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+# The fixture runner starts the owned Xvfb display, private session bus, and
+# PipeWire before it launches the benchmark binary.
+_GTK_BENCH_FIXTURE_ENV, _GTK_BENCH_FIXTURE_DATA = linux_context_fixture_env(["gtk"])
+
+native_context_test(
+    name = "gtk_bench_test",
+    size = "large",
+    timeout = "long",
+    data = select({
+        "@platforms//os:linux": _GTK_BENCH_FIXTURE_DATA,
+        "//conditions:default": [],
+    }),
+    env = _GTK_BENCH_FIXTURE_ENV,
+    inner = ":ao_gtk_bench",
+    tags = [
+        "external",
+        "manual",
+    ],
+    target_compatible_with = GTK_COMPATIBILITY,
+)

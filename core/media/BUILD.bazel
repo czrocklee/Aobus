@@ -209,8 +209,8 @@ cc_library(
         "//app/windows-winui:__pkg__",
         "//core/audio:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
-        "//test:__pkg__",
     ],
     deps = [
         ":media",

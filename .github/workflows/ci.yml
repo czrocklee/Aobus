@@ -180,7 +180,7 @@ jobs:
         shell: bash
         run: |
           readelf=$(script/ao/pinned-nix-shell.sh ./shell.nix --pure --run 'command -v readelf')
-          for client in frontend/tui/aobus-tui app/linux-gtk/aobus-gtk; do
+          for client in frontend/tui/aobus-tui frontend/linux-gtk/aobus-gtk; do
             binary="$RUNNER_TEMP/aobus-bazel-fastbuild/bazel-bin/$client"
             if ! "$readelf" --dynamic --wide "$binary" | grep -E '\(NEEDED\).*\[libdbus-1\.so\.3\]'; then
               echo "::error::$client must link libdbus directly to avoid D-Bus #495"

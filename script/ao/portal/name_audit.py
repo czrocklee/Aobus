@@ -14,26 +14,25 @@ from ao.portal import git_files
 AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
+GTK_ROLE_PREFIXES = ("frontend/linux-gtk/src/", "frontend/linux-gtk/test/", "frontend/linux-gtk/testing/")
 FRONTEND_ROLE_PREFIXES = (
-    "app/linux-gtk/",
     "app/windows-winui/",
+    *GTK_ROLE_PREFIXES,
     "frontend/tui/src/",
     "frontend/tui/test/",
     "frontend/tui/testing/",
-    "test/linux-gtk/",
 )
 
 ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "ViewModel": ("app/uimodel/include/ao/uimodel/", "app/uimodel/src/", "app/uimodel/test/", "app/uimodel/testing/"),
     "Service": ("app/runtime/include/ao/rt/", "app/runtime/src/", "app/runtime/test/", "app/runtime/testing/"),
     "Component": (
-        "app/linux-gtk/layout/",
         "app/windows-winui/layout/",
-        "test/linux-gtk/layout/",
+        *(prefix + "layout/" for prefix in GTK_ROLE_PREFIXES),
         "test/winui/layout/",
     ),
-    "Dialog": ("app/linux-gtk/", "test/linux-gtk/"),
-    "Widget": ("app/linux-gtk/", "test/linux-gtk/"),
+    "Dialog": GTK_ROLE_PREFIXES,
+    "Widget": GTK_ROLE_PREFIXES,
     "Panel": FRONTEND_ROLE_PREFIXES,
     "Controller": FRONTEND_ROLE_PREFIXES,
     "Coordinator": FRONTEND_ROLE_PREFIXES,
@@ -215,15 +214,14 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
 
 
 def _role_path(relative: Path) -> str:
-    """Map component paths to the corresponding legacy role prefixes."""
+    """Map WinUI component paths to the corresponding legacy role prefixes."""
     rel = relative.as_posix()
     if len(relative.parts) < 4:
         return rel
     group, component, area, *rest = relative.parts
-    if group == "frontend" and component in ("linux-gtk", "windows-winui"):
+    if group == "frontend" and component == "windows-winui":
         if is_test_path(rel):
-            owner = "winui" if component == "windows-winui" else component
-            return "/".join(("test", owner, *rest))
+            return "/".join(("test", "winui", *rest))
         if area == "src":
             return "/".join(("app", component, *rest))
         return "/".join(("app", component, area, *rest))

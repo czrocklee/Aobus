@@ -66,7 +66,7 @@ The [completion gate](../bazel.md#completion-gate) expands beyond `//:tests`, ad
 `//:native_policy` (and Linux `//:native_driver_policy` plus `//:instrumentation_tests`; see
 [Bazel guide](../bazel.md)) while building manual harnesses without executing hardware probes:
 
-- **Linux `//test:gtk_test`** declares the `gtk` context so its wrapper starts an owned Xvfb
+- **Linux `//frontend/linux-gtk:gtk_test`** declares the `gtk` context so its wrapper starts an owned Xvfb
   display, no-activation session bus, and private audio stack from the
   [pinned Linux fixtures](../bazel.md#direct-bazel-without-the-portal); see
   [GTK process isolation](uimodel-and-gtk.md#process-isolation-and-diagnostics).

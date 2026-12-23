@@ -48,7 +48,7 @@ def consumer_rank(item: str, owner: str, source: str) -> tuple[bool, int, str, s
 
 
 NATIVE_PLATFORMS = ("linux", "macos", "windows")
-GTK_PREFIXES = ("app/linux-gtk/", "test/linux-gtk/", "frontend/linux-gtk/")
+GTK_PREFIXES = ("frontend/linux-gtk/",)
 SYSTEM_MEDIA_LINUX_PREFIXES = (
     "app/systemmedia/include/ao/systemmedia/linux/",
     "app/systemmedia/src/linux/",

@@ -223,21 +223,21 @@ def _code_text(lines: list[tuple[str, str]]) -> str:
 # These exclusions name composition roots, never filename-shaped exemptions.
 GTK_COMPOSITION_ROOTS = frozenset(
     (
-        "app/LibraryWindowLifecycle.cpp",
-        "app/MainWindow.h",
-        "app/MainWindow.cpp",
-        "app/ShellLayoutController.h",
-        "app/ShellLayoutController.cpp",
-        "layout/component/ComponentRegistrations.h",
-        "layout/component/playback/PlaybackRegistrations.cpp",
-        "layout/component/status/StatusRegistrations.cpp",
-        "layout/component/track/TrackRegistrations.cpp",
-        "layout/runtime/LayoutRuntime.h",
-        "layout/runtime/LayoutRuntime.cpp",
+        "src/app/LibraryWindowLifecycle.cpp",
+        "src/app/MainWindow.h",
+        "src/app/MainWindow.cpp",
+        "src/app/ShellLayoutController.h",
+        "src/app/ShellLayoutController.cpp",
+        "src/layout/component/ComponentRegistrations.h",
+        "src/layout/component/playback/PlaybackRegistrations.cpp",
+        "src/layout/component/status/StatusRegistrations.cpp",
+        "src/layout/component/track/TrackRegistrations.cpp",
+        "src/layout/runtime/LayoutRuntime.h",
+        "src/layout/runtime/LayoutRuntime.cpp",
         # Saved-List dialog composition root; see "Saved-List dialog assembly" in
         # doc/system/frontend/gtk.md.
-        "list/ListNavigationController.h",
-        "list/ListNavigationController.cpp",
+        "src/list/ListNavigationController.h",
+        "src/list/ListNavigationController.cpp",
     )
 )
 WINUI_COMPOSITION_ROOTS = frozenset(
@@ -510,7 +510,9 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                     "field_grid_operation_probe",
                     r'#[ \t]*include[ \t]*[<"][^">]*TrackFieldGridOperationProbe\.h[>"]|'
                     r"(^|[^A-Za-z0-9_])TrackFieldGridOperationProbe([^A-Za-z0-9_]|$)",
-                    exclude=r"/app/linux-gtk/layout/component/track/(TrackFieldGridComponent\.cpp|TrackFieldGridOperationProbe\.h)$",
+                    exclude="^"
+                    + re.escape((root / "frontend/linux-gtk/src/layout/component/track").as_posix())
+                    + r"/(TrackFieldGridComponent\.cpp|TrackFieldGridOperationProbe\.h)\Z",
                 ),
             ),
             condition="gtk",
@@ -535,7 +537,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
     frontends = (
         "app/desktop",
         "app/systemmedia",
-        "app/linux-gtk",
+        "frontend/linux-gtk",
         "app/macos-appkit",
         "app/windows-winui",
         "frontend/tui",
@@ -705,6 +707,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "app/desktop/src",
         "app/systemmedia/include/ao/systemmedia",
         "app/systemmedia/src",
+        "frontend/linux-gtk/src",
         "frontend/tui/src",
     ):
         _directory(root / required, required)
@@ -772,7 +775,7 @@ def _run_audit(root: Path, audit: Audit) -> AuditResult:
         ("winui-events", "app/windows-winui"),
         ("winui-state", "app/windows-winui"),
         ("winui-leaf", "app/windows-winui"),
-        ("gtk-leaf", "app/linux-gtk"),
+        ("gtk-leaf", "frontend/linux-gtk"),
     ):
         results.append(audit_frontend(kind, root / relative))
     return AuditResult(

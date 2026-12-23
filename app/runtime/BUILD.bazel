@@ -244,6 +244,7 @@ cc_library(
         "//app:__subpackages__",
         "//bazel/gcc_asio_warning:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
@@ -271,7 +272,7 @@ cc_library(
 cc_library(
     name = "session_test_headers",
     testonly = True,
-    visibility = ["//test:__pkg__"],
+    visibility = ["//frontend/linux-gtk:__pkg__"],
     deps = [":session_headers"],
 )
 
@@ -307,7 +308,7 @@ cc_library(
     strip_include_prefix = "test",
     visibility = [
         "//app/systemmedia:__pkg__",
-        "//test:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
     ],
     deps = [":transport_test_headers"],
 )
@@ -443,6 +444,7 @@ cc_library(
         "//app/macos-appkit:__pkg__",
         "//app/systemmedia:__pkg__",
         "//app/uimodel:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
