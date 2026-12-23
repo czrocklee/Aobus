@@ -57,7 +57,7 @@ Long-lived hosts must communicate across generations via stable IDs, values, com
 Pair every dynamic `set_parent()` with an explicit, idempotent `unparent()` path on which close, replace, cancel, and teardown all converge:
 
 - Prefer short-lived attachment sessions over retaining parented widgets on long-lived controllers. Use `PopoverAttachment` for one-shot controller popovers (unparenting on either `closed` or anchor unmap and deferring destruction past the active GTK dispatch frame); keep persistent member popovers and multi-stage popovers on their owning controller.
-- Populate size-determining popover contents from current state before first presentation, refresh on each open, and follow live model updates while open; a `show` or `map` handler can run after GTK sizes and auto-closes an undersized popup (see [popover first layout](test/uimodel-and-gtk.md#popover-first-layout)).
+- Populate size-determining popover contents from the current state before first presentation, ensure they are current on every reopen, and follow live model updates while open; a `show` or `map` handler can run after GTK sizes and auto-closes an undersized popup (see [popover first layout](test/uimodel-and-gtk.md#popover-first-layout)).
 - Pop down and unparent an existing popover or menu before replacing it, never retain raw anchor pointers across generation rebuilds, and never destroy the dispatching widget, gesture, action, or generation synchronously inside its own callback (schedule an owner-cancellable main-context callback instead).
 
 ## Cross-lifetime data
