@@ -32,8 +32,10 @@ bazel test --config=release //:tests
   report cases and re-enters itself for fatal probes. Runtime media ingestion runs separately
   in `//app/runtime:media_fixture_test`. Linux isolates `--wrap` interposition in
   `//app/runtime:library_import_apply_cancellation_test` ([YAML transfer](../../system/library/yaml-transfer.md))
-  and `//app/runtime:scan_directory_spelling_fallback_test`; macOS runs headless
-  `//test:appkit_editor_test` alongside [AppKit smoke scenarios](../macos.md#native-desktop-development-slice).
+  and `//app/runtime:scan_directory_spelling_fallback_test`.
+- **AppKit tests** run `//frontend/macos-appkit:appkit_editor_test` and
+  `//frontend/macos-appkit:appkit_cli_test` headlessly on macOS. The
+  [AppKit GUI scenarios](../macos.md#appkit-smoke-scenarios) are opt-in.
 - **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//frontend/tui:tui_test`, and
   `//app/systemmedia:systemmedia_test`. The latter runs MPRIS adapter contracts and real-TUI
   PTY/private-bus cases together in one Linux wrapper, normally, under ASan, and under TSan.

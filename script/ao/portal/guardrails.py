@@ -538,7 +538,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         "app/desktop",
         "app/systemmedia",
         "frontend/linux-gtk",
-        "app/macos-appkit",
+        "frontend/macos-appkit",
         "app/windows-winui",
         "frontend/tui",
     )
@@ -708,6 +708,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "app/systemmedia/include/ao/systemmedia",
         "app/systemmedia/src",
         "frontend/linux-gtk/src",
+        "frontend/macos-appkit/src",
         "frontend/tui/src",
     ):
         _directory(root / required, required)

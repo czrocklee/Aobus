@@ -283,6 +283,7 @@ cc_library(
         "//app:__subpackages__",
         "//core:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
@@ -522,7 +523,7 @@ cc_library(
     include_prefix = "audio/testing",
     linkstatic = True,
     strip_include_prefix = "testing",
-    visibility = ["//app/macos-appkit:__pkg__"],
+    visibility = ["//frontend/macos-appkit:__pkg__"],
     deps = [":audio"],
 )
 

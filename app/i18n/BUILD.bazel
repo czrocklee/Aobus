@@ -206,6 +206,7 @@ cc_library(
         "//app/runtime:__pkg__",
         "//app/uimodel:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
@@ -241,5 +242,5 @@ cc_test(
 # authored locale inventory; only that file is exported, and only to that owner.
 exports_files(
     ["catalog/package.lst"],
-    visibility = ["//app/macos-appkit:__pkg__"],
+    visibility = ["//frontend/macos-appkit:__pkg__"],
 )

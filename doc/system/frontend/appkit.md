@@ -1,6 +1,6 @@
 # AppKit desktop
 
-The macOS AppKit slice (`app/macos-appkit/`, see [macOS native desktop slice](../../development/macos.md#native-desktop-development-slice)) composes native AppKit windows, menus, sheets, and `MediaPlayer` integration around `LibrarySession` and `AppRuntime` without layout documents.
+The macOS AppKit slice (`frontend/macos-appkit/src/`, see [macOS native desktop slice](../../development/macos.md#native-desktop-development-slice)) composes native AppKit windows, menus, sheets, and `MediaPlayer` integration around `LibrarySession` and `AppRuntime` without layout documents.
 
 ## Session, window, and scan lifecycle
 

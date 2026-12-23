@@ -18,15 +18,15 @@ filegroup(
 # asset rides along into the macOS product graph.
 exports_files(
     ["brand/Aobus.icns"],
-    visibility = ["//app/macos-appkit:__pkg__"],
+    visibility = ["//frontend/macos-appkit:__pkg__"],
 )
 
 # GTK resource inventory labels. Membership stays in //frontend/linux-gtk.
 exports_files(
     ["brand/LICENSE.txt"],
     visibility = [
-        "//app/macos-appkit:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
     ],
 )
 

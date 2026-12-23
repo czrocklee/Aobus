@@ -20,7 +20,7 @@ class SourceClassificationTest(unittest.TestCase):
     def test_only_project_and_component_test_roles_relax_policy(self):
         for relative, expected in (
             ("lib/audio/Foo.cpp", "STRICT"),
-            ("app/macos-appkit/Application.mm", "STRICT"),
+            ("frontend/macos-appkit/src/Application.mm", "STRICT"),
             ("tool/lint/Check.cpp", "STRICT"),
             ("test/audio/FooTest.cpp", "RELAXED"),
             ("app/x/test/Foo.cpp", "RELAXED"),

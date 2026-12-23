@@ -204,12 +204,12 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = "testing",
     visibility = [
-        "//app/macos-appkit:__pkg__",
         "//app/runtime:__pkg__",
         "//app/windows-winui:__pkg__",
         "//core/audio:__pkg__",
         "//frontend/cli:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
     ],
     deps = [

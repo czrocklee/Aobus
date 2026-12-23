@@ -124,7 +124,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/runtime/src",
             "app/systemmedia/src",
             "frontend/linux-gtk/src",
-            "app/macos-appkit",
+            "frontend/macos-appkit/src",
             "app/windows-winui",
             "frontend/tui/src",
             "app/cli",
@@ -289,7 +289,7 @@ class CompletionAuditTest(unittest.TestCase):
         )
 
     def test_frontend_boundaries_cover_misplaced_production_files_but_not_test_helpers(self):
-        components = ("frontend/tui", "frontend/linux-gtk")
+        components = ("frontend/tui", "frontend/linux-gtk", "frontend/macos-appkit")
         production = [
             f"{root}/{path}" for root in components for path in ("Main.cpp", "include/Command.h", "src/test/Panel.cpp")
         ]
@@ -357,6 +357,8 @@ class CompletionAuditTest(unittest.TestCase):
         self.put("frontend/tui/test/MainTest.cpp", "")
         self.put("app/linux-gtk/Main.cpp", "")
         self.put("frontend/linux-gtk/test/MainTest.cpp", "")
+        self.put("app/macos-appkit/DesktopMain.mm", "")
+        self.put("frontend/macos-appkit/test/AppKitSmokeMain.mm", "")
         for relative in (
             "app/i18n/include/ao/i18n",
             "app/i18n/src",
@@ -365,6 +367,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/systemmedia/include/ao/systemmedia",
             "app/systemmedia/src",
             "frontend/linux-gtk/src",
+            "frontend/macos-appkit/src",
             "frontend/tui/src",
         ):
             with self.subTest(relative=relative):

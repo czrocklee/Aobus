@@ -118,7 +118,7 @@ bazel build --config=release //frontend/cli:aobus //frontend/tui:aobus-tui //fro
 bazel build --config=profile //frontend/tui:aobus-tui
 
 # macOS (use the isolated launch in macos.md for AppKit)
-bazel build --config=release //app/macos-appkit:aobus-appkit
+bazel build --config=release //frontend/macos-appkit:aobus-appkit
 bazel build --config=profile //frontend/tui:aobus-tui
 
 # Windows (launching WinUI requires an interactive desktop session)

@@ -92,9 +92,9 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
       <label value="//test:winui/ThemeTest.cpp"/>
     </list>
   </rule>
-  <rule class="objc_library" name="//app/macos-appkit:appkit">
+  <rule class="objc_library" name="//frontend/macos-appkit:appkit">
     <list name="srcs">
-      <label value="//app/macos-appkit:Foo.mm"/>
+      <label value="//frontend/macos-appkit:src/Foo.mm"/>
     </list>
   </rule>
 </query>
@@ -350,9 +350,9 @@ class _OrchestrationHarness:
             "core/utility/src/AtomicFileWindows.cpp",
             "include/ao/sample/Sample.h",
             "include/ao/sample/Unpaired.h",
-            "app/macos-appkit/Foo.mm",
-            "app/macos-appkit/Foo.h",
-            "app/macos-appkit/Unmapped.mm",
+            "frontend/macos-appkit/src/Foo.mm",
+            "frontend/macos-appkit/src/Foo.h",
+            "frontend/macos-appkit/src/Unmapped.mm",
             "test/winui/ThemeTest.cpp",
             "app/foo/include/ao/foo/Bar.h",
             "app/foo/src/BarWindows.cpp",
@@ -688,7 +688,7 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
             self.enterContext(patch.object(module, "PROJECT_ROOT", self.checkout))
         self.enterContext(patch.object(build_dir, "platform_profile", return_value=build_dir.LINUX_PROFILE))
         self.enterContext(patch.object(git_files, "prettier_sources", return_value=[]))
-        self.touch("app/macos-appkit/Other.cpp")
+        self.touch("frontend/macos-appkit/src/Other.cpp")
 
     def run_service(self, kind, scope, *, report_only=False, **options):
         request_type = source_lint.LintRequest if kind == "lint" else source_analyzer.AnalyzerRequest
@@ -708,11 +708,13 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         return (self.owner_inventory(owner, report),)
 
     def test_explicit_linux_file_does_not_make_scanned_macos_directory_explicit(self):
-        scope = source_scope.resolve(source_scope.Selection(paths=("lib/sample/Sample.cpp", "app/macos-appkit")))
+        scope = source_scope.resolve(
+            source_scope.Selection(paths=("lib/sample/Sample.cpp", "frontend/macos-appkit/src"))
+        )
         self.assertEqual(scope.explicit_files, ("lib/sample/Sample.cpp",))
         scanned = set(scope.files) - set(scope.explicit_files)
-        self.assertIn("app/macos-appkit/Foo.mm", scanned)
-        self.cquery_text = "@@//app/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
+        self.assertIn("frontend/macos-appkit/src/Foo.mm", scanned)
+        self.cquery_text = "@@//frontend/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
         for kind in ("lint", "analyzer"):
             with self.subTest(kind=kind):
                 self.inventories = self.inventory(kind)
@@ -752,10 +754,10 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_completion_defers_disabled_system_media_tests_and_foreign_files_but_keeps_native_findings(self):
         local = "lib/sample/Sample.cpp"
-        foreign = "app/macos-appkit/Foo.mm"
+        foreign = "frontend/macos-appkit/src/Foo.mm"
         media_files = self.system_media_test_files()
         self.cquery_text = (
-            "@@//app/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
+            "@@//frontend/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
             "@@//app/systemmedia:systemmedia_test.native|True\n"
         )
         self.inventories = self.inventory(
@@ -896,10 +898,10 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         self.assertIn(gtk_test, diagnostics)
 
     def test_windows_inventory_case_alias_retains_explicit_membership(self):
-        canonical = "app/macos-appkit/Foo.h"
-        alias = "APP/MACOS-APPKIT/FOO.H"
-        owner = "@@//app/macos-appkit:appkit"
-        report = self.report(owner, "app/macos-appkit/Other.cpp")
+        canonical = "frontend/macos-appkit/src/Foo.h"
+        alias = canonical.upper()
+        owner = "@@//frontend/macos-appkit:appkit"
+        report = self.report(owner, "frontend/macos-appkit/src/Other.cpp")
         report = replace(report, identity=replace(report.identity, platform="windows"))
         inventory = self.owner_inventory(owner, report, sources=(report.identity.source, canonical))
         inventory = replace(inventory, uncovered=(bazel_lint_reports.Uncovered(canonical, "no companion"),))
@@ -915,15 +917,15 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
             self.assertEqual(bazel_lint._deferred_paths(tuple(selected), (inventory,), allow=True), {canonical})
 
     def test_early_unowned_explicit_file_survives_later_deferred_or_unreported_files(self):
-        explicit = "app/macos-appkit/Unmapped.mm"
-        scope = SourceScope((explicit, "app/macos-appkit/Foo.mm"), (explicit,))
+        explicit = "frontend/macos-appkit/src/Unmapped.mm"
+        scope = SourceScope((explicit, "frontend/macos-appkit/src/Foo.mm"), (explicit,))
         for kind in ("lint", "analyzer"):
             for later in ("incompatible-owner", "unreported-main"):
-                self.cquery_text = "@@//app/macos-appkit:appkit|" + (
+                self.cquery_text = "@@//frontend/macos-appkit:appkit|" + (
                     "True\n" if later == "incompatible-owner" else "False\n"
                 )
                 self.inventories = self.inventory(
-                    kind, main="app/macos-appkit/Other.cpp", owner="@@//app/macos-appkit:appkit"
+                    kind, main="frontend/macos-appkit/src/Other.cpp", owner="@@//frontend/macos-appkit:appkit"
                 )
                 for advisory in (False, True):
                     with self.subTest(kind=kind, later=later, advisory=advisory):
@@ -932,12 +934,12 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
                         self.assertIn(explicit, diagnostics)
 
     def test_explicit_foreign_main_missing_from_compatible_inventory_is_not_deferred(self):
-        explicit = "app/macos-appkit/Foo.mm"
+        explicit = "frontend/macos-appkit/src/Foo.mm"
         scope = SourceScope((explicit,), (explicit,))
-        self.cquery_text = "@@//app/macos-appkit:appkit|False\n"
+        self.cquery_text = "@@//frontend/macos-appkit:appkit|False\n"
         for kind in ("lint", "analyzer"):
             self.inventories = self.inventory(
-                kind, main="app/macos-appkit/Other.cpp", owner="@@//app/macos-appkit:appkit"
+                kind, main="frontend/macos-appkit/src/Other.cpp", owner="@@//frontend/macos-appkit:appkit"
             )
             for advisory in (False, True):
                 with self.subTest(kind=kind, advisory=advisory):
@@ -989,7 +991,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             with self.subTest(advisory=advisory):
                 self.assertEqual(
                     self.run_quiet(
-                        explicit_scope("lib/sample/Sample.cpp", "app/macos-appkit/Unmapped.mm"), report_only=advisory
+                        explicit_scope("lib/sample/Sample.cpp", "frontend/macos-appkit/src/Unmapped.mm"),
+                        report_only=advisory,
                     ),
                     2,
                 )
@@ -1220,9 +1223,9 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assert_report_groups(("build", {_FULL_GROUP}))
 
     def test_all_explicit_owners_incompatible_fails_without_a_report_build(self):
-        self.cquery_text = "@@//app/macos-appkit:appkit|True\n"
+        self.cquery_text = "@@//frontend/macos-appkit:appkit|True\n"
         self.assertEqual(
-            self.run_quiet(SourceScope(), owner_targets=("//app/macos-appkit:appkit",)),
+            self.run_quiet(SourceScope(), owner_targets=("//frontend/macos-appkit:appkit",)),
             2,
         )
         self.assertFalse(self.execute_calls)
@@ -2106,18 +2109,18 @@ class AnalyzerOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
     def test_explicit_covered_but_unreported_objective_cpp_requires_an_exact_context(self):
         # A compatible owner whose configured build captured no Objective-C++ compile action leaves the explicit .mm
         # unreported; the analyzer never borrows a context, so the exactness error stays a failure.
-        self.cquery_text = "@@//app/macos-appkit:appkit|False\n"
-        owner = "@@//app/macos-appkit:appkit"
-        self.touch("app/macos-appkit/Other.cpp")
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "app/macos-appkit/Other.cpp")),)
+        self.cquery_text = "@@//frontend/macos-appkit:appkit|False\n"
+        owner = "@@//frontend/macos-appkit:appkit"
+        self.touch("frontend/macos-appkit/src/Other.cpp")
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "frontend/macos-appkit/src/Other.cpp")),)
         status, out, err = self.run_analyzer(
             self.args(),
-            [str(self.checkout / "app/macos-appkit/Foo.mm")],
-            explicit_files=(str(self.checkout / "app/macos-appkit/Foo.mm"),),
+            [str(self.checkout / "frontend/macos-appkit/src/Foo.mm")],
+            explicit_files=(str(self.checkout / "frontend/macos-appkit/src/Foo.mm"),),
         )
         self.assertEqual(status, 2)
         self.assertIn("Objective-C++ analysis requires an exact native compile command:", err)
-        self.assertIn("app/macos-appkit/Foo.mm", err)
+        self.assertIn("frontend/macos-appkit/src/Foo.mm", err)
         self.assertEqual(len(self.execute_calls), 1)
         self.assertNotIn("No analyzer diagnostics found.", out)
 

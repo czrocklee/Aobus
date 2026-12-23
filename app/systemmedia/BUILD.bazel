@@ -79,7 +79,7 @@ objc_library(
     ],
     target_compatible_with = ["@platforms//os:macos"],
     visibility = [
-        "//app/macos-appkit:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
     ],
     deps = [

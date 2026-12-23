@@ -187,8 +187,8 @@ from `bazel/compiler_policy.bzl`.
   - `//frontend/linux-gtk:aobus-gtk` compiles GResources from explicit
     alias-to-source pairs (`frontend/linux-gtk/gresource.bzl`), preventing undeclared
     files from shadowing assets.
-  - `//app/macos-appkit:aobus-appkit` builds Objective-C++26 ARC targets and
-    packages `Aobus.app` separately from `//app/macos-appkit:ao_appkit_smoke`
+  - `//frontend/macos-appkit:aobus-appkit` builds Objective-C++26 ARC targets and
+    packages `Aobus.app` separately from `//frontend/macos-appkit:ao_appkit_smoke`
     without signing or notarization.
   - `//app/windows-winui:aobus-winui` uses SDK MSBuild strictly for metadata,
     MIDL, C++/WinRT, XAML, and PRI generation from `@aobus_winui_sdk`

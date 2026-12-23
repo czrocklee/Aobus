@@ -235,16 +235,18 @@ class WindowsPortalMainTest(unittest.TestCase):
             mock.patch.object(options.source_scope, "PROJECT_ROOT", Path(temporary)),
         ):
             root = Path(temporary)
-            for name in ("lib/Sample.cpp", "app/macos-appkit/Explicit.mm"):
+            for name in ("lib/Sample.cpp", "frontend/macos-appkit/src/Explicit.mm"):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
             scope_file = root / "sources.json"
             stale = root / "stale.json"
             stale.write_text("not this invocation", encoding="utf-8")
-            arguments = ["check", "lint", "lib", "app/macos-appkit/Explicit.mm"]
+            arguments = ["check", "lint", "lib", "frontend/macos-appkit/src/Explicit.mm"]
             prepared = build_env.parse_command_arguments(arguments[0], arguments[1:])
-            scope = SourceScope(("lib/Sample.cpp", "app/macos-appkit/Explicit.mm"), ("app/macos-appkit/Explicit.mm",))
+            scope = SourceScope(
+                ("lib/Sample.cpp", "frontend/macos-appkit/src/Explicit.mm"), ("frontend/macos-appkit/src/Explicit.mm",)
+            )
             with mock.patch.dict(os.environ, {"AOBUS_PREFLIGHT_SCOPE": str(scope_file)}):
                 build_env.record_source_scope(prepared, scope)
 

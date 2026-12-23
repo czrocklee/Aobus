@@ -33,9 +33,9 @@ cc_library(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     visibility = [
-        "//app/macos-appkit:__pkg__",
         "//app/windows-winui:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
     ],
     deps = [
         ":desktop_headers",
