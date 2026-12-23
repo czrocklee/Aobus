@@ -1,29 +1,29 @@
 ---
 name: run-lint
-description: Use for explicit lint, static analysis, or formatting requests (clang-tidy, analyzer, Ruff, mypy, Buildifier, actionlint), including fixes. Skip checks run solely to finish another task and custom checker development.
+description: Run lint or static analysis, check or apply formatting, triage or fix findings, or verify which checks ran (clang-tidy, analyzer, Ruff, mypy, Buildifier, actionlint). Skip routine completion checks and checker development.
 ---
 
-# Run Aobus lint and static analysis
+# Did the requested check run on this file?
 
 Use the [portal](../../../doc/development/linting.md), not the underlying tools.
-`./ao check lint`, `./ao check analyzer`, and `./ao check format` are read-only.
-Edit only for requested fixes or formatting (`./ao format`). Reserve `--all`
-for an explicit whole-repository request.
+`./ao check lint`, `./ao check analyzer` and `./ao check format` don't fix
+source files. Edit only for requested fixes or formatting (`./ao format`).
+Reserve `--all` for an explicit whole-repository request.
 
-**Did the check actually run on the file in question?**
+Exit zero can mean a stage was skipped or `--report-only` allowed findings.
+In `./ao check lint`, [`--tidy-check`](../../../doc/development/linting.md#bazel-backed-reports)
+skips the naming and test audits and all non-native stages. So does `--target`
+when used without paths, `--commit` or `--all`.
+Selecting a check doesn't enable it if the
+[file's mode](../../../doc/development/linting.md#scope-behavior) excludes it.
+Verify the compile owner and [native host](../../../doc/development/linting.md#objective-c-diagnostics).
 
-An empty report doesn't prove the selected check ran.
-[`./ao check lint --tidy-check <alias> <path>`](../../../doc/development/linting.md#bazel-backed-reports)
-skips the naming and test audits and cannot re-enable rules disabled by the
-[file's mode](../../../doc/development/linting.md#scope-behavior), including
-`RELAXED` in recognized `test/` and `testing/` directories. Verify the compile owner and the
-[native host for Objective-C++](../../../doc/development/linting.md#objective-c-diagnostics).
-For [workflow lint](../../../doc/development/linting.md#github-actions-workflow-lint),
-run `./ao check lint .github/workflows` on Linux. Other hosts skip that stage
-without failing the command.
+[Workflow lint](../../../doc/development/linting.md#github-actions-workflow-lint) runs
+only on Linux. [Python lint](../../../doc/development/linting.md#python-and-starlark-hygiene)
+runs Ruff but not mypy on `test/script/`.
 
 [Triage](../../../doc/development/linting.md#triage) the finding before considering
 [a suppression](../../../doc/development/linting.md#repository-wide-suppression-governance).
-For `aobus-*` checker changes or `test/lint/fixture/` assertions, use
+If the question turns on what an `aobus-*` checker matches, use
 [develop-lint-checker](../develop-lint-checker/SKILL.md). Batch lint skips
-fixtures; an explicit fixture file has no compile owner.
+`test/lint/fixture/`; an explicit fixture file has no compile owner.

@@ -12,7 +12,7 @@ Invoke checks through `./ao` (`ao.bat` on Windows) rather than calling `clang-ti
 
 ## Scope behavior
 
-Without explicit paths, `./ao check lint` diffs against the merge base with local `main` (or `HEAD~1` when on `main` or when local `main` is unavailable) plus staged, unstaged, and untracked files.
+With no scope selectors, `./ao check lint` diffs against the merge base with local `main` (or `HEAD~1` when on `main` or when local `main` is unavailable) plus staged, unstaged, and untracked files.
 `--commit <rev>` diffs against `<rev>`, and `--all` selects all governed sources.
 Missing explicit paths fail closed before preparation; empty stage subsets skip cleanly.
 
@@ -27,7 +27,7 @@ The tools recognize `test/` and `testing/` as test directories at the repository
 
 The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actions on Linux, macOS, and Windows using pinned LLVM 23 `clang-tidy` (replaying actual compile flags, generated headers, and SDKs — including GCC flags when GCC is the Linux target compiler — with `-Wno-error` appended on Unix and `/WX` stripped on Windows so Clang-only warnings never become compiler hard errors):
 
-- Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //core/utility:utility core/utility/include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
+- Repeat `--target` to select multiple compile owners. As the only scope selector, `--target` runs native reports for every translation unit and paired header main in those owners, skipping the naming and test audits and all non-native stages. With file or directory paths, `--commit` or `--all`, `--target` limits native reports without disabling other stages. For example, `./ao check lint --target //core/utility:utility core/utility/include/ao/utility/Base64.h` checks the header in its owner's context without requiring its sibling `.cpp` report.
 - Unpaired headers and include fragments replay through an observed consuming translation unit; compatible files without a compile owner or consumer fail closed, while host-incompatible files defer in batch scans (Linux owns PipeWire, ALSA, POSIX, and GTK; macOS owns Darwin; Windows owns WASAPI, Win32, and WinUI; shared units run on every host).
 - Whole-graph lint rejects different include names for the same authored header, even when the declaring targets have no common consumer. Reuse the owner's header target through `implementation_deps` and a test-only dependency rather than declaring a second name for white-box tests.
 - Scoped and whole-graph lint reject competing include names in one compile context, even when they differ only in ASCII case. `aobus-include-convention` checks [literal includes](coding-style.md#formatting-and-source-layout) against the exact declared spelling. An X-macro `.def` fragment can appear after a declaration but follows the same spelling rule. An inactive branch needs a configuration that compiles it; a macro expansion is not a literal.
@@ -83,7 +83,7 @@ Never disable checks file-wide or directory-wide, add umbrella includes to appea
 
 ## Python and Starlark hygiene
 
-`./ao check lint` checks Python with pinned Ruff and mypy (`pyproject.toml` and `script/ao/toolchain.json`; see [dependency governance](dependency-governance.md)).
+`./ao check lint` checks Python with pinned Ruff and mypy (`pyproject.toml` and `script/ao/toolchain.json`; see [dependency governance](dependency-governance.md)). Files under `test/script/` run through Ruff but are not mypy targets.
 Format Python with `./ao format`, restrict `# noqa: RULE` and `# type: ignore[code]` to boundaries the type checker cannot model, and never widen annotations to `Any` unless the input is genuinely dynamic.
 Rerun the [tooling suite](test/test-suite.md#tooling-and-lint-fixtures) when portal scripts change.
 

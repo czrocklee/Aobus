@@ -22,7 +22,7 @@ Guard against recurring Clang AST traps:
 
 ## Fixture contract
 
-Place integration fixtures under `test/lint/fixture/<check-alias>/`, using inline or immediately preceding line markers:
+Place `.cpp`, `.h`, or `.mm` fixtures directly under `test/lint/fixture/<check-alias>/`. Windows validates the marker syntax of `.mm` files but defers their diagnostic checks. Use inline or immediately preceding line markers:
 
 - `// POSITIVE` requires a diagnostic from `<check-alias>` on the target line.
 - `// POSITIVE | required text` also requires `required text` in the diagnostic message (use when logical polarity or a recommended API name matters).
