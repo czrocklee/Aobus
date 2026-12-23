@@ -24,7 +24,10 @@ class NameAuditTest(unittest.TestCase):
                 "app/systemmedia/test/linux/Fixture.h": "class FakeBridge final {};",
                 "app/systemmedia/testing/Fixture.h": "class StubBridge final {};",
                 "frontend/linux-gtk/test/layout/components/FooComponentTest.cpp": "class FakeComponent final {};",
-                "test/winui/layout/FooComponentTest.cpp": "class FooComponent final {};",
+                "frontend/windows-winui/src/track/TrackListController.h": "class TrackListController final {};",
+                "frontend/windows-winui/src/layout/FooComponent.h": "class FooComponent final {};",
+                "frontend/windows-winui/test/Fixture.h": "class FakeHost final {};",
+                "frontend/windows-winui/testing/layout/Fixture.h": "class FakeComponent final {};",
                 "app/runtime/test/FakeService.cpp": "class FakeService final {};",
                 "app/runtime/testing/SpyService.h": "class SpyService final {};",
                 "frontend/linux-gtk/src/layout/FooComponent.cpp": "class FooComponent final {};",
@@ -70,6 +73,7 @@ class NameAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             controller = "class BadController final {};"
+            component = "class BadComponent final {};"
             files = [
                 ("app/FooUtils.h", "struct Foo final {};", "generic-file"),
                 ("app/FooHelpers.h", "struct Foo final {};", "generic-file"),
@@ -77,6 +81,12 @@ class NameAuditTest(unittest.TestCase):
                 ("app/linux-gtk/BadController.h", controller, "role-location"),
                 ("test/linux-gtk/BadController.h", controller, "role-location"),
                 ("frontend/linux-gtk/include/BadController.h", controller, "role-location"),
+                ("app/windows-winui/BadController.h", controller, "role-location"),
+                ("test/winui/layout/BadComponent.h", component, "role-location"),
+                ("frontend/windows-winui/include/BadController.h", controller, "role-location"),
+                ("frontend/windows-winui/layout/BadComponent.h", component, "role-location"),
+                ("frontend/windows-winui/src/BadComponent.h", component, "role-location"),
+                ("app/windows/src/BadController.h", controller, "role-location"),
                 ("app/tui/BadController.h", controller, "role-location"),
                 ("test/tui/BadController.h", controller, "role-location"),
                 ("frontend/tui/include/BadController.h", controller, "role-location"),

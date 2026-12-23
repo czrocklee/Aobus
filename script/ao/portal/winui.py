@@ -471,6 +471,6 @@ def require_interactive_session() -> int:
     if session_id == 0:
         raise RuntimeError(
             "WinUI cannot display from Windows service session 0. "
-            "Run `bazel run //app/windows-winui:aobus-winui` inside the active RDP desktop session."
+            "Run `bazel run //frontend/windows-winui:aobus-winui` inside the active RDP desktop session."
         )
     return session_id

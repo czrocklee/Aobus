@@ -205,12 +205,12 @@ cc_library(
     strip_include_prefix = "testing",
     visibility = [
         "//app/runtime:__pkg__",
-        "//app/windows-winui:__pkg__",
         "//core/audio:__pkg__",
         "//frontend/cli:__pkg__",
         "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         ":media",

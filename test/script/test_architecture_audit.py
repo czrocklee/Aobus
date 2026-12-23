@@ -36,7 +36,7 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "frontend/linux-gtk/src",
                 media_src,
                 "frontend/macos-appkit/src",
-                "app/windows-winui",
+                "frontend/windows-winui/src",
                 "frontend/tui/src",
                 "app/cli",
                 "core/audio/include/ao/audio",

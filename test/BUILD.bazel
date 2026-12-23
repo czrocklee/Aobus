@@ -3,22 +3,12 @@ load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
 load("//bazel:testing.bzl", "native_test")
 load("//bazel:windows_utf8_manifest.bzl", "windows_utf8_manifest_checks")
 load(":executables.bzl", "TEST_WARNING_COPTS", "cc_binary", "cc_test", "sanitizer_suppressions")
-load(":input_files.bzl", "test_input_manifest")
 load(":linux_fixture_env_test.bzl", "LINUX", "linux_fixture_env_test")
 load(":windows_native_context_runfiles.bzl", "WINDOWS", "windows_native_context_runfiles_test")
 
 package(
     default_visibility = ["//visibility:public"],
     features = ["aobus_test_warnings"],
-)
-
-# Independent native entry points are compiled by their frontend owners.
-exports_files(
-    [
-        "helper/WinUiLocalizationProbe.cpp",
-        "helper/WinUiTrackItemProbe.cpp",
-    ] + glob(["winui/probe/*.cpp"]),
-    visibility = ["//app/windows-winui:__pkg__"],
 )
 
 # Keep lint SDK loading lazy for the ordinary product test aggregate.
@@ -39,44 +29,10 @@ filegroup(
     ]),
 )
 
-test_input_manifest(
-    name = "winui_test_inputs",
-    testonly = True,
-    srcs = ["//app/windows-winui:native_test_inputs"],
-    output_name = "winui_test_inputs.txt",
-)
-
-cc_library(
-    name = "winui_probe_headers",
-    testonly = True,
-    hdrs = [
-        "winui/probe/WinUiSilentAudio.h",
-        "winui/probe/WinUiTrackSelectionProbe.h",
-    ],
-    include_prefix = "windows-winui/test",
-    strip_include_prefix = "winui",
-    target_compatible_with = ["@platforms//os:windows"],
-    visibility = ["//app/windows-winui:__pkg__"],
-)
-
-cc_library(
-    name = "winui_selection_event_headers",
-    testonly = True,
-    hdrs = ["winui/probe/WinUiSelectionEventClient.h"],
-    include_prefix = "windows-winui/test",
-    strip_include_prefix = "winui",
-    target_compatible_with = ["@platforms//os:windows"],
-    visibility = ["//app/windows-winui:__pkg__"],
-)
-
 # Preserve fixture archive order when Buildifier sorts deps.
-ASYNC_TEST_SUPPORT = "//core/async:async_test_support"
-
 RUNTIME_TEST_SUPPORT = "//app/runtime:runtime_test_support"
 
 AUDIO_ENGINE_TEST_SUPPORT = "//core/audio:audio_engine_test_support"
-
-MESSAGE_CATALOG_TEST_SUPPORT = "//app/i18n:message_catalog_test_support"
 
 # PipeWire's SPA headers require these flags in their compiling consumers.
 # Transitive availability alone does not make a source a SPA-header consumer.
@@ -95,7 +51,7 @@ windows_utf8_manifest_checks(
         "//app/runtime:runtime_test",
         "//app/i18n:i18n_test",
         "//app/desktop:desktop_test",
-        ":winui_test",
+        "//frontend/windows-winui:winui_test",
         "//core/audio:backend_test",
         ":ao_perf_baseline",
         "//core/library:ao_library_probe",
@@ -122,10 +78,6 @@ windows_utf8_manifest_checks(
     target_compatible_with = ["@platforms//os:windows"],
 )
 
-# Native process smokes reuse the shipping TUI and the existing WinUI probes.
-# The wrappers add execution only; they do not compile product sources twice.
-# The two console probes resolve the App Runtime natively and carry the staged
-# SDK DLLs beside their executables; neither searches the caller's PATH.
 native_test(
     name = "tui_help_smoke",
     size = "small",
@@ -134,90 +86,15 @@ native_test(
     exe = "//frontend/tui:aobus-tui",
 )
 
-native_test(
-    name = "winui_localization_probe_test",
-    size = "small",
-    timeout = "short",
-    exe = "//app/windows-winui:ao_winui_localization_probe",
-    tags = [
-        "external",
-        "local",
-    ],
-    target_compatible_with = ["@platforms//os:windows"],
-)
-
-native_test(
-    name = "winui_track_item_probe_test",
-    size = "small",
-    timeout = "short",
-    exe = "//app/windows-winui:ao_winui_track_item_probe",
-    tags = [
-        "external",
-        "local",
-    ],
-    target_compatible_with = ["@platforms//os:windows"],
-)
-
-# The automation probe owns the interactive UIA contract. The desktop flag is
-# false by default, so headless wildcards skip it; Windows desktop CI enables
-# the same graph and fails when the console/desktop is absent.
-native_test(
-    name = "winui_uia_test",
-    size = "large",
-    timeout = "long",
-    context = ["uia"],
-    data = ["//:VERSION.txt"],
-    # The UIA runner queries the current user's App Runtime via PowerShell.
-    env_inherit = ["PATH"],
-    exe = "//app/windows-winui:ao_winui_automation_probe",
-    tags = [
-        "exclusive",
-        "external",
-        "local",
-    ],
-    target_compatible_with = select({
-        "//bazel:desktop_tests_enabled": ["@platforms//os:windows"],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-)
-
-# Audit selection events from an external client against a single private fixture,
-# including a native range beyond the item-event budget.
-native_test(
-    name = "winui_uia_selection_test",
-    size = "large",
-    timeout = "long",
-    args = [
-        "--selection-events",
-        "$(rlocationpath :winui/probe/WinUiSelectionEvents.ps1)",
-    ],
-    context = ["uia"],
-    data = [
-        "winui/probe/WinUiSelectionEvents.ps1",
-        "//:VERSION.txt",
-    ],
-    env_inherit = ["PATH"],
-    exe = "//app/windows-winui:ao_winui_automation_probe",
-    tags = [
-        "exclusive",
-        "external",
-        "local",
-    ],
-    target_compatible_with = select({
-        "//bazel:desktop_tests_enabled": ["@platforms//os:windows"],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-)
-
 test_suite(
     name = "native_process_tests",
     tests = [
         ":tui_help_smoke",
-        ":winui_localization_probe_test",
-        ":winui_track_item_probe_test",
         "//core/utility:yaml_emission_test",
         "//frontend/macos-appkit:appkit_cli_test",
         "//frontend/macos-appkit:appkit_editor_test",
+        "//frontend/windows-winui:winui_localization_probe_test",
+        "//frontend/windows-winui:winui_track_item_probe_test",
     ],
 )
 
@@ -395,60 +272,6 @@ cc_library(
         "//core/utility",
         "@aobus_native_deps//:icu_uc",
     ],
-)
-
-# Portable Windows-frontend policy and native WinRT contracts share the same
-# frontend test owner; the native cases exist only in the Windows configuration.
-cc_test(
-    name = "winui_test",
-    srcs = glob(
-        ["winui/**/*Test.cpp"],
-        exclude = [
-            "winui/FrameResourceTest.cpp",
-            "winui/StringResourceTest.cpp",
-            "winui/WinUiErrorBoundaryTest.cpp",
-            "winui/playback/MainWindowPlaybackTest.cpp",
-        ],
-    ) + select({
-        "@platforms//os:windows": [
-            "windows/platform/MemoryRandomAccessStreamTest.cpp",
-            "winui/FrameResourceTest.cpp",
-            "winui/StringResourceTest.cpp",
-            "winui/WinUiErrorBoundaryTest.cpp",
-            "winui/playback/MainWindowPlaybackTest.cpp",
-        ],
-        "//conditions:default": [],
-    }),
-    copts = AUDIO_TEST_COPTS,
-    data = ["//app/windows-winui:model_test_inputs"] + select({
-        "@platforms//os:windows": [
-            ":winui_test_inputs",
-            "//test/data/audio:audio_fixtures",
-        ],
-        "//conditions:default": [],
-    }),
-    local_defines = ["'AOBUS_BAZEL_TEST_INPUTS=\"test/winui_test_inputs.txt\"'"],
-    deps = ["//app/uimodel:track_presentation_test_support"] + [
-        MESSAGE_CATALOG_TEST_SUPPORT,
-        RUNTIME_TEST_SUPPORT,
-        "//app/i18n:catalog_pattern",
-        "//app/windows-winui:model",
-        "//app/windows-winui:window_placement",
-        "//core/utility:unicode_text",
-        "@aobus_native_deps//:rapidyaml",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-    ] + select({
-        "@platforms//os:windows": [
-            ASYNC_TEST_SUPPORT,
-            "//app/runtime",
-            "//app/uimodel",
-            "//app/windows:windows_platform",
-            "//app/windows-winui:error_boundary",
-            "//app/windows-winui:main_window_playback",
-        ],
-        "//conditions:default": [],
-    }),
 )
 
 # Independent allocator/sampler mains remain explicit optimized workloads, not

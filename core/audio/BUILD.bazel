@@ -327,7 +327,7 @@ cc_library(
     visibility = [
         "//app/runtime:__pkg__",
         "//app/uimodel:__pkg__",
-        "//app/windows-winui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         ":audio_headers",

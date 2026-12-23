@@ -38,8 +38,8 @@ namespace ao::winui::test
   {
     std::string readShippedDocument(ShellPreset const preset)
     {
-      auto const path =
-        ao::test::testInputPath(std::string{"app/windows-winui/layout/"} + std::string{shellPresetResource(preset)});
+      auto const path = ao::test::testInputPath(std::string{"frontend/windows-winui/src/layout/"} +
+                                                std::string{shellPresetResource(preset)});
       auto stream = std::ifstream{path, std::ios::binary};
       REQUIRE(stream.is_open());
       return std::string{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
@@ -49,7 +49,7 @@ namespace ao::winui::test
     std::string readShellBuilderSource()
     {
       auto stream =
-        std::ifstream{ao::test::testInputPath("app/windows-winui/layout/ShellBuilder.cpp"), std::ios::binary};
+        std::ifstream{ao::test::testInputPath("frontend/windows-winui/src/layout/ShellBuilder.cpp"), std::ios::binary};
       REQUIRE(stream.is_open());
       return std::string{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
     }

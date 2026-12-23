@@ -85,7 +85,7 @@ def _windows_per_file_exception(vc_tools_version):
     fields = vc_tools_version.split(".")
     return len(fields) >= 2 and fields[0] == "14" and fields[1] == "51"
 
-_WINDOWS_PER_FILE_SOURCE = "app/windows-winui/MainWindow.xaml.cpp"
+_WINDOWS_PER_FILE_SOURCE = "frontend/windows-winui/src/MainWindow.xaml.cpp"
 
 def build_profile_platforms(host_constraints, vc_tools_version = None, deployment = None):
     """Declare the governed native profile platforms from admitted raw facts.

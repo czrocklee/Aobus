@@ -115,7 +115,7 @@
       },
       "nuget": {
         "package": "Microsoft.WindowsAppSDK",
-        "lock": "app/windows-winui/packages.config"
+        "lock": "frontend/windows-winui/packages.config"
       },
       "runtime": {
         "packageName": "Microsoft.WindowsAppRuntime.2",
@@ -133,7 +133,7 @@
       },
       "nuget": {
         "package": "Microsoft.Windows.CppWinRT",
-        "lock": "app/windows-winui/packages.config"
+        "lock": "frontend/windows-winui/packages.config"
       }
     }
   },

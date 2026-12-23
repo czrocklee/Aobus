@@ -661,8 +661,8 @@ jobs:
                 'script/ao/windows-requirements.txt',
                 'script/ao/docs-requirements.txt',
                 'config/dependency-contract.json',
-                'app/windows-winui/packages.config',
-                'app/windows-winui/NuGet.Config'
+                'frontend/windows-winui/packages.config',
+                'frontend/windows-winui/NuGet.Config'
               )
             }}
 

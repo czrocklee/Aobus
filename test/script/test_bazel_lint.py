@@ -87,9 +87,9 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
       <label value="//include/ao/foo:Bar.h"/>
     </list>
   </rule>
-  <rule class="cc_test" name="//test:winui_test">
+  <rule class="cc_test" name="//frontend/windows-winui:winui_test">
     <list name="srcs">
-      <label value="//test:winui/ThemeTest.cpp"/>
+      <label value="//frontend/windows-winui:test/ThemeTest.cpp"/>
     </list>
   </rule>
   <rule class="objc_library" name="//frontend/macos-appkit:appkit">
@@ -353,7 +353,7 @@ class _OrchestrationHarness:
             "frontend/macos-appkit/src/Foo.mm",
             "frontend/macos-appkit/src/Foo.h",
             "frontend/macos-appkit/src/Unmapped.mm",
-            "test/winui/ThemeTest.cpp",
+            "frontend/windows-winui/test/ThemeTest.cpp",
             "app/foo/include/ao/foo/Bar.h",
             "app/foo/src/BarWindows.cpp",
             "include/ao/foo/Bar.h",
@@ -1914,17 +1914,17 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertEqual(receipt["input_pruned"], [])
 
     def test_platform_named_header_is_not_deferred_before_held_consumers_are_checked(self):
-        header_path = "app/windows-winui/include/ao/winui/Unpaired.h"
+        header_path = "frontend/windows-winui/include/ao/winui/Unpaired.h"
         path = self.checkout / header_path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("// portable header\n", encoding="utf-8")
         self.query_xml = (
-            CONSUMER_XML.replace("//include:ao/util/Span.h", "//app/windows-winui:include/ao/winui/Unpaired.h")
-            .replace("//include:util_headers", "//app/windows-winui:headers")
-            .replace("//lib/util:util", "//app/windows-winui:native")
+            CONSUMER_XML.replace("//include:ao/util/Span.h", "//frontend/windows-winui:include/ao/winui/Unpaired.h")
+            .replace("//include:util_headers", "//frontend/windows-winui:headers")
+            .replace("//lib/util:util", "//frontend/windows-winui:native")
         )
         owner = "@@//test/unit:unit"
-        self.cquery_texts = ["//app/windows-winui:native|True\n", owner + "|False\n"]
+        self.cquery_texts = ["//frontend/windows-winui:native|True\n", owner + "|False\n"]
         source = self.report(owner, "test/unit/SpanTest.cpp", includes=(header_path,))
         header = self.report(
             owner,

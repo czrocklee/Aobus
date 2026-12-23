@@ -24,10 +24,10 @@ import unittest
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-HELPER = REPOSITORY / "app" / "windows-winui" / "deployment" / "Install-Prerequisites.ps1"
+HELPER = REPOSITORY / "frontend" / "windows-winui" / "deployment" / "Install-Prerequisites.ps1"
 STAGER = REPOSITORY / "script" / "windows" / "stage-prerequisites.ps1"
 CONTRACT = REPOSITORY / "config/dependency-contract.json"
-LAUNCHER = REPOSITORY / "app" / "windows-winui" / "deployment" / "Prerequisites.cmd"
+LAUNCHER = HELPER.parent / "Prerequisites.cmd"
 DRIVER = Path(__file__).resolve().parent / "fixtures" / "windows-prerequisites.ps1"
 DEPLOYMENT_README = HELPER.parent / "README.md"
 

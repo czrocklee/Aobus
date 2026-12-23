@@ -938,7 +938,7 @@ class BazelActionEnvironmentTest(unittest.TestCase):
 class BazelProfileCompileContractTest(unittest.TestCase):
     """Release IPO and sampling compile policy from the fixed documented matrix."""
 
-    MAINWINDOW = "app/windows-winui/MainWindow.xaml.cpp"
+    MAINWINDOW = "frontend/windows-winui/src/MainWindow.xaml.cpp"
 
     @staticmethod
     def unix_action(mode="opt", extra=()):
@@ -1145,7 +1145,11 @@ class BazelProfileCompileContractTest(unittest.TestCase):
         )
         self.assertEqual(len(errors), 1)
         self.assertIn("effective /GL-", errors[0])
-        for invalid in ("app/windows-winui/Other.xaml.cpp", self.MAINWINDOW + ".h"):
+        for invalid in (
+            "frontend/windows-winui/src/Other.xaml.cpp",
+            "frontend/windows-winui/test/MainWindow.xaml.cpp",
+            self.MAINWINDOW + ".h",
+        ):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     compile_contract_errors(

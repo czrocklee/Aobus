@@ -104,16 +104,21 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     if not request.native_only:
         required.update(_COMMON_CHECKS)
         (required if platform == "linux" else optional).add(_WORKFLOWS)
-    windows_probes = {"//test:winui_localization_probe_test", "//test:winui_track_item_probe_test"}
+    windows_probes = {
+        "//frontend/windows-winui:winui_localization_probe_test",
+        "//frontend/windows-winui:winui_track_item_probe_test",
+    }
     # Require these Windows-only analysis tests independently of suite expansion.
     windows_analysis = {
-        "//test/winui/projection:winui_projection_test",
+        "//frontend/windows-winui/test/projection:winui_projection_test",
         "//bazel/windows_header_share:mode_interfaces_test",
     }
     if platform == "windows":
         required.update(windows_probes | windows_analysis)
         if request.desktop_tests:
-            required.update({"//test:winui_uia_test", "//test:winui_uia_selection_test"})
+            required.update(
+                {"//frontend/windows-winui:winui_uia_test", "//frontend/windows-winui:winui_uia_selection_test"}
+            )
     else:
         optional.update(windows_probes | windows_analysis)
     # The ordinary suite expands these Linux-only tests on every host.

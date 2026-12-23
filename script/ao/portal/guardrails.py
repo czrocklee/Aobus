@@ -242,15 +242,15 @@ GTK_COMPOSITION_ROOTS = frozenset(
 )
 WINUI_COMPOSITION_ROOTS = frozenset(
     (
-        "MainWindow.xaml.h",
-        "MainWindow.xaml.cpp",
-        "app/LibrarySession.h",
-        "app/LibrarySession.cpp",
-        "app/LibraryWindowSession.h",
-        "app/LibraryWindowSession.cpp",
-        "layout/ShellBuilder.h",
-        "layout/ShellBuilder.cpp",
-        "track/MainWindowTrack.cpp",
+        "src/MainWindow.xaml.h",
+        "src/MainWindow.xaml.cpp",
+        "src/app/LibrarySession.h",
+        "src/app/LibrarySession.cpp",
+        "src/app/LibraryWindowSession.h",
+        "src/app/LibraryWindowSession.cpp",
+        "src/layout/ShellBuilder.h",
+        "src/layout/ShellBuilder.cpp",
+        "src/track/MainWindowTrack.cpp",
     )
 )
 
@@ -532,14 +532,14 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
     core = ("include", "lib", "core")
     frontend_headers = (
         r'(gtkmm|gdkmm|gtk|gdk)(/|[.]h[>"])|ftxui/|'
-        r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|macos-appkit)/"
+        r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|ao/winui|macos-appkit)/"
     )
     frontends = (
         "app/desktop",
         "app/systemmedia",
         "frontend/linux-gtk",
         "frontend/macos-appkit",
-        "app/windows-winui",
+        "frontend/windows-winui",
         "frontend/tui",
     )
     return (
@@ -710,6 +710,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "frontend/linux-gtk/src",
         "frontend/macos-appkit/src",
         "frontend/tui/src",
+        "frontend/windows-winui/src",
     ):
         _directory(root / required, required)
     if not (root / "app/cli").is_dir() and not (root / "frontend/cli/src").is_dir():
@@ -773,9 +774,9 @@ def _run_audit(root: Path, audit: Audit) -> AuditResult:
         )
     # These source contracts are not conditional on enabled binaries.
     for kind, relative in (
-        ("winui-events", "app/windows-winui"),
-        ("winui-state", "app/windows-winui"),
-        ("winui-leaf", "app/windows-winui"),
+        ("winui-events", "frontend/windows-winui"),
+        ("winui-state", "frontend/windows-winui"),
+        ("winui-leaf", "frontend/windows-winui"),
         ("gtk-leaf", "frontend/linux-gtk"),
     ):
         results.append(audit_frontend(kind, root / relative))

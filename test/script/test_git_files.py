@@ -1099,7 +1099,7 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
         self.assertEqual(output, {"sha": base, "docs-only": "true", "checker-reports": "false"})
 
     def test_ci_deployment_readme_keeps_the_docs_route_only_when_retained(self):
-        readme = self.root / "app/windows-winui/deployment/README.md"
+        readme = self.root / "frontend/windows-winui/deployment/README.md"
         readme.parent.mkdir(parents=True)
         readme.write_text("deployment instructions\n", encoding="utf-8")
         self.commit("add deployment readme")

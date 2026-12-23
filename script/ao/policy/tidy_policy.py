@@ -9,10 +9,9 @@ framework exceptions and stale-suppression rules. Consumer routing belongs to
 import fnmatch
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 
 from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.policy.tidy_config import mode_disabled_checks
@@ -57,27 +56,6 @@ def gcc_analysis_projection(arguments: Iterable[str]) -> list[str]:
     return [argument for argument in arguments if argument not in GCC_ANALYSIS_ONLY_ARGUMENTS]
 
 
-# Auxiliary WinUI probe sources compile only in their own Visual Studio
-# projects, so they share the frontend's compile context and policy.
-WINUI_AUXILIARY_SOURCE_PROJECTS = MappingProxyType(
-    {
-        os.path.normcase(source).replace("\\", "/"): project
-        for source, project in {
-            "test/helper/WinUiLocalizationProbe.cpp": "app/windows-winui/ao_winui_localization_probe.vcxproj",
-            "test/helper/WinUiTrackItemProbe.cpp": "app/windows-winui/ao_winui_track_item_probe.vcxproj",
-            "test/winui/probe/WinUiActivityStatusProbe.cpp": "app/windows-winui/ao_winui_activity_status_probe.vcxproj",
-            "test/winui/probe/WinUiAutomationProbe.cpp": "app/windows-winui/ao_winui_automation_probe.vcxproj",
-            "test/winui/probe/WinUiCreditsProbe.cpp": "app/windows-winui/ao_winui_credits_probe.vcxproj",
-            "test/winui/probe/WinUiQualityToolTipProbe.cpp": "app/windows-winui/ao_winui_quality_tooltip_probe.vcxproj",
-            "test/winui/probe/WinUiSilentAudio.cpp": "app/windows-winui/ao_winui_automation_probe.vcxproj",
-            "test/winui/probe/WinUiSoulProbe.cpp": "app/windows-winui/ao_winui_soul_probe.vcxproj",
-            "test/winui/probe/WinUiTrackTableProbe.cpp": "app/windows-winui/ao_winui_track_table_probe.vcxproj",
-        }.items()
-    }
-)
-_WINUI_FRONTEND_PREFIXES = ("app/windows-winui/", "frontend/windows-winui/")
-
-
 def classify_relative(relative: str, explicit: bool) -> str:
     """Return the tidy mode of a repository-relative POSIX path.
 
@@ -109,14 +87,33 @@ def mode_buckets(relatives: Iterable[str], *, explicit: bool = False) -> dict[st
     return buckets
 
 
-def winui_auxiliary_context(key: str, auxiliary: Mapping[str, str] = WINUI_AUXILIARY_SOURCE_PROJECTS) -> bool:
-    """Return whether a normalized relative key is an auxiliary probe source or its header."""
-    return key in auxiliary or (key[-2:].lower() == ".h" and key[:-2] + ".cpp" in auxiliary)
+def _winui_key(relative: str) -> str:
+    return os.path.normcase(relative).replace("\\", "/")
+
+
+_WINUI_AUXILIARY_SOURCES = frozenset(
+    _winui_key(f"frontend/windows-winui/test/probe/{source}")
+    for source in (
+        "WinUiActivityStatusProbe.cpp",
+        "WinUiAutomationProbe.cpp",
+        "WinUiCreditsProbe.cpp",
+        "WinUiLocalizationProbe.cpp",
+        "WinUiQualityToolTipProbe.cpp",
+        "WinUiSilentAudio.cpp",
+        "WinUiSoulProbe.cpp",
+        "WinUiTrackItemProbe.cpp",
+        "WinUiTrackTableProbe.cpp",
+    )
+)
+_WINUI_PLATFORM_STREAM = _winui_key("frontend/windows-winui/src/MemoryRandomAccessStream.cpp")
 
 
 def winui_compile_context(relative: str) -> bool:
-    key = os.path.normcase(relative).replace("\\", "/")
-    return key.startswith(_WINUI_FRONTEND_PREFIXES) or winui_auxiliary_context(key)
+    """The platform stream and portable tests retain ordinary diagnostics, even inside the frontend."""
+    key = _winui_key(relative)
+    if key.startswith("frontend/windows-winui/src/"):
+        return key != _WINUI_PLATFORM_STREAM
+    return key in _WINUI_AUXILIARY_SOURCES
 
 
 @dataclass(frozen=True)

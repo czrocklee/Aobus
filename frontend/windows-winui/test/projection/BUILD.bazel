@@ -19,7 +19,7 @@ cc_library(
     srcs = [":projection_marker"],
     tags = ["manual"],
     target_compatible_with = WINDOWS,
-    deps = ["//app/windows-winui:theme_coordinator"],
+    deps = ["//frontend/windows-winui:theme_coordinator"],
 )
 
 winui_projection_test(
@@ -27,8 +27,8 @@ winui_projection_test(
     size = "small",
     downstream = ":projection_downstream",
     exec_compatible_with = WINDOWS,
-    generated = "//app/windows-winui:generated",
-    private_consumer = "//app/windows-winui:theme_coordinator",
-    public_consumer = "//app/windows-winui:string_resources",
+    generated = "//frontend/windows-winui:generated",
+    private_consumer = "//frontend/windows-winui:theme_coordinator",
+    public_consumer = "//frontend/windows-winui:string_resources",
     target_compatible_with = WINDOWS,
 )

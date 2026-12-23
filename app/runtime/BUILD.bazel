@@ -248,7 +248,7 @@ cc_library(
         "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
-        "//test:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     # Keep the Core aggregate ahead of Async in the native link order.
     deps = [
@@ -447,6 +447,7 @@ cc_library(
         "//app/uimodel:__pkg__",
         "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
+        "//frontend/windows-winui:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
@@ -606,7 +607,7 @@ cc_test(
         "@aobus_test_deps//:fakeit",
     ] + select({
         "@platforms//os:linux": ["@aobus_native_deps//:alsa"],
-        "@platforms//os:windows": ["//app/windows-winui:restart_probe_support"],
+        "@platforms//os:windows": ["//frontend/windows-winui:restart_probe_support"],
         "//conditions:default": [],
     }),
 )

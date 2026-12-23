@@ -15,9 +15,10 @@ AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
 GTK_ROLE_PREFIXES = ("frontend/linux-gtk/src/", "frontend/linux-gtk/test/", "frontend/linux-gtk/testing/")
+WINUI_ROLE_PREFIXES = ("frontend/windows-winui/src/", "frontend/windows-winui/test/", "frontend/windows-winui/testing/")
 FRONTEND_ROLE_PREFIXES = (
-    "app/windows-winui/",
     *GTK_ROLE_PREFIXES,
+    *WINUI_ROLE_PREFIXES,
     "frontend/tui/src/",
     "frontend/tui/test/",
     "frontend/tui/testing/",
@@ -26,11 +27,7 @@ FRONTEND_ROLE_PREFIXES = (
 ROLE_ALLOWED_PREFIXES: dict[str, tuple[str, ...]] = {
     "ViewModel": ("app/uimodel/include/ao/uimodel/", "app/uimodel/src/", "app/uimodel/test/", "app/uimodel/testing/"),
     "Service": ("app/runtime/include/ao/rt/", "app/runtime/src/", "app/runtime/test/", "app/runtime/testing/"),
-    "Component": (
-        "app/windows-winui/layout/",
-        *(prefix + "layout/" for prefix in GTK_ROLE_PREFIXES),
-        "test/winui/layout/",
-    ),
+    "Component": tuple(prefix + "layout/" for prefix in (*GTK_ROLE_PREFIXES, *WINUI_ROLE_PREFIXES)),
     "Dialog": GTK_ROLE_PREFIXES,
     "Widget": GTK_ROLE_PREFIXES,
     "Panel": FRONTEND_ROLE_PREFIXES,
@@ -199,7 +196,7 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
         if suffix is None:
             continue
 
-        if not _role_path(relative).startswith(ROLE_ALLOWED_PREFIXES[suffix]):
+        if not rel.startswith(ROLE_ALLOWED_PREFIXES[suffix]):
             prefixes = ", ".join(ROLE_ALLOWED_PREFIXES[suffix])
             issues.append(
                 Issue(
@@ -211,21 +208,6 @@ def _audit_records(records: Sequence[Record], root: Path) -> list[Issue]:
             )
 
     return issues
-
-
-def _role_path(relative: Path) -> str:
-    """Map WinUI component paths to the corresponding legacy role prefixes."""
-    rel = relative.as_posix()
-    if len(relative.parts) < 4:
-        return rel
-    group, component, area, *rest = relative.parts
-    if group == "frontend" and component == "windows-winui":
-        if is_test_path(rel):
-            return "/".join(("test", "winui", *rest))
-        if area == "src":
-            return "/".join(("app", component, *rest))
-        return "/".join(("app", component, area, *rest))
-    return rel
 
 
 def _role_suffix(name: str) -> str | None:

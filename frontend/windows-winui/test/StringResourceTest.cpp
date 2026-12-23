@@ -3,9 +3,7 @@
 
 #include "i18n/MessageIds.h"
 #include "i18n/WinUiResourceProjection.h"
-#ifdef AOBUS_BAZEL_TEST_INPUTS
 #include "testing/TestFixtureSupport.h"
-#endif
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -56,7 +54,6 @@ namespace ao::winui::test
 
     std::vector<std::filesystem::path> frontendSourcePaths()
     {
-#ifdef AOBUS_BAZEL_TEST_INPUTS
       auto stream = std::ifstream{ao::test::testInputPath(AOBUS_BAZEL_TEST_INPUTS), std::ios::binary};
       REQUIRE(stream.is_open());
       auto paths = std::vector<std::filesystem::path>{};
@@ -76,19 +73,6 @@ namespace ao::winui::test
       }
 
       return paths;
-#else
-      auto paths = std::vector<std::filesystem::path>{};
-
-      for (auto const& entry : std::filesystem::recursive_directory_iterator{AOBUS_WINDOWS_WINUI_DIR})
-      {
-        if (entry.is_regular_file())
-        {
-          paths.push_back(entry.path());
-        }
-      }
-
-      return paths;
-#endif
     }
 
     void collectCallLiterals(std::string_view const source, std::string_view const call, std::set<std::string>& into)

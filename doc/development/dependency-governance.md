@@ -2,7 +2,7 @@
 
 Aobus aligns direct dependencies and behavior-affecting capabilities across
 Linux Nix (`shell.nix`), macOS and Windows vcpkg (`config/vcpkg/`), Windows App
-SDK NuGet (`app/windows-winui/packages.config`), Bazel build rules
+SDK NuGet (`frontend/windows-winui/packages.config`), Bazel build rules
 (`MODULE.bazel`), and repository Python/formatter tools. Use `./ao check deps`
 (`ao.bat check deps` on Windows) to validate and inspect installed SDK manifests
 and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
@@ -21,7 +21,7 @@ and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
 | macOS LLVM toolchain archive source, revision, and build recipe                | `script/ao/macos-llvm-toolchain.json`, `script/ao/macos-llvm-build.sh`                       |
 | Windows LLVM SDK archive, SHA-256, and required files                          | `script/ao/windows-llvm-sdk.json`                                                            |
 | Buildifier and Prettier/Node runtime versions and digests                      | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |
-| WinUI NuGet closure, signer fingerprints, and source mapping                   | `app/windows-winui/packages.config`, `app/windows-winui/NuGet.Config`                        |
+| WinUI NuGet closure, signer fingerprints, and source mapping                   | `frontend/windows-winui/packages.config`, `frontend/windows-winui/NuGet.Config`              |
 | Python, Ruff, mypy, and Markdown-parser versions and wheel digests             | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |
 | Installed native/test SDK admission and input digests                          | `./ao check deps` (`--config fastbuild\|debug\|release`, `--json <path>`)                    |
 
@@ -116,7 +116,7 @@ checkout.
 ### Windows App SDK and Runtime
 
 `config/dependency-contract.json` pins top-level Windows App SDK and C++/WinRT
-versions while `app/windows-winui/packages.config` locks the full signed
+versions while `frontend/windows-winui/packages.config` locks the full signed
 transitive NuGet closure. The host Windows App Runtime installer URL, SHA-256,
 and minimum four-part version are governed separately; `ao.bat check winui`
 accepts higher serviced versions registered for the current user in the same

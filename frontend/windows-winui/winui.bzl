@@ -305,5 +305,5 @@ def winui_probe(name, srcs, console = False, checkout_root = False, linkopts = [
         target_compatible_with = ["@platforms//os:windows"],
         testonly = True,
         tags = ["manual"],
-        visibility = ["//test:__pkg__", "//:__pkg__"],
+        visibility = ["//:__pkg__"],
     )
