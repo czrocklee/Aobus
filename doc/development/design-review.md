@@ -56,7 +56,7 @@ Reject these shapes during review unless an owning `system/` contract documents 
 `./ao check` enforces layer rules through `script/ao/portal/guardrails.py`. Update the owning `system/` contract and guardrail together when a boundary genuinely changes; never add unowned local exceptions. These standing rules reflect intentional boundaries rather than migration debt:
 
 - **`uimodel_core`:** permits `ao/library/RecordingDate.h` and `ao/library/Credits.h` as [presentation value types](../system/presentation/README.md), never library storage or write authority.
-- **`gtk-leaf`:** permits `list/ListNavigationController.h` and `list/ListNavigationController.cpp` as the bounded [GTK Saved-List dialog composition root](../system/frontend/gtk.md), which never passes `AppRuntime` to leaf widgets.
+- **`gtk-leaf`:** permits `ListNavigationController` to borrow `AppRuntime` for [Saved-List dialog assembly](../system/frontend/gtk.md#saved-list-dialog-assembly), but not to pass it to leaf widgets.
 - **TUI terminal title:** compiles format expressions via Core and evaluates the playing track through the Runtime library facade, whereas list predicates and transient filters use Runtime sources ([query evaluation](../system/query-evaluation.md)).
 
 ## Evaluating abstractions

@@ -1,6 +1,6 @@
 # GTK style
 
-This guide governs GTK CSS, theme tokens, and Classic/Modern visual adaptation under `app/linux-gtk/`.
+This guide governs GTK CSS, theme tokens, and Classic/Modern visual adaptation under `frontend/linux-gtk/`.
 Semantic UI state belongs to [presentation](../system/presentation/README.md), declarative layout and adaptation belong to [shell](../system/shell.md), and window/dialog lifecycles belong to [GTK frontend](../system/frontend/gtk.md) and [GTK lifetime](gtk-lifetime.md).
 
 ## Themes, tokens, and responsibilities
@@ -23,4 +23,4 @@ Keep layout, C++, and CSS responsibilities distinct:
 ## Validation
 
 Verify affected surfaces under both `ao-theme-classic` and `ao-theme-modern` across top-level windows and dialogs.
-Assert class/token binding or runtime theme switching directly in focused `GtkStyleRuntime`, `ThemeCoordinator`, or component tests in `//test:gtk_test` rather than relying on screenshots alone, then complete [validation and review](test/validation-and-review.md).
+Assert class/token binding or runtime theme switching directly in focused `GtkStyleRuntime`, `ThemeCoordinator`, or component tests in `//frontend/linux-gtk:gtk_test` rather than relying on screenshots alone, then complete [validation and review](test/validation-and-review.md).

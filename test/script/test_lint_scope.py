@@ -182,10 +182,10 @@ class LintScopeTest(GitCheckoutTestCase):
                 self.assertIn(metadata.name, str(error.exception))
 
     def test_lint_does_not_narrow_a_clean_sparse_checkout(self):
-        base = self.commit_files({"README.md": "base", "test/linux-gtk/HiddenTest.cpp": ""})
+        base = self.commit_files({"README.md": "base", "frontend/linux-gtk/test/HiddenTest.cpp": ""})
         self.commit_files({"lib/input.cpp": ""})
         self.git("sparse-checkout", "set", "--cone", "lib")
-        self.assertFalse((self.root / "test/linux-gtk/HiddenTest.cpp").exists())
+        self.assertFalse((self.root / "frontend/linux-gtk/test/HiddenTest.cpp").exists())
         self.assert_scope(base, None)
 
     def test_ignored_files_and_local_untracked_controls_do_not_expand_scope(self):

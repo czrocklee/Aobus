@@ -141,7 +141,7 @@ def frontend_policy(compile_source: str, *, winui: bool, windows: bool) -> Front
     arguments: list[str] = []
     if winui and windows:
         arguments.append("--extra-arg-before=-Wno-nonportable-include-path")
-    if "linux-gtk/" in compile_source.replace("\\", "/"):
+    if compile_source.replace("\\", "/").startswith("frontend/linux-gtk/"):
         check_suffix = ",-cppcoreguidelines-owning-memory"
         arguments.append("--extra-arg=-Wno-format-nonliteral")
     return FrontendPolicy(check_suffix=check_suffix, arguments=tuple(arguments), selected_path_only=winui)

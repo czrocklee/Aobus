@@ -1,4 +1,4 @@
-# linux-gtk/completion
+# GTK entry completion
 
 This directory binds runtime completion providers to GTK entries.
 
@@ -8,7 +8,7 @@ This directory binds runtime completion providers to GTK entries.
 - **Adapter:** `EntryCompletionController` renders provider results in a `Gtk::Popover` and applies the selected replacement to a borrowed `Gtk::Entry`.
 - **Driver:** GTK callers own the relevant runtime completer and pass its provider into the controller.
 
-`TrackQuickFilter` calls `refreshPending()` on [Quick Filter readiness](../../../doc/system/presentation/filtering-and-completion.md#quick-filter-readiness), `invalidate()` on library invalidation for active prepared Quick requests, and `dismissIfStale()` before applying view state. See [GTK filter entries](../../../doc/system/presentation/filtering-and-completion.md#gtk-filter-entries) for request lifetime and selection rules.
+`TrackQuickFilter` calls `refreshPending()` on [Quick Filter readiness](../../../../doc/system/presentation/filtering-and-completion.md#quick-filter-readiness), `invalidate()` on library invalidation for active prepared Quick requests, and `dismissIfStale()` before applying view state. See [GTK filter entries](../../../../doc/system/presentation/filtering-and-completion.md#gtk-filter-entries) for request lifetime and selection rules.
 
 ## Invariants
 
@@ -29,4 +29,4 @@ This directory binds runtime completion providers to GTK entries.
 
 - `EntryCompletionController.h` owns the borrowed-entry contract, installed controller handles, scoped changed connection, and programmatic update API.
 - `EntryCompletionController.cpp` owns key routing, checked byte-range replacement, signal blocking, and teardown ordering.
-- `test/linux-gtk/completion/EntryCompletionControllerTest.cpp` protects replacement and programmatic-update behavior.
+- `frontend/linux-gtk/test/completion/EntryCompletionControllerTest.cpp` protects replacement and programmatic-update behavior.

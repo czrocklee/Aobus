@@ -21,12 +21,12 @@ exports_files(
     visibility = ["//app/macos-appkit:__pkg__"],
 )
 
-# GTK resource inventory labels. Membership stays in //app/linux-gtk.
+# GTK resource inventory labels. Membership stays in //frontend/linux-gtk.
 exports_files(
     ["brand/LICENSE.txt"],
     visibility = [
-        "//app/linux-gtk:__pkg__",
         "//app/macos-appkit:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
     ],
 )
 
@@ -37,5 +37,5 @@ exports_files(
         "ui/no-cover/note.svg",
         "ui/no-cover/vinyl.svg",
     ],
-    visibility = ["//app/linux-gtk:__pkg__"],
+    visibility = ["//frontend/linux-gtk:__pkg__"],
 )

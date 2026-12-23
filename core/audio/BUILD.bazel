@@ -282,6 +282,7 @@ cc_library(
     visibility = [
         "//app:__subpackages__",
         "//core:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
@@ -397,7 +398,7 @@ cc_library(
         "//app/uimodel:__pkg__",
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",
-        "//test:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
     ],
     deps = [
         "//core/utility",

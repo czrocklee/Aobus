@@ -825,22 +825,24 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         self.assertCountEqual(receipt["deferred"], media_files)
 
     def gtk_scope(self):
-        gtk_test = "test/linux-gtk/list/ListTest.cpp"
-        bus_support = "test/linux-gtk/GtkSessionBusTestSupport.cpp"
+        gtk_test = "frontend/linux-gtk/test/list/ListTest.cpp"
+        bus_support = "frontend/linux-gtk/test/GtkSessionBusTestSupport.cpp"
         self.touch(gtk_test, bus_support)
         self.query_xml = """<query version="2">
-          <rule class="cc_test" name="//test:gtk_test.native">
-            <list name="srcs"><label value="//test:linux-gtk/list/ListTest.cpp"/></list>
+          <rule class="cc_test" name="//frontend/linux-gtk:gtk_test.native">
+            <list name="srcs"><label value="//frontend/linux-gtk:test/list/ListTest.cpp"/></list>
           </rule>
-          <rule class="cc_library" name="//test:gtk_session_bus_test_support">
-            <list name="srcs"><label value="//test:linux-gtk/GtkSessionBusTestSupport.cpp"/></list>
+          <rule class="cc_library" name="//frontend/linux-gtk:gtk_session_bus_test_support">
+            <list name="srcs"><label value="//frontend/linux-gtk:test/GtkSessionBusTestSupport.cpp"/></list>
           </rule>
         </query>"""
-        self.cquery_text = "@@//test:gtk_test.native|True\n@@//test:gtk_session_bus_test_support|False\n"
+        self.cquery_text = (
+            "@@//frontend/linux-gtk:gtk_test.native|True\n@@//frontend/linux-gtk:gtk_session_bus_test_support|False\n"
+        )
         self.inventories = self.inventory(
             "lint",
             main=bus_support,
-            owner="@@//test:gtk_session_bus_test_support",
+            owner="@@//frontend/linux-gtk:gtk_session_bus_test_support",
             outcome="warning",
             log=f"{bus_support}:3:1: warning: GTK support finding [aobus-example]\n",
         )
@@ -848,7 +850,7 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_gtk_off_folder_defers_configured_out_tests_and_keeps_compatible_support(self):
         gtk_test, bus_support = self.gtk_scope()
-        scope = source_scope.resolve(source_scope.Selection(paths=("test/linux-gtk",)))
+        scope = source_scope.resolve(source_scope.Selection(paths=("frontend/linux-gtk/test",)))
         status, output, diagnostics = self.run_service("lint", scope, gtk="off")
         self.assertEqual(status, 1, diagnostics)
         self.assertIn(gtk_test, diagnostics)
@@ -856,8 +858,8 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_gtk_off_folder_without_compatible_sources_needs_no_report_build(self):
         gtk_test, _bus_support = self.gtk_scope()
-        self.cquery_text = "@@//test:gtk_test.native|True\n"
-        scope = source_scope.resolve(source_scope.Selection(paths=("test/linux-gtk/list",)))
+        self.cquery_text = "@@//frontend/linux-gtk:gtk_test.native|True\n"
+        scope = source_scope.resolve(source_scope.Selection(paths=("frontend/linux-gtk/test/list",)))
         status, _output, diagnostics = self.run_service("lint", scope, gtk="off")
         self.assertEqual(status, 0, diagnostics)
         self.assertIn(gtk_test, diagnostics)
@@ -865,16 +867,16 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_gtk_off_still_fails_for_an_explicit_configured_out_test(self):
         gtk_test, _bus_support = self.gtk_scope()
-        scope = source_scope.resolve(source_scope.Selection(paths=(gtk_test, "test/linux-gtk")))
+        scope = source_scope.resolve(source_scope.Selection(paths=(gtk_test, "frontend/linux-gtk/test")))
         status, _output, diagnostics = self.run_service("lint", scope, gtk="off", report_only=True)
         self.assertEqual(status, 2, diagnostics)
         self.assertIn(gtk_test, diagnostics)
 
     def test_gtk_off_does_not_defer_an_unowned_file_just_because_it_is_gtk(self):
         self.gtk_scope()
-        unowned = "test/linux-gtk/UnownedTest.cpp"
+        unowned = "frontend/linux-gtk/test/UnownedTest.cpp"
         self.touch(unowned)
-        scope = source_scope.resolve(source_scope.Selection(paths=("test/linux-gtk",)))
+        scope = source_scope.resolve(source_scope.Selection(paths=("frontend/linux-gtk/test",)))
         status, _output, diagnostics = self.run_service("lint", scope, gtk="off")
         self.assertEqual(status, 2, diagnostics)
         self.assertIn(unowned, diagnostics)
@@ -884,11 +886,11 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         # Query unions the srcs branches, but the configured support target
         # only produced a report for its own source in this configuration.
         self.query_xml = self.query_xml.replace(
-            '<label value="//test:linux-gtk/GtkSessionBusTestSupport.cpp"/>',
-            '<label value="//test:linux-gtk/GtkSessionBusTestSupport.cpp"/>'
-            '<label value="//test:linux-gtk/list/ListTest.cpp"/>',
+            '<label value="//frontend/linux-gtk:test/GtkSessionBusTestSupport.cpp"/>',
+            '<label value="//frontend/linux-gtk:test/GtkSessionBusTestSupport.cpp"/>'
+            '<label value="//frontend/linux-gtk:test/list/ListTest.cpp"/>',
         )
-        scope = source_scope.resolve(source_scope.Selection(paths=("test/linux-gtk",)))
+        scope = source_scope.resolve(source_scope.Selection(paths=("frontend/linux-gtk/test",)))
         status, _output, diagnostics = self.run_service("lint", scope, gtk="off")
         self.assertEqual(status, 2, diagnostics)
         self.assertIn(gtk_test, diagnostics)

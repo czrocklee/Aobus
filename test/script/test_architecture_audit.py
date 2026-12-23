@@ -33,7 +33,7 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/desktop/src",
                 "app/i18n/src",
                 "app/runtime/src",
-                "app/linux-gtk",
+                "frontend/linux-gtk/src",
                 media_src,
                 "app/macos-appkit",
                 "app/windows-winui",

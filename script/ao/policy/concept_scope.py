@@ -90,7 +90,7 @@ class ConstructionChain:
 CONSTRUCTION_CHAINS: tuple[ConstructionChain, ...] = (
     ConstructionChain(
         leaf="gtk.playback.seekSlider",
-        path="app/linux-gtk/layout/component/playback/SeekSliderComponent.cpp",
+        path="frontend/linux-gtk/src/layout/component/playback/SeekSliderComponent.cpp",
         steps=(
             "registerSeekSliderComponent(ComponentRegistry&, PlaybackService&, MessageCatalog)",
             "SeekSliderComponent(PlaybackService&, MessageCatalog)",

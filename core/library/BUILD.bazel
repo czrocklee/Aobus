@@ -168,7 +168,7 @@ cc_library(
     visibility = [
         "//app/runtime:__pkg__",
         "//frontend/cli:__pkg__",
-        "//test:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
     ],
     deps = [":library"],
 )

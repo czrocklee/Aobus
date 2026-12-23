@@ -34,7 +34,7 @@ until watched `shell.nix` or pin inputs change).
 `@aobus_native_tools` resolves private test-fixture binaries (`dbus-daemon`,
 `pipewire`, `wireplumber`, `pw-cli`, and `Xvfb`) from the pinned Nix SDK:
 
-- Context-bearing targets (`//core/audio:backend_test`, `//test:gtk_test`,
+- Context-bearing targets (`//core/audio:backend_test`, `//frontend/linux-gtk:gtk_test`,
   `//app/systemmedia:systemmedia_test`) launch isolated buses and PipeWire
   daemons per test or shard. GTK also starts a headless Xvfb display. Never
   attach a personal desktop session or hand-started daemon.
@@ -184,8 +184,8 @@ from `bazel/compiler_policy.bzl`.
 - **Frontend link and packaging rules:**
   - `//frontend/cli:aobus` enforces `//frontend/cli:link_closure` (Core runtime and
     Unicode text only; no interactive message catalog or ICU i18n).
-  - `//app/linux-gtk:aobus-gtk` compiles GResources from explicit
-    alias-to-source pairs (`app/linux-gtk/gresource.bzl`), preventing undeclared
+  - `//frontend/linux-gtk:aobus-gtk` compiles GResources from explicit
+    alias-to-source pairs (`frontend/linux-gtk/gresource.bzl`), preventing undeclared
     files from shadowing assets.
   - `//app/macos-appkit:aobus-appkit` builds Objective-C++26 ARC targets and
     packages `Aobus.app` separately from `//app/macos-appkit:ao_appkit_smoke`
@@ -288,7 +288,7 @@ Gate isolation and host requirements:
   variants) so local defaults cannot filter tests; `check` and
   `measure coverage` also pass `--lockfile_mode=error`. Do not modify source
   files while a gate runs.
-- **Manual-tagged native suites:** `//test:gtk_test`, `//core/audio:backend_test`, and
+- **Manual-tagged native suites:** `//frontend/linux-gtk:gtk_test`, `//core/audio:backend_test`, and
   `//test/lint:lint_test` carry `manual` so bare wildcards skip them standalone,
   but non-manual `//:check_tests` expands and requires them in `check`.
 - **Windows gates:** Completion always requires the two unattended WinUI console

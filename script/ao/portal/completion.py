@@ -156,7 +156,10 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
         )
     else:
         optional.update(appkit_tests)
-    for feature, label in (("gtk", "//test:gtk_test"), ("system_media", "//app/systemmedia:systemmedia_test")):
+    for feature, label in (
+        ("gtk", "//frontend/linux-gtk:gtk_test"),
+        ("system_media", "//app/systemmedia:systemmedia_test"),
+    ):
         if platform == "linux" and bazel_workflows.feature_enabled(getattr(request, feature), feature):
             required.add(label)
         else:

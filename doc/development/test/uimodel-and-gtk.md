@@ -1,7 +1,7 @@
 # UIModel and GTK testing
 
 Test interactive presentation at the lowest layer that expresses the contract: put deterministic
-UI policy in `//app/uimodel:uimodel_test` and keep `//test:gtk_test` focused on widget binding,
+UI policy in `//app/uimodel:uimodel_test` and keep `//frontend/linux-gtk:gtk_test` focused on widget binding,
 event/input routing, lifecycle teardown ([GTK lifetime](../gtk-lifetime.md)), and targeted layout
 invariants.
 
@@ -53,13 +53,15 @@ observable state:
 2. Public gtkmm signal or method (`signal_clicked()`, `signal_response()`).
 3. `g_signal_emit_by_name(...)` reflection only as a last resort when no public hook exists.
 
-Reuse the narrow support headers compiled once in `//test:gtk_test_support` (promoting helpers
-shared by two or more files there, and sharing audio fakes from `core/audio/testing/BackendTestSupport.h`):
+Reuse the narrow support headers available through `//frontend/linux-gtk:gtk_test_support`.
+Move helpers shared by two or more test files there and reuse audio fakes from
+`core/audio/testing/BackendTestSupport.h`:
 
 - `GtkApplicationTestSupport.h`: `ensureRegisteredGtkApplication()`, `drainGtkEvents()`, event
   pumping, and `GtkWindowFixture`.
-- `GtkSessionBusTestSupport.h`: `requireOwnedGtkSessionBus()` admission without GTK or D-Bus
-  side effects.
+- `GtkSessionBusTestSupport.h`: `requireOwnedGtkSessionBus()` checks ownership without GTK or
+  D-Bus side effects. The separate `:gtk_session_bus_test_support` target lets the process probe
+  use this check without linking the other test helpers.
 - `GtkWidgetTestSupport.h`: widget lookup, CSS-class assertions, and signal helpers.
 - `GtkLayoutTestSupport.h`: allocation hosts and explicit measurement helpers.
 - `GtkRuntimeTestSupport.h`: `GtkRuntimeFixture`, track mutations, and Runtime settlement.
@@ -74,25 +76,25 @@ Prefer narrow semantic widget accessors (`CHECK(status.label().get_text() == ...
 
 ### Process isolation and diagnostics
 
-Both `./ao check` and `bazel test //test:gtk_test` run under the `gtk` context wrapper
+Both `./ao check` and `bazel test //frontend/linux-gtk:gtk_test` run under the `gtk` context wrapper
 ([direct Bazel](../bazel.md#direct-bazel-without-the-portal)), which provisions per-shard private
 Xvfb displays (`AOBUS_OWNED_GTK_DISPLAY`), no-activation session buses (`AOBUS_OWNED_GTK_BUS`),
 and private audio services:
 
 - Native-input cases skip without `AOBUS_OWNED_GTK_DISPLAY`, and bus-using cases call
   `requireOwnedGtkSessionBus()` first without tearing down the shared process bus; never set
-  ownership env vars against a personal desktop session or run the raw `gtk_test` binary
+  ownership env vars against a personal desktop session or run the raw `gtk_test.native` binary
   expecting managed endpoints.
 - `ao_gapplication_probe` borrows the owned session bus with per-invocation GUID application IDs
   and rejects unowned launches before making D-Bus calls.
 - GLib warnings and criticals are fatal, including during post-Catch2 teardown.
-  [`GtkTestMain.cpp`](../../../test/linux-gtk/GtkTestMain.cpp) permits one narrow upstream
+  [`GtkTestMain.cpp`](../../../frontend/linux-gtk/test/GtkTestMain.cpp) permits one narrow upstream
   GTK 4.24.0 exception — the exact `Gdk` structured warning
   `"gdk_frame_timings_submitted() called on submitted frame."`
   ([GNOME/gtk!10035](https://gitlab.gnome.org/GNOME/gtk/-/merge_requests/10035)) under an owned
   X11/Cairo test session — printing an explicit notice while keeping every other warning,
   critical, error, and sanitizer finding fatal. Remove that exception and its probes once a
-  future GTK pin passes `//test:gtk_test` cleanly with and without ASan.
+  future GTK pin passes `//frontend/linux-gtk:gtk_test` cleanly with and without ASan.
 
 ### Popover first layout
 

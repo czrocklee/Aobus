@@ -22,22 +22,22 @@ step belongs in the repository at all.
 Place every test at the lowest layer that expresses its contract without duplicating lower-layer
 policy above it:
 
-| Layer and path                   | Owns                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audio` (`core/audio/test/`)     | Codecs, audio graph primitives, device backends, and platform audio contracts.                                                                                                 |
-| `media` (`core/media/test/`)     | Container layouts, metadata parsing, payload ranges, and demuxing. Tests of ingestion into a library belong in `app/runtime/test/`.                                            |
-| `library` (`core/library/test/`) | Library record layouts, store operations, admission, and logical writes.                                                                                                       |
-| `lmdb` (`core/lmdb/test/`)       | Environment, transaction, database, and cursor contracts.                                                                                                                      |
-| `utility` (`core/utility/test/`) | Core contracts, compatibility shims, text and file utilities, and YAML primitives.                                                                                             |
-| `async` (`core/async/test/`)     | Executor, cancellation, and signal contracts.                                                                                                                                  |
-| `query` (`core/query/test/`)     | Expression parsing, predicate and format compilation and evaluation, and completion analysis.                                                                                  |
-| `runtime` (`app/runtime/test/`)  | Service state machines, snapshots/revisions, projections, notifications, workspace/view/playback coordination, library scan/YAML flows, async lifetimes.                       |
-| `uimodel` (`app/uimodel/test/`)  | Preferred layer for UI behavior (`input state -> view state`): projections, menu/editor/keymap/layout models, field formatting, validation, signals.                           |
-| `systemmedia`                    | Frontend-independent OS media adapters and real-TUI MPRIS PTY cases (`app/systemmedia/test/linux/`); other composition tests stay in `tui` or `linux-gtk`.                     |
-| `linux-gtk` (`test/linux-gtk/`)  | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
-| `cli` (`frontend/cli/test/`)     | CLI argument/output contracts.                                                                                                                                                 |
-| `tui` (`frontend/tui/test/`)     | TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                                                           |
-| `winui` (`test/winui/`)          | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
+| Layer and path                           | Owns                                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audio` (`core/audio/test/`)             | Codecs, audio graph primitives, device backends, and platform audio contracts.                                                                                                 |
+| `media` (`core/media/test/`)             | Container layouts, metadata parsing, payload ranges, and demuxing. Tests of ingestion into a library belong in `app/runtime/test/`.                                            |
+| `library` (`core/library/test/`)         | Library record layouts, store operations, admission, and logical writes.                                                                                                       |
+| `lmdb` (`core/lmdb/test/`)               | Environment, transaction, database, and cursor contracts.                                                                                                                      |
+| `utility` (`core/utility/test/`)         | Core contracts, compatibility shims, text and file utilities, and YAML primitives.                                                                                             |
+| `async` (`core/async/test/`)             | Executor, cancellation, and signal contracts.                                                                                                                                  |
+| `query` (`core/query/test/`)             | Expression parsing, predicate and format compilation and evaluation, and completion analysis.                                                                                  |
+| `runtime` (`app/runtime/test/`)          | Service state machines, snapshots/revisions, projections, notifications, workspace/view/playback coordination, library scan/YAML flows, async lifetimes.                       |
+| `uimodel` (`app/uimodel/test/`)          | Preferred layer for UI behavior (`input state -> view state`): projections, menu/editor/keymap/layout models, field formatting, validation, signals.                           |
+| `systemmedia`                            | Frontend-independent OS media adapters and real-TUI MPRIS PTY cases (`app/systemmedia/test/linux/`); other composition tests stay in `tui` or `linux-gtk`.                     |
+| `linux-gtk` (`frontend/linux-gtk/test/`) | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
+| `cli` (`frontend/cli/test/`)             | CLI argument/output contracts.                                                                                                                                                 |
+| `tui` (`frontend/tui/test/`)             | TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                                                           |
+| `winui` (`test/winui/`)                  | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
 
 Distinguish **controlled-collaborator contracts** (focused unit or store tests using owned temp
 directories, builders, or fake backends) from **production-boundary scenarios** (export-to-import
@@ -123,7 +123,7 @@ Integrate bug reproducers beside related behavior cases rather than creating sta
 Reuse narrow `*TestSupport.h` headers ([naming conventions](naming-convention.md)) in the owning
 layer (`test/TestFixtureSupport.h`, `core/async/testing/`, `core/audio/testing/`,
 `core/library/testing/`, `core/lmdb/testing/`, `core/media/testing/`, `app/runtime/test/`,
-`app/runtime/testing/`, `app/uimodel/testing/`, `test/linux-gtk/`) before
+`app/runtime/testing/`, `app/uimodel/testing/`, `frontend/linux-gtk/test/`) before
 adding helpers, keep concrete fixture setup/I/O/event-driving implementations in paired `.cpp`
 files per [coding style](coding-style.md#formatting-and-source-layout), and use non-trivial
 fixture defaults (`rating = 5`, `"Before"` -> `"After"`) rather than all-zero/empty placeholders.

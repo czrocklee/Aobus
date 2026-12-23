@@ -8,8 +8,8 @@ cc_library(
     hdrs = [":generated_app_version"],
     strip_include_prefix = ".",
     visibility = [
-        "//app/linux-gtk:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
     ],
     deps = ["//bazel:compile_contract"],

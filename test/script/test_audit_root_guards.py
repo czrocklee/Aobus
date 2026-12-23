@@ -56,7 +56,9 @@ class FrontendContentTest(unittest.TestCase):
 
     def test_gtk_leaf_scans_the_whole_frontend(self):
         rejected = {
-            "layout/component/track/Leaf.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
+            "src/layout/component/track/Leaf.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
+            "app/MainWindow.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
+            "src/test/Leaf.h": "AppRuntime* reach;\n",
             "track/TrackPageHost.h": "void host(ao::rt::AppRuntime& runtime);\n",
             # Code sharing a line with the terminator that ends a doc comment is code.
             "track/Leaf.h": "/**\n * doc\n */ void bind(ao::rt::AppRuntime& runtime);\n",
@@ -73,7 +75,7 @@ class FrontendContentTest(unittest.TestCase):
 
         self.put(
             {
-                "app/MainWindow.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
+                "src/app/MainWindow.cpp": "void compose(ao::rt::AppRuntime& runtime);\n",
                 # Prose naming the rule is not a reach for the type it names.
                 "track/Documented.h": (
                     "/**\n"
@@ -85,9 +87,9 @@ class FrontendContentTest(unittest.TestCase):
                     # A block comment need not mark its continuation lines.
                     "/*\nAppRuntime is composed by the window.\n*/\n"
                 ),
-                "layout/runtime/LayoutRuntime.h": "class LayoutRuntime;\n",
-                "layout/component/track/TrackRegistrations.cpp": "void registerAll(ao::rt::AppRuntime& runtime);\n",
-                "list/ListNavigationController.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
+                "src/layout/runtime/LayoutRuntime.h": "void compose(ao::rt::AppRuntime& runtime);\n",
+                "src/layout/component/track/TrackRegistrations.cpp": "void registerAll(ao::rt::AppRuntime& runtime);\n",
+                "src/list/ListNavigationController.cpp": "void build(ao::rt::AppRuntime& runtime);\n",
                 "track/TrackPageHost.h": "void host(ao::rt::PlaybackService& playback);\n",
                 "layout/component/track/Leaf.cpp": "void build(ao::rt::PlaybackService& playback);\n",
             }

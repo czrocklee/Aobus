@@ -7,6 +7,7 @@ cc_library(
     visibility = [
         "//app:__subpackages__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
     ],
     # Keep Media's ICU dependency ahead of Utility's xxHash in the link search path.
