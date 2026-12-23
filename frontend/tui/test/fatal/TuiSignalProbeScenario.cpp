@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "test/fatal/TuiSignalProbeScenario.h"
+#include "tui/test/fatal/TuiSignalProbeScenario.h"
 
 #include "tui/platform/SignalExitWatcher.h"
 

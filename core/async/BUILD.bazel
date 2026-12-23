@@ -16,7 +16,10 @@ cc_library(
     name = "async_headers",
     hdrs = [":async_public_headers"],
     strip_include_prefix = "include",
-    visibility = ["//app:__subpackages__"],
+    visibility = [
+        "//app:__subpackages__",
+        "//frontend/tui:__pkg__",
+    ],
     deps = [
         "//core/utility:utility_headers",
         "@aobus_native_deps//:boost",

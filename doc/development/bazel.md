@@ -17,10 +17,10 @@ Bare Bazel never auto-installs Bazel, a JDK, Python, or native SDKs
 requiring the pinned version).
 
 ```bash
-bazel build --jobs=8 //frontend/cli:aobus //app/tui:aobus-tui
-bazel run //app/tui:aobus-tui -- --help
+bazel build --jobs=8 //frontend/cli:aobus //frontend/tui:aobus-tui
+bazel run //frontend/tui:aobus-tui -- --help
 bazel test --jobs=8 //:tests
-bazel build --config=release --jobs=8 //frontend/cli:aobus //app/tui:aobus-tui
+bazel build --config=release --jobs=8 //frontend/cli:aobus //frontend/tui:aobus-tui
 ```
 
 ### Linux Nix environment and private test fixtures

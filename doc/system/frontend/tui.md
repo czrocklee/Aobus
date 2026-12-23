@@ -1,6 +1,6 @@
 # TUI shell and authoring
 
-The terminal frontend (`app/tui/`) composes FTXUI rendering, keyboard/mouse routing, modal authoring, terminal cover art, and optional system media over `AppRuntime` and shared UIModel policies, confining shell state and async continuations to its screen callback executor. User-facing flags, commands, and default bindings belong to the [TUI command reference](../../reference/tui/command.md).
+The terminal frontend (`frontend/tui/src/`) composes FTXUI rendering, keyboard/mouse routing, modal authoring, terminal cover art, and optional system media over `AppRuntime` and shared UIModel policies, confining shell state and async continuations to its screen callback executor. User-facing flags, commands, and default bindings belong to the [TUI command reference](../../reference/tui/command.md).
 
 ## Shell state, live preferences, and terminal title
 

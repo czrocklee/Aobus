@@ -126,7 +126,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/linux-gtk",
             "app/macos-appkit",
             "app/windows-winui",
-            "app/tui",
+            "frontend/tui/src",
             "app/cli",
             "core/utility/include/ao/yaml",
             "core/library/include/ao/library",
@@ -288,6 +288,23 @@ class CompletionAuditTest(unittest.TestCase):
             ],
         )
 
+    def test_tui_boundaries_cover_misplaced_production_files_but_not_test_helpers(self):
+        production = ("frontend/tui/Main.cpp", "frontend/tui/include/Command.h", "frontend/tui/src/test/Panel.cpp")
+        for path in (*production, "frontend/tui/test/PanelTest.cpp", "frontend/tui/testing/Fixture.h"):
+            self.put(
+                path,
+                '#include <ao/library/MusicLibrary.h>\n#include <ao/yaml/Reflect.h>\nPlaybackTransport t; "data.mdb";',
+            )
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [
+                (rule, path)
+                for path in production
+                for rule in ("frontend_core", "managed_state_mechanism", "playback_internal", "frontend_library_path")
+            ],
+        )
+
     def test_system_media_boundaries_cover_all_production_files(self):
         production = (
             "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
@@ -332,6 +349,8 @@ class CompletionAuditTest(unittest.TestCase):
         self.put("app/systemmedia/linux/MprisBridge.cpp", "")
         self.put("app/systemmedia/include/ao/Other.h", "")
         self.put("app/systemmedia/test/linux/MprisBridgeTest.cpp", "")
+        self.put("app/tui/Main.cpp", "")
+        self.put("frontend/tui/test/MainTest.cpp", "")
         for relative in (
             "app/i18n/include/ao/i18n",
             "app/i18n/src",
@@ -339,6 +358,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/desktop/src",
             "app/systemmedia/include/ao/systemmedia",
             "app/systemmedia/src",
+            "frontend/tui/src",
         ):
             with self.subTest(relative=relative):
                 required = self.root / relative
@@ -722,7 +742,7 @@ class CompletionAuditTest(unittest.TestCase):
         ):
             self.assert_audit(
                 audit,
-                "app/tui/Commands.cpp",
+                "frontend/tui/src/Commands.cpp",
                 spelling,
                 "runtime.playback().commands(); _playback.commands(); playbackPtr->commands();",
             )
@@ -733,7 +753,7 @@ class CompletionAuditTest(unittest.TestCase):
 
     def test_frontend_core_rejects_the_library_command_type_and_header(self):
         audit = "ao_application_architecture_audit"
-        path = "app/tui/Commands.cpp"
+        path = "frontend/tui/src/Commands.cpp"
         self.assert_audit(audit, path, "rt::LibraryCommands& writer;", "rt::Library const& reader;")
         self.assert_audit(
             audit, path, "#include <ao/rt/library/LibraryCommands.h>", "#include <ao/rt/library/Library.h>"

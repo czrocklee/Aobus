@@ -51,7 +51,7 @@ cc_library(
     target_compatible_with = ["@platforms//os:linux"],
     visibility = [
         "//app/linux-gtk:__pkg__",
-        "//app/tui:__pkg__",
+        "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
@@ -81,7 +81,7 @@ objc_library(
     target_compatible_with = ["@platforms//os:macos"],
     visibility = [
         "//app/macos-appkit:__pkg__",
-        "//app/tui:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
     deps = [
         ":macos_systemmedia_headers",
@@ -117,8 +117,8 @@ cc_library(
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
     visibility = [
-        "//app/tui:__pkg__",
         "//app/windows-winui:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
     deps = [":windows_systemmedia_headers"],
 )
@@ -142,7 +142,7 @@ cc_test(
         "//conditions:default": [],
     }),
     data = [
-        "//app/tui:aobus-tui",
+        "//frontend/tui:aobus-tui",
         "//test/data/audio:audio_fixtures",
     ] + select({
         "//test:linux_tsan": ["//test:tsan_suppression_file"],

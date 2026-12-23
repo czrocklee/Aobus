@@ -101,7 +101,7 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   backports upstream #1345, without which an `Escape` still pending when a
   mouse report arrives turns that report into text. Retire each patch when an
   FTXUI release carries its fix and both Nixpkgs and the vcpkg baseline ship
-  that release; verify with the split-input cases in `//test:tui_test` on Linux
+  that release; verify with the split-input cases in `//frontend/tui:tui_test` on Linux
   and macOS. Retire the overlay's revision check in
   `script/ao/portal/bazel_dependencies.py` with the overlay.
 

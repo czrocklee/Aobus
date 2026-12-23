@@ -1,7 +1,7 @@
 # Performance review
 
 This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline`,
-`//test:ao_tui_bench` and `//test:gtk_bench_test`), sampling controls, structured JSON reports,
+`//frontend/tui:ao_tui_bench` and `//test:gtk_bench_test`), sampling controls, structured JSON reports,
 and standing review budgets.
 `./ao check` compiles manual performance targets to prevent bitrot without executing them; use
 [build guide](../build.md) for optimized build modes and [Windows development](../windows.md)
@@ -59,7 +59,7 @@ service builds an index in the background and `first-usable` can precede the fin
 Neither workload measures widget presentation.
 
 For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame
-micro-benchmarks linked with `mimalloc`, build and run the manual `//test:ao_tui_bench` binary directly.
+micro-benchmarks linked with `mimalloc`, build and run the manual `//frontend/tui:ao_tui_bench` binary directly.
 
 For GTK per-keystroke completion, list-model item lookups, and filter commits through real gtkmm
 widgets, run

@@ -171,11 +171,10 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertEqual(validation.authored_cpp_audit([disabled, _document()], paths), (paths, {}))
 
     def test_tui_system_media_backends_defer_only_while_system_media_is_disabled(self):
-        shared = ["app/tui/platform/SystemMedia.h", "app/tui/platform/SystemMediaNone.cpp"]
+        shared = ["frontend/tui/src/platform/SystemMedia.h", "frontend/tui/src/platform/SystemMediaNone.cpp"]
         for platform, backend in (
-            ("linux", "app/tui/platform/SystemMediaLinux.cpp"),
-            ("macos", "app/tui/platform/SystemMediaMacos.mm"),
-            ("windows", "app/tui/platform/SystemMediaWindows.cpp"),
+            ("linux", "frontend/tui/src/platform/SystemMediaLinux.cpp"),
+            ("macos", "frontend/tui/src/platform/SystemMediaMacos.mm"),
             ("windows", "frontend/tui/src/platform/SystemMediaWindows.cpp"),
         ):
             with self.subTest(platform=platform):
@@ -190,11 +189,7 @@ class NativeSourceAuditTest(unittest.TestCase):
                 self.assertFalse(skipped)
 
     def test_windows_host_requires_an_owner_regardless_of_system_media(self):
-        host = [
-            f"{directory}/platform/SystemMediaHostWindows.{suffix}"
-            for directory in ("app/tui", "frontend/tui/src")
-            for suffix in ("cpp", "h")
-        ]
+        host = [f"frontend/tui/src/platform/SystemMediaHostWindows.{suffix}" for suffix in ("cpp", "h")]
         for enabled in (False, True):
             with self.subTest(system_media=enabled):
                 document = _document(platform="windows", gtk=False, system_media=enabled)

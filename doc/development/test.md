@@ -36,7 +36,7 @@ policy above it:
 | `systemmedia`                    | Frontend-independent OS media adapters and real-TUI MPRIS PTY cases (`app/systemmedia/test/linux/`); other composition tests stay in `tui` or `linux-gtk`.                     |
 | `linux-gtk` (`test/linux-gtk/`)  | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
 | `cli` (`frontend/cli/test/`)     | CLI argument/output contracts.                                                                                                                                                 |
-| `tui` (`test/tui/`)              | TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                                                           |
+| `tui` (`frontend/tui/test/`)     | TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                                                           |
 | `winui` (`test/winui/`)          | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
 
 Distinguish **controlled-collaborator contracts** (focused unit or store tests using owned temp

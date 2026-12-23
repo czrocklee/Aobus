@@ -11,7 +11,7 @@ When adding a new C++, Objective-C++, or Python test file:
    `core/media/test/`, `core/utility/test/`, `core/async/test/`, `core/query/test/`,
    `core/audio/test/`, `app/runtime/test/`, `app/uimodel/test/`, `app/desktop/test/`,
    `app/i18n/test/`, `app/systemmedia/test/linux/`, `test/linux-gtk/`, `frontend/cli/test/`,
-   `test/tui/`, `test/winui/`, `test/macos-appkit/`, or `test/script/`).
+   `frontend/tui/test/`, `test/winui/`, `test/macos-appkit/`, or `test/script/`).
    Use `core/audio/test/linux/` for Linux-only audio tests without a platform-specific filename.
 2. Register C++/Objective-C++ cases in the owning executable's `BUILD.bazel` (declaring
    platform- or frontend-conditional targets once with explicit `target_compatible_with` rules).

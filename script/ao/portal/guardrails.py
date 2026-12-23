@@ -538,7 +538,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         "app/linux-gtk",
         "app/macos-appkit",
         "app/windows-winui",
-        "app/tui",
+        "frontend/tui",
     )
     return (
         Rule(
@@ -705,6 +705,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "app/desktop/src",
         "app/systemmedia/include/ao/systemmedia",
         "app/systemmedia/src",
+        "frontend/tui/src",
     ):
         _directory(root / required, required)
     if not (root / "app/cli").is_dir() and not (root / "frontend/cli/src").is_dir():

@@ -476,7 +476,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
     def test_discovery_is_content_driven_beyond_the_registration_filenames(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
+            benchmark = root / "frontend/tui/test/track/TrackTableBenchmark.cpp"
             ordinary = root / "test" / "query" / "ParserTest.cpp"
             header = root / "test" / "query" / "ParserTest.h"
             support = root / "test" / "helper" / "Probe.cpp"
@@ -489,11 +489,11 @@ class DiscoveryRoutingTest(unittest.TestCase):
             fixture.write_text('TEST_CASE("broken", "[unit]") {}\n', encoding="utf-8")
 
             discovered = test_audit.discover_test_files(root)
-            self.assertEqual(discovered, [component, support, ordinary, header, benchmark])
+            self.assertEqual(discovered, [component, benchmark, support, ordinary, header])
             self.assertEqual(test_audit.resolve_files([str(fixture), "test/lint", "core"], root), [component])
 
             self.assertEqual(
-                test_audit.resolve_files([str(root / "test" / "tui")], root),
+                test_audit.resolve_files([str(root / "frontend/tui/test")], root),
                 [benchmark],
             )
             self.assertEqual(test_audit.resolve_files([str(benchmark)], root), [benchmark])
@@ -537,44 +537,29 @@ class DiscoveryRoutingTest(unittest.TestCase):
             self.assertEqual(test_audit.parse_test_cases(probed)[0].name, "Parser - rejects incomplete predicate")
             self.assertEqual(test_audit.audit_paths([str(root / "test" / "query")], root), [])
 
-    def test_workload_regions_carry_no_tags(self):
+    def test_perf_baselines_forbid_tags_but_reports_allow_concurrency(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            baseline = root / "test" / "perf" / "baseline" / "PerformanceBaselineTest.cpp"
-            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
-            controller_benchmark = root / "test" / "tui" / "library" / "LibraryControllerBenchmark.cpp"
-            untagged = root / "test" / "perf" / "baseline" / "UntaggedWorkloadTest.cpp"
-            report = root / "test" / "perf" / "report" / "PerformanceReportTest.cpp"
-            for path in (baseline, benchmark, controller_benchmark, untagged, report):
+            baseline = root / "test/perf/baseline/PerformanceBaselineTest.cpp"
+            untagged = root / "test/perf/baseline/UntaggedWorkloadTest.cpp"
+            report = root / "test/perf/report/PerformanceReportTest.cpp"
+            for path in (baseline, untagged, report):
                 path.parent.mkdir(parents=True, exist_ok=True)
             baseline.write_text(
                 'TEST_CASE("PerformanceBaseline - phase 0 baseline", "[perf][baseline]") {}\n', encoding="utf-8"
             )
-            benchmark.write_text(
-                'TEST_CASE("bench: flat build - full scales with N", "[concurrency]") {}\n', encoding="utf-8"
-            )
-            controller_benchmark.write_text(
-                'TEST_CASE("bench: view reload - scales with N", "[concurrency]") {}\n',
-                encoding="utf-8",
-            )
             untagged.write_text('TEST_CASE("PerformanceBaseline - untimed work") {}\n', encoding="utf-8")
-            # Report correctness is ordinary core, not a workload.
             report.write_text(
                 'TEST_CASE("PerformanceReport - reports the sampled schema", "[concurrency]") {}\n',
                 encoding="utf-8",
             )
 
-            issues = test_audit.audit_paths(
-                [str(root / "test" / "perf"), str(benchmark), str(controller_benchmark)], root
-            )
+            issues = test_audit.audit_paths([str(report.parent), str(baseline), str(untagged)], root)
 
-        self.assertEqual(
-            {(issue.path, issue.kind) for issue in issues},
-            {(baseline, "tag"), (benchmark, "tag"), (controller_benchmark, "tag")},
-        )
-        self.assertTrue(all("carry no tags" in issue.message for issue in issues))
+        self.assertEqual([(issue.path, issue.kind) for issue in issues], [(baseline, "tag")])
+        self.assertIn("carry no tags", issues[0].message)
 
-    def test_moved_workload_rules_match_only_the_tui_benchmarks(self):
+    def test_workload_rules_match_only_the_tui_benchmarks(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = test_audit.absolute_path(temp_dir)
             workloads = [
@@ -600,7 +585,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
     def test_benchmark_registrations_are_audited_for_tags(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
+            benchmark = root / "frontend/tui/test/track/TrackTableBenchmark.cpp"
             benchmark.parent.mkdir(parents=True)
             benchmark.write_text(
                 'TEST_CASE("bench: flat build - full scales with N", "[benchmark][tui][track-table]") {}\n',
@@ -621,8 +606,8 @@ class DiscoveryRoutingTest(unittest.TestCase):
             ("test/query/ParserTest.HPP", False),
             ("test/query/ParserTest.hh", False),
             ("test/i18n/MessageInventory.def", True),
-            ("test/tui/library/LibraryControllerBenchmark.cpp", True),
-            ("test/tui/track/TrackTableBenchmark.cpp", True),
+            ("frontend/tui/test/library/LibraryControllerBenchmark.cpp", True),
+            ("frontend/tui/test/track/TrackTableBenchmark.cpp", True),
             ("test/lint/fixture/aobus-check/BasicTest.cpp", False),
             ("testing/support/Main.cpp", True),
             ("app/runtime/testing/Probe.h", True),

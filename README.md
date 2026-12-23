@@ -43,8 +43,8 @@ manifest on macOS and Windows. Use the pinned native Bazel executable. On Linux,
 repository setup enters the pinned Nix environment automatically:
 
 ```bash
-bazel build //app/tui:aobus-tui
-bazel run //app/tui:aobus-tui
+bazel build //frontend/tui:aobus-tui
+bazel run //frontend/tui:aobus-tui
 bazel test //:tests
 ./ao check --extend
 ```

@@ -42,10 +42,10 @@ ao.bat setup prettier
 Run everyday builds, tests, and checks with pinned `bazel` and `ao.bat`:
 
 ```bat
-bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/windows-winui:aobus-winui
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/windows-winui:aobus-winui
 bazel build --config=release //app/windows-winui:aobus-winui
 bazel run //frontend/cli:aobus -- --help
-bazel run //app/tui:aobus-tui
+bazel run //frontend/tui:aobus-tui
 
 bazel test //:tests
 bazel test --config=asan --nocache_test_results //core/utility:utility_test

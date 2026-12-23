@@ -46,11 +46,11 @@ packages plus host tools. Bare `bazel` commands require the binary printed by
 ## Build, run, and check
 
 ```bash
-bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/macos-appkit:aobus-appkit
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/macos-appkit:aobus-appkit
 bazel build --config=release //app/macos-appkit:aobus-appkit  # C++ ThinLTO
-bazel build --config=profile //app/tui:aobus-tui              # -O2 -g with frame pointers
+bazel build --config=profile //frontend/tui:aobus-tui         # -O2 -g with frame pointers
 bazel run //frontend/cli:aobus -- --help
-bazel run //app/tui:aobus-tui
+bazel run //frontend/tui:aobus-tui
 
 bazel test //:tests
 bazel test --config=asan --nocache_test_results //core/utility:utility_test

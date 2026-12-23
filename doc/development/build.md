@@ -41,8 +41,8 @@ own private `dbus-daemon`, `pipewire`, `wireplumber`, and `Xvfb` fixtures from
 the pinned Nix SDK.
 
 ```bash
-bazel build //frontend/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
-bazel run //app/tui:aobus-tui
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel run //frontend/tui:aobus-tui
 bazel test //:tests
 ./ao check --extend
 ```
@@ -66,7 +66,7 @@ independently in the build graph (`--gtk on|off` and `--system-media on|off` on
 `./ao check` and `./ao check lint`):
 
 ```bash
-bazel build --//bazel:gtk_enabled=false --//bazel:system_media_enabled=true //app/tui:aobus-tui
+bazel build --//bazel:gtk_enabled=false --//bazel:system_media_enabled=true //frontend/tui:aobus-tui
 bazel build --//bazel:gtk_enabled=true --//bazel:system_media_enabled=false //app/linux-gtk:aobus-gtk
 ```
 
@@ -82,7 +82,7 @@ To skip system media for one launch without changing the build graph, pass
 `--system-media=off` after `--`:
 
 ```bash
-bazel run //app/tui:aobus-tui -- --system-media=off
+bazel run //frontend/tui:aobus-tui -- --system-media=off
 ```
 
 ## Optimized and profiling builds
@@ -114,12 +114,12 @@ Sanitizer profiles (`asan`, `tsan`) require `dbg` and cannot combine with
 
 ```bash
 # Linux
-bazel build --config=release //frontend/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
-bazel build --config=profile //app/tui:aobus-tui
+bazel build --config=release //frontend/cli:aobus //frontend/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build --config=profile //frontend/tui:aobus-tui
 
 # macOS (use the isolated launch in macos.md for AppKit)
 bazel build --config=release //app/macos-appkit:aobus-appkit
-bazel build --config=profile //app/tui:aobus-tui
+bazel build --config=profile //frontend/tui:aobus-tui
 
 # Windows (launching WinUI requires an interactive desktop session)
 bazel build --config=release //app/windows-winui:aobus-winui

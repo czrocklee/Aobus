@@ -6,7 +6,7 @@ filegroup(
         "basic_metadata.m4a",  # audioFixtureDirectory() resolves this marker first.
         "vbr_no_seek_table.mp3",
     ],
-    visibility = ["//test:__pkg__"],
+    visibility = ["//frontend/tui:__pkg__"],
 )
 
 # Checked-in encoded fixtures only; generation scripts are not test runfiles.

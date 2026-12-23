@@ -28,7 +28,7 @@ cc_library(
     strip_include_prefix = "include",
     visibility = [
         "//app/runtime:__pkg__",
-        "//app/tui:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
     deps = [":utility_headers"],
 )
@@ -86,7 +86,7 @@ cc_library(
     name = "fatal",
     srcs = ["src/Fatal.cpp"],
     linkstatic = True,
-    visibility = ["//app/tui:__pkg__"],
+    visibility = ["//frontend/tui:__pkg__"],
     deps = [":utility_headers"],
 )
 

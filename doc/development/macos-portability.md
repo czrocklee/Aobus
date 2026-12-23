@@ -67,7 +67,7 @@ These handle genuine Darwin operating-system contracts and must not be removed:
 | Darwin contract                                                        | Handling and location                                                                                                                 |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `mdb_mode_t` is 16-bit (`uint16_t`) rather than 32-bit                 | Conditional alias in `core/lmdb/include/ao/lmdb/Environment.h`, checked by `static_assert` in `core/lmdb/src/Environment.cpp`.        |
-| `<signal.h>` defines `sigemptyset` and `sigaddset` as macros           | `#undef` after `<signal.h>` per C11 7.1.4 in `core/utility/src/Fatal.cpp` and `app/tui/platform/SignalExitWatcherPosix.cpp`.          |
+| `<signal.h>` defines `sigemptyset` and `sigaddset` as macros           | `#undef` after `<signal.h>` per C11 7.1.4 in `core/utility/src/Fatal.cpp` and `frontend/tui/src/platform/SignalExitWatcherPosix.cpp`. |
 | `environ` is declared only for main executables, and `/proc` is absent | Darwin-specific environment and executable lookup in `test/fatal/ProbeProcessPosix.cpp`.                                              |
 | LMDB named POSIX semaphores outlive an aborted child process           | `core/lmdb/testing/LmdbProbeScratch.cpp` reopens and closes environments before deleting scratch directories to avoid `ENOSPC` leaks. |
 

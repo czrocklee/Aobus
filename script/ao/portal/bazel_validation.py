@@ -105,9 +105,7 @@ _EXTERNAL_PREFIX = "external/"
 # links its platform system-media backend only while the feature is enabled;
 # its interface and the no-op backend stay errors in every configuration.
 _SYSTEM_MEDIA_FRONTEND_PREFIXES = SYSTEM_MEDIA_LINUX_PREFIXES + tuple(
-    f"{directory}/platform/SystemMedia{platform}"
-    for directory in ("app/tui", "frontend/tui/src")
-    for platform in ("Linux", "Macos", "Windows")
+    f"frontend/tui/src/platform/SystemMedia{platform}" for platform in ("Linux", "Macos", "Windows")
 )
 
 
