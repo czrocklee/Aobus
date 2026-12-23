@@ -10,6 +10,7 @@ cc_library(
     strip_include_prefix = "include",
     visibility = [
         "//app:__subpackages__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
     ],
     deps = [
@@ -245,6 +246,7 @@ cc_library(
         "//bazel/gcc_asio_warning:__pkg__",
         "//frontend/cli:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],
@@ -441,10 +443,10 @@ cc_library(
     include_prefix = "runtime/testing",
     strip_include_prefix = "testing",
     visibility = [
-        "//app/macos-appkit:__pkg__",
         "//app/systemmedia:__pkg__",
         "//app/uimodel:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//test:__pkg__",
     ],
     deps = [

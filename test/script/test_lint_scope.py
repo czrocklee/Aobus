@@ -76,7 +76,7 @@ class LintScopeTest(GitCheckoutTestCase):
         self.commit_files({"lib/Input.cc": "// input\n", "include/Api.hxx": "// declaration\n"})
         self.commit_files(
             {
-                "app/macos-appkit/Window.mm": "// implementation\n",
+                "frontend/macos-appkit/src/Window.mm": "// implementation\n",
                 "include/Detail.def": "// fragment\n",
                 "shared/Native.hpp": "// header outside the traditional source roots\n",
                 "app/uimodel/test/field/TrackRowFieldTest.cpp": "// test\n",
@@ -90,9 +90,9 @@ class LintScopeTest(GitCheckoutTestCase):
         self.assert_scope(
             base,
             (
-                "app/macos-appkit/Window.mm",
                 "app/uimodel/test/field/TrackRowFieldTest.cpp",
                 "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
+                "frontend/macos-appkit/src/Window.mm",
                 "include/Api.hxx",
                 "include/Detail.def",
                 "lib/Input.cc",

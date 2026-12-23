@@ -338,7 +338,7 @@ filegroup(
     name = "check_gui",
     testonly = True,
     srcs = select({
-        "@platforms//os:macos": ["//app/macos-appkit:ao_appkit_smoke"],
+        "@platforms//os:macos": ["//frontend/macos-appkit:ao_appkit_smoke"],
         "@platforms//os:windows": [
             "//app/windows-winui:ao_winui_activity_status_probe",
             "//app/windows-winui:ao_winui_automation_probe",
@@ -386,7 +386,7 @@ filegroup(
             "//core/library:dictionary_publication_test",
             "//core/lmdb:lmdb_max_key_cursor_test",
         ],
-        "@platforms//os:macos": ["//test:appkit_editor_test"],
+        "@platforms//os:macos": ["//frontend/macos-appkit:appkit_editor_test"],
         "//conditions:default": [],
     }) + select({
         "//bazel:linux_gtk_enabled": ["//frontend/linux-gtk:gtk_test"],
@@ -425,7 +425,7 @@ filegroup(
             "//frontend/linux-gtk:aobus-gtk",
             "//frontend/linux-gtk:query_header_check",
         ],
-        "@platforms//os:macos": ["//app/macos-appkit:aobus-appkit"],
+        "@platforms//os:macos": ["//frontend/macos-appkit:aobus-appkit"],
         "@platforms//os:windows": ["//app/windows-winui:aobus-winui"],
         "//conditions:default": [],
     }),

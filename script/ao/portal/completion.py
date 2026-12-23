@@ -141,7 +141,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
         )
     else:
         optional.update(linux_only)
-    appkit_tests = {"//test:appkit_cli_test", "//test:appkit_editor_test"}
+    appkit_tests = {"//frontend/macos-appkit:appkit_cli_test", "//frontend/macos-appkit:appkit_editor_test"}
     if platform == "macos":
         required.update(
             appkit_tests

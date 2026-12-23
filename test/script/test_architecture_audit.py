@@ -35,7 +35,7 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/runtime/src",
                 "frontend/linux-gtk/src",
                 media_src,
-                "app/macos-appkit",
+                "frontend/macos-appkit/src",
                 "app/windows-winui",
                 "frontend/tui/src",
                 "app/cli",
@@ -149,7 +149,7 @@ class ArchitectureAuditTest(unittest.TestCase):
                     core_value_includes + "\n" + forbidden_source, encoding="utf-8"
                 )
 
-            (source_root / "app/macos-appkit/Violation.mm").write_text(
+            (source_root / "frontend/macos-appkit/src/Violation.mm").write_text(
                 "#include <ao/rt/CoreRuntime.h>\n#include <ao/yaml/Reflect.h>\n"
                 'PlaybackTransport* transport;\nauto database = "data.mdb";\n',
                 encoding="utf-8",
@@ -182,7 +182,7 @@ class ArchitectureAuditTest(unittest.TestCase):
         self.assertIn(("uimodel_platform", f"{source_field}/NativeModule.h"), findings)
         self.assertNotIn(("uimodel_platform", f"{source_field}/Documented.h"), findings)
         for rule in ("frontend_core", "managed_state_mechanism", "playback_internal", "frontend_library_path"):
-            self.assertIn((rule, "app/macos-appkit/Violation.mm"), findings)
+            self.assertIn((rule, "frontend/macos-appkit/src/Violation.mm"), findings)
         self.assertTrue(any("use .cpp, .mm, .h, .hpp, or .def" in finding.detail for finding in result.errors))
 
 

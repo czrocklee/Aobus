@@ -54,7 +54,7 @@ Native macOS and Windows require explicit SDK provisioning before Bazel commands
 Use `ao.bat` for project-specific commands on Windows. Run `ao check --extend`
 for the full [local completion gate](doc/development/bazel.md#completion-gate).
 The [native AppKit desktop](doc/development/macos.md#native-desktop-development-slice)
-is available as `//app/macos-appkit:aobus-appkit` and remains under development.
+is available as `//frontend/macos-appkit:aobus-appkit` and remains under development.
 
 For testing, start with the [testing guide](doc/development/test.md); [validation and review](doc/development/test/validation-and-review.md) selects the required checks for a change.
 

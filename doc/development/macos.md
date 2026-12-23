@@ -1,7 +1,7 @@
 # macOS development
 
 The native macOS profile builds Core, CLI, the FTXUI terminal frontend, the
-AppKit desktop development slice (`//app/macos-appkit:aobus-appkit`), the Core
+AppKit desktop development slice (`//frontend/macos-appkit:aobus-appkit`), the Core
 Audio backend, and native tests; `shell.nix` and GTK are Linux-only.
 `script/ao/macos-toolchain.json` pins the `15.0` deployment target, the
 SHA-256-verified LLVM toolchain archive for each architecture, the Homebrew
@@ -46,8 +46,8 @@ packages plus host tools. Bare `bazel` commands require the binary printed by
 ## Build, run, and check
 
 ```bash
-bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //app/macos-appkit:aobus-appkit
-bazel build --config=release //app/macos-appkit:aobus-appkit  # C++ ThinLTO
+bazel build //frontend/cli:aobus //frontend/tui:aobus-tui //frontend/macos-appkit:aobus-appkit
+bazel build --config=release //frontend/macos-appkit:aobus-appkit  # C++ ThinLTO
 bazel build --config=profile //frontend/tui:aobus-tui         # -O2 -g with frame pointers
 bazel run //frontend/cli:aobus -- --help
 bazel run //frontend/tui:aobus-tui
@@ -112,7 +112,7 @@ personal settings or libraries:
 ```bash
 appkit_root=$(mktemp -d /tmp/aobus-appkit-product.XXXXXX) &&
 mkdir "$appkit_root/library" &&
-bazel run //app/macos-appkit:aobus-appkit -- \
+bazel run //frontend/macos-appkit:aobus-appkit -- \
   --state-root "$appkit_root/state" --library "$appkit_root/library"
 ```
 
@@ -127,12 +127,12 @@ full Xcode installation), inject `DYLD_INSERT_LIBRARIES` into the bundle binary
 from matching `bazel info bazel-bin`, never into `bazel`:
 
 ```bash
-bazel build //app/macos-appkit:aobus-appkit &&
+bazel build //frontend/macos-appkit:aobus-appkit &&
 bazel_bin=$(bazel info bazel-bin) &&
 appkit_root=$(mktemp -d /tmp/aobus-appkit-product.XXXXXX) &&
 mkdir "$appkit_root/library" &&
 DYLD_INSERT_LIBRARIES="$checker" \
-  "$bazel_bin/app/macos-appkit/Aobus.app/Contents/MacOS/aobus-appkit" \
+  "$bazel_bin/frontend/macos-appkit/Aobus.app/Contents/MacOS/aobus-appkit" \
   --state-root "$appkit_root/state" --library "$appkit_root/library"
 ```
 
@@ -147,7 +147,7 @@ ambiguous):
 ```bash
 smoke_root=$(mktemp -d /tmp/aobus-appkit.XXXXXX) &&
 mkdir "$smoke_root/state" "$smoke_root/music" &&
-bazel run //app/macos-appkit:ao_appkit_smoke -- --scenario desktop \
+bazel run //frontend/macos-appkit:ao_appkit_smoke -- --scenario desktop \
   --state-root "$smoke_root/state" --library "$smoke_root/music"
 ```
 
@@ -166,7 +166,7 @@ bazel run //app/macos-appkit:ao_appkit_smoke -- --scenario desktop \
 `desktop` and `media` require a live Core Audio output. For native lifecycle or
 authoring edits, run affected scenarios under `--config=debug`,
 `--config=release`, and `--config=tsan` (plus `--config=asan` for memory changes,
-placed before `--`), and include `app/macos-appkit` and `test/macos-appkit` in
+placed before `--`), and include `frontend/macos-appkit` in
 scoped `check lint` and `check format`. For media adapter changes, include
 `app/systemmedia/src/macos` and `app/systemmedia/include/ao/systemmedia/macos`.
 

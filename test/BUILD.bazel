@@ -1,5 +1,4 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("@rules_python//python:defs.bzl", "py_test")
 load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
 load("//bazel:testing.bzl", "native_test")
 load("//bazel:windows_utf8_manifest.bzl", "windows_utf8_manifest_checks")
@@ -14,11 +13,6 @@ package(
 )
 
 # Independent native entry points are compiled by their frontend owners.
-exports_files(
-    glob(["macos-appkit/*.mm"]),
-    visibility = ["//app/macos-appkit:__pkg__"],
-)
-
 exports_files(
     [
         "helper/WinUiLocalizationProbe.cpp",
@@ -53,15 +47,6 @@ test_input_manifest(
 )
 
 cc_library(
-    name = "appkit_smoke_headers",
-    testonly = True,
-    hdrs = glob(["macos-appkit/*.h"]),
-    include_prefix = "macos-appkit/test",
-    strip_include_prefix = "macos-appkit",
-    visibility = ["//app/macos-appkit:__pkg__"],
-)
-
-cc_library(
     name = "winui_probe_headers",
     testonly = True,
     hdrs = [
@@ -90,8 +75,6 @@ ASYNC_TEST_SUPPORT = "//core/async:async_test_support"
 RUNTIME_TEST_SUPPORT = "//app/runtime:runtime_test_support"
 
 AUDIO_ENGINE_TEST_SUPPORT = "//core/audio:audio_engine_test_support"
-
-LIBRARY_TEST_SUPPORT = "//core/library:library_test_support"
 
 MESSAGE_CATALOG_TEST_SUPPORT = "//app/i18n:message_catalog_test_support"
 
@@ -137,44 +120,6 @@ windows_utf8_manifest_checks(
         "//conditions:default": [],
     }),
     target_compatible_with = ["@platforms//os:windows"],
-)
-
-# Use both raw AppKit executables so the smoke supervisor cannot rewrite argv.
-# Invalid arguments and fixture validation must complete without a GUI session.
-py_test(
-    name = "appkit_cli_test",
-    srcs = ["macos-appkit/appkit_cli_test.py"],
-    args = [
-        "$(rlocationpath //app/macos-appkit:aobus-appkit-bin)",
-        "$(rlocationpath //app/macos-appkit:ao_appkit_smoke_bin)",
-    ],
-    data = [
-        "//app/macos-appkit:ao_appkit_smoke_bin",
-        "//app/macos-appkit:aobus-appkit-bin",
-    ],
-    main = "macos-appkit/appkit_cli_test.py",
-    target_compatible_with = ["@platforms//os:macos"],
-    deps = ["@rules_python//python/runfiles"],
-)
-
-# AppKit authoring model runs headless with a controlled owner executor.
-cc_test(
-    name = "appkit_editor_test",
-    size = "small",
-    srcs = ["macos-appkit/AppKitLibraryEditorModelTest.cpp"],
-    data = ["//test/data/audio:audio_fixtures"],
-    target_compatible_with = ["@platforms//os:macos"],
-    deps = [
-        ASYNC_TEST_SUPPORT,
-        ":common_test_support",
-        LIBRARY_TEST_SUPPORT,
-        MESSAGE_CATALOG_TEST_SUPPORT,
-        RUNTIME_TEST_SUPPORT,
-        "//app/macos-appkit:appkit",
-        "//app/runtime",
-        "@aobus_native_deps//:gsl_lite",
-        "@aobus_test_deps//:catch2",
-    ],
 )
 
 # Native process smokes reuse the shipping TUI and the existing WinUI probes.
@@ -267,12 +212,12 @@ native_test(
 test_suite(
     name = "native_process_tests",
     tests = [
-        ":appkit_cli_test",
-        ":appkit_editor_test",
         ":tui_help_smoke",
         ":winui_localization_probe_test",
         ":winui_track_item_probe_test",
         "//core/utility:yaml_emission_test",
+        "//frontend/macos-appkit:appkit_cli_test",
+        "//frontend/macos-appkit:appkit_editor_test",
     ],
 )
 

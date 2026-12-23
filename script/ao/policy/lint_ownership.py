@@ -95,10 +95,9 @@ def platform_incompatible(path: str, platform: str) -> bool:
         or stem.endswith("linux")
     )
     owned_by_macos = (
-        parts[:2] in {("app", "macos-appkit"), ("frontend", "macos-appkit")}
+        parts[:2] == ("frontend", "macos-appkit")
         or directory[:3] == ("app", "systemmedia", "macos")
         or test_root == ("test", "macos")
-        or parts[:2] == ("test", "macos-appkit")
         or "coreaudio" in joined
         or "corefoundation" in joined
         or stem.endswith("macos")

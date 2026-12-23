@@ -240,7 +240,7 @@ cc_library(
         "//app/runtime:__pkg__",
         "//core/query:__pkg__",
         "//frontend/cli:__pkg__",
-        "//test:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
     ],
     deps = [
         ":library",

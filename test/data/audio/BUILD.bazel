@@ -28,6 +28,7 @@ filegroup(
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//test:__pkg__",
     ],
 )

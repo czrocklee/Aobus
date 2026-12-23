@@ -28,6 +28,7 @@ cc_library(
     visibility = [
         "//app:__subpackages__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
         "//test:__pkg__",
     ],

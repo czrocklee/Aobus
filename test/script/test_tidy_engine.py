@@ -109,12 +109,11 @@ class PlatformIncompatibilityTest(unittest.TestCase):
 
     def test_macos_ownership_is_exclusive_to_the_macos_native_graph(self):
         for relative in (
-            "app/macos-appkit/AppKitAdapter.mm",
             "frontend/macos-appkit/src/AppKitAdapter.mm",
             "app/systemmedia/src/macos/MediaPlayerAdapter.mm",
             "app/systemmedia/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
             "test/macos/CoreAudioOutputTest.cpp",
-            "test/macos-appkit/AppKitSmokeMain.mm",
+            "frontend/macos-appkit/test/AppKitSmokeMain.mm",
             "app/uimodel/test/field/TrackFieldLocalTimeProbeMacos.cpp",
             "frontend/tui/test/platform/MainLoopWaitMacosTest.cpp",
             "lib/audio/backend/CoreAudioProvider.cpp",
@@ -123,6 +122,15 @@ class PlatformIncompatibilityTest(unittest.TestCase):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
+
+    def test_retired_appkit_roots_do_not_defer_portable_sources(self):
+        for relative in (
+            "app/macos-appkit/LibraryEditorModel.cpp",
+            "test/macos-appkit/AppKitLibraryEditorModelTest.cpp",
+        ):
+            with self.subTest(relative=relative):
+                self.assertFalse(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
+                self.assertFalse(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
 
     def test_foreign_frontends_are_incompatible_with_the_macos_native_graph(self):
         for relative in ("frontend/linux-gtk/src/MainWindow.cpp", "app/windows-winui/MainWindow.xaml.cpp"):

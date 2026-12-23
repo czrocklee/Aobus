@@ -14,7 +14,7 @@ from pathlib import Path
 from ao.core.paths import PROJECT_ROOT
 from ao.portal import bazel_lint
 
-APPKIT_PACKAGE = PROJECT_ROOT / "app/macos-appkit"
+APPKIT_PACKAGE = PROJECT_ROOT / "frontend/macos-appkit"
 
 _SPEC = importlib.util.spec_from_file_location("build_bundle", APPKIT_PACKAGE / "build_bundle.py")
 assert _SPEC is not None and _SPEC.loader is not None
@@ -58,9 +58,13 @@ class BazelAppkitBundleHelperTest(unittest.TestCase):
             json.dumps({"schemaVersion": 1, "deploymentTarget": "15.0"}),
             encoding="utf-8",
         )
-        self.exe = self.root / "aobus-appkit-bin"
-        self.exe.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\"\n", encoding="utf-8", newline="\n")
-        self.exe.chmod(0o755)
+        self.exe = self.argument_recorder("aobus-appkit-bin")
+
+    def argument_recorder(self, name):
+        executable = self.root / name
+        executable.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8", newline="\n")
+        executable.chmod(0o755)
+        return executable
 
     def set_inventory(self, locales):
         self.inventory.write_text("".join(locale + ".res\n" for locale in locales), encoding="utf-8")
@@ -162,27 +166,17 @@ class BazelAppkitBundleHelperTest(unittest.TestCase):
         build_bundle.run(self.options())
         launcher = self.root / "aobus-appkit"
         self.assertTrue(os.access(launcher, os.X_OK))
-        result = subprocess.run(
-            [str(launcher), "--state-root", "/tmp/state", "--library", "/tmp/library"],
-            capture_output=True,
-            text=True,
-        )
+        forwarded = ["--state-root", "/tmp/state root", "--library", ""]
+        result = subprocess.run([str(launcher), *forwarded], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "--state-root /tmp/state --library /tmp/library")
-
-    def stub_python(self, name="python-stub"):
-        """Record the admitted interpreter's own arguments, one per line."""
-        python = self.root / name
-        python.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8", newline="\n")
-        python.chmod(0o755)
-        return python
+        self.assertEqual(result.stdout.splitlines(), forwarded)
 
     def test_supervisor_bundle_copies_the_real_supervisor_and_bridges_the_launcher(self):
         supervisor = PROJECT_ROOT / "script/ao/graph/appkit_process.py"
-        python = self.stub_python("python's stub")
+        python = self.argument_recorder("python's stub")
         app = self.root / "ao_appkit_smoke.app"
         launcher = self.root / "ao_appkit_smoke"
-        forwarded = ["--scenario", "desktop", "--library", "/tmp/library", "--state-root", "/tmp/state"]
+        forwarded = ["--scenario", "desktop", "--library", "/tmp/music library", "--state-root", ""]
         build_bundle.run(
             self.options(
                 executable_name="ao_appkit_smoke",
