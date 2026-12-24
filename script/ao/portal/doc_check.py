@@ -14,6 +14,10 @@ from markdown_it import MarkdownIt
 from markdown_it.common.utils import normalizeReference
 from markdown_it.rules_inline import StateInline, image, link
 from markdown_it.token import Token
+from ruamel.yaml import YAML
+from ruamel.yaml.constructor import RoundTripConstructor, SafeConstructor
+from ruamel.yaml.error import MarkedYAMLError, YAMLError
+from ruamel.yaml.reader import ReaderError
 
 from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.portal import name_audit
@@ -142,36 +146,80 @@ def _check_naming_contract(documents: dict[Path, Document], root: Path) -> list[
 
 
 def _read_document(path: Path, root: Path) -> tuple[Document, list[Issue]]:
-    lines = tuple(path.read_text(encoding="utf-8", errors="replace").splitlines())
+    skill = path.parent.parent == root / ".agents/skills" and path.name == "SKILL.md"
+    try:
+        text = path.read_text(encoding="utf-8-sig") if skill else path.read_text(encoding="utf-8", errors="replace")
+    except UnicodeDecodeError as error:
+        line = len(error.object[: error.start + 1].splitlines())
+        issue = Issue(path, line, "metadata", "SKILL.md must be valid UTF-8")
+        return Document(path, (), {}, 1), [issue]
+
+    lines = tuple(text.split("\n") if skill else text.splitlines())
     metadata: dict[str, str] = {}
     body_line = 1
     issues: list[Issue] = []
 
+    doc = path.is_relative_to(root / "doc")
     if lines and lines[0] == "---":
-        if path.is_relative_to(root / "doc"):
-            metadata, body_line, metadata_issues = _parse_metadata(path, lines)
-            issues.extend(metadata_issues)
-            issues.extend(_validate_metadata(path, metadata))
+        try:
+            closing = lines.index("---", 1)
+        except ValueError:
+            if doc or skill:
+                issues.append(Issue(path, 1, "metadata", "front matter has no closing '---' delimiter"))
         else:
-            # Other discovered locations own their metadata schemas. Extract the
-            # body consistently without imposing doc/'s flat scalar validation.
-            try:
-                body_line = lines.index("---", 1) + 2
-            except ValueError:
-                pass
+            body_line = closing + 2
+            front_matter = lines[1:closing]
+            if doc:
+                metadata, issues = _parse_metadata(path, front_matter)
+                issues.extend(_validate_metadata(path, metadata))
+            elif skill:
+                issues.extend(_validate_skill(path, "\n".join(front_matter) + "\n"))
+    elif skill:
+        issues.append(Issue(path, 1, "metadata", "SKILL.md requires YAML front matter"))
 
     return Document(path=path, lines=lines, metadata=metadata, body_line=body_line), issues
 
 
-def _parse_metadata(path: Path, lines: tuple[str, ...]) -> tuple[dict[str, str], int, list[Issue]]:
-    try:
-        closing_index = lines.index("---", 1)
-    except ValueError:
-        return {}, 1, [Issue(path, 1, "metadata", "front matter has no closing '---' delimiter")]
+class _SkillConstructor(RoundTripConstructor):
+    # The safe loader skips duplicate checks alongside an explicit !!merge.
+    # The round-trip loader checks them but wraps explicit !!str values.
+    yaml_constructors = RoundTripConstructor.yaml_constructors | {
+        "tag:yaml.org,2002:str": SafeConstructor.construct_yaml_str
+    }
 
+
+def _validate_skill(path: Path, source: str) -> list[Issue]:
+    parser = YAML(typ="rt", pure=True)
+    parser.Constructor = _SkillConstructor
+    # A plain << is text in skill front matter, not a source of inherited fields.
+    parser.resolver.versioned_resolver.pop("<", None)
+    try:
+        fields = parser.load(source)
+    except ReaderError as error:
+        line = source.count("\n", 0, error.position) + 2
+        return [Issue(path, line, "metadata", f"invalid skill YAML: {error}")]
+    except MarkedYAMLError as error:
+        line = error.problem_mark.line + 2 if error.problem_mark else 1
+        return [Issue(path, line, "metadata", f"invalid skill YAML: {error.problem}")]
+    except (YAMLError, ValueError, LookupError, TypeError, OverflowError, RecursionError) as error:
+        return [Issue(path, 1, "metadata", f"invalid skill YAML: {error}")]
+
+    if not isinstance(fields, dict):
+        return [Issue(path, 1, "metadata", "skill front matter must be a YAML mapping")]
+    issues = []
+    for field in ("name", "description"):
+        value = fields.get(field)
+        if not isinstance(value, str) or not value.strip():
+            issues.append(Issue(path, 1, "metadata", f"skill {field} must be a nonblank string"))
+        elif field == "name" and value != path.parent.name:
+            issues.append(Issue(path, 1, "metadata", f"skill name must match directory '{path.parent.name}'"))
+    return issues
+
+
+def _parse_metadata(path: Path, front_matter: tuple[str, ...]) -> tuple[dict[str, str], list[Issue]]:
     metadata: dict[str, str] = {}
     issues: list[Issue] = []
-    for index, line in enumerate(lines[1:closing_index], 2):
+    for index, line in enumerate(front_matter, 2):
         key, separator, raw_value = line.partition(":")
         key = key.strip()
         value = raw_value.strip()
@@ -188,7 +236,7 @@ def _parse_metadata(path: Path, lines: tuple[str, ...]) -> tuple[dict[str, str],
             value = value[1:-1]
         metadata[key] = value
 
-    return metadata, closing_index + 2, issues
+    return metadata, issues
 
 
 def _validate_metadata(path: Path, metadata: dict[str, str]) -> list[Issue]:

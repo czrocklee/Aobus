@@ -475,6 +475,7 @@ _LIVE_CHECKOUT_DEPS = ["@rules_python//python/runfiles"]
 _DOC_WHEELS = [
     "@aobus_docs_wheels//:markdown_it_py.whl",
     "@aobus_docs_wheels//:mdurl.whl",
+    "@aobus_docs_wheels//:ruamel_yaml.whl",
 ]
 
 _DOC_WHEEL_ARGS = [arg for wheel in _DOC_WHEELS for arg in [

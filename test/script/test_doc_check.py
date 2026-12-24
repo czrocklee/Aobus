@@ -473,7 +473,8 @@ class DocCheckTest(unittest.TestCase):
             self._write(
                 root,
                 ".agents/skills/example/SKILL.md",
-                "# Skill\n\n[Private](/doc/system/../%70lan/local.md)\n",
+                self._metadata(name="example", description="Check links.")
+                + "# Skill\n\n[Private](/doc/system/../%70lan/local.md)\n",
             )
 
             issues = doc_check.check_tree(root)
@@ -578,6 +579,103 @@ class DocCheckTest(unittest.TestCase):
 
         self.assertEqual(issues, [])
 
+    def test_skill_requires_delimited_yaml_mapping_with_unique_keys(self):
+        for text, line, detail in (
+            ("# Skill\n", 1, "front matter"),
+            ("---\nname: example\ndescription: Test\n", 1, "closing"),
+            ("---\n- example\n---\n", 1, "mapping"),
+            ("---\nname: example\ndescription: Use for: lint\n---\n", 3, "YAML"),
+            ("---\nname: example\n# Café\ndescription: Check links.\x0c\n---\n", 4, "YAML"),
+            ("---\nname: example\ndescription: !!bool maybe\n---\n", None, "YAML"),
+            ("---\nname: example\ndescription: A\n<<: []\n<<: {x: b}\n---\n", 5, "duplicate"),
+            ("---\nname: example\ndescription: A\ndescription: B\n---\n", 4, "duplicate"),
+            ("---\nname: example\n!!merge <<: {other: value}\ndescription: A\ndescription: B\n---\n", 5, "duplicate"),
+            ("---\ndescription: Test\nname: |\n  example\n---\n", None, "match directory"),
+            ("---\nname: example\ndescription: A\nmetadata:\n  key: a\n  key: b\n---\n", 6, "duplicate"),
+        ):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                self._valid_tree(root)
+                skill = self._write(root, ".agents/skills/example/SKILL.md", text)
+
+                issues = doc_check.check_tree(root)
+
+                self.assertEqual([(issue.path, issue.kind) for issue in issues], [(skill, "metadata")])
+                if line is not None:
+                    self.assertEqual(issues[0].line, line)
+                self.assertIn(detail, issues[0].message)
+
+    def test_skill_treats_plain_merge_markers_as_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            self._valid_tree(root)
+            skill = self._write(
+                root, ".agents/skills/example/SKILL.md", "---\nname: example\n<<: {description: Inherited}\n---\n"
+            )
+            issues = doc_check.check_tree(root)
+            self.assertEqual([(issue.path, issue.kind) for issue in issues], [(skill, "metadata")])
+            self.assertIn("description", issues[0].message)
+
+            skill.write_text(self._metadata(name="example", description="<<"), encoding="utf-8")
+            self.assertEqual(doc_check.check_tree(root), [])
+
+    def test_skill_requires_valid_utf8_with_or_without_a_bom(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            self._valid_tree(root)
+            skill = self._write(
+                root, ".agents/skills/example/SKILL.md", self._metadata(name="example", description="\ufffd")
+            )
+            self.assertEqual(doc_check.check_tree(root), [])
+
+            skill.write_text(self._metadata(name="example", description="Check links."), encoding="utf-8-sig")
+            self.assertEqual(doc_check.check_tree(root), [])
+
+            skill.write_bytes(b"---\r\nname: example\r\ndescription: Caf\xe9\r\n---\r\n")
+            issues = doc_check.check_tree(root)
+
+            self.assertEqual([(issue.path, issue.line, issue.kind) for issue in issues], [(skill, 3, "metadata")])
+            self.assertIn("UTF-8", issues[0].message)
+
+    def test_skill_requires_nonblank_strings_and_a_matching_directory_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            self._valid_tree(root)
+            for field in ("name", "description"):
+                invalid = [None, '"  "', "false", "[text]", "42", "null"]
+                if field == "name":
+                    invalid.append("Example")
+                for value in invalid:
+                    with self.subTest(field=field, value=value):
+                        fields = {"name": "example", "description": "Check links."}
+                        if value is None:
+                            del fields[field]
+                        else:
+                            fields[field] = value
+                        skill = self._write(root, ".agents/skills/example/SKILL.md", self._metadata(**fields))
+
+                        issues = doc_check.check_tree(root)
+
+                        self.assertEqual([(issue.path, issue.kind) for issue in issues], [(skill, "metadata")])
+                        self.assertIn(field, issues[0].message)
+
+    def test_skill_metadata_is_not_document_metadata_or_a_rule_for_supporting_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            self._valid_tree(root)
+            guide = root / ".agents/skills/example/references/SKILL.md"
+            guide.parent.mkdir(parents=True)
+            guide.write_bytes(b"# Guide\nCaf\xe9" + "\u2028[Missing](absent.md)\n".encode())
+            self._write(root, "tool/example/SKILL.md", "# Unrelated\n")
+            self._write(
+                root,
+                ".agents/skills/example/SKILL.md",
+                '---\nname: example\ndescription: !!str "Use for: lint"\nmetadata: {status: local}\n---\n# Skill\n',
+            )
+
+            issues = doc_check.check_tree(root)
+            self.assertEqual([(issue.path, issue.line, issue.kind) for issue in issues], [(guide, 3, "broken-link")])
+
     def test_skill_front_matter_is_not_markdown_and_body_diagnostics_keep_physical_lines(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir).resolve()
@@ -600,12 +698,13 @@ class DocCheckTest(unittest.TestCase):
             skill = self._write(
                 root,
                 ".agents/skills/example/SKILL.md",
-                "---\nname: example\n---\n# Skill\n\n[Fake](#name-example)\n",
+                self._metadata(name="example", description="Demo\u2028skill")
+                + "# Skill\n\n[Fake](#name-example-description-demo-skill)\n",
             )
 
             issues = doc_check.check_tree(root)
 
-            self.assertEqual([(issue.path, issue.line, issue.kind) for issue in issues], [(skill, 6, "broken-anchor")])
+            self.assertEqual([(issue.path, issue.line, issue.kind) for issue in issues], [(skill, 7, "broken-anchor")])
 
     def test_component_and_brand_markdown_are_discovered_and_link_checked(self):
         for folder in ("tool", "app", "core", "frontend", "testing", "asset"):

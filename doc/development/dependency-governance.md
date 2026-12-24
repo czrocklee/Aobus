@@ -22,7 +22,7 @@ and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
 | Windows LLVM SDK archive, SHA-256, and required files                          | `script/ao/windows-llvm-sdk.json`                                                            |
 | Buildifier and Prettier/Node runtime versions and digests                      | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |
 | WinUI NuGet closure, signer fingerprints, and source mapping                   | `frontend/windows-winui/packages.config`, `frontend/windows-winui/NuGet.Config`              |
-| Python, Ruff, mypy, and Markdown-parser versions and wheel digests             | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |
+| Python, Ruff, mypy, Markdown and YAML parser versions and wheel digests        | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |
 | Installed native/test SDK admission and input digests                          | `./ao check deps` (`--config fastbuild\|debug\|release`, `--json <path>`)                    |
 
 Linux Nix is the routine lead resolver for updates, but a resolved version
@@ -124,7 +124,7 @@ Microsoft package family and architecture.
 
 ## Repository tooling
 
-`script/ao/toolchain.json` pins exact Python, Ruff, mypy, and Markdown-parser
+`script/ao/toolchain.json` pins exact Python, Ruff, mypy, Markdown and YAML parser
 versions on Linux and Windows; macOS matches Ruff, mypy, and parser versions
 exactly while accepting the contracted Homebrew Python major/minor.
 `pyproject.toml` configures Ruff and mypy rules from that target version.

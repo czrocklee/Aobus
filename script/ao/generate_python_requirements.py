@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 _ROOT = Path(__file__).parent
-_DOCS = frozenset({"markdown-it-py", "mdurl"})
+_DOCS = frozenset({"markdown-it-py", "mdurl", "ruamel-yaml"})
 _CHECKERS = frozenset({"mypy", "ruff"})
 _HOSTS = {"macos": ("arm64", "x86_64"), "windows": ("x86_64",)}
 _TARGETS = {f"{host}-{arch}": (host, arch) for host, arches in _HOSTS.items() for arch in arches}

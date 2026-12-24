@@ -5,6 +5,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest import mock
 
@@ -44,14 +46,20 @@ class PythonRuntimeTests(unittest.TestCase):
         (destination / python_env.COMPLETE_MARKER).write_text(fingerprint, encoding="utf-8")
         return python
 
-    def wheel_probe(self, python, *, mdurl):
+    def wheel_probe(self, python, *, wrong_package=None, returncode=0):
+        versions = self.versions.copy()
+        if wrong_package:
+            versions[wrong_package] = "0.0.0"
+
         def run(argv, **kwargs):
             self.assertEqual(argv[:3], [str(python), "-I", "-c"])
-            self.assertIn("version('markdown-it-py')", argv[-1])
-            self.assertIn("version('mdurl')", argv[-1])
             self.assertEqual(len(argv), 4)
-            version = ".".join(map(str, sys.version_info[:3]))
-            return subprocess.CompletedProcess(argv, 0, f"{version}\n{self.versions['markdown-it-py']}\n{mdurl}\n", "")
+            with (
+                mock.patch("importlib.metadata.version", side_effect=versions.__getitem__),
+                redirect_stdout(StringIO()) as output,
+            ):
+                exec(argv[3], {})
+            return subprocess.CompletedProcess(argv, returncode, output.getvalue(), "")
 
         return mock.patch.object(subprocess, "run", side_effect=run)
 
@@ -89,17 +97,19 @@ class PythonRuntimeTests(unittest.TestCase):
 
     def test_linux_runtime_retains_the_nix_package_version_check(self):
         version = tuple(map(int, self.versions["python"].split(".")))
-        with mock.patch.object(sys, "version_info", version), self.wheel_probe(self.base, mdurl=self.versions["mdurl"]):
+        self.enterContext(mock.patch.object(sys, "version_info", version))
+        with self.wheel_probe(self.base):
             runtime, inputs = tools._python_runtime("linux")
         self.assertEqual(runtime["executable"], str(self.base))
         self.assertEqual(inputs, [python_env.TOOLCHAIN_FILE, self.base])
 
-        with (
-            mock.patch.object(sys, "version_info", version),
-            self.wheel_probe(self.base, mdurl="0.0.0"),
-            self.assertRaisesRegex(native.BazelWorkspaceError, "does not match the pinned toolchain"),
-        ):
-            tools._python_runtime("linux")
+        for package, returncode in (("markdown-it-py", 0), ("mdurl", 0), ("ruamel-yaml", 0), (None, 1)):
+            with (
+                self.subTest(wrong_package=package, returncode=returncode),
+                self.wheel_probe(self.base, wrong_package=package, returncode=returncode),
+                self.assertRaisesRegex(native.BazelWorkspaceError, "does not match the pinned toolchain"),
+            ):
+                tools._python_runtime("linux")
 
 
 if __name__ == "__main__":
