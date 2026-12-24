@@ -12,6 +12,7 @@
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/String.h>
+#include <ao/utility/UnicodeText.h>
 
 #ifdef _WIN32
 #include <ao/utility/FileAccessPath.h>
@@ -25,6 +26,8 @@
 #include <windows.h>
 #else
 #include <unistd.h>
+
+#include <memory>
 #endif
 
 #include <cstdint>
@@ -32,7 +35,6 @@
 #include <expected>
 #include <filesystem>
 #include <format>
-#include <memory>
 #include <optional>
 #include <print>
 #include <string>
@@ -83,10 +85,8 @@ namespace ao::tui
       };
 
 #ifdef _WIN32
-      DWORD mode = 0;
-
-      if (!::GetConsoleMode(::GetStdHandle(STD_OUTPUT_HANDLE), &mode) ||
-          !::GetConsoleMode(::GetStdHandle(STD_INPUT_HANDLE), &mode))
+      if (DWORD mode = 0; ::GetConsoleMode(::GetStdHandle(STD_OUTPUT_HANDLE), &mode) == 0 ||
+                          ::GetConsoleMode(::GetStdHandle(STD_INPUT_HANDLE), &mode) == 0)
       {
         return unavailable();
       }
@@ -172,12 +172,13 @@ namespace ao::tui
       return std::unexpected{catalogRes.error()};
     }
 
-    auto const question = i18n::requiredFormat(*catalogRes,
-                                               i18n::MessageId::TuiStartupCreateLibrary,
-                                               {
-                                                 {"root", std::format("{:?}", utility::pathToUtf8(root))},
-                                                 {"database", std::format("{:?}", utility::pathToUtf8(database))},
-                                               });
+    auto const question =
+      i18n::requiredFormat(*catalogRes,
+                           i18n::MessageId::TuiStartupCreateLibrary,
+                           {
+                             {"root", utility::quoteDiagnosticText(utility::pathToUtf8(root))},
+                             {"database", utility::quoteDiagnosticText(utility::pathToUtf8(database))},
+                           });
     auto const answerRes = ask(*catalogRes, question);
 
     if (!answerRes)
@@ -225,8 +226,7 @@ namespace ao::tui
                                     library::InitialLibraryCatalog const initialCatalog,
                                     Error const& error)
   {
-    // A storage diagnostic can include native path bytes, not necessarily UTF-8.
-    auto const detail = std::format("{:?}", error.message);
+    auto const detail = utility::quoteDiagnosticText(error.message);
     auto const openFailed = [&detail] { return std::format("Failed to open library: {}", detail); };
 
     if (initialCatalog != library::InitialLibraryCatalog::Empty || error.code == Error::Code::Conflict ||
@@ -236,7 +236,7 @@ namespace ao::tui
     }
 
     auto const defaultDatabase = rt::LibraryPaths{root}.databasePath();
-    auto const displayPath = std::format("{:?}", utility::pathToUtf8(database));
+    auto const displayPath = utility::quoteDiagnosticText(utility::pathToUtf8(database));
     auto ec = std::error_code{};
     bool const custom = database != defaultDatabase && !std::filesystem::equivalent(database, defaultDatabase, ec);
 
@@ -275,7 +275,7 @@ namespace ao::tui
                                 i18n::MessageId::TuiStartupMissingSchema,
                                 {
                                   {"database", displayPath},
-                                  {"root", std::format("{:?}", utility::pathToUtf8(cliRoot))},
+                                  {"root", utility::quoteDiagnosticText(utility::pathToUtf8(cliRoot))},
                                   {"command", "aobus -C . scan"},
                                 });
   }

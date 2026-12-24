@@ -5,6 +5,7 @@
 
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
+#include <ao/utility/UnicodeText.h>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -14,6 +15,8 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+
+#include <cstddef>
 #endif
 
 #include <expected>
@@ -21,6 +24,7 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -32,6 +36,11 @@ namespace ao::rt
     constexpr auto kDatabaseDirectoryName = "library";
     constexpr auto kLogsDirectoryName = "logs";
     constexpr auto kLmdbDataFileName = "data.mdb";
+
+    std::string quotedPath(std::filesystem::path const& path)
+    {
+      return utility::quoteDiagnosticText(utility::pathToUtf8(path));
+    }
 
     bool isMissing(std::filesystem::file_status status, std::error_code error)
     {
@@ -66,14 +75,13 @@ namespace ao::rt
 
         if (!error)
         {
-          return makeError(Error::Code::IoError, std::format("Cannot resolve {:?}", utility::pathToUtf8(path)));
+          return makeError(Error::Code::IoError, "Cannot resolve " + quotedPath(path));
         }
       }
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Cannot inspect {:?}: {}", utility::pathToUtf8(path), error.message()));
+        return makeError(Error::Code::IoError, std::format("Cannot inspect {}: {}", quotedPath(path), error.message()));
       }
 
       return status.type();
@@ -83,8 +91,9 @@ namespace ao::rt
     {
       auto parent = path.parent_path();
 #ifdef _WIN32
+      constexpr std::size_t kExtendedDriveNameLength = 6;
       // MSVC treats the drive in an extended path as a filename. Keep the root separator to avoid naming the volume.
-      if (parent.native().starts_with(LR"(\\?\)") && parent.native().size() == 6 &&
+      if (parent.native().starts_with(LR"(\\?\)") && parent.native().size() == kExtendedDriveNameLength &&
           parent.relative_path().has_root_name())
       {
         parent += L'\\';
@@ -122,7 +131,7 @@ namespace ao::rt
         continue;
       }
 
-      return makeError(Error::Code::IoError, std::format("Not a directory: {:?}", utility::pathToUtf8(directory)));
+      return makeError(Error::Code::IoError, "Not a directory: " + quotedPath(directory));
     }
 
     return {};
@@ -150,12 +159,12 @@ namespace ao::rt
 
     if (*typeRes != std::filesystem::file_type::regular)
     {
-      return makeError(Error::Code::IoError, std::format("Not a regular file: {:?}", utility::pathToUtf8(dataPath)));
+      return makeError(Error::Code::IoError, "Not a regular file: " + quotedPath(dataPath));
     }
 
     if (!std::ifstream{dataPath, std::ios::binary})
     {
-      return makeError(Error::Code::IoError, std::format("Cannot read {:?}", utility::pathToUtf8(dataPath)));
+      return makeError(Error::Code::IoError, "Cannot read " + quotedPath(dataPath));
     }
 
     auto error = std::error_code{};
@@ -164,7 +173,7 @@ namespace ao::rt
     if (error)
     {
       return makeError(
-        Error::Code::IoError, std::format("Cannot inspect {:?}: {}", utility::pathToUtf8(dataPath), error.message()));
+        Error::Code::IoError, std::format("Cannot inspect {}: {}", quotedPath(dataPath), error.message()));
     }
 
     // Failed Windows preparation can leave an empty file before LMDB initializes the library.

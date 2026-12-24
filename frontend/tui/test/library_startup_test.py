@@ -207,17 +207,24 @@ class LibraryStartupTest(unittest.TestCase):
             self.assertEqual(set(self.root.rglob("*")), before)
             self.assertEqual(config.read_bytes(), original)
 
-        def test_eof_during_creation_fails_without_writing(self) -> None:
+        def assert_incomplete_creation_answer(self, terminal_input: bytes) -> None:
             before = self.prepare_english_diagnostics()
             self.launch()
             prompt = self.receive(b"[y/N]")
             self.assertIn(os.fsencode(self.root / ".aobus/library"), prompt)
             self.assertNotIn(os.fsencode(self.root / "ignored"), prompt)
-            os.write(self.master, b"\x04")
+            os.write(self.master, terminal_input)
             failure = self.finish(1)
             self.assertIn(b"No complete answer was received", failure)
             self.assertNotIn(b"\x1b[?1049h", prompt + failure)
             self.assertEqual(set(self.root.rglob("*")), before)
+
+        def test_eof_during_creation_fails_without_writing(self) -> None:
+            self.assert_incomplete_creation_answer(b"\x04")
+
+        def test_yes_without_enter_does_not_confirm_creation_at_eof(self) -> None:
+            # In canonical mode the first Ctrl+D delivers the pending bytes; the second signals EOF.
+            self.assert_incomplete_creation_answer(b"yes\x04\x04")
 
         def add_song(self) -> None:
             fixture = runfile(next(label for label in sys.argv if label.endswith("basic_metadata.flac")))

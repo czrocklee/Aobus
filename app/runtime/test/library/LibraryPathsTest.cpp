@@ -12,13 +12,14 @@
 #include <catch2/catch_test_macros.hpp>
 #ifndef _WIN32
 #include <gsl-lite/gsl-lite.hpp>
+
+#include <string>
+#include <system_error>
 #endif
 
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <string>
-#include <system_error>
 
 namespace ao::rt::test
 {

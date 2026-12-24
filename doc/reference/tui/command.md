@@ -19,6 +19,8 @@ The TUI normalizes all three paths to absolute paths. Relative overrides resolve
 
 If the database or `data.mdb` is missing, or `data.mdb` is empty, the TUI shows the music folder and database paths and asks before creating a library, even with explicit paths. Only `y` or `yes` (ASCII case-insensitive) followed by `Enter` confirms. Any other complete answer exits without writing.
 
+The TUI checks paths without writing, but the prompt does not guarantee that creation will succeed. For example, the filesystem may reject an overlong name only after its parent directory exists. If creation fails after confirmation, newly created parent directories may remain.
+
 Confirmation requires terminal output and interactive input. On POSIX, redirected standard input uses `/dev/tty` instead. If the creation prompt cannot be shown or input ends before a complete answer, the TUI exits nonzero without creating the library. After creation, a separate prompt offers the first `:scan`. End of input (`Ctrl+D` on an empty line on POSIX) at this second prompt skips the scan and opens the library.
 
 For noninteractive setup use `aobus -C /music scan` (default database only). Recovery depends on the database location:

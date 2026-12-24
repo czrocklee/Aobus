@@ -393,6 +393,7 @@ cc_binary(
         "//core/async:async_headers",
         "//core/audio",
         "//core/library:library_headers",
+        "//core/utility:unicode_text",
         "//core/utility:utility_headers",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:ftxui",

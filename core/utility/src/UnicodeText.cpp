@@ -12,6 +12,7 @@
 #include <unicode/stringoptions.h>
 #include <unicode/stringpiece.h>
 #include <unicode/ubrk.h>
+#include <unicode/uchar.h>
 #include <unicode/umachine.h>
 #include <unicode/utext.h>
 #include <unicode/utf8.h>
@@ -69,6 +70,28 @@ namespace ao::utility
       return static_cast<std::int32_t>(text.size());
     }
 
+    UChar32 nextScalar(std::string_view text, std::size_t& index) noexcept
+    {
+      UChar32 scalar = 0;
+      // ICU's iterator macro owns byte-index advancement over contiguous input.
+      // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions,readability-simplify-subscript-expr)
+      U8_NEXT(text.data(), index, text.size(), scalar);
+      return scalar;
+    }
+
+    std::string_view shortEscape(UChar32 scalar) noexcept
+    {
+      switch (scalar)
+      {
+        case '\n': return "\\n";
+        case '\r': return "\\r";
+        case '\t': return "\\t";
+        case '"': return "\\\"";
+        case '\\': return "\\\\";
+        default: return {};
+      }
+    }
+
     Result<std::int32_t> validatedUtf8Length(std::string_view const text)
     {
       auto const lengthRes = checkedIcuLength(text);
@@ -78,24 +101,17 @@ namespace ao::utility
         return std::unexpected{lengthRes.error()};
       }
 
-      auto const length = *lengthRes;
-      std::int32_t index = 0;
+      std::size_t index = 0;
 
-      while (index < length)
+      while (index < text.size())
       {
-        auto const byteOffset = index;
-        UChar32 scalar = 0;
-        // ICU's iterator macro owns byte-index advancement over contiguous input.
-        // NOLINTNEXTLINE(bugprone-inc-dec-in-conditions,readability-simplify-subscript-expr)
-        U8_NEXT(text.data(), index, length, scalar);
-
-        if (scalar < 0)
+        if (auto const byteOffset = index; nextScalar(text, index) < 0)
         {
           return makeError(Error::Code::InvalidInput, std::format("Invalid UTF-8 sequence at byte {}", byteOffset));
         }
       }
 
-      return length;
+      return *lengthRes;
     }
 
     Result<std::string> normalizeValidatedUtf8Nfc(std::string_view const text, std::int32_t const length)
@@ -303,6 +319,51 @@ namespace ao::utility
     }
 
     return {};
+  }
+
+  // With mixed C++20 and C++26 objects, libc++ can select a runtime format parser
+  // that rejects the C++23 debug specifier even for a compile-time checked string.
+  std::string quoteDiagnosticText(std::string_view text)
+  {
+    auto result = std::string{};
+    result.reserve(text.size() + 2);
+    result.push_back('"');
+    bool afterEscape = true;
+    std::size_t index = 0;
+
+    while (index < text.size())
+    {
+      auto const start = index;
+      auto const scalar = nextScalar(text, index);
+
+      if (auto const bytes = text.substr(start, index - start); scalar < 0)
+      {
+        for (auto const byte : bytes)
+        {
+          result += std::format("\\x{{{:x}}}", static_cast<unsigned char>(byte));
+        }
+      }
+      else if (auto const escape = shortEscape(scalar); !escape.empty())
+      {
+        result += escape;
+      }
+      else if ((scalar != ' ' && (U_GET_GC_MASK(scalar) & (U_GC_C_MASK | U_GC_Z_MASK)) != 0) ||
+               (afterEscape && ::u_hasBinaryProperty(scalar, UCHAR_GRAPHEME_EXTEND) != 0))
+      {
+        result += std::format("\\u{{{:x}}}", scalar);
+      }
+      else
+      {
+        result.append(bytes);
+        afterEscape = false;
+        continue;
+      }
+
+      afterEscape = true;
+    }
+
+    result.push_back('"');
+    return result;
   }
 
   Result<bool> isUtf8Nfc(std::string_view const text)

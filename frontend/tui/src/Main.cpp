@@ -7,6 +7,7 @@
 #include <ao/Contract.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/library/LibraryPaths.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <CLI/CLI.hpp>
 
@@ -114,7 +115,7 @@ namespace
     }
     catch (std::filesystem::filesystem_error const& error)
     {
-      std::println(stderr, "TUI path error: {:?}", error.what());
+      std::println(stderr, "TUI path error: {}", ao::utility::quoteDiagnosticText(error.what()));
       std::exit(1);
     }
 
