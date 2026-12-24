@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/library/LibraryDurability.h>
 
 #include <cstdint>
@@ -60,6 +61,7 @@ namespace ao::rt
     TextOrderingPolicy const* textOrderingPolicy = nullptr;
     /// Optional transient completion spelling policy owned by the composition root.
     CompletionAliasPolicy const* completionAliasPolicy = nullptr;
+    library::LibrarySchemaPolicy schemaPolicy = library::LibrarySchemaPolicy::InitializeIfEmpty;
   };
 
   struct PlaybackSessionRestoreResult final
@@ -129,7 +131,8 @@ namespace ao::rt
     /// Session factories can distribute commands at composition without publishing this owner or its jobs.
     using BindLibraryCommands = std::function<void(LibraryCommands&)>;
 
-    static Result<AppRuntimeOwner> open(AppRuntimeDependencies dependencies);
+    static Result<AppRuntimeOwner> open(AppRuntimeDependencies dependencies,
+                                        library::InitialLibraryCatalog* initialCatalog = nullptr);
     ~AppRuntimeOwner();
     AppRuntimeOwner(AppRuntimeOwner const&) = delete;
     AppRuntimeOwner& operator=(AppRuntimeOwner const&) = delete;

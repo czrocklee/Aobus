@@ -385,7 +385,8 @@ namespace ao::library::test
       auto const read = beginReadTransaction(environment);
       return mainRes->reader(read).entryCount();
     };
-    auto const openRequiringSchema = [&databasePath]
+    auto initialCatalog = InitialLibraryCatalog::Unchecked;
+    auto const openRequiringSchema = [&databasePath, &initialCatalog]
     {
       return MusicLibrary::open(databasePath,
                                 databasePath,
@@ -393,7 +394,8 @@ namespace ao::library::test
                                   .pinnedMapBytes = kTestMusicLibraryMapBytes,
                                   .flushCommits = false,
                                   .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
-                                });
+                                },
+                                &initialCatalog);
     };
 
     REQUIRE(countCatalogEntries() == 0);
@@ -402,6 +404,7 @@ namespace ao::library::test
     auto const rejectedRes = openRequiringSchema();
     REQUIRE_FALSE(rejectedRes);
     CHECK(rejectedRes.error().code == Error::Code::NotFound);
+    CHECK(initialCatalog == InitialLibraryCatalog::Empty);
     REQUIRE(std::filesystem::file_size(dataFile) > 0);
     CHECK(countCatalogEntries() == 0);
 
@@ -412,6 +415,7 @@ namespace ao::library::test
     }
 
     REQUIRE(openRequiringSchema());
+    CHECK(initialCatalog == InitialLibraryCatalog::Nonempty);
   }
 
   TEST_CASE("MusicLibrary - storageCapacity reports the map it was opened with")

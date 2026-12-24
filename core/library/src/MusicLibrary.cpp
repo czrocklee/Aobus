@@ -1169,7 +1169,8 @@ namespace ao::library
 
     static Result<std::unique_ptr<Impl>> create(std::filesystem::path musicRoot,
                                                 std::filesystem::path databasePath,
-                                                Options const& options)
+                                                Options const& options,
+                                                InitialLibraryCatalog* initialCatalog)
     {
       detail::resetOpenValidationMetrics();
 
@@ -1233,6 +1234,11 @@ namespace ao::library
 
       auto const mainDatabase = std::move(*mainDatabaseRes);
       auto const catalogEmpty = isCatalogEmpty(mainDatabase, *initializationTransactionRes);
+
+      if (initialCatalog != nullptr)
+      {
+        *initialCatalog = catalogEmpty ? InitialLibraryCatalog::Empty : InitialLibraryCatalog::Nonempty;
+      }
 
       if (catalogEmpty && options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
       {
@@ -1310,11 +1316,17 @@ namespace ao::library
 
   Result<MusicLibrary> MusicLibrary::open(std::filesystem::path musicRoot,
                                           std::filesystem::path databasePath,
-                                          Options options)
+                                          Options options,
+                                          InitialLibraryCatalog* initialCatalog)
   {
+    if (initialCatalog != nullptr)
+    {
+      *initialCatalog = InitialLibraryCatalog::Unchecked;
+    }
+
     auto library = MusicLibrary{};
 
-    if (auto res = library.initialize(std::move(musicRoot), std::move(databasePath), options); !res)
+    if (auto res = library.initialize(std::move(musicRoot), std::move(databasePath), options, initialCatalog); !res)
     {
       return std::unexpected{res.error()};
     }
@@ -1324,7 +1336,8 @@ namespace ao::library
 
   Result<> MusicLibrary::initialize(std::filesystem::path musicRoot,
                                     std::filesystem::path databasePath,
-                                    Options options)
+                                    Options options,
+                                    InitialLibraryCatalog* initialCatalog)
   {
     try
     {
@@ -1340,7 +1353,7 @@ namespace ao::library
         std::filesystem::create_directories(databasePath);
       }
 
-      auto implRes = Impl::create(std::move(musicRoot), std::move(databasePath), options);
+      auto implRes = Impl::create(std::move(musicRoot), std::move(databasePath), options, initialCatalog);
 
       if (!implRes)
       {

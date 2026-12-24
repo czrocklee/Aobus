@@ -3,10 +3,22 @@
 
 #pragma once
 
+#include <ao/Error.h>
+
+#include <cstdint>
 #include <filesystem>
 
 namespace ao::rt
 {
+  enum class LibraryDatabaseMarker : std::uint8_t
+  {
+    MissingOrEmpty,
+    Nonempty,
+  };
+
+  /// Inspects the database directory without creating it. A nonempty data file is a marker, not proof of a schema.
+  Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath);
+
   class LibraryPaths final
   {
   public:

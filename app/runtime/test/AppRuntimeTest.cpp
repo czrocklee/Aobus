@@ -29,6 +29,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/RenderTarget.h>
 #include <ao/audio/SignalFormat.h>
+#include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/CoreRuntime.h>
@@ -227,6 +228,52 @@ namespace ao::rt::test
     REQUIRE_FALSE(runtimeRes);
     CHECK(runtimeRes.error().code == Error::Code::InvalidInput);
     CHECK(runtimeRes.error().message == "AppRuntime requires a workspace config store");
+  }
+
+  TEST_CASE("AppRuntime - initializes by default but rechecks inspected data when a schema is required")
+  {
+    auto const tempDir = TempDir{};
+    auto const databasePath = tempDir.path() / "custom";
+    auto const dataPath = databasePath / "data.mdb";
+    auto const dependencies = [&]
+    {
+      return AppRuntimeDependencies{
+        .executorPtr = std::make_unique<InlineExecutor>(),
+        .musicRoot = tempDir.path(),
+        .databasePath = databasePath,
+        .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+        .workspaceConfigStorePtr = std::make_unique<ConfigStore>(tempDir.path() / "workspace.yaml"),
+      };
+    };
+
+    auto initialCatalog = library::InitialLibraryCatalog::Unchecked;
+    REQUIRE(AppRuntimeOwner::open(dependencies(), &initialCatalog));
+    CHECK(initialCatalog == library::InitialLibraryCatalog::Empty);
+    REQUIRE(ao::test::requireValue(inspectLibraryDatabase(databasePath)) == LibraryDatabaseMarker::Nonempty);
+
+    auto const checkRejectedOpen = [&]
+    {
+      auto existing = dependencies();
+      existing.schemaPolicy = library::LibrarySchemaPolicy::RequireExisting;
+      auto const openRes = AppRuntimeOwner::open(std::move(existing), &initialCatalog);
+      REQUIRE_FALSE(openRes);
+      CHECK(openRes.error().code == Error::Code::NotFound);
+      CHECK(initialCatalog == library::InitialLibraryCatalog::Unchecked);
+    };
+
+    SECTION("data disappeared")
+    {
+      REQUIRE(std::filesystem::remove(dataPath));
+      checkRejectedOpen();
+      CHECK_FALSE(std::filesystem::exists(dataPath));
+    }
+
+    SECTION("data became empty")
+    {
+      std::filesystem::resize_file(dataPath, 0);
+      checkRejectedOpen();
+      CHECK(std::filesystem::file_size(dataPath) == 0);
+    }
   }
 
   TEST_CASE("runtime factories preserve storage construction errors")

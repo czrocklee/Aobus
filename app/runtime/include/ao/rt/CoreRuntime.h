@@ -57,7 +57,8 @@ namespace ao::rt
       async::Sleeper* sleeper = nullptr,
       TextOrderingPolicy const* textOrderingPolicy = nullptr,
       CompletionAliasPolicy const* completionAliasPolicy = nullptr,
-      library::LibrarySchemaPolicy schemaPolicy = library::LibrarySchemaPolicy::InitializeIfEmpty);
+      library::LibrarySchemaPolicy schemaPolicy = library::LibrarySchemaPolicy::InitializeIfEmpty,
+      library::InitialLibraryCatalog* initialCatalog = nullptr);
     ~CoreRuntime();
 
     // Composition-root teardown must not run from a synchronous runtime
