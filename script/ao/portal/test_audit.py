@@ -417,6 +417,34 @@ def _scan_text(original: str, path: Path, text: str, positions: list[int] | None
     return cases, issues
 
 
+_DIRECTIVE_SPACE = r"(?:[ \t\v\f]|/\*.*?\*/)*+"
+_INCLUDE_OR_TOKEN = re.compile(
+    rf'^{_DIRECTIVE_SPACE}(#){_DIRECTIVE_SPACE}(?:include|import){_DIRECTIVE_SPACE}(?:"([^"\n]+)"|<([^>\n]+)>)'
+    r"""|//|/\*|\b(?:u8|u|U|L)?R"|["']""",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def literal_includes(source: str) -> Iterator[tuple[int, str]]:
+    """Yield physical directive lines and literal header names, without evaluating conditionals."""
+    logical, positions = _normalized_source(source)
+    index = 0
+    while match := _INCLUDE_OR_TOKEN.search(logical, index):
+        if match[1]:
+            yield _original_line(source, positions, match.start(1)), match[2] or match[3]
+            index = match.end()
+        elif match[0] == "//":
+            index = _skip_line_comment(logical, match.start())
+        elif match[0] == "/*":
+            index = _skip_block_comment(logical, match.start())
+        elif match[0] == "'":
+            index = _skip_char_or_separator(logical, match.start())
+        elif match[0] == '"':
+            index = _skip_string(logical, match.start())
+        else:
+            index = _skip_raw_string(logical, match.end() - 1)
+
+
 def _normalized_source(source: str) -> tuple[str, list[int] | None]:
     """The phase-2 spliced logical view of source plus its original-offset map.
 

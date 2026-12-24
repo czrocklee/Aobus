@@ -372,12 +372,13 @@ class RequiredScopeTest(unittest.TestCase):
         for platform in ("macos", "windows"):
             self.assertIn(media_test, completion._selection(platform, completion.Request()).optional)
 
-    def test_header_sharing_and_spelling_checks_require_evidence_only_on_linux(self):
+    def test_header_dependency_checks_require_evidence_only_on_linux(self):
         sparse_headers = "//bazel/header_share:sparse_headers_test"
         for platform in ("linux", "macos", "windows"):
             with self.subTest(platform=platform):
                 selection = completion._selection(platform, completion.Request())
                 for label in (
+                    "//bazel/fixture_dependencies:policy_test",
                     "//bazel/header_share:selector_test",
                     sparse_headers,
                     "//test/lint:header_spellings_test",

@@ -53,10 +53,10 @@ from ao.policy.tidy_policy import (
     find_stale_nolint_suppressions,
     mode_buckets,
 )
-from ao.portal import bazel_test_ownership, bazel_verify
+from ao.portal import bazel_test_ownership, bazel_verify, test_audit
 from ao.portal.git_files import git_command
 
-_SCHEMA = 2
+_SCHEMA = 3
 _DOCUMENT_KEYS = frozenset(
     {
         "schema",
@@ -81,6 +81,7 @@ _RECORD_KEYS = frozenset(
         "quote_includes",
         "winui_projections",
         "declared",
+        "indirect_fixtures",
         "compiles",
         "native_actions",
     }
@@ -138,6 +139,9 @@ def _record_entry(entry: dict[str, Any], text: str) -> None:
         raise ValueError("folded records require a boolean role and configuration path: " + text)
     _strings(entry["quote_includes"], "quote_includes")
     _strings(entry["declared"], "declared")
+    fixtures = entry["indirect_fixtures"]
+    if not isinstance(fixtures, dict) or not all(isinstance(owner, str) for owner in fixtures.values()):
+        raise ValueError("indirect fixtures must map include names to owners: " + text)
     projections = entry["winui_projections"]
     if not isinstance(projections, list) or any(
         len(_strings(pair, "winui_projections")) != 2 or not all(pair) or pair[0].casefold() == pair[1].casefold()
@@ -529,6 +533,26 @@ def authored_cpp_audit(
     return errors, deferred
 
 
+def fixture_dependency_audit(document: dict[str, Any], root: Path, manifest: set[str]) -> list[str]:
+    """Reject implicit fixture imports only where a configured dependency actually supplies the header."""
+    errors = []
+    for record in document["records"]:
+        indirect = record["indirect_fixtures"]
+        if not indirect:
+            continue
+        for path in record["declared"]:
+            if path not in manifest:
+                continue
+            source = (root / path).read_text(encoding="utf-8-sig")
+            for line, header in test_audit.literal_includes(source):
+                if header in indirect:
+                    errors.append(
+                        f"{path}:{line}: {record['label']} needs a direct dependency for {header} "
+                        f"(declared by {indirect[header]})"
+                    )
+    return errors
+
+
 def stale_suppression_audit(documents: Sequence[dict[str, Any]], root: Path, manifest: Sequence[str]) -> list[str]:
     """Reuse the lexical stale-NOLINT oracle over the configured inventory.
 
@@ -565,8 +589,10 @@ def run(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
     root = project_root(environ)
     try:
         documents = [_facts_document(_rlocation(argument, environ)) for argument in arguments]
+        manifest = _authored_cpp_manifest(root)
+        authored = set(manifest)
         violations = [
-            (argument, validate_native_policy(document))
+            (argument, validate_native_policy(document) + fixture_dependency_audit(document, root, authored))
             for argument, document in zip(arguments, documents, strict=True)
         ]
         for argument, errors in violations:
@@ -575,7 +601,6 @@ def run(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
                 for error in errors:
                     print(f"  {error}", file=sys.stderr)
         registration_errors, registration_deferred, execution_labels = registration_audit(documents, root)
-        manifest = _authored_cpp_manifest(root)
         orphan_errors, orphan_deferred = authored_cpp_audit(documents, manifest)
         stale_errors = stale_suppression_audit(documents, root, manifest)
         if orphan_errors:

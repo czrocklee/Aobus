@@ -17,6 +17,26 @@ class LexicalDetectionTest(unittest.TestCase):
             path.write_text(body, encoding="utf-8")
             return test_audit.scan_test_file(path)
 
+    def test_character_quotes_and_digit_separators_preserve_include_directives(self):
+        source = """constexpr char quote = '"'; auto marker = "/*";
+#include "testing/Fixture.h"
+constexpr auto end = "*/";
+constexpr char other = '"'; /* "
+#include "testing/Fixture.h"
+*/
+constexpr auto mask = 0xDEAD'BEEF'CAFE; /*
+#include "testing/Fixture.h"
+*/
+constexpr auto count = 1'000; /*
+#include "testing/Fixture.h"
+*/
+"""
+        self.assertEqual(list(test_audit.literal_includes(source)), [(2, "testing/Fixture.h")])
+
+    def test_comments_and_raw_strings_do_not_contain_include_directives(self):
+        source = '/*\n#include "testing/Fixture.h"\n*/\nauto example = R"cpp(\n#include "testing/Fixture.h"\n)cpp";\n'
+        self.assertEqual(list(test_audit.literal_includes(source)), [])
+
     def test_parse_test_cases_handles_multiline_invocations(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "ExampleTest.cpp"

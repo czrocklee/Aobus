@@ -48,7 +48,7 @@ class NativeSourceAuditTest(unittest.TestCase):
     def facts(self, name, *, mode="fastbuild", **fields):
         document = {
             **_document(**fields),
-            "schema": 2,
+            "schema": 3,
             "mode": mode,
             "profile": None,
             "builtin_include_roots": [],
@@ -245,6 +245,54 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertEqual(
             validation.stale_suppression_audit([document], self.root, [source, deferred]),
             [f"{source}:2: {check}"],
+        )
+
+    def test_only_the_compiling_owners_indirect_fixture_includes_fail_the_gate(self):
+        source = "frontend/cli/test/CommandTest.cpp"
+        header = "frontend/cli/test/Support.h"
+        self.write(
+            source,
+            '\ufeff/* note */ #include /* shared */ "library/testing/Track.h"\n#include "testing/ProbeProcess.h"\n',
+        )
+        self.write(header, "// continued \\\n#import <testing/Fixture.h>\n#import \\\n<testing/Fixture.h>\n")
+        indirect = {
+            "library/testing/Track.h": "//core/library:tracks",
+            "testing/Fixture.h": "//testing:fixtures",
+        }
+        record = {
+            "label": "//frontend/cli:commands",
+            "kind": "cc_library",
+            "is_tool": False,
+            "configuration": "bin",
+            "declared": [source, header],
+            "compiles": [],
+            "native_actions": [],
+            "quote_includes": [],
+            "winui_projections": [],
+            "indirect_fixtures": indirect,
+        }
+        facts = self.facts("facts.json")
+        document = json.loads(facts.read_text())
+        other = dict(record, label="//frontend/cli:direct", indirect_fixtures={"testing/Other.h": "//testing:other"})
+        document["records"] = [json.dumps(other), json.dumps(record)]
+        facts.write_text(json.dumps(document))
+        outputs = self.root / "outputs"
+        with (
+            mock.patch.object(validation, "project_root", return_value=self.root),
+            mock.patch.object(validation, "validate_native_policy", return_value=[]),
+            mock.patch.object(validation, "_authored_cpp_manifest", return_value=[source, header]),
+            contextlib.redirect_stderr(io.StringIO()) as diagnostics,
+        ):
+            self.assertEqual(validation.run([str(facts)], {"TEST_UNDECLARED_OUTPUTS_DIR": str(outputs)}), 1)
+        self.assertFalse(outputs.exists())
+        self.assertEqual(
+            diagnostics.getvalue().splitlines()[1:],
+            [
+                f"  {source}:1: //frontend/cli:commands needs a direct dependency for library/testing/Track.h "
+                "(declared by //core/library:tracks)",
+                f"  {header}:3: //frontend/cli:commands needs a direct dependency for testing/Fixture.h "
+                "(declared by //testing:fixtures)",
+            ],
         )
 
     def test_an_untracked_orphan_fails_the_gate_without_publishing_test_labels(self):
