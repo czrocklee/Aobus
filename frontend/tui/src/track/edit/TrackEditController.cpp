@@ -3,6 +3,8 @@
 
 #include "tui/track/edit/TrackEditController.h"
 
+#include "tui/shell/ShellText.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackCreditsEditor.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/Contract.h>
@@ -72,18 +74,6 @@ namespace ao::tui
       uimodel::TrackAuthoringSession session;
     };
 
-    std::string identityTitle(rt::TrackRow const& row)
-    {
-      // A file with no title tag is still worth naming, and its own file name
-      // is the only identity the library has left for it.
-      if (!row.title.empty())
-      {
-        return row.title;
-      }
-
-      return row.optUriPath ? utility::pathToUtf8(row.optUriPath->filename()) : std::string{};
-    }
-
     std::string identityPath(rt::TrackRow const& row)
     {
       return row.optUriPath ? utility::pathToUtf8(*row.optUriPath) : std::string{};
@@ -130,17 +120,22 @@ namespace ao::tui
     std::expected<PreparedEditor, PreparationError> prepareEditor(
       uimodel::LibraryEditing editing,
       i18n::MessageCatalog const& textCatalog,
-      std::vector<TrackId> const& targetIds,
+      TrackSelection const& selection,
       rt::TextOrderingPolicy const* const textOrderingPolicy,
       TrackEditorMode const mode)
     {
+      if (selection.scope == TrackSelectionScope::Focused && selection.ids.size() > 1)
+      {
+        return std::unexpected{PreparationError{.messageId = MessageId::TuiEditorOpenIncomplete}};
+      }
+
       auto const snapshot = editing.library().snapshot();
       // Tags need identities and membership, not per-field metadata aggregation.
       auto const spec = mode == TrackEditorMode::Properties ? uimodel::buildTrackPropertiesFormSpec(textCatalog)
                                                             : uimodel::TrackPropertiesFormSpec{};
       auto baseline = uimodel::TrackPropertiesFormModel{textCatalog};
 
-      auto sessionRes = uimodel::prepareTrackProperties(editing, snapshot, targetIds, spec, baseline);
+      auto sessionRes = uimodel::prepareTrackProperties(editing, snapshot, selection.ids, spec, baseline);
 
       if (!sessionRes)
       {
@@ -152,9 +147,9 @@ namespace ao::tui
       }
 
       auto targets = std::vector<TrackEditorTarget>{};
-      targets.reserve(targetIds.size());
+      targets.reserve(selection.ids.size());
 
-      for (auto const trackId : targetIds)
+      for (auto const trackId : selection.ids)
       {
         auto const optRow = snapshot.trackRow(trackId);
 
@@ -165,17 +160,21 @@ namespace ao::tui
           return std::unexpected{PreparationError{.messageId = MessageId::TuiEditorOpenIncomplete}};
         }
 
-        targets.push_back(
-          TrackEditorTarget{.id = trackId, .title = identityTitle(*optRow), .path = identityPath(*optRow)});
+        targets.push_back(TrackEditorTarget{
+          .id = trackId,
+          .title = trackDisplayTitle(textCatalog, *optRow),
+          .path = identityPath(*optRow),
+        });
       }
 
-      auto tagCounts = snapshot.selectionTagCounts(targetIds);
+      auto tagCounts = snapshot.selectionTagCounts(selection.ids);
       auto tagSuggestions = selectTagSuggestions(snapshot.allTagsByFrequency(), tagCounts, textOrderingPolicy);
 
       return PreparedEditor{
         .preparation =
           TrackEditorPreparation{
             .targets = std::move(targets),
+            .scope = selection.scope,
             .baseline = std::move(baseline),
             .tagCounts = std::move(tagCounts),
             .tagSuggestions = std::move(tagSuggestions),
@@ -486,12 +485,12 @@ namespace ao::tui
     _statePtr->outputs = Outputs{};
   }
 
-  bool TrackEditController::tryOpen(std::vector<TrackId> targetIds, TrackEditorMode const mode)
+  bool TrackEditController::tryOpen(TrackSelection const& selection, TrackEditorMode const mode)
   {
-    return tryOpenEditor(targetIds, mode, std::nullopt);
+    return tryOpenEditor(selection, mode, std::nullopt);
   }
 
-  bool TrackEditController::tryOpenCredits(std::vector<TrackId> targetIds,
+  bool TrackEditController::tryOpenCredits(TrackSelection const& selection,
                                            std::bitset<library::kCreditKindCount> const kinds)
   {
     if (kinds.count() != 1 && !kinds.all())
@@ -499,10 +498,10 @@ namespace ao::tui
       return false;
     }
 
-    return tryOpenEditor(targetIds, TrackEditorMode::Properties, kinds);
+    return tryOpenEditor(selection, TrackEditorMode::Properties, kinds);
   }
 
-  bool TrackEditController::tryOpenEditor(std::vector<TrackId> const& targetIds,
+  bool TrackEditController::tryOpenEditor(TrackSelection const& selection,
                                           TrackEditorMode const mode,
                                           std::optional<std::bitset<library::kCreditKindCount>> const optCreditKinds)
   {
@@ -517,13 +516,13 @@ namespace ao::tui
       return false;
     }
 
-    if (targetIds.empty())
+    if (selection.ids.empty())
     {
       state.postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenNoTargets);
       return false;
     }
 
-    auto preparedRes = prepareEditor(state.editing, state.textCatalog, targetIds, state.textOrderingPolicy, mode);
+    auto preparedRes = prepareEditor(state.editing, state.textCatalog, selection, state.textOrderingPolicy, mode);
 
     if (!preparedRes)
     {
@@ -654,20 +653,13 @@ namespace ao::tui
       return;
     }
 
-    auto targetIds = std::vector<TrackId>{};
-    targetIds.reserve(state.optEditor->targets().size());
-
-    for (auto const& target : state.optEditor->targets())
-    {
-      targetIds.push_back(target.id);
-    }
-
     auto const mode = state.optEditor->mode();
 
     // A successful install replaces the editor in place, so no reference is
     // held across one: every report below reads back whichever editor is open
     // at the moment it is made.
-    auto preparedRes = prepareEditor(state.editing, state.textCatalog, targetIds, state.textOrderingPolicy, mode);
+    auto preparedRes =
+      prepareEditor(state.editing, state.textCatalog, state.optEditor->selection(), state.textOrderingPolicy, mode);
 
     if (!preparedRes)
     {

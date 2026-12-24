@@ -285,13 +285,22 @@ namespace ao::tui
     return static_cast<std::int32_t>(_visibleTags.size()) + (_offersNewTag ? 1 : 0);
   }
 
-  ftxui::Element TrackTagEditor::render(bool const queryFocused, std::optional<std::int32_t> const optColumns) const
+  ftxui::Element TrackTagEditor::render(bool const queryFocused,
+                                        std::optional<std::int32_t> const optColumns,
+                                        std::optional<std::int32_t> const optRows) const
   {
     using namespace ftxui;
 
     // Keep mouse hits tied to the query and results from this frame.
     _renderedQuery = _tagQuery.value();
     _renderedTags = _visibleTags;
+    _queryBox = kEmptyMouseBox;
+
+    if (optRows && *optRows <= 1 && !queryFocused && visibleRowCount() > 0)
+    {
+      return renderTagsList(optColumns);
+    }
+
     auto const& query = _tagQuery.value();
     auto queryInputPtr = textFieldValue(_tagQuery, &_queryTextBox, queryFocused);
 
@@ -309,18 +318,17 @@ namespace ao::tui
       queryCells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)) | style::muted());
     }
 
-    auto bodyElements = Elements{
-      // Unbordered like every metadata field, so the caret is what says this
-      // is an input and the rule below is the only thing dividing it from the
-      // results it filters. A query wider than the modal scrolls to the caret
-      // rather than shrinking every segment away from it.
-      hbox(std::move(queryCells)) | ftxui::reflect(_queryBox),
-      separator(),
-      renderTagsList(optColumns),
-    };
+    auto bodyElements = Elements{hbox(std::move(queryCells)) | ftxui::reflect(_queryBox)};
+    auto const showHiddenCount = _hiddenSuggestionCount > 0 && (!optRows || *optRows > 2);
 
-    // A truncated list would otherwise claim the library holds nothing further.
-    if (_hiddenSuggestionCount > 0)
+    if (!optRows || *optRows > (showHiddenCount ? 3 : 2))
+    {
+      bodyElements.push_back(separator());
+    }
+
+    bodyElements.push_back(renderTagsList(optColumns));
+
+    if (showHiddenCount)
     {
       bodyElements.push_back(text(i18n::requiredFormat(
                                _textCatalog, MessageId::TuiEditorTagsMoreHidden, {{"count", _hiddenSuggestionCount}})) |

@@ -678,6 +678,10 @@ zh_Hans:table {
     tui_presentation_custom_from { "基于 {id} 的自定义视图" }
     tui_editor_title { "曲目属性" }
     tui_editor_title_multiple { "编辑 {count, plural, other {# 首曲目}}" }
+    tui_editor_focused_track { "焦点曲目：{title}" }
+    tui_editor_marked_track { "已标记：{title}" }
+    tui_editor_marked_tracks { "全部已标记曲目" }
+    tui_editor_focus_excluded { "不含焦点曲目" }
     tui_editor_applies_to_all { "更改将应用于全部 {count, plural, other {# 首曲目}}" }
     tui_editor_tab_properties { "属性" }
     tui_editor_tab_tracks { "曲目" }

@@ -49,11 +49,11 @@ Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/
 
 ## Select and edit tracks
 
-When no tracks are marked, editing commands target the focused track:
+Track Properties, Credits, and quick tags edit marked tracks, or the focused track if none are marked. Check the [target shown in the editor](../reference/tui/command.md#quick-tag-popover-and-track-properties-editor-keys) before saving, especially after moving away from a marked row.
 
 - `m` toggles the mark on the focused row; `v` starts or confirms a visual range (`Escape` cancels); `Shift+A` marks all rows in the view; `u` clears all marks (`Enter` still plays the focused row).
 - **Quick tags (`t` or `:tags`):** Type to filter or create a tag, move with `Up`/`Down`, press `Space` to toggle state, and press `Enter` to apply (`Escape` discards).
-- **Track Properties (`e`, `:edit`, or `:properties`):** Edits the tracks marked when opened (or the focused track if none are marked):
+- **Track Properties (`e`, `:edit`, or `:properties`):**
   - `Tab`/`Shift+Tab` switches among **Metadata**, **Tags**, **Properties**, and multi-track **Tracks** pages (except while the Credits child editor is open, where `Tab` navigates its controls).
   - On **Metadata**, `Ctrl+D` clears a field across all target tracks and `Ctrl+G` restores that field's loaded state. Press `Enter` on **Conductor**, **Ensemble**, or **Soloist** to edit that category's Credits, or `Ctrl+O` to edit all Credit kinds (`Ctrl+S` stages Credits into **Track Properties**; `Escape` cancels only the Credits child; see [Edit Credits](edit-metadata.md#edit-credits)).
   - With no child editor open, `Ctrl+S` commits scalar fields, staged Credits, and tags together. If the library changed while the editor was open, press `Ctrl+R` to reload current values (prompting before discarding unsaved edits).
@@ -71,7 +71,7 @@ When no tracks are marked, editing commands target the focused track:
 | `c`             | Reveal playing track in its source List (`:back` returns with filter intact)                                 |
 
 - **Notifications:** Use `j`/`k` or `Down`/`Up` to choose a dismissible row, then `x` to hide it. Hiding the compact status leaves any details available. Scrolling with `PageUp`/`PageDown` or the wheel keeps your selection. If it scrolls out of view, `x` does nothing until it is visible again. Press `Escape` to close the panel.
-- **Detail Credits shortcuts:** While **Detail** has focus, press `Ctrl+K` to open all Credit kinds for the active selection, or `1`–`9` to open Credit kinds **Conductor** through **Engineer** directly.
+- **Editing from Detail:** Press `e` for Properties or `t` for quick tags. The status line shows your current bindings when space permits. Press `Ctrl+K` for all Credits or [use a digit](../reference/tui/command.md#workspace-keys) for a single Credit kind.
 - **Linux audio outputs (`o` or `:output`):** Select PipeWire outputs (and toggle **Let system use other outputs**) or reselect invalidated direct ALSA endpoints ([Configure PipeWire and ALSA outputs](play-music.md#configure-pipewire-and-alsa-outputs)). When a previously saved ALSA device is absent, verify which row is focused before pressing `Enter`—Aobus does not switch outputs until you confirm a row.
 - **System media (`--system-media`):** Linux TUI sessions appear as **Aobus TUI** on the D-Bus session bus ([Linux MPRIS reference](../reference/linux/mpris.md)). Windows TUI publishes Now Playing information and accepts system Play, Pause, Stop, Previous, and Next commands. Pass `--system-media=off` to opt out for one launch:
 

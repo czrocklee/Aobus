@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "tui/common/TextCell.h"
 #include "tui/input/HitRegions.h"
 #include "tui/input/Keymap.h"
@@ -13,6 +14,7 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/track/edit/TrackEditController.h"
+#include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
@@ -30,6 +32,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace ao::tui::test
@@ -81,6 +84,139 @@ namespace ao::tui::test
       CHECK_FALSE(fixture.trackEditPtr->activeEditor()->isDirty());
       REQUIRE(events.tryHandleEvent(Event::Escape));
       CHECK_FALSE(fixture.trackEditPtr->isActive());
+    }
+  }
+
+  TEST_CASE("DetailSections - Properties and quick tags relabel the same focused track when marked")
+  {
+    using namespace ftxui;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto const& catalog = library.textCatalog();
+    auto events = fixture.makeEvents(library);
+    REQUIRE(events.tryHandleEvent(Event::Character('j')));
+    REQUIRE(events.tryHandleEvent(Event::Character('D')));
+    REQUIRE(fixture.shell.isDetailFocused());
+    auto const focused = library.tracks()[1].id;
+    auto const& title = library.tracks()[1].title;
+    auto const focusedLabel = i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorFocusedTrack, {{"title", title}});
+    auto const markedLabel = i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorMarkedTrack, {{"title", title}});
+    auto const checkEditor = [&](char const key, bool const marked)
+    {
+      CAPTURE(key, marked);
+      REQUIRE(events.tryHandleEvent(Event::Character(key)));
+      auto const* editor = fixture.trackEditPtr->activeEditor();
+      REQUIRE(editor != nullptr);
+      CHECK(editor->mode() == (key == 'e' ? TrackEditorMode::Properties : TrackEditorMode::Tags));
+      REQUIRE(editor->targets().size() == 1);
+      CHECK(editor->targets().front().id == focused);
+      auto const frame = renderElement(editor->renderModal(80, 24), 80, 24).text;
+      INFO(frame);
+      CHECK(frame.contains(focusedLabel) == !marked);
+      CHECK(frame.contains(markedLabel) == marked);
+      CHECK_FALSE(frame.contains(i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded)));
+      REQUIRE(events.tryHandleEvent(Event::Escape));
+      CHECK_FALSE(fixture.trackEditPtr->isActive());
+      CHECK(fixture.shell.isDetailFocused());
+      CHECK(library.selectedTrack() == 1);
+    };
+
+    checkEditor('e', false);
+    checkEditor('t', false);
+    library.toggleFocusedMark();
+    checkEditor('e', true);
+    checkEditor('t', true);
+  }
+
+  TEST_CASE("DetailSections - remapped edits and fixed Credits keys identify the single off-cursor mark")
+  {
+    using namespace ftxui;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    keymap.applyOverrides({{"tui.library.editProperties", {"F2"}}, {"tui.library.editTags", {"1", "F3"}}});
+    auto const plan = KeymapPlan{keymap};
+    REQUIRE(plan.actionFor(Event::Character('1')) == KeyAction::EditTags);
+    auto events = fixture.makeEvents(library, plan);
+    REQUIRE(events.tryHandleEvent(Event::Character('m')));
+    REQUIRE(events.tryHandleEvent(Event::Character('j')));
+    REQUIRE(events.tryHandleEvent(Event::Character('D')));
+    REQUIRE(library.selectedTrack() == 1);
+    auto const marked = library.tracks()[0].id;
+    auto const label = i18n::requiredFormat(
+      library.textCatalog(), i18n::MessageId::TuiEditorMarkedTrack, {{"title", library.tracks()[0].title}});
+
+    for (auto const& event : {Event::F2, Event::F3, Event::CtrlK, Event::Character('1')})
+    {
+      REQUIRE(events.tryHandleEvent(event));
+      auto const* editor = fixture.trackEditPtr->activeEditor();
+      REQUIRE(editor != nullptr);
+      auto const credits = event == Event::CtrlK || event == Event::Character('1');
+      CHECK(editor->isEditingCredits() == credits);
+      CHECK(editor->mode() == (event == Event::F3 ? TrackEditorMode::Tags : TrackEditorMode::Properties));
+      REQUIRE(editor->targets().size() == 1);
+      CHECK(editor->targets().front().id == marked);
+      auto const frame = renderElement(editor->renderModal(80, 24), 80, 24).text;
+      INFO(frame);
+      CHECK(frame.contains(label));
+      CHECK(frame.contains(i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorFocusExcluded)));
+
+      if (credits)
+      {
+        REQUIRE(events.tryHandleEvent(Event::Escape));
+      }
+
+      REQUIRE(events.tryHandleEvent(Event::Escape));
+      CHECK_FALSE(fixture.trackEditPtr->isActive());
+      CHECK(fixture.shell.isDetailFocused());
+    }
+  }
+
+  TEST_CASE("DetailSections - editors warn only when the focused track is outside the captured batch")
+  {
+    using namespace ftxui;
+    auto fixture = EventControllerFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "Third"});
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    library.toggleFocusedMark();
+    library.moveTrackSelection(1);
+    library.toggleFocusedMark();
+    auto const warning = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorFocusExcluded);
+    auto const marked = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorMarkedTracks);
+    REQUIRE(events.tryHandleEvent(Event::Character('D')));
+
+    for (bool const outside : {false, true})
+    {
+      library.setSelectedTrackIndex(outside ? 2 : 1);
+
+      for (auto const& event : {Event::Character('e'), Event::Character('t'), Event::CtrlK})
+      {
+        REQUIRE(events.tryHandleEvent(event));
+        auto const* editor = fixture.trackEditPtr->activeEditor();
+        REQUIRE(editor != nullptr);
+        REQUIRE(editor->targets().size() == 2);
+        CHECK(editor->targets()[0].id == library.tracks()[0].id);
+        CHECK(editor->targets()[1].id == library.tracks()[1].id);
+        auto const frame = renderElement(editor->renderModal(80, 24), 80, 24).text;
+        CAPTURE(outside, frame);
+        CHECK(frame.contains(marked));
+        CHECK(frame.contains(warning) == outside);
+
+        if (event == Event::CtrlK)
+        {
+          REQUIRE(events.tryHandleEvent(Event::Escape));
+        }
+        else if (outside)
+        {
+          auto const narrow = renderElement(editor->renderModal(36, 16), 36, 16).text;
+          INFO(narrow);
+          CHECK(narrow.contains(warning));
+        }
+
+        REQUIRE(events.tryHandleEvent(Event::Escape));
+        REQUIRE_FALSE(fixture.trackEditPtr->isActive());
+      }
     }
   }
 
@@ -308,6 +444,108 @@ namespace ao::tui::test
     fixture.activityStatusViewModel.dismissCompact();
     render();
     CHECK(fixture.hitRegions.activityStatusBox.IsEmpty());
+  }
+
+  TEST_CASE("DetailSections - edit hints use only executable shortcuts and retire their click targets")
+  {
+    using namespace ftxui;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    keymap.applyOverrides({
+      {"tui.library.playSelection", {}},
+      {"tui.library.editProperties", {"Ctrl+M", "Ctrl+K", "F2"}},
+      {"tui.library.editTags", {"1", "F3"}},
+    });
+    auto const plan = KeymapPlan{keymap};
+    REQUIRE(plan.actionFor(Event::Return) == KeyAction::EditProperties);
+    auto events = fixture.makeEvents(library, plan);
+    fixture.shell.focusDetail();
+    auto const render = [&](KeymapPlan const& bindings, bool const hasSelection)
+    {
+      return renderElement(statusBar(library.textCatalog(),
+                                     {
+                                       .terminalColumns = 80,
+                                       .hasTrackSelection = hasSelection,
+                                       .shell = &fixture.shell,
+                                       .actionHitRegions = &fixture.hitRegions.statusActions,
+                                     },
+                                     bindings),
+                           80,
+                           1);
+    };
+
+    auto const defaults = render(defaultKeymapPlan(), true);
+    CHECK(defaults.text.contains("e Properties"));
+    CHECK(defaults.text.contains("t Tags"));
+
+    auto const remapped = render(plan, true);
+    INFO(remapped.text);
+    CHECK(remapped.text.contains("F2 Properties"));
+    CHECK(remapped.text.contains("Esc tracks"));
+    auto const optTags = findTextCells(remapped.screen, "F3 Tags");
+    REQUIRE(optTags);
+    REQUIRE(events.tryHandleEvent(clickBox(*optTags)));
+    REQUIRE(fixture.trackEditPtr->isActive());
+    CHECK(fixture.trackEditPtr->activeEditor()->mode() == TrackEditorMode::Tags);
+    REQUIRE(events.tryHandleEvent(Event::Escape));
+
+    REQUIRE(fixture.shell.detailSections().expanded[0]);
+    REQUIRE(events.tryHandleEvent(Event::Return));
+    CHECK_FALSE(fixture.shell.detailSections().expanded[0]);
+    REQUIRE_FALSE(fixture.trackEditPtr->isActive());
+    REQUIRE(events.tryHandleEvent(Event::F2));
+    REQUIRE(fixture.trackEditPtr->isActive());
+    CHECK(fixture.trackEditPtr->activeEditor()->mode() == TrackEditorMode::Properties);
+    REQUIRE(events.tryHandleEvent(Event::Escape));
+
+    CHECK_FALSE(render(plan, false).text.contains("F2"));
+    CHECK(fixture.hitRegions.statusActions.empty());
+    keymap.applyOverrides({{"tui.library.editProperties", {}}, {"tui.library.editTags", {"9"}}});
+    auto const unavailable = render(KeymapPlan{keymap}, true);
+    CHECK_FALSE(unavailable.text.contains("Properties"));
+    CHECK_FALSE(unavailable.text.contains("Tags"));
+    CHECK(fixture.hitRegions.statusActions.empty());
+  }
+
+  TEST_CASE("DetailSections - localized edit hints leave room for activity and compact navigation")
+  {
+    auto fixture = EventControllerFixture{};
+    fixture.runtime.notifications().post(
+      rt::NotificationSeverity::Warning, "Partial import", rt::NotificationLifetime::pinned());
+    fixture.shell.focusDetail();
+
+    for (auto const* locale : {"en", "de", "es", "fr", "ja", "zh-Hans", "zh-Hant"})
+    {
+      CAPTURE(locale);
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto const compact = i18n::requiredText(catalog, i18n::MessageId::TuiDetailKeysCompact);
+      auto const render = [&](std::int32_t const columns)
+      {
+        return renderElement(statusBar(catalog,
+                                       {
+                                         .activityStatus = &fixture.activityStatusViewModel.viewState(),
+                                         .terminalColumns = columns,
+                                         .hasTrackSelection = true,
+                                         .shell = &fixture.shell,
+                                         .actionHitRegions = &fixture.hitRegions.statusActions,
+                                       },
+                                       defaultKeymapPlan()),
+                             columns,
+                             1)
+          .text;
+      };
+      auto const wide = render(108);
+      INFO(wide);
+      CHECK(wide.contains("Partial import"));
+      CHECK(wide.contains(i18n::requiredText(catalog, i18n::MessageId::TrackPropertiesTitle)));
+      CHECK(wide.contains(i18n::requiredText(catalog, i18n::MessageId::TrackFieldTags)));
+      CHECK(fixture.hitRegions.statusActions.size() == 2);
+      auto const narrow = render(24 + cellWidth(compact));
+      CHECK(narrow.contains("Partial import"));
+      CHECK(narrow.contains(compact));
+      CHECK(fixture.hitRegions.statusActions.empty());
+    }
   }
 
   TEST_CASE("DetailSections - full hints reserve the standard activity width at the boundary")

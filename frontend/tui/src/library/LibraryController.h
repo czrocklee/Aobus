@@ -9,6 +9,7 @@
 #include "tui/shell/ShellInputDraft.h"
 #include "tui/track/TrackPresentationNavigation.h"
 #include "tui/track/TrackSection.h"
+#include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Signal.h>
@@ -86,6 +87,7 @@ namespace ao::tui
     // Marked ids in the current display order, or the focused track when none
     // are marked.
     std::vector<TrackId> selectedTrackIds() const;
+    TrackSelection trackSelection() const;
     std::string const& filterDraft() const noexcept { return _filterDraft.text; }
     std::string const& filterError() const noexcept { return _filterError; }
     std::string_view filterErrorFor(std::string_view text, uimodel::TrackFilterSyntax syntax) const;

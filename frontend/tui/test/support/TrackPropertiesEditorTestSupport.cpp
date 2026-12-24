@@ -5,6 +5,7 @@
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -50,6 +51,7 @@ namespace ao::tui::test
     {
       auto const spec = uimodel::buildTrackPropertiesFormSpec(textCatalog);
       auto preparation = TrackEditorPreparation{
+        .scope = tracks.size() > 1 ? TrackSelectionScope::Marked : TrackSelectionScope::Focused,
         .baseline = uimodel::TrackPropertiesFormModel{textCatalog, tracks.size()},
         .tagCounts = std::move(tagCounts),
         .tagSuggestions = std::move(tagSuggestions),
@@ -122,9 +124,14 @@ namespace ao::tui::test
                                  mode};
   }
 
+  RenderedElement renderEditor(TrackPropertiesEditor const& editor)
+  {
+    return renderElement(editor.renderModal(kTerminalColumns, kTerminalRows), kTerminalColumns, kTerminalRows);
+  }
+
   std::string frame(TrackPropertiesEditor const& editor)
   {
-    return renderElement(editor.render(), kTerminalColumns, kTerminalRows).text;
+    return renderEditor(editor).text;
   }
 
   /// FTXUI delivers Ctrl-chords as their C0 control characters.

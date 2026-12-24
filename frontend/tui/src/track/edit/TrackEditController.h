@@ -3,8 +3,8 @@
 
 #pragma once
 
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
-#include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/library/Credits.h>
@@ -17,7 +17,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <vector>
 
 namespace ao::async
 {
@@ -79,13 +78,13 @@ namespace ao::tui
     ~TrackEditController();
 
     /**
-     * @brief Opens an editor over @p targetIds, reporting whether one was installed.
+     * @brief Opens an editor over @p selection, reporting whether one was installed.
      *
      * The ids are captured as given; later filtering, reordering, or mark
      * changes cannot shrink or grow what the editor writes. A refusal reports
      * itself through the notification feed and changes nothing else.
      */
-    bool tryOpen(std::vector<TrackId> targetIds, TrackEditorMode mode = TrackEditorMode::Properties);
+    bool tryOpen(TrackSelection const& selection, TrackEditorMode mode = TrackEditorMode::Properties);
 
     /**
      * @brief Opens a Properties editor whose Credits session over @p kinds has begun.
@@ -94,7 +93,7 @@ namespace ao::tui
      * silently. A baseline that refuses the scope installs no editor and
      * reports itself like any other refused open.
      */
-    bool tryOpenCredits(std::vector<TrackId> targetIds, std::bitset<library::kCreditKindCount> kinds);
+    bool tryOpenCredits(TrackSelection const& selection, std::bitset<library::kCreditKindCount> kinds);
 
     /// The editor to render and route input to, or null when none is open.
     TrackPropertiesEditor const* activeEditor() const noexcept;
@@ -113,7 +112,7 @@ namespace ao::tui
   private:
     struct State;
 
-    bool tryOpenEditor(std::vector<TrackId> const& targetIds,
+    bool tryOpenEditor(TrackSelection const& selection,
                        TrackEditorMode mode,
                        std::optional<std::bitset<library::kCreditKindCount>> optCreditKinds);
 

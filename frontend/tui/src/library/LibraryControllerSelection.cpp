@@ -6,6 +6,7 @@
 #include "tui/library/LibraryTrackRows.h"
 #include "tui/shell/ShellText.h"
 #include "tui/track/TrackSection.h"
+#include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>
@@ -83,6 +84,19 @@ namespace ao::tui
     }
 
     return ids;
+  }
+
+  TrackSelection LibraryController::trackSelection() const
+  {
+    auto selection = TrackSelection{.ids = selectedTrackIds()};
+
+    if (!_markedIds.empty())
+    {
+      selection.scope =
+        _markedIds.contains(focusedTrackId()) ? TrackSelectionScope::Marked : TrackSelectionScope::MarkedWithoutFocus;
+    }
+
+    return selection;
   }
 
   rt::TrackRow const* LibraryController::selectedTrackRow() const

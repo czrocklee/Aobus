@@ -190,7 +190,7 @@ namespace ao::tui::test
     CHECK(frame(editor).contains(clearChip("Title")));
 
     focusRow(editor, "Album");
-    auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+    auto const rendered = renderEditor(editor);
     REQUIRE(rendered.text.contains(clearChip("Album")));
     auto const optChip = findTextCells(rendered.screen, "Ctrl-D");
     REQUIRE(optChip);

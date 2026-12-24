@@ -677,6 +677,10 @@ de:table {
     tui_presentation_custom_from { "benutzerdefiniert aus {id}" }
     tui_editor_title { "Titeleigenschaften" }
     tui_editor_title_multiple { "{count, plural, one {# Titel} other {# Titel}} bearbeiten" }
+    tui_editor_focused_track { "Im Fokus: {title}" }
+    tui_editor_marked_track { "Markiert: {title}" }
+    tui_editor_marked_tracks { "Alle markierten Titel" }
+    tui_editor_focus_excluded { "Titel im Fokus ausgeschlossen" }
     tui_editor_applies_to_all { "Änderungen gelten für alle {count, plural, one {# Titel} other {# Titel}}" }
     tui_editor_tab_properties { "Eigenschaften" }
     tui_editor_tab_tracks { "Titel" }

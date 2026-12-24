@@ -306,7 +306,7 @@ namespace ao::tui
     // tracks, or the focused track when nothing is marked.
     if (creditsRequested)
     {
-      if (_trackEdit.tryOpenCredits(_library.selectedTrackIds(), scope))
+      if (_trackEdit.tryOpenCredits(_library.trackSelection(), scope))
       {
         cancelTransientInteractions();
         _library.commitVisualSelection();
@@ -360,9 +360,7 @@ namespace ao::tui
         case KeyAction::SelectToggle:
         case KeyAction::SelectVisual:
         case KeyAction::SelectAll:
-        case KeyAction::SelectClear:
-        case KeyAction::EditTags:
-        case KeyAction::EditProperties: return true;
+        case KeyAction::SelectClear: return true;
         default: executeKeyAction(*optAction); break;
       }
     }

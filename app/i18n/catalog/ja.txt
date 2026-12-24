@@ -677,6 +677,10 @@ ja:table {
     tui_presentation_custom_from { "{id} からのカスタム" }
     tui_editor_title { "曲のプロパティ" }
     tui_editor_title_multiple { "{count, plural, other {# 曲}}を編集" }
+    tui_editor_focused_track { "フォーカス中: {title}" }
+    tui_editor_marked_track { "マーク済み: {title}" }
+    tui_editor_marked_tracks { "マーク済みの全曲" }
+    tui_editor_focus_excluded { "フォーカス中の曲は対象外" }
     tui_editor_applies_to_all { "変更は{count, plural, other {# 曲}}すべてに適用されます" }
     tui_editor_tab_properties { "プロパティ" }
     tui_editor_tab_tracks { "対象曲" }

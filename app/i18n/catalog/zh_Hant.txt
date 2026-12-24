@@ -677,6 +677,10 @@ zh_Hant:table {
     tui_presentation_custom_from { "以 {id} 為基礎的自訂檢視" }
     tui_editor_title { "曲目屬性" }
     tui_editor_title_multiple { "編輯 {count, plural, other {# 首曲目}}" }
+    tui_editor_focused_track { "焦點曲目：{title}" }
+    tui_editor_marked_track { "已標記：{title}" }
+    tui_editor_marked_tracks { "全部已標記曲目" }
+    tui_editor_focus_excluded { "不含焦點曲目" }
     tui_editor_applies_to_all { "變更將套用至全部 {count, plural, other {# 首曲目}}" }
     tui_editor_tab_properties { "屬性" }
     tui_editor_tab_tracks { "曲目" }

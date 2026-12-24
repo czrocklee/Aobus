@@ -18,6 +18,8 @@
 
 namespace ao::tui::test
 {
+  struct RenderedElement;
+
   constexpr std::int32_t kTerminalColumns = 80;
   constexpr std::int32_t kTerminalRows = 24;
 
@@ -36,6 +38,7 @@ namespace ao::tui::test
                                    std::vector<std::string> tagSuggestions = {},
                                    std::string_view locale = "en",
                                    TrackEditorMode mode = TrackEditorMode::Properties);
+  RenderedElement renderEditor(TrackPropertiesEditor const& editor);
   std::string frame(TrackPropertiesEditor const& editor);
   ftxui::Event applyEvent();
   ftxui::Event reloadEvent();

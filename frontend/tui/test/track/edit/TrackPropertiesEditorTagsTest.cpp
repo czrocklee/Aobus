@@ -292,7 +292,7 @@ namespace ao::tui::test
     {
       typeText(editor, "baest");
 
-      auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+      auto const rendered = renderEditor(editor);
       auto const optCaretCells = findTextCells(rendered.screen, "baest");
       REQUIRE(optCaretCells);
 
@@ -307,7 +307,7 @@ namespace ao::tui::test
     {
       typeText(editor, std::string(90, 'x') + "END");
 
-      auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+      auto const rendered = renderEditor(editor);
       auto const queryLine = lineIndexContaining(rendered.text, "END");
       REQUIRE(queryLine >= 0);
 

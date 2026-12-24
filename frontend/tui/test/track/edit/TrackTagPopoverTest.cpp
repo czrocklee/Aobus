@@ -2,10 +2,13 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/common/TextCell.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -22,6 +25,20 @@
 
 namespace ao::tui::test
 {
+  namespace
+  {
+    TrackPropertiesEditor offCursorBatch(i18n::MessageCatalog const& catalog)
+    {
+      auto preparation = TrackEditorPreparation{
+        .targets = {{.title = "First"}, {.title = "Second"}},
+        .scope = TrackSelectionScope::MarkedWithoutFocus,
+        .baseline = uimodel::TrackPropertiesFormModel{catalog, 2},
+        .tagCounts = {{"Jazz", 2}, {"Modal", 1}},
+      };
+      return TrackPropertiesEditor{catalog, std::move(preparation), {}, TrackEditorMode::Tags};
+    }
+  } // namespace
+
   TEST_CASE("TrackTagPopover - applies only explicit tag changes to the captured batch")
   {
     auto editor = makeEditor({{.title = "First", .album = "Album"}, {.title = "Second", .album = "Album"}},
@@ -421,6 +438,133 @@ namespace ao::tui::test
     auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
     CHECK(rendered.text.contains("Tags · 1 track"));
     CHECK(rendered.text.contains("So What"));
+  }
+
+  TEST_CASE("TrackTagPopover - a long target stays on one line without clipping the exit actions")
+  {
+    for (auto const* locale : {"en", "zh-Hans", "zh-Hant", "ja", "de", "es", "fr"})
+    {
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto const editor =
+        makeEditor({{.title = "序曲\nOp. 1 — A long title for a very narrow terminal", .album = "Album"}},
+                   {},
+                   {},
+                   {},
+                   locale,
+                   TrackEditorMode::Tags);
+      auto const rendered = renderElement(editor.renderModal(36, 12), 36, 12);
+      CAPTURE(locale, rendered.text);
+      auto const prefix =
+        i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorFocusedTrack, {{"title", "序曲 Op. 1"}});
+      CHECK(rendered.text.contains(prefix));
+      CHECK(lineIndexContaining(rendered.text, prefix) == lineIndexContaining(rendered.text, "…"));
+      CHECK(rendered.text.contains("Enter"));
+      CHECK(rendered.text.contains("Esc"));
+    }
+  }
+
+  TEST_CASE("TrackTagPopover - a retryable busy draft keeps the warning and clickable actions on short screens")
+  {
+    for (auto const* locale : {"ja", "en", "zh-Hans", "zh-Hant", "de", "es", "fr"})
+    {
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto const busy = i18n::requiredText(catalog, i18n::MessageId::TuiEditorBusy);
+      auto const warning = i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded);
+      auto editor = offCursorBatch(catalog);
+      editor.tryHandleEvent(ftxui::Event::Character(' '));
+      REQUIRE(editor.canApply());
+
+      for (auto const height : {8, 9, 10, 11, 12, 13, 16})
+      {
+        for (bool const retry : {true, false})
+        {
+          editor.setStatus(TrackEditorStatus::Ready, std::string{busy});
+          auto const rendered = renderElement(editor.renderModal(24, height), 24, height);
+          CAPTURE(locale, height, retry, rendered.text);
+
+          if (height == 10 || height == 11)
+          {
+            for (auto const message : {warning, busy})
+            {
+              for (auto const& line : wrapCellText(message, 20))
+              {
+                CHECK(rendered.text.contains(line));
+              }
+            }
+          }
+
+          CHECK(rendered.text.contains("> [ ] Jazz"));
+          CHECK(rendered.text.contains("Enter"));
+          CHECK(rendered.text.contains("Esc"));
+          auto const optKey = findTextCells(rendered.screen, retry ? "Enter" : "Esc");
+          REQUIRE(optKey);
+          auto const mouse = ftxui::Mouse{
+            .button = ftxui::Mouse::Left,
+            .motion = ftxui::Mouse::Pressed,
+            .x = optKey->x_min,
+            .y = optKey->y_min,
+          };
+          editor.tryHandleEvent(ftxui::Event::Mouse("", mouse));
+          CHECK(editor.takeRequest() == (retry ? TrackEditorRequest::Apply : TrackEditorRequest::Close));
+          CHECK(editor.buildPatch().tagsToRemove == std::vector<std::string>{"Jazz"});
+        }
+      }
+    }
+  }
+
+  TEST_CASE("TrackTagPopover - shrinking onto the previous query row leaves the result clickable")
+  {
+    auto editor = offCursorBatch(ao::test::englishMessageCatalog());
+    auto const tall = renderElement(editor.renderModal(24, 11), 24, 11);
+    auto const optQuery = findTextCells(tall.screen, "type to filter");
+    REQUIRE(optQuery);
+    auto const small = renderElement(editor.renderModal(24, 10), 24, 10);
+    auto const optTag = findTextCells(small.screen, "Jazz");
+    REQUIRE(optTag);
+    REQUIRE(optTag->y_min == optQuery->y_min);
+    auto const mouse = ftxui::Mouse{
+      .button = ftxui::Mouse::Left,
+      .motion = ftxui::Mouse::Pressed,
+      .x = optTag->x_min,
+      .y = optTag->y_min,
+    };
+    editor.tryHandleEvent(ftxui::Event::Mouse("", mouse));
+    CHECK(editor.buildPatch().tagsToRemove == std::vector<std::string>{"Jazz"});
+  }
+
+  TEST_CASE("TrackTagPopover - a wrapped batch warning leaves the focused tag and query visible")
+  {
+    for (auto const* locale : {"en", "zh-Hans", "zh-Hant", "ja", "de", "es", "fr"})
+    {
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto editor = offCursorBatch(catalog);
+      editor.tryHandleEvent(ftxui::Event::ArrowDown);
+
+      for (auto const height : {10, 11, 12, 13, 14, 15, 16})
+      {
+        auto const frame = renderElement(editor.renderModal(24, height), 24, height).text;
+        CAPTURE(locale, height, frame);
+        CHECK(frame.contains("> [~] Modal"));
+        CHECK(frame.contains("Enter"));
+        CHECK(frame.contains("Esc"));
+      }
+
+      editor.tryHandleEvent(ftxui::Event::Character(' '));
+      CHECK(renderElement(editor.renderModal(24, 15), 24, 15).text.contains("> [x] Modal"));
+      typeText(editor, "New");
+      auto const rendered = renderElement(editor.renderModal(24, 10), 24, 10);
+      CAPTURE(locale, rendered.text);
+      auto const warning = i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded);
+
+      for (auto const& line : wrapCellText(warning, 18))
+      {
+        CHECK(rendered.text.contains(line));
+      }
+
+      CHECK(rendered.text.contains("New"));
+      CHECK(rendered.text.contains("Enter"));
+      CHECK(rendered.text.contains("Esc"));
+    }
   }
 
   TEST_CASE("TrackTagPopover - short terminals retain clickable cancel and apply")

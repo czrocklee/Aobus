@@ -677,6 +677,10 @@ es:table {
     tui_presentation_custom_from { "personalizada a partir de {id}" }
     tui_editor_title { "Propiedades de la pista" }
     tui_editor_title_multiple { "Editar {count, plural, one {# pista} other {# pistas}}" }
+    tui_editor_focused_track { "Enfocada: {title}" }
+    tui_editor_marked_track { "Marcada: {title}" }
+    tui_editor_marked_tracks { "Todas las pistas marcadas" }
+    tui_editor_focus_excluded { "Pista enfocada excluida" }
     tui_editor_applies_to_all { "Los cambios se aplican a {count, plural, one {# pista} other {las # pistas}}" }
     tui_editor_tab_properties { "Propiedades" }
     tui_editor_tab_tracks { "Pistas" }

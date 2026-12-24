@@ -4,7 +4,8 @@
 #include "tui/common/MouseBindings.h"
 #include "tui/common/SelectableList.h"
 #include "tui/common/Style.h"
-#include "tui/shell/Render.h"
+#include "tui/common/TextCell.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
 
@@ -30,14 +31,9 @@ namespace ao::tui
     }
   } // namespace
 
-  ftxui::Element TrackPropertiesEditor::render() const
+  ftxui::Element TrackPropertiesEditor::renderProperties(std::int32_t const columns) const
   {
     using namespace ftxui;
-
-    if (_mode == TrackEditorMode::Tags)
-    {
-      return renderTagPopover(kTagPopoverColumns, kTagPopoverRows);
-    }
 
     auto const title = targetCount() == 1 ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorTitle)}
                                           : countedText(_textCatalog, MessageId::TuiEditorTitleMultiple, targetCount());
@@ -51,12 +47,6 @@ namespace ao::tui
     {
       header.push_back(text(" "));
       header.push_back(renderSaveSummary());
-    }
-    else if (targetCount() > 1)
-    {
-      header.push_back(text(" "));
-      header.push_back(text(countedText(_textCatalog, MessageId::TuiEditorAppliesToAll, targetCount())) |
-                       style::muted());
     }
 
     header.push_back(filler());
@@ -77,6 +67,7 @@ namespace ao::tui
 
     return vbox({
              style::panelBody(hbox(std::move(header))),
+             style::panelBody(renderTargetSummary(style::popupPanelBodyColumns(columns))),
              style::panelBody(renderTabStrip()),
              style::panelBody(separator()),
              style::scrollablePanelBody(std::move(bodyPtr)) | ftxui::reflect(_bodyBox),
@@ -93,18 +84,16 @@ namespace ao::tui
 
     if (_mode == TrackEditorMode::Tags)
     {
-      auto const columns = std::max(1, std::min(kTagPopoverColumns, terminalColumns - 2));
-      auto const rows =
-        std::max(1, std::min(terminalRows - 2, std::clamp(_tagEditor.visibleRowCount() + 10, 14, kTagPopoverRows)));
-      return centerPopover(renderTagPopover(columns, rows) | size(WIDTH, EQUAL, columns) | size(HEIGHT, EQUAL, rows));
+      return renderTagPopover(terminalColumns, terminalRows);
     }
 
     // A terminal narrower or shorter than the preferred box gets the whole of
     // itself instead, which is what makes 80x24 a full-surface presentation.
-    auto const modalCols = std::min(terminalColumns, std::clamp(terminalColumns - 4, 80, 100));
+    auto const modalCols = std::min(terminalColumns, std::clamp(terminalColumns - 4, kMinModalColumns, 100));
     auto const modalRows = std::min(terminalRows, std::clamp(terminalRows - 2, 24, 30));
 
-    auto boxPtr = render() | size(WIDTH, EQUAL, modalCols) | size(HEIGHT, EQUAL, modalRows) | clear_under;
+    auto boxPtr =
+      renderProperties(modalCols) | size(WIDTH, EQUAL, modalCols) | size(HEIGHT, EQUAL, modalRows) | clear_under;
 
     if (modalCols >= terminalColumns && modalRows >= terminalRows)
     {
@@ -120,6 +109,42 @@ namespace ao::tui
       }),
       filler(),
     });
+  }
+
+  ftxui::Element TrackPropertiesEditor::renderTargetSummary(std::int32_t const columns) const
+  {
+    using namespace ftxui;
+
+    auto const single = targetCount() == 1;
+    auto const id =
+      _scope == TrackSelectionScope::Focused ? MessageId::TuiEditorFocusedTrack : MessageId::TuiEditorMarkedTrack;
+    auto const label = single
+                         ? i18n::requiredFormat(_textCatalog, id, {{"title", flattenCellText(_targets.front().title)}})
+                         : std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorMarkedTracks)};
+
+    if (_scope == TrackSelectionScope::MarkedWithoutFocus)
+    {
+      auto const excluded = i18n::requiredText(_textCatalog, MessageId::TuiEditorFocusExcluded);
+
+      if (cellWidth(label) + 3 + cellWidth(excluded) <= columns)
+      {
+        return hbox({text(label), style::mutedSeparator(), text(excluded) | style::warning()});
+      }
+
+      if (!single)
+      {
+        auto lines = Elements{};
+
+        for (auto const& line : wrapCellText(excluded, columns, {.maxLines = 2}))
+        {
+          lines.push_back(text(line));
+        }
+
+        return vbox(std::move(lines)) | style::warning();
+      }
+    }
+
+    return text(ellipsizeToCellWidth(label, columns));
   }
 
   ftxui::Element TrackPropertiesEditor::renderTabStrip() const
