@@ -4,6 +4,7 @@
 #include "tui/app/LibraryStartup.h"
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -14,9 +15,23 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <string>
 
 namespace ao::tui::test
 {
+  namespace
+  {
+    std::string missingSchemaDiagnostic(std::filesystem::path const& root, std::filesystem::path const& database)
+    {
+      return libraryOpenDiagnostic(ao::test::englishMessageCatalog(),
+                                   root,
+                                   database,
+                                   library::LibrarySchemaPolicy::RequireExisting,
+                                   library::InitialLibraryCatalog::Empty,
+                                   Error{.code = Error::Code::NotFound, .message = "No existing library schema"});
+    }
+  } // namespace
+
   TEST_CASE("LibraryStartup - a nonempty custom database requires a schema even without a managed directory")
   {
     auto const temp = ao::test::TempDir{};
@@ -38,23 +53,57 @@ namespace ao::tui::test
     auto const database = root / ".aobus" / "library";
     auto const custom = std::filesystem::path{"custom"};
 
-    auto const missingSchema = [&](auto const& path)
-    {
-      return libraryOpenDiagnostic(catalog,
-                                   root,
-                                   path,
-                                   library::LibrarySchemaPolicy::RequireExisting,
-                                   library::InitialLibraryCatalog::Empty,
-                                   Error{.code = Error::Code::NotFound});
-    };
-
-    auto const recovery = missingSchema(database);
+    auto const recovery = missingSchemaDiagnostic(root, database);
     CHECK(recovery.contains("\"Music folder\""));
     CHECK(recovery.contains("aobus -C . scan"));
     CHECK_FALSE(recovery.contains("aobus -C \""));
-    CHECK(missingSchema(custom) ==
+    CHECK(missingSchemaDiagnostic(root, custom) ==
           i18n::requiredFormat(catalog, i18n::MessageId::TuiStartupMissingCustomSchema, {{"database", "\"custom\""}}));
   }
+
+  TEST_CASE("LibraryStartup - a directory alias of the default database offers CLI recovery")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / ".aobus" / "library";
+    auto const alias = temp.path() / "alias";
+    REQUIRE(std::filesystem::create_directories(database));
+#ifdef _WIN32
+    auto const link = ao::test::JunctionFixture{database, alias};
+#else
+    auto const link = ao::test::SymlinkFixture{database, alias, ao::test::SymlinkType::Directory};
+#endif
+    REQUIRE(std::filesystem::equivalent(alias, database));
+    CHECK(missingSchemaDiagnostic(temp.path(), alias).contains("aobus -C . scan"));
+  }
+
+#ifdef _WIN32
+  TEST_CASE("LibraryStartup - Windows CLI recovery uses an ordinary drive path for an extended music root")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const root = (temp.path() / "Music folder").make_preferred();
+
+    if (root.root_name().native().size() != 2)
+    {
+      SKIP("Extended drive paths require a temporary directory on a local drive");
+    }
+
+    auto const extended = std::filesystem::path{LR"(\\?\)" + root.native()};
+    auto const unverified = missingSchemaDiagnostic(extended, extended / ".aobus" / "library");
+    CHECK_FALSE(unverified.contains("aobus -C"));
+
+    auto const database = root / ".aobus" / "library";
+    REQUIRE(std::filesystem::create_directories(database));
+    REQUIRE(std::filesystem::equivalent(extended, root));
+    auto const recovery = missingSchemaDiagnostic(extended, database);
+    CHECK(recovery.contains("aobus -C . scan"));
+    CHECK(recovery == missingSchemaDiagnostic(root, database));
+
+    auto const device = std::filesystem::path{LR"(\\.\)" + root.native()};
+    auto const failure = missingSchemaDiagnostic(device, device / ".aobus" / "library");
+    CHECK(failure.contains("No existing library schema"));
+    CHECK_FALSE(failure.contains("aobus -C"));
+  }
+#endif
 
   TEST_CASE("LibraryStartup - custom setup errors escape native bytes and do not suggest replacing a busy library")
   {

@@ -3,6 +3,7 @@
 
 #include "tui/app/LibraryStartup.h"
 
+#include "tui/library/LibraryScanController.h"
 #include "tui/preference/Preferences.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -13,6 +14,8 @@
 #include <ao/utility/String.h>
 
 #ifdef _WIN32
+#include <ao/utility/FileAccessPath.h>
+
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -207,6 +210,14 @@ namespace ao::tui
     return ask(catalog, i18n::requiredText(catalog, i18n::MessageId::TuiStartupScanLibrary)).transform(initialScanFor);
   }
 
+  void dispatchInitialScan(InitialScan const decision, LibraryScanController& controller)
+  {
+    if (decision == InitialScan::Start)
+    {
+      controller.start();
+    }
+  }
+
   std::string libraryOpenDiagnostic(i18n::MessageCatalog const& catalog,
                                     std::filesystem::path const& root,
                                     std::filesystem::path const& database,
@@ -247,11 +258,24 @@ namespace ao::tui
       return i18n::requiredFormat(catalog, i18n::MessageId::TuiStartupMissingCustomSchema, {{"database", displayPath}});
     }
 
+#ifdef _WIN32
+    auto const cliRootRes = utility::checkedFileSpelling(root);
+
+    if (!cliRootRes || cliRootRes->native().starts_with(LR"(\\)") ||
+        (*cliRootRes != root && !std::filesystem::equivalent(*cliRootRes, root, ec)))
+    {
+      return openFailed();
+    }
+
+    auto const& cliRoot = *cliRootRes;
+#else
+    auto const& cliRoot = root;
+#endif
     return i18n::requiredFormat(catalog,
                                 i18n::MessageId::TuiStartupMissingSchema,
                                 {
                                   {"database", displayPath},
-                                  {"root", std::format("{:?}", utility::pathToUtf8(root))},
+                                  {"root", std::format("{:?}", utility::pathToUtf8(cliRoot))},
                                   {"command", "aobus -C . scan"},
                                 });
   }

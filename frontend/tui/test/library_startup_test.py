@@ -127,6 +127,38 @@ class LibraryStartupTest(unittest.TestCase):
             self.assertEqual(self.child.wait(timeout=10), status, output[-1024:])
             return output
 
+        def path_failure(self, *args: str) -> bytes:
+            before = set(self.root.rglob("*"))
+            result = subprocess.run(
+                [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(b"[y/N]", result.stderr)
+            self.assertEqual(set(self.root.rglob("*")), before)
+            return result.stderr
+
+        @unittest.skipUnless(sys.platform == "linux", "Non-UTF-8 path")
+        def test_unresolvable_paths_report_one_safe_utf8_line(self) -> None:
+            loop = os.fsdecode(b"loop-\xff\n\x1b")
+            (self.root / loop).symlink_to(loop)
+            for option, path in (("--library", loop), ("--config", f"{loop}/state.yaml")):
+                with self.subTest(option=option):
+                    error = self.path_failure(option, path)
+                    self.assertIn(b"loop-", error)
+                    self.assertNotIn(b"\x1b", error)
+                    self.assertEqual(len(error.decode("utf-8").splitlines()), 1)
+
+        def test_invalid_music_roots_fail_before_creation_confirmation(self) -> None:
+            (self.root / "file").touch()
+            (self.root / "dangling").symlink_to("missing")
+            for music in ("file/music", "dangling", "dangling/music"):
+                with self.subTest(music=music):
+                    error = self.path_failure(
+                        "--library", music, "--database", "custom", "--config", "workspace/state.yaml"
+                    )
+                    self.assertIn(b"--library", error)
+
         def test_redirected_output_cannot_accept_terminal_consent(self) -> None:
             before = self.prepare_english_diagnostics()
             master, slave = os.openpty()
@@ -170,7 +202,7 @@ class LibraryStartupTest(unittest.TestCase):
             self.launch()
             prompt = self.receive(b"[y/N]")
             self.assertIn(b"Musikordner:", prompt)
-            os.write(self.master, b"n\n")
+            os.write(self.master, b"yes please\n")
             self.assertNotIn(b"\x1b[?1049h", prompt + self.finish(0))
             self.assertEqual(set(self.root.rglob("*")), before)
             self.assertEqual(config.read_bytes(), original)

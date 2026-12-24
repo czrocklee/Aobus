@@ -9,6 +9,7 @@
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "testing/TestFixtureSupport.h"
+#include "tui/app/LibraryStartup.h"
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/rt/AppRuntime.h>
@@ -74,6 +75,19 @@ namespace ao::tui::test
       }
     };
   } // namespace
+
+  TEST_CASE("LibraryStartup - only an accepted initial scan starts the controller")
+  {
+    auto const fixture = ScanFixture{};
+    auto controller = fixture.makeController([](std::stop_token const) -> async::Task<uimodel::LibraryScanOutcome>
+                                             { co_return uimodel::LibraryScanOutcome{}; });
+
+    dispatchInitialScan(InitialScan::Skip, controller);
+    REQUIRE(controller.phase() == LibraryScanController::Phase::Idle);
+    dispatchInitialScan(InitialScan::Start, controller);
+    CHECK(controller.phase() == LibraryScanController::Phase::Running);
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return controller.phase() == LibraryScanController::Phase::Idle; }));
+  }
 
   TEST_CASE("LibraryScanController - a finished scan presents its real outcome")
   {

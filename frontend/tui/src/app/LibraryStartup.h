@@ -18,6 +18,8 @@ namespace ao::i18n
 
 namespace ao::tui
 {
+  class LibraryScanController;
+
   enum class InitialScan : std::uint8_t
   {
     Skip,
@@ -32,6 +34,8 @@ namespace ao::tui
 
   Result<InitialScan> offerInitialScan(i18n::MessageCatalog const& catalog,
                                        library::InitialLibraryCatalog initialCatalog);
+  void dispatchInitialScan(InitialScan decision, LibraryScanController& controller);
+
   std::string libraryOpenDiagnostic(i18n::MessageCatalog const& catalog,
                                     std::filesystem::path const& root,
                                     std::filesystem::path const& database,

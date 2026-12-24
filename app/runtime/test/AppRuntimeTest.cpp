@@ -218,16 +218,20 @@ namespace ao::rt::test
   {
     auto const tempDir = ao::test::TempDir{};
 
-    auto const runtimeRes = AppRuntimeOwner::open(AppRuntimeDependencies{
-      .executorPtr = std::make_unique<InlineExecutor>(),
-      .musicRoot = tempDir.path(),
-      .databasePath = LibraryPaths{tempDir.path()}.databasePath(),
-      .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
-    });
+    auto initialCatalog = library::InitialLibraryCatalog::Empty;
+    auto const runtimeRes = AppRuntimeOwner::open(
+      AppRuntimeDependencies{
+        .executorPtr = std::make_unique<InlineExecutor>(),
+        .musicRoot = tempDir.path(),
+        .databasePath = LibraryPaths{tempDir.path()}.databasePath(),
+        .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+      },
+      &initialCatalog);
 
     REQUIRE_FALSE(runtimeRes);
     CHECK(runtimeRes.error().code == Error::Code::InvalidInput);
     CHECK(runtimeRes.error().message == "AppRuntime requires a workspace config store");
+    CHECK(initialCatalog == library::InitialLibraryCatalog::Unchecked);
   }
 
   TEST_CASE("AppRuntime - initializes by default but rechecks inspected data when a schema is required")

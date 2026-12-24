@@ -48,17 +48,15 @@ namespace
     options.configPath = options.configPath.empty() ? libraryPaths.managedDataPath() / "tui-workspace.yaml"
                                                     : std::filesystem::absolute(options.configPath).lexically_normal();
 
-    if (auto const root = std::filesystem::status(options.libraryRoot);
-        std::filesystem::exists(root) && !std::filesystem::is_directory(root))
+    if (auto const rootRes = ao::rt::validateLibraryDirectory(options.libraryRoot); !rootRes)
     {
-      std::println(stderr, "--library must name a directory");
+      std::println(stderr, "--library: {}", rootRes.error().message);
       std::exit(1);
     }
 
-    if (auto const parent = std::filesystem::status(options.configPath.parent_path());
-        std::filesystem::exists(parent) && !std::filesystem::is_directory(parent))
+    if (auto const parentRes = ao::rt::validateLibraryDirectory(options.configPath.parent_path()); !parentRes)
     {
-      std::println(stderr, "--config requires a workspace file in a directory");
+      std::println(stderr, "--config: {}", parentRes.error().message);
       std::exit(1);
     }
   }
@@ -116,7 +114,7 @@ namespace
     }
     catch (std::filesystem::filesystem_error const& error)
     {
-      std::println(stderr, "TUI path error: {}", error.what());
+      std::println(stderr, "TUI path error: {:?}", error.what());
       std::exit(1);
     }
 

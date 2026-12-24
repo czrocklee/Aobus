@@ -118,6 +118,23 @@ namespace ao::rt::test
   }
 
 #ifdef _WIN32
+  TEST_CASE("LibraryPaths - Windows distinguishes invalid directory names from missing paths")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const missing = tempDir.path() / "new";
+    auto const invalid = tempDir.path() / "bad|name";
+    CHECK(validateLibraryDirectory(missing));
+    CHECK(ao::test::requireValue(inspectLibraryDatabase(missing)) == LibraryDatabaseMarker::MissingOrEmpty);
+
+    auto const directoryRes = validateLibraryDirectory(invalid);
+    REQUIRE_FALSE(directoryRes);
+    CHECK(directoryRes.error().code == Error::Code::IoError);
+    auto const markerRes = inspectLibraryDatabase(invalid);
+    REQUIRE_FALSE(markerRes);
+    CHECK(markerRes.error().code == Error::Code::IoError);
+    CHECK(std::filesystem::is_empty(tempDir.path()));
+  }
+
   TEST_CASE("LibraryPaths - ordinary and extended Windows paths inspect the same database")
   {
     auto const tempDir = ao::test::TempDir{};

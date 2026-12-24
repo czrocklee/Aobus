@@ -6,6 +6,16 @@
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -25,8 +35,18 @@ namespace ao::rt
 
     bool isMissing(std::filesystem::file_status status, std::error_code error)
     {
-      return status.type() == std::filesystem::file_type::not_found &&
-             (!error || error == std::errc::no_such_file_or_directory);
+      if (status.type() != std::filesystem::file_type::not_found)
+      {
+        return false;
+      }
+
+#ifdef _WIN32
+      // MSVC also maps ERROR_INVALID_NAME to std::errc::no_such_file_or_directory.
+      return !error || error == std::error_code{ERROR_FILE_NOT_FOUND, std::system_category()} ||
+             error == std::error_code{ERROR_PATH_NOT_FOUND, std::system_category()};
+#else
+      return !error || error == std::errc::no_such_file_or_directory;
+#endif
     }
 
     Result<std::filesystem::file_type> inspectEntry(std::filesystem::path const& path)

@@ -842,11 +842,7 @@ namespace ao::tui
     auto const signalExitRetirement = gsl_lite::finally([&signalExitPtr] { signalExitPtr.reset(); });
 
     executor->drainPendingTasks();
-
-    if (openedRes->initialScan == InitialScan::Start)
-    {
-      libraryScan.start();
-    }
+    dispatchInitialScan(openedRes->initialScan, libraryScan);
 
     while (!loop.HasQuitted())
     {
