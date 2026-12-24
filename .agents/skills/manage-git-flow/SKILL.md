@@ -22,8 +22,10 @@ explicit approval to fold in unrelated work, rewrite another contributor's
 commits, or discard unexpected remote work. Never rewrite the default branch.
 
 Before rewriting published history, record the intended range and the remote
-OID you observed. Bind the push to that OID. If the lease fails, inspect the
-remote change rather than weakening the lease.
+OID you observed. Check which commits the rewrite would displace. A lease
+protects against changes **after** that observation, not work already at the tip.
+Bind the push to that OID. If the lease fails, inspect the remote change rather
+than weakening the lease.
 
 ```bash
 git push --force-with-lease=<remote-ref>:<observed-remote-oid> <remote> <local-ref>:<remote-ref>
@@ -31,6 +33,7 @@ git push --force-with-lease=<remote-ref>:<observed-remote-oid> <remote> <local-r
 
 ## What needs separate approval?
 
+Cleanup alone doesn't authorize staging, committing or publishing.
 Destructive `checkout`, `restore`, or `reset` operations require explicit approval.
 If a hook blocks or resets an operation, stop and report it. A bypass requires
 explicit permission for that operation alone; never disable hooks persistently.

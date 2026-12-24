@@ -42,8 +42,10 @@ bazel test --config=release //:tests
 
 Test executables group sources by runtime and link requirements rather than directory
 ([Decision 0021](../../decision/0021-own-test-executables-by-runtime-needs.md)).
-Filter the single owning executable, escaping commas in Catch2 case names with `\,` and
-excluding `[.manual]` probes from broad filters with `~[.]`:
+Run the owning target through Bazel and verify which cases the filter selected. Running an
+existing binary directly neither rebuilds edited sources nor starts the wrapper's private
+Linux fixtures. Catch2 treats an unescaped comma as OR even inside shell quotes. Escape
+literal commas with `\,` and exclude `[.manual]` probes from broad filters with `~[.]`:
 
 ```bash
 filter='FieldCatalog - finds descriptors by canonical name\, alias\, and field'

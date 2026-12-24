@@ -21,7 +21,7 @@ the [system guide](../system/README.md); historical trade-offs live in
 | Change ownership, boundaries, or application-layer seams | [Design review](design-review.md), [UIModel organization](uimodel-organization.md) |
 | Measure public API declarations, edges, and fan-out      | [Concept metrics](concept-metrics.md)                                              |
 | Wire GTK widgets, signals, actions, or styling           | [GTK lifetime](gtk-lifetime.md), [GTK style](gtk-style.md)                         |
-| Add or translate user-facing UI strings and locales      | [Localization](localization.md)                                                    |
+| Add or translate user-facing UI strings and locales      | [Localization](localization.md), [terminology](music-audio-terminology.md)         |
 | Evolve persisted settings or session YAML/plist schemas  | [Managed-state schemas](managed-state-schemas.md)                                  |
 | Evolve the LMDB library schema or library YAML format    | [Library format changes](library-format-changes.md)                                |
 | Author, move, or review repository documentation         | [Documentation maintenance](documentation.md)                                      |

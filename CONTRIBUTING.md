@@ -27,4 +27,4 @@ Keep a proposal only when unresolved design choices benefit from written compari
 It replaces the repository's `core.hooksPath` with `script/git-hook`; linked worktrees share that configuration and resolve the relative path from their own checkout.
 The Git environment must provide Python 3. Hook installation is optional local setup, not a server-side enforcement boundary; ordinary portal commands do not change hook configuration.
 
-AI agents also follow [AGENTS.md](AGENTS.md).
+AI agents also follow [AGENTS.md](AGENTS.md). The general-purpose skills in [aobus-skills](https://github.com/czrocklee/aobus-skills) are optional.
