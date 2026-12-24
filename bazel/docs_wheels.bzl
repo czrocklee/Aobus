@@ -24,8 +24,8 @@ def download_wheels(ctx, target):
     for wheel in manifest["artifacts"]:
         targets = wheel["targets"]
 
-        # The shared checker runs strict mypy over doc_check.py. Its typed
-        # markdown_it imports need the docs wheels even though mypy's own
+        # The shared checker runs strict mypy over doc_check.py. Its
+        # typed parser imports need the docs wheels even though mypy's own
         # distribution metadata does not require them.
         if "docs" not in targets and target not in targets:
             continue
@@ -46,7 +46,7 @@ def download_wheels(ctx, target):
         # be served from Bazel's repository cache in other workspaces.
         ctx.download(url, output = "wheelhouse/" + filename, sha256 = digest)
         selected[filename] = "%s==%s --hash=sha256:%s" % (name, version, digest)
-    required = ["markdown-it-py", "mdurl"] + ([] if target == "docs" else ["mypy", "ruff"])
+    required = ["markdown-it-py", "mdurl", "ruamel-yaml"] + ([] if target == "docs" else ["mypy", "ruff"])
     for name in required:
         actual = packages.get(name)
         expected = policy.get(name)

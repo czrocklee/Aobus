@@ -27,6 +27,7 @@ LOCKED_TOOL_VERSIONS = {
     "mypy": "2.1.0",
     "markdown-it-py": "4.2.0",
     "mdurl": "0.1.2",
+    "ruamel-yaml": "0.19.0",
 }
 
 
@@ -196,7 +197,7 @@ class NativePythonEnvironmentTest(unittest.TestCase):
             with mock.patch.object(python_env, "os", SimpleNamespace(path=posixpath)):
                 self.assertEqual(
                     python_env.environment_fingerprint(versions, requirements, base_prefix="/opt/aobus/python"),
-                    "d2664c616a675807",
+                    "29939c3e72e84ef3",
                 )
 
     def test_ci_windows_managed_tools_key_covers_the_environment_lock_closure(self):

@@ -11,7 +11,14 @@ from pathlib import Path
 
 from ao import generate_python_requirements as generator
 
-_POLICY = {"python": "3.14.10", "markdown-it-py": "4.2.0", "mdurl": "0.1.2", "mypy": "2.3.1", "ruff": "0.17.4"}
+_POLICY = {
+    "python": "3.14.10",
+    "markdown-it-py": "4.2.0",
+    "mdurl": "0.1.2",
+    "ruamel-yaml": "0.19.1",
+    "mypy": "2.3.1",
+    "ruff": "0.17.4",
+}
 _MAC = ["macos-arm64", "macos-x86_64"]
 _NATIVE = [*_MAC, "windows-x86_64"]
 _URL_PREFIX = "https://files.pythonhosted.org/packages/00/00/" + "0" * 60 + "/"
@@ -36,6 +43,7 @@ class PythonWheelLockTests(unittest.TestCase):
         self.artifacts = [
             self.docs,
             _artifact("mdurl-0.1.2-py3-none-any.whl", "docs"),
+            _artifact("ruamel_yaml-0.19.1-py3-none-any.whl", "docs"),
             self.arm,
             self.intel,
             self.win,
@@ -149,8 +157,10 @@ class PythonWheelLockTests(unittest.TestCase):
     def test_uv_input_contains_governed_roots_only(self) -> None:
         policy = _POLICY | {"support-lib": "1.0"}
         docs = "markdown-it-py==4.2.0\nmdurl==0.1.2\n"
-        self.assertEqual(generator.uv_root_pins(policy, native=False), docs)
-        self.assertEqual(generator.uv_root_pins(policy, native=True), docs + "mypy==2.3.1\nruff==0.17.4\n")
+        self.assertEqual(generator.uv_root_pins(policy, native=False), docs + "ruamel-yaml==0.19.1\n")
+        self.assertEqual(
+            generator.uv_root_pins(policy, native=True), docs + "mypy==2.3.1\nruamel-yaml==0.19.1\nruff==0.17.4\n"
+        )
 
     def test_matches_only_one_official_filename_and_byte_digest(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

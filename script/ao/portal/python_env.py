@@ -28,7 +28,11 @@ COMPLETE_MARKER = ".aobus-tooling-complete"
 # fingerprint without a schema bump; bump this only if the digest recipe itself
 # becomes ambiguous about which inputs it covers.
 SCHEMA_VERSION = "2"
-TOOL_REQUIREMENTS = ("python", "ruff", "mypy", "markdown-it-py", "mdurl")
+DOC_PACKAGES = ("markdown-it-py", "mdurl", "ruamel-yaml")
+DOC_VERSION_PROBE = "from importlib.metadata import version; " + "; ".join(
+    f"print(version({name!r}))" for name in DOC_PACKAGES
+)
+TOOL_REQUIREMENTS = ("python", "ruff", "mypy", *DOC_PACKAGES)
 LOCK_TIMEOUT_SECONDS = 600
 STALE_LOCK_SECONDS = 1_800
 
@@ -168,21 +172,7 @@ def _tools_match(
         ),
         ([str(python), "-I", "-m", "ruff", "--version"], f"ruff {versions['ruff']}", False),
         ([str(python), "-I", "-m", "mypy", "--version"], f"mypy {versions['mypy']}", False),
-        (
-            [
-                str(python),
-                "-I",
-                "-c",
-                "from importlib.metadata import version; print(version('markdown-it-py'))",
-            ],
-            versions["markdown-it-py"],
-            True,
-        ),
-        (
-            [str(python), "-I", "-c", "from importlib.metadata import version; print(version('mdurl'))"],
-            versions["mdurl"],
-            True,
-        ),
+        ([str(python), "-I", "-c", DOC_VERSION_PROBE], "\n".join(versions[name] for name in DOC_PACKAGES), True),
     )
     for command, expected, exact in commands:
         try:

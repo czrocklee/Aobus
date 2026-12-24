@@ -45,11 +45,11 @@ class CheckoutSelectionTests(unittest.TestCase):
         from importlib.util import find_spec
 
         wheel_paths = []
-        for package in ("markdown_it", "mdurl"):
+        for package in ("markdown_it", "mdurl", "ruamel.yaml"):
             spec = find_spec(package)
             self.assertIsNotNone(spec)
             self.assertIsNotNone(spec.origin)
-            wheel = Path(spec.origin).parent.parent
+            wheel = Path(spec.origin).parents[len(package.split("."))]
             self.assertEqual(wheel.suffix, ".whl")
             self.assertTrue(wheel.is_file())
             wheel_paths.append(wheel)
@@ -68,10 +68,10 @@ class CheckoutSelectionTests(unittest.TestCase):
             entry.write_text(
                 "import json, sys\n"
                 "from pathlib import Path\n"
-                "import markdown_it, mdurl\n"
+                "import markdown_it, mdurl, ruamel.yaml\n"
                 "assert sys.argv[1:] == ['payload']\n"
                 "assert markdown_it.MarkdownIt().render('[x](<foo>)') == '<p><a href=\"foo\">x</a></p>\\n'\n"
-                "sources = [markdown_it.__file__, mdurl.__file__]\n"
+                "sources = [markdown_it.__file__, mdurl.__file__, ruamel.yaml.__file__]\n"
                 "Path('receipt.json').write_text(json.dumps(sources), encoding='utf-8')\n",
                 encoding="utf-8",
             )
@@ -84,8 +84,9 @@ class CheckoutSelectionTests(unittest.TestCase):
             environment["RUNFILES_MANIFEST_ONLY"] = "1"
             arguments = [arg for key in keys for arg in (live.WHEEL_FLAG, key)] + ["payload"]
             self.assertEqual(live.reexec(root, "probe.py", arguments, environment=environment), 0)
-            sources = [Path(path).parent.parent for path in json.loads(receipt.read_text(encoding="utf-8"))]
-            self.assertEqual(sources, wheel_paths)
+            sources = json.loads(receipt.read_text(encoding="utf-8"))
+            for source, wheel in zip(sources, wheel_paths, strict=True):
+                self.assertTrue(Path(source).is_relative_to(wheel), source)
 
     def test_without_runfiles_the_working_directory_cannot_supplant_the_module_checkout(self):
         with tempfile.TemporaryDirectory(prefix="ao-live-cwd-") as directory:

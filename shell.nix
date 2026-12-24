@@ -38,6 +38,7 @@ let
     packages.mypy
     packages.markdown-it-py
     packages.mdurl
+    packages.ruamel-yaml
   ]);
   requireToolVersion = name: expected: actual:
     if expected == actual then true else throw (
@@ -289,7 +290,8 @@ let
       && requireToolVersion "Ruff" toolchain.ruff pkgs.python3Packages.ruff.version
       && requireToolVersion "mypy" toolchain.mypy pkgs.python3Packages.mypy.version
       && requireToolVersion "markdown-it-py" toolchain.markdown-it-py pkgs.python3Packages.markdown-it-py.version
-      && requireToolVersion "mdurl" toolchain.mdurl pkgs.python3Packages.mdurl.version;
+      && requireToolVersion "mdurl" toolchain.mdurl pkgs.python3Packages.mdurl.version
+      && requireToolVersion "ruamel-yaml" toolchain.ruamel-yaml pkgs.python3Packages.ruamel-yaml.version;
 
   # Linux desktop, audio, and development tooling.
   linuxOnlyInputs = with pkgs; [

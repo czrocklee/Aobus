@@ -438,16 +438,14 @@ def _python_runtime(host: str) -> tuple[dict[str, str], list[Path]]:
                 str(executable),
                 "-I",
                 "-c",
-                "import sys; from importlib.metadata import version; "
-                "print('.'.join(map(str, sys.version_info[:3]))); "
-                "print(version('markdown-it-py')); print(version('mdurl'))",
+                "import sys; print('.'.join(map(str, sys.version_info[:3]))); " + python_env.DOC_VERSION_PROBE,
             ],
             env=native.child_environment(),
             capture_output=True,
             text=True,
             check=False,
         )
-        expected = [versions["python"], versions["markdown-it-py"], versions["mdurl"]]
+        expected = [versions["python"], *(versions[name] for name in python_env.DOC_PACKAGES)]
         if probe.returncode or probe.stdout.split() != expected:
             raise native.BazelWorkspaceError(
                 f"selected Python tooling runtime does not match the pinned toolchain: {executable}"
