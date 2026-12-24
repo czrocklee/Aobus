@@ -199,6 +199,8 @@ cc_library(
     implementation_deps = [
         ":id3v2_test_headers",
         ":page_layout_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_test_deps//:catch2",
     ],
     include_prefix = "media/testing",
     linkstatic = True,
@@ -212,11 +214,7 @@ cc_library(
         "//frontend/tui:__pkg__",
         "//frontend/windows-winui:__pkg__",
     ],
-    deps = [
-        ":media",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
-    ],
+    deps = [":media"],
 )
 
 cc_test(

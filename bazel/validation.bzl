@@ -83,7 +83,7 @@ def _native_policy_facts_impl(ctx):
 
     output = ctx.actions.declare_file(ctx.label.name + ".aobus-native-policy.json")
     ctx.actions.write(output, json.encode({
-        "schema": 2,
+        "schema": 3,
         "platform": platform,
         "mode": mode,
         "profile": profile,

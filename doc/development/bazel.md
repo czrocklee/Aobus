@@ -322,6 +322,17 @@ ownership without invoking nested Bazel:
   target in `//:check_cpp_tests` or `//:check_products`. Foreign-platform files
   and sources gated behind disabled `--gtk off` / `--system-media off` flags are
   logged and deferred to their owning host; compatible orphans fail.
+- Declare a direct dependency for `testing/...` and `<component>/testing/...`
+  headers. For example, depend on `//core/async:async_test_support` when using
+  `ManualExecutor`, even if a Runtime fixture already exposes its header.
+  The check matches literal includes and imports against the configured
+  target's indirect fixture headers. It does not expand macros or evaluate
+  preprocessor conditions.
+- Review how libraries expose those dependencies separately: the check counts
+  both `deps` and `implementation_deps` as direct. Use `deps` for fixtures
+  needed by exported headers. Prefer `implementation_deps` for implementation
+  files unless doing so changes the verified link order, as it would for
+  `//frontend/linux-gtk:gtk_test_support`.
 - Every compatible source registering Catch2 cases must belong to a declared
   `cc_test` in `//:check_cpp_tests` (or an explicit `cc_binary` probe in
   `//:check_products`). `//:native_policy` writes

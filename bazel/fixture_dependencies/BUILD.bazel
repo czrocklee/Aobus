@@ -1,0 +1,83 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(":fixtures.bzl", "fixture_policy_test")
+
+package(default_testonly = True)
+
+write_file(
+    name = "header",
+    out = "testing/Fixture.h",
+    content = ["#pragma once"],
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "fixture",
+    hdrs = [":header"],
+    include_prefix = "sample",
+    strip_include_prefix = ".",
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "system_fixture",
+    hdrs = [":header"],
+    features = ["system_include_paths"],
+    include_prefix = "system",
+    strip_include_prefix = ".",
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "physical_fixture",
+    hdrs = [":header"],
+    includes = ["."],
+    tags = ["manual"],
+)
+
+FIXTURES = [
+    ":fixture",
+    ":physical_fixture",
+    ":system_fixture",
+]
+
+cc_library(
+    name = "bridge",
+    tags = ["manual"],
+    deps = FIXTURES,
+)
+
+cc_library(
+    name = "public_indirect",
+    tags = ["manual"],
+    deps = [":bridge"],
+)
+
+cc_library(
+    name = "private_direct",
+    implementation_deps = FIXTURES,
+    tags = ["manual"],
+    deps = [":public_indirect"],
+)
+
+cc_library(
+    name = "private_indirect",
+    implementation_deps = [":private_direct"],
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "downstream",
+    tags = ["manual"],
+    deps = [":private_indirect"] + select({
+        "@platforms//os:windows": [":bridge"],
+        "//conditions:default": [],
+    }),
+)
+
+fixture_policy_test(
+    name = "policy_test",
+    size = "small",
+    root = ":downstream",
+    target_compatible_with = ["@platforms//os:linux"],
+)

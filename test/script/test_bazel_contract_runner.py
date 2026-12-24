@@ -87,6 +87,7 @@ if action == fixture['failed_action']:
                         "configuration": "bazel-out/k8-dbg/bin",
                         "quote_includes": [],
                         "winui_projections": [],
+                        "indirect_fixtures": {},
                         "declared": [],
                         "compiles": [{"argv": argv, "env": {"CAPTURED_DRIVER": "present"}, "spa_inputs": []}],
                         "native_actions": [],
@@ -94,7 +95,7 @@ if action == fixture['failed_action']:
                 )
             )
         document = {
-            "schema": 2,
+            "schema": 3,
             "platform": platform,
             "mode": mode,
             "profile": profile,

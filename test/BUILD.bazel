@@ -31,11 +31,6 @@ filegroup(
     visibility = ["//app/runtime:__pkg__"],
 )
 
-# Preserve fixture archive order when Buildifier sorts deps.
-RUNTIME_TEST_SUPPORT = "//app/runtime:runtime_test_support"
-
-AUDIO_ENGINE_TEST_SUPPORT = "//core/audio:audio_engine_test_support"
-
 # PipeWire's SPA headers require these flags in their compiling consumers.
 # Transitive availability alone does not make a source a SPA-header consumer.
 AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
@@ -236,17 +231,22 @@ cc_binary(
     copts = AUDIO_TEST_COPTS,
     data = ["//test/data/audio/alac:perf_fixtures"],
     tags = ["manual"],
-    deps = ["//core/library:physical_store_test_support"] + [
-        AUDIO_ENGINE_TEST_SUPPORT,
+    # do not sort: preserve fixture archive order before completion and ordering.
+    deps = [
+        "//core/library:physical_store_test_support",
+        "//core/audio:audio_engine_test_support",
         ":performance_report_support",
-        RUNTIME_TEST_SUPPORT,
+        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/library:library_test_support",
+        "//app/runtime:runtime_test_support",
+        "//testing:common_test_support",
         "//app/i18n:completion",
         "//app/i18n:ordering",
         "//app/runtime:perf_test_headers",
         "//app/uimodel",
         "//core/library:perf_headers",
         "//core/query:perf_headers",
-    ] + [
         "//core/audio",
         "//core/audio:perf_headers",
         "//core/utility:unicode_text",

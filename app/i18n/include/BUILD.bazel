@@ -11,7 +11,9 @@ cc_library(
     strip_include_prefix = ".",
     visibility = [
         "//app:__subpackages__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
         "//tool/catalog:__pkg__",
     ],
     deps = ["//core/utility:utility_headers"],

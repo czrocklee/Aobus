@@ -156,16 +156,15 @@ cc_library(
         "test/PlanEvaluatorTestSupport.h",
     ],
     features = ["aobus_test_warnings"],
-    implementation_deps = ["//core/library:physical_store_test_support"],
-    include_prefix = "query/test",
-    strip_include_prefix = "test",
-    # do not sort: preserve fixture archive order before Query.
-    deps = [
-        "//testing:common_test_support",
+    implementation_deps = [
         "//core/library:library_test_support",
-        ":query",
+        "//core/library:physical_store_test_support",
+        "//testing:common_test_support",
         "@aobus_test_deps//:catch2",
     ],
+    include_prefix = "query/test",
+    strip_include_prefix = "test",
+    deps = [":query"],
 )
 
 cc_test(

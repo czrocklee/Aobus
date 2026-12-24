@@ -153,6 +153,11 @@ class CompletionAuditTest(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
+    def link_directory(self, relative):
+        link = self.root / relative
+        target = link.rename(self.root.parent / relative.replace("/", "-"))
+        link.symlink_to(target, target_is_directory=True)
+
     def assert_audit(self, audit, path, rejected, allowed):
         source = self.put(path, rejected)
         result = guardrails.run_audits(self.root, [audit])
@@ -349,6 +354,23 @@ class CompletionAuditTest(unittest.TestCase):
             [(rule, path) for path in production for rule in ("winui-leaf", "winui-events", "winui-state")],
         )
 
+    @unittest.skipIf(os.name == "nt", "native symlink creation needs separate Windows privileges")
+    def test_frontend_contracts_follow_only_the_required_source_links(self):
+        gtk = "frontend/linux-gtk/src/Panel.cpp"
+        winui = "frontend/windows-winui/src/Panel.cpp"
+        self.put(gtk, "AppRuntime& runtime;")
+        self.put(winui, "LibrarySession& session; button.Click([this] {}); onShellStateChanged();")
+        self.put("frontend/linux-gtk/src/app/MainWindow.cpp", "AppRuntime& runtime;")
+        for component in ("frontend/linux-gtk", "frontend/windows-winui"):
+            self.link_directory(f"{component}/src")
+            (self.root / component / "other").symlink_to("src", target_is_directory=True)
+
+        result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"], gtk=False)
+        self.assertCountEqual(
+            [(finding.rule, finding.path) for finding in result.errors],
+            [("gtk-leaf", gtk), ("winui-leaf", winui), ("winui-events", winui), ("winui-state", winui)],
+        )
+
     def test_system_media_rejects_winui_headers_but_allows_windows_storage(self):
         for prefix in ("ao/winui", "windows-winui"):
             with self.subTest(prefix=prefix):
@@ -458,6 +480,69 @@ class CompletionAuditTest(unittest.TestCase):
                 for rule in ("cli_localization", "system_media_reverse", "frontend_library_path", "playback_internal")
             ]
             + [("unsupported_cpp_suffix", "frontend/cli/src/Commands.cc")],
+        )
+
+    @unittest.skipIf(os.name == "nt", "native symlink creation needs separate Windows privileges")
+    def test_architecture_scans_required_subtrees_but_not_unrelated_directory_links(self):
+        cli = "frontend/cli/src/Main.cc"
+        runtime = "app/runtime/src/library/Writer.cpp"
+        runtime_header = "app/runtime/include/ao/rt/Writer.h"
+        completion = "app/runtime/include/ao/rt/completion/CompletionItem.h"
+        catalog = "core/audio/include/ao/audio/OutputCatalog.h"
+        yaml = "core/utility/include/ao/yaml/Example.cc"
+        i18n_header = "app/i18n/include/ao/i18n/Message.h"
+        model = "app/uimodel/src/field/Field.cpp"
+        model_header = "app/uimodel/include/ao/uimodel/field/Field.h"
+        self.put(cli, "#include <ao/i18n/Message.h>")
+        self.put(runtime, "library.writeTransaction(); rt::Signal signal;")
+        self.put("app/runtime/src/library/LibraryWriteLane.cpp", "library.writeTransaction();")
+        self.put(runtime_header, "library.writeTransaction();")
+        self.put(completion, "std::string detail; rt::Signal signal; library.writeTransaction();")
+        self.put(catalog, "#include <ao/rt/AppRuntime.h>\nstd::string name;")
+        self.put(yaml, "#include <ao/rt/AppRuntime.h>")
+        self.put("core/audio/include/ao/audio/Unrelated.cc", "rt::Signal signal;")
+        self.put(i18n_header, "#include <ao/systemmedia/Bridge.h>")
+        self.put("app/i18n/src/Message.cc", "")
+        self.put(model, "#include <gtkmm/widget.h>")
+        self.put(model_header, "#include <ao/library/MusicLibrary.h>")
+        self.put("app/uimodel/include/ao/Other.cc", "#include <gtkmm/widget.h>")
+        for relative in (
+            "frontend/cli/src",
+            "app/runtime/src",
+            "app/runtime/include/ao/rt/completion",
+            "app/runtime/include",
+            "core/audio/include",
+            "core/utility/include",
+            "app/i18n/include",
+            "app/i18n",
+            "app/uimodel/src",
+            "app/uimodel/include",
+        ):
+            self.link_directory(relative)
+        (self.root / "frontend/cli/unrelated").symlink_to(self.root / "frontend/cli/src", target_is_directory=True)
+
+        result = guardrails.audit_architecture_rules(self.root)
+        self.assertCountEqual(
+            [(finding.rule, finding.path) for finding in result.errors],
+            [
+                ("cli_localization", cli),
+                ("unsupported_cpp_suffix", cli),
+                ("runtime_write_transaction", runtime),
+                ("runtime_write_transaction", runtime_header),
+                ("runtime_write_transaction", completion),
+                ("completion_detail_copy", completion),
+                ("application_signal", completion),
+                ("application_signal", runtime),
+                ("backend_descriptor_copy", catalog),
+                ("core_reverse", catalog),
+                ("core_reverse", yaml),
+                ("core_yaml_domain", yaml),
+                ("unsupported_cpp_suffix", yaml),
+                ("system_media_reverse", i18n_header),
+                ("unsupported_cpp_suffix", "app/i18n/src/Message.cc"),
+                ("uimodel_platform", model),
+                ("uimodel_core", model_header),
+            ],
         )
 
     def test_removed_surfaces_follow_public_include_paths_not_basenames(self):
@@ -671,9 +756,7 @@ class CompletionAuditTest(unittest.TestCase):
                 for path in (*paths, f"{root}/unrelated/Boundary.cpp"):
                     self.put(path, rejected)
                 for directory in ("include", "src", "unrelated"):
-                    link = self.root / root / directory
-                    target = link.rename(self.root.parent / f"{component}-{directory}")
-                    link.symlink_to(target, target_is_directory=True)
+                    self.link_directory(f"{root}/{directory}")
                 result = guardrails.run_audits(self.root, [audit])
                 self.assertCountEqual([finding.path for finding in result.errors], paths)
 
@@ -702,8 +785,24 @@ class CompletionAuditTest(unittest.TestCase):
                     with self.assertRaises(guardrails.AuditInputError) as error:
                         guardrails.audit_architecture_rules(self.root)
                     self.assertIn(str(required), str(error.exception))
+                else:
+                    self.assertTrue(guardrails.audit_architecture_rules(self.root).ok)
                 self.assert_missing_input("ao_application_architecture_audit", required)
                 required.mkdir()
+
+    @unittest.skipIf(os.name == "nt", "native symlink creation needs separate Windows privileges")
+    def test_architecture_scans_linked_uimodel_test_trees(self):
+        paths = ("app/uimodel/test/Signal.cc", "app/uimodel/testing/Signal.cc")
+        for path in paths:
+            self.put(path, "rt::Signal signal;")
+            self.link_directory(path.rsplit("/", 1)[0])
+        (self.root / "app/uimodel/other").symlink_to("test", target_is_directory=True)
+
+        result = guardrails.run_audits(self.root, ["ao_application_architecture_audit"])
+        self.assertCountEqual(
+            [(f.rule, f.path) for f in result.errors],
+            [(rule, path) for path in paths for rule in ("application_signal", "unsupported_cpp_suffix")],
+        )
 
     def test_uimodel_production_boundaries_do_not_apply_to_either_test_tree(self):
         production = (

@@ -45,7 +45,7 @@ compile_context_aspect = aspect(
 # compile command lines with their environments and declared quote roots, the
 # SPA-relevant declared input paths (the only reader of CompileAction.inputs is
 # SPA detection), link/archive/ObjC++/linkstamp command lines with declared
-# outputs, and the declared source/header files of native compile owners. The
+# outputs, declared files and indirectly supplied fixture headers. The
 # owned-source closure folds through the same dependency attributes the retired
 # declared-graph audit used, so executable records carry their declared native
 # source closure without reconstructing any graph. No nodes, dependency edges or
@@ -65,6 +65,7 @@ ValidationFactsInfo = provider(
         "kind",
         "compilers",
         "winui_projections",
+        "fixtures",
     ],
 )
 
@@ -161,6 +162,42 @@ def _compile_environment(ctx):
         variables = variables,
     )
 
+# Each library publishes its split declarations, not the fixtures those declarations use.
+_FIXTURE_LIBRARIES = {
+    Label("//app/runtime:app_runtime_test_headers"): Label("//app/runtime:app_runtime_test_support"),
+    Label("//app/runtime:track_source_test_headers"): Label("//app/runtime:runtime_test_support"),
+    Label("//core/async:async_test_headers"): Label("//core/async:async_test_support"),
+}
+
+def _fixture_headers(target):
+    context = target[CcInfo].compilation_context
+    headers = context.direct_public_headers + context.direct_textual_headers
+    if not headers:
+        return []
+    roots = depset(transitive = [context.includes, context.system_includes, context.local_includes or depset()]).to_list()
+    virtual = [root + "/" for root in roots if "/_virtual_includes/" in root]
+    physical = [root + "/" for root in roots if root and root != "." and "/_virtual_includes/" not in root]
+
+    # rules_cc also lists the original of each virtual header. Its checkout path
+    # is not a second published spelling unless a physical include root exposes it.
+    originals = {
+        file.path: True
+        for action in target.actions
+        if action.mnemonic == "Symlink" and any(["/_virtual_includes/" in f.path for f in action.outputs.to_list()])
+        for file in action.inputs.to_list()
+    }
+    fixtures = []
+    for file in headers:
+        is_virtual = "/_virtual_includes/" in file.path
+        prefixes = virtual if is_virtual else physical
+        names = [file.path[len(prefix):] for prefix in prefixes if file.path.startswith(prefix)]
+        if not names and not is_virtual and file.path not in originals:
+            names = [file.short_path]
+        for spelling in names:
+            if spelling.startswith("testing/") or "/testing/" in spelling:
+                fixtures.append((spelling, target.label))
+    return fixtures
+
 def _validation_facts_impl(target, ctx):
     dep_records = []
     dep_executables = []
@@ -169,6 +206,9 @@ def _validation_facts_impl(target, ctx):
     folded_closures = []
     public_projections = []
     private_projections = []
+    public_fixtures = []
+    direct_fixtures = {}
+    indirect_fixtures = {}
     kind = ""
     if ctx.rule:
         kind = ctx.rule.kind
@@ -184,8 +224,16 @@ def _validation_facts_impl(target, ctx):
                 if CcInfo in target and CcInfo in item:
                     if name == "deps":
                         public_projections.append(info.winui_projections)
+                        public_fixtures.append(info.fixtures)
                     elif name == "implementation_deps":
                         private_projections.append(info.winui_projections)
+                    if name in ("deps", "implementation_deps"):
+                        for header, owner in info.fixtures.to_list():
+                            library = _FIXTURE_LIBRARIES.get(owner)
+                            if item.label == owner or item.label == library:
+                                direct_fixtures[header] = True
+                            else:
+                                indirect_fixtures[header] = "%s; also exported by %s" % (owner, library) if library else str(owner)
 
                 # The owned-source closure folds through the same dependency
                 # attributes the retired declared-graph audit used, and never
@@ -294,6 +342,7 @@ def _validation_facts_impl(target, ctx):
             "quote_includes": quote_includes,
             "winui_projections": depset(transitive = [exported] + private_projections).to_list() if compiles else [],
             "declared": declared,
+            "indirect_fixtures": {header: owner for header, owner in indirect_fixtures.items() if header not in direct_fixtures},
             "compiles": compiles,
             "native_actions": native_actions,
         })
@@ -321,6 +370,10 @@ def _validation_facts_impl(target, ctx):
         closure = depset(own_sources, transitive = folded_closures),
         compilers = depset(compilers, transitive = dep_compilers),
         winui_projections = exported,
+        fixtures = depset(
+            _fixture_headers(target) if main_repo and kind in _COMPILE_KINDS and CcInfo in target else [],
+            transitive = public_fixtures,
+        ),
     )]
 
 validation_facts_aspect = aspect(

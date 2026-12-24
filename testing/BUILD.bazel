@@ -20,6 +20,7 @@ cc_library(
         "FilesystemTestSupport.h",
         "TestFixtureSupport.h",
     ],
+    implementation_deps = ["@rules_cc//cc/runfiles"],
     include_prefix = "testing",
     linkopts = select({
         "@platforms//os:windows": ["Advapi32.lib"],
@@ -38,12 +39,16 @@ cc_library(
         "//core/media:__pkg__",
         "//core/query:__pkg__",
         "//core/utility:__pkg__",
+        "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
+        "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
+        "//test:__pkg__",
     ],
     deps = [
         "//core/utility",
         "@aobus_test_deps//:catch2",
-        "@rules_cc//cc/runfiles",
     ],
 )
 

@@ -15,7 +15,13 @@ cc_library(
     name = "audio_headers",
     hdrs = glob(["include/ao/audio/**/*.h"]),
     strip_include_prefix = "include",
-    visibility = ["//app/runtime:__pkg__"],
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+        "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
+    ],
     deps = ["//core/utility:utility_headers"],
 )
 
@@ -389,6 +395,10 @@ cc_library(
         "testing/AudioFixtureSupport.h",
     ],
     features = ["aobus_test_warnings"],
+    implementation_deps = [
+        "//testing:common_test_support",
+        "@aobus_test_deps//:catch2",
+    ],
     include_prefix = "audio/testing",
     linkstatic = True,
     local_defines = ["AOBUS_BAZEL_AUDIO_FIXTURES"],
@@ -400,12 +410,9 @@ cc_library(
         "//core/media:__pkg__",
         "//frontend/cli:__pkg__",
         "//frontend/linux-gtk:__pkg__",
+        "//frontend/tui:__pkg__",
     ],
-    deps = [
-        "//core/utility",
-        "//testing:common_test_support",
-        "@aobus_test_deps//:catch2",
-    ],
+    deps = ["//core/utility"],
 )
 
 cc_library(
@@ -441,6 +448,7 @@ cc_library(
     strip_include_prefix = "testing",
     visibility = [
         "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
         "//test:__pkg__",
     ],
     deps = [
@@ -460,7 +468,11 @@ cc_library(
     include_prefix = "audio/testing",
     linkstatic = True,
     strip_include_prefix = "testing",
-    visibility = ["//app/runtime:__pkg__"],
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+        "//frontend/tui:__pkg__",
+    ],
     deps = [
         ":audio",
         ":null_backend_headers",
@@ -489,17 +501,11 @@ cc_library(
     ],
     copts = AUDIO_TEST_COPTS,
     features = ["aobus_test_warnings"],
+    implementation_deps = ["//core/media:media_test_support"],
     include_prefix = "audio/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    # do not sort: keep the Media builders ahead of the fixture archive.
     deps = [
-        ":audio_backend_test_support",
-        ":audio_engine_test_support",
-        ":capturing_backend_headers",
-        "//core/media:media_test_support",
-        ":audio_fixture_support",
-        "//testing:common_test_support",
         ":audio",
         ":test_headers",
         "@aobus_native_deps//:boost",
@@ -539,7 +545,7 @@ cc_library(
     include_prefix = "audio/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//testing:probe_process"],
+    deps = ["//bazel:compile_contract"],
 )
 
 # siblingProbeExecutablePath requires the original name beside the test binary.
@@ -560,6 +566,7 @@ cc_binary(
         ":audio_engine_test_support",
         ":capturing_backend_headers",
         ":fatal_probe_support",
+        "//testing:probe_process",
     ] + [
         ":audio",
         ":test_headers",
@@ -580,6 +587,20 @@ cc_library(
     include_prefix = "audio/test",
     strip_include_prefix = "test",
 )
+
+AUDIO_FIXTURE_DEPS = [
+    ":audio_test_support",
+    ":audio_backend_test_support",
+    ":audio_engine_test_support",
+    "//core/media:media_test_support",
+    ":audio_fixture_support",
+]
+
+AUDIO_TEST_DEPS = AUDIO_FIXTURE_DEPS + [
+    "//testing:common_test_support",
+    ":fatal_probe_support",
+    "//testing:probe_process",
+]
 
 # Portable Core audio decoder, engine, player, and DSP test cases. Real codecs
 # use declared fixtures; Engine/Player use controlled backends. Platform-provider
@@ -695,11 +716,12 @@ cc_test(
         "//:__pkg__",
         "//test:__pkg__",
     ],
-    deps = ["//core/async:async_test_support"] + [
+    # do not sort: preserve the Async and decoder test header search order.
+    deps = [
+        "//core/async:async_test_support",
         ":audio_decoder_test_headers",
-        ":audio_test_support",
-        ":fatal_probe_support",
-    ] + [
+        ":capturing_backend_headers",
+    ] + AUDIO_TEST_DEPS + [
         ":audio",
         ":test_headers",
         "//core/media:audio_test_headers",
@@ -823,10 +845,7 @@ cc_test(
         "@platforms//os:linux": [":alsa_mixer_test_support"],
         "@platforms//os:windows": [":wasapi_format_test_support"],
         "//conditions:default": [],
-    }) + [
-        ":audio_test_support",
-        ":fatal_probe_support",
-    ] + [
+    }) + AUDIO_TEST_DEPS + [
         ":audio",
         ":test_headers",
         "@aobus_native_deps//:boost",
@@ -971,16 +990,23 @@ cc_test(
         "//:__pkg__",
         "//test:__pkg__",
     ],
+    # do not sort: only Windows links Audio between the fixtures and Catch2.
     deps = [
         ":fatal_probe_support",
-        "@aobus_test_deps//:catch2",
+        "//testing:probe_process",
     ] + select({
         "@platforms//os:linux": [
             ":alsa_discovery_test_headers",
             ":alsa_mixer_test_support",
         ],
         "//conditions:default": [],
-    }) + [":audio_test_support"] + select({
+    }) + ["//testing:common_test_support"] + AUDIO_FIXTURE_DEPS + select({
+        "@platforms//os:windows": [
+            ":audio",
+            ":test_headers",
+        ],
+        "//conditions:default": [],
+    }) + ["@aobus_test_deps//:catch2"] + select({
         "@platforms//os:linux": [
             ":audio",
             ":test_headers",

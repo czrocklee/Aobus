@@ -18,8 +18,11 @@ cc_library(
     strip_include_prefix = "include",
     visibility = [
         "//app:__subpackages__",
+        "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         "//core/utility:utility_headers",
@@ -54,6 +57,27 @@ cc_library(
     ],
 )
 
+# White-box header groups need the declarations without pulling the executor archive into link order.
+cc_library(
+    name = "async_test_headers",
+    testonly = True,
+    hdrs = [
+        "testing/AsyncTestSupport.h",
+        "testing/ExecutorTestSupport.h",
+    ],
+    include_prefix = "async/testing",
+    strip_include_prefix = "testing",
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
+    ],
+    deps = [
+        ":async_headers",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
 # The executor fixtures use timeBeginPeriod on Windows but no application services.
 cc_library(
     name = "async_test_support",
@@ -62,28 +86,27 @@ cc_library(
         "testing/AsyncTestSupport.cpp",
         "testing/ExecutorTestSupport.cpp",
     ],
-    hdrs = [
-        "testing/AsyncTestSupport.h",
-        "testing/ExecutorTestSupport.h",
-    ],
     features = ["aobus_test_warnings"],
-    include_prefix = "async/testing",
+    implementation_deps = ["@aobus_native_deps//:boost"],
     linkopts = select({
         "@platforms//os:windows": ["winmm.lib"],
         "//conditions:default": [],
     }),
     linkstatic = True,
-    strip_include_prefix = "testing",
     visibility = [
         "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
         "//core/audio:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
+        "//frontend/tui:__pkg__",
         "//frontend/windows-winui:__pkg__",
+        "//test:__pkg__",
     ],
     deps = [
         ":async",
-        "@aobus_native_deps//:boost",
-        "@aobus_test_deps//:catch2",
+        ":async_test_headers",
     ],
 )
 

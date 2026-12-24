@@ -12,6 +12,7 @@ cc_library(
         "//app:__subpackages__",
         "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
     ],
     deps = [
         "//core/async:async_headers",
@@ -292,6 +293,33 @@ UIMODEL_FIXTURES = [
 
 WRITE_LANE_FIXTURES = ["test/library/LibraryWriteLaneTestSupport.h"]
 
+# The fixture implementations consume white-box headers that also use these declarations.
+cc_library(
+    name = "app_runtime_test_headers",
+    testonly = True,
+    hdrs = [
+        "testing/AppRuntimeTestSupport.h",
+        "testing/RuntimeLibraryTestSupport.h",
+    ],
+    include_prefix = "runtime/testing",
+    strip_include_prefix = "testing",
+    deps = [
+        ":runtime_headers",
+        "//core/async:async_test_headers",
+        "//core/library:library_test_support",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+cc_library(
+    name = "track_source_test_headers",
+    testonly = True,
+    hdrs = ["testing/source/TrackSourceTestSupport.h"],
+    include_prefix = "runtime/testing",
+    strip_include_prefix = "testing",
+    deps = [":runtime_headers"],
+)
+
 cc_library(
     name = "transport_test_headers",
     testonly = True,
@@ -299,7 +327,13 @@ cc_library(
     include_prefix = "runtime/test",
     strip_include_prefix = "test",
     visibility = ["//frontend/tui:__pkg__"],
-    deps = [":playback_headers"],
+    deps = [
+        ":app_runtime_test_headers",
+        ":playback_headers",
+        "//core/async:async_test_headers",
+        "//core/audio:audio_fixture_support",
+        "@aobus_test_deps//:fakeit",
+    ],
 )
 
 cc_library(
@@ -312,7 +346,11 @@ cc_library(
         "//app/systemmedia:__pkg__",
         "//frontend/linux-gtk:__pkg__",
     ],
-    deps = [":transport_test_headers"],
+    deps = [
+        ":app_runtime_test_headers",
+        ":transport_test_headers",
+        "//core/async:async_test_headers",
+    ],
 )
 
 cc_library(
@@ -323,9 +361,12 @@ cc_library(
     strip_include_prefix = "test",
     visibility = ["//app/uimodel:__pkg__"],
     deps = [
+        ":app_runtime_test_headers",
         ":scan_headers",
         ":smart_list_headers",
         ":succession_test_headers",
+        ":track_source_test_headers",
+        "//core/async:async_test_headers",
     ],
 )
 
@@ -357,10 +398,15 @@ cc_library(
     ),
     include_prefix = "runtime/test",
     strip_include_prefix = "test",
+    # do not sort: keep the prepared contract after the test libraries in AppKit smoke.
     deps = [
-        ":private_headers",
+        ":app_runtime_test_headers",
         ":uimodel_test_headers",
         ":write_lane_test_headers",
+        "//core/library:library_test_support",
+        "//testing:common_test_support",
+        "//core/async:async_test_headers",
+        ":private_headers",
     ],
 )
 
@@ -379,35 +425,37 @@ cc_library(
         "test/PlaybackTransportTestSupport.cpp",
         "testing/RuntimeLibraryTestSupport.cpp",
     ],
-    hdrs = [
-        "testing/AppRuntimeTestSupport.h",
-        "testing/RuntimeLibraryTestSupport.h",
-    ],
     copts = AUDIO_TEST_COPTS,
     features = ["aobus_test_warnings"],
+    # do not sort: link the Runtime archive after the backend fixtures.
     implementation_deps = [
         ":private_headers",
         ":transport_test_headers",
         ":write_lane_test_headers",
+        "//core/audio:audio_backend_test_support",
+        "//core/audio:audio_fixture_support",
         "//core/audio:decoder_output_test_headers",
+        "//core/audio:null_backend_test_headers",
+        "//testing:common_test_support",
+        "@aobus_test_deps//:fakeit",
+        ":runtime",
     ],
-    include_prefix = "runtime/testing",
-    strip_include_prefix = "testing",
     visibility = [
+        "//app/systemmedia:__pkg__",
         "//app/uimodel:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
         "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
+        "//test:__pkg__",
     ],
     # do not sort: preserve fixture archive order in the application tests.
     deps = [
+        ":app_runtime_test_headers",
         "//core/async:async_test_support",
-        "//core/audio:audio_backend_test_support",
-        "//core/audio:audio_fixture_support",
-        "//testing:common_test_support",
         "//core/library:library_test_support",
-        ":runtime",
-        "//core/audio:null_backend_test_headers",
+        ":runtime_headers",
         "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
     ],
 )
 
@@ -435,11 +483,15 @@ cc_library(
         "testing/PlaybackUiTestSupport.h",
         "testing/ViewServiceTestSupport.h",
         "testing/library/LibraryChangesTestAccess.h",
-        "testing/source/TrackSourceTestSupport.h",
     ],
     copts = AUDIO_TEST_COPTS,
     features = ["aobus_test_warnings"],
-    implementation_deps = [":test_headers"],
+    # do not sort: keep engine fixtures ahead of the Library fixtures in test_headers.
+    implementation_deps = [
+        "//core/audio:audio_engine_test_support",
+        "//core/audio:audio_fixture_support",
+        ":test_headers",
+    ],
     include_prefix = "runtime/testing",
     strip_include_prefix = "testing",
     visibility = [
@@ -452,11 +504,11 @@ cc_library(
     ],
     deps = [
         ":app_runtime_test_support",
+        ":track_source_test_headers",
         "//core/async:async_test_support",
-        "//core/audio:audio_engine_test_support",
-        "//core/audio:audio_fixture_support",
         "//core/library:library_test_support",
         "//core/utility",
+        "//testing:common_test_support",
         "@aobus_test_deps//:catch2",
     ],
 )
@@ -473,7 +525,7 @@ cc_library(
     include_prefix = "runtime/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//testing:probe_process"],
+    deps = ["//bazel:compile_contract"],
 )
 
 STORAGE_TEST_DEPS = [
@@ -482,7 +534,6 @@ STORAGE_TEST_DEPS = [
     "//core/utility",
     "@aobus_native_deps//:boost",
     "@aobus_native_deps//:lmdb",
-    "@aobus_test_deps//:catch2",
 ]
 
 # Ingestion exercises the real Runtime rather than the encoded-media test builders.
@@ -496,6 +547,7 @@ cc_test(
     ],
     # do not sort: preserve fixture archive order.
     deps = STORAGE_TEST_DEPS + [
+        "@aobus_test_deps//:catch2",
         "//testing:common_test_support",
         "//core/library:library_test_support",
         "//core/audio:audio_fixture_support",
@@ -524,6 +576,7 @@ cc_test(
     deps = [
         "//core/async:async_test_support",
         "//core/library:library_test_support",
+        ":app_runtime_test_support",
         ":runtime_test_support",
         ":runtime",
         "//core/async",
@@ -546,8 +599,9 @@ cc_test(
     deps = STORAGE_TEST_DEPS + [
         "//testing:common_test_support",
         "//core/library:library_test_support",
-        ":runtime_test_support",
         ":test_headers",
+        ":runtime_test_support",
+        "@aobus_test_deps//:catch2",
         ":runtime",
     ],
 )
@@ -592,18 +646,27 @@ cc_test(
     }) + [
         "//testing:common_test_support",
         ":fatal_probe_support",
+        "//testing:probe_process",
         "//core/media:media_test_support",
         "//app/i18n:message_catalog_test_support",
         "//test:performance_report_support",
+        ":app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/audio:audio_backend_test_support",
+        "//core/audio:audio_engine_test_support",
+        "//core/audio:audio_fixture_support",
+        "//core/library:library_test_support",
+        ":test_headers",
         ":runtime_test_support",
+        "@aobus_test_deps//:catch2",
         "//app/i18n:completion",
         "//app/i18n:ordering",
         ":prepared_next_contract",
-        ":test_headers",
         "//app/uimodel",
         "//core/library:runtime_test_headers",
         "//core/query:query_headers",
         "//core/audio:decoder_factory_test_headers",
+        "//core/audio:null_backend_test_headers",
         "@aobus_test_deps//:fakeit",
     ] + select({
         "@platforms//os:linux": ["@aobus_native_deps//:alsa"],

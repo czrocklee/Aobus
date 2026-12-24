@@ -135,6 +135,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
         required.update(
             (
                 "//:native_driver_policy",
+                "//bazel/fixture_dependencies:policy_test",
                 "//bazel/gcc_asio_warning:source_scope_test",
                 "//bazel/header_share:selector_test",
                 "//test/lint:header_spellings_test",
