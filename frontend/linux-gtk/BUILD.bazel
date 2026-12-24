@@ -228,6 +228,7 @@ cc_library(
         "//core:ao",
         "//core/audio",
         "//core/utility:unicode_text",
+        "//core/utility:yaml_headers",
         "@aobus_native_deps//:boost_process",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:giomm",
@@ -247,10 +248,14 @@ cc_library(
     target_compatible_with = GTK_COMPATIBILITY,
     deps = [
         "//app/desktop:desktop_launch",
-        "//app/i18n/include:i18n_headers",
+        "//app/i18n/include:catalog_headers",
         "//app/runtime",
         "//app/uimodel",
         "//app/uimodel:layout",
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -272,14 +277,19 @@ cc_binary(
     linkstatic = True,
     target_compatible_with = GTK_COMPATIBILITY,
     visibility = ["//visibility:public"],
-    # Keep the allocator after the GTK dependencies when sorting this list.
+    # do not sort: keep the application archives in GTK's link order.
     deps = [
+        "//app/desktop:desktop_launch",
+        "//app/runtime",
+        "//app/uimodel",
+        "//app/i18n/include:i18n_headers",
         ":gtk",
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
         "//app/version:app_version_header",
         "//core:ao",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:giomm",
         "@aobus_native_deps//:gtkmm",
     ] + ["//bazel:frontend_allocator"],
@@ -318,24 +328,27 @@ cc_library(
     ),
     copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
     features = ["aobus_test_warnings"],
+    # do not sort: link XTest before the resource store fixture in the benchmark.
     implementation_deps = [
         "//app/runtime:session_test_headers",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:xtest",
         "//core/library:resource_store_test_support",
     ],
     include_prefix = "linux-gtk/test",
     strip_include_prefix = "test",
     target_compatible_with = ["@platforms//os:linux"],
-    # do not sort: preserve the fixture archive order.
+    # do not sort: implementation_deps would link these fixtures after ordering and GTK.
     deps = [
         ":gtk_session_bus_test_support",
         "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/library:library_test_support",
         "//app/runtime:runtime_test_support",
+        "//testing:common_test_support",
         "//app/i18n:ordering",
         ":gtk",
         "@aobus_native_deps//:gtkmm",
-        "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
-        "@aobus_test_deps//:xtest",
     ],
 )
 
@@ -376,11 +389,19 @@ cc_test(
     # do not sort: preserve the probe and fixture archive order.
     deps = [
         "//testing:probe_process",
+        "//app/runtime:succession_test_headers",
+        ":gtk_session_bus_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/audio:audio_backend_test_support",
+        "//core/library:library_test_support",
+        "//app/runtime:runtime_test_support",
         ":gtk_test_support",
         "//core/media:media_test_support",
         "//core/audio:audio_fixture_support",
+        "//testing:common_test_support",
         "//app/runtime:session_test_headers",
-        "//app/runtime:succession_test_headers",
         "//app/systemmedia:linux",
         "@aobus_native_deps//:giomm",
         "@aobus_native_deps//:gtkmm",
@@ -406,6 +427,12 @@ cc_test_binary(
     # do not sort: preserve the probe and fixture archive order.
     deps = [
         "//testing:probe_process",
+        "//testing:common_test_support",
+        ":gtk_session_bus_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/library:library_test_support",
+        "//app/runtime:runtime_test_support",
         ":gtk_test_support",
         "//app/i18n:completion",
         ":gtk",

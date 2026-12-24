@@ -43,6 +43,7 @@ cc_library(
     implementation_deps = [
         "//app/uimodel:tag_text",
         "//app/version:app_version_header",
+        "//core/media:media_headers",
         "//core/query",
         "@aobus_native_deps//:rapidyaml",
     ],
@@ -52,6 +53,10 @@ cc_library(
     deps = [
         "//app/runtime",
         "//core:ao",
+        "//core/async:async_headers",
+        "//core/library:library_headers",
+        "//core/utility:utility_headers",
+        "//core/utility:yaml_headers",
         "@aobus_native_deps//:boost",
         "@aobus_native_deps//:cli11",
     ],
@@ -84,15 +89,19 @@ cc_library(
     srcs = ["test/CliTestSupport.cpp"],
     hdrs = ["test/CliTestSupport.h"],
     features = ["aobus_test_warnings"],
-    implementation_deps = ["//core/library:resource_store_test_support"],
-    include_prefix = "cli/test",
-    strip_include_prefix = "test",
-    # do not sort: keep fixture archives before the CLI.
-    deps = [
+    # do not sort: keep the Library fixtures before the CLI archive.
+    implementation_deps = [
         "//core/audio:audio_fixture_support",
         "//core/library:library_test_support",
         ":cli",
+        "//core/library:resource_store_test_support",
         "@aobus_test_deps//:catch2",
+    ],
+    include_prefix = "cli/test",
+    strip_include_prefix = "test",
+    deps = [
+        "//app/runtime",
+        "//testing:common_test_support",
     ],
 )
 
@@ -127,9 +136,12 @@ cc_test(
     ],
     # do not sort: keep the Media builders ahead of the fixture archive.
     deps = [
+        ":cli",
+        "//core/library:library_test_support",
         ":cli_test_support",
         "//core/media:media_test_support",
         "//core/audio:audio_fixture_support",
+        "//testing:common_test_support",
     ] + [
         "//app/runtime:disk_cache_test_headers",
         "//app/version:app_version_header",

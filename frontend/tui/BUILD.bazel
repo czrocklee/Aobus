@@ -203,6 +203,7 @@ cc_library(
     strip_include_prefix = "src",
     deps = [
         ":cover_art",
+        "//core/audio:audio_headers",
         "//core/library:library_headers",
         "//core/query:scalar_format_headers",
     ] + TUI_HEADER_DEPS,
@@ -307,13 +308,16 @@ cc_library(
         ":main_loop_wait",
         ":private_headers",
         "//app/i18n",
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
         "//core/utility",
         "//core/utility:unicode_text",
     ],
     linkstatic = True,
     deps = [
         ":tui_headers",
-        "//app/i18n/include:i18n_headers",
+        "//app/i18n/include:catalog_headers",
         "//app/runtime",
         "//app/uimodel",
         "//core/query:scalar_format",
@@ -379,11 +383,14 @@ cc_binary(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:i18n_headers",
         "//app/runtime",
         "//app/uimodel",
         "//app/version:app_version_header",
         "//core:ao",
+        "//core/async:async_headers",
         "//core/audio",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:ftxui",
     ] + select({
@@ -406,7 +413,6 @@ cc_library(
     include_prefix = "tui/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//testing:probe_process"],
 )
 
 cc_library(
@@ -446,12 +452,15 @@ cc_library(
     strip_include_prefix = "test",
     # do not sort: keep the Runtime and catalog fixtures ahead of the TUI.
     deps = [
-        "//app/runtime:app_runtime_test_support",
         "//app/runtime:transport_test_headers",
+        "//core/async:async_test_support",
+        "//core/audio:audio_fixture_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/library:library_test_support",
+        "//testing:common_test_support",
         "//app/i18n:message_catalog_test_support",
         ":tui",
         ":main_loop_wait",
-        "@aobus_test_deps//:fakeit",
     ],
 )
 
@@ -466,6 +475,7 @@ cc_test_binary(
     # do not sort: link the process transport before the signal watcher.
     deps = [
         ":tui_signal_probe_headers",
+        "//testing:probe_process",
         ":signal_exit_watcher",
     ],
 )
@@ -589,13 +599,23 @@ cc_test(
     # do not sort: preserve the probe and fixture archive order.
     deps = [
         ":tui_signal_probe_headers",
+        "//testing:probe_process",
         "//core/media:media_test_support",
+        "//testing:common_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//app/runtime:transport_test_headers",
+        "//core/async:async_test_support",
+        "//core/audio:audio_backend_test_support",
+        "//core/audio:audio_fixture_support",
+        "//core/library:library_test_support",
         ":tui_test_support",
         "//app/i18n:ordering",
         ":signal_exit_watcher",
         ":system_media_none",
         "//core/utility:unicode_text",
         "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
     ] + select({
         "@platforms//os:macos": [":main_loop_wait_macos"],
         "@platforms//os:windows": [":system_media_host_windows"],
@@ -620,7 +640,13 @@ cc_test_binary(
         "//:__pkg__",
         "//test:__pkg__",
     ],
+    # do not sort: preserve fixture archive order before the TUI.
     deps = [
+        "//testing:common_test_support",
+        "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/library:library_test_support",
         ":tui_test_support",
         "@aobus_native_deps//:mimalloc",
         "@aobus_test_deps//:catch2",

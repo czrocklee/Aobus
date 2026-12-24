@@ -29,8 +29,12 @@ cc_library(
     ],
     deps = [
         ":tag_text",
-        "//app/i18n/include:i18n_headers",
+        "//app/i18n/include:catalog_headers",
         "//app/runtime:runtime_headers",
+        "//core/async:async_headers",
+        "//core/audio:audio_headers",
+        "//core/library:library_headers",
+        "//core/utility:utility_headers",
     ],
 )
 
@@ -74,7 +78,13 @@ cc_library(
         "src/layout/shell/LayoutSession.cpp",
         "src/layout/shell/ShellGenerationSequence.cpp",
     ],
-    implementation_deps = [":uimodel"],
+    # do not sort: keep the Runtime header dependencies ahead of UIModel.
+    implementation_deps = [
+        "//app/runtime:runtime_headers",
+        ":uimodel",
+        "//core/utility:utility_headers",
+        "//core/utility:yaml_headers",
+    ],
     linkstatic = True,
     visibility = [
         "//frontend/linux-gtk:__pkg__",
@@ -162,7 +172,9 @@ cc_library(
         "src/status/activity/ActivityStatusFeedProjection.cpp",
         "src/status/activity/ActivityStatusViewModel.cpp",
     ],
+    # do not sort: preserve the YAML archive placement relative to ICU.
     implementation_deps = [
+        "//core/utility:yaml_headers",
         ":implementation_headers",
         ":private_headers",
         "//app/i18n",
@@ -197,6 +209,7 @@ cc_library(
     # do not sort: preserve the WinUI test's include search order.
     deps = [
         ":uimodel",
+        "//core/async:async_test_headers",
         "//app/runtime:app_runtime_test_support",
         "//app/i18n:message_catalog_test_support",
     ],
@@ -215,11 +228,16 @@ cc_library(
         "//conditions:default": [],
     }),
     features = ["aobus_test_warnings"],
+    implementation_deps = [
+        "//app/runtime:app_runtime_test_support",
+        "//core/library:library_test_support",
+        "//testing:common_test_support",
+    ],
     include_prefix = "uimodel/test",
     strip_include_prefix = "test",
     deps = [
         ":uimodel",
-        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
     ],
 )
 
@@ -251,10 +269,13 @@ cc_test(
         ":uimodel_test_support",
         ":track_presentation_test_support",
         "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/library:library_test_support",
+        "//app/runtime:uimodel_test_headers",
         "//app/runtime:runtime_test_support",
         "//app/i18n:completion",
         "//app/i18n:ordering",
-        "//app/runtime:uimodel_test_headers",
         ":private_headers",
         ":uimodel",
         ":layout",

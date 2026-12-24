@@ -205,6 +205,7 @@ cc_library(
     deps = [
         ":runtime_headers",
         ":shared_headers",
+        "//testing:common_test_support",
     ],
 )
 
@@ -238,9 +239,14 @@ cc_library(
     strip_include_prefix = "testing",
     visibility = [
         "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
         "//core/query:__pkg__",
         "//frontend/cli:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
         "//frontend/macos-appkit:__pkg__",
+        "//frontend/tui:__pkg__",
+        "//test:__pkg__",
     ],
     deps = [
         ":library",
@@ -258,7 +264,7 @@ cc_library(
     include_prefix = "library/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//testing:probe_process"],
+    deps = ["//bazel:compile_contract"],
 )
 
 cc_library(
@@ -273,7 +279,9 @@ STORAGE_TEST_DEPS = [
     "//core/lmdb:lmdb_test_support",
     ":library_test_support",
     "//core/lmdb:test_headers",
+    "//testing:common_test_support",
     ":library_probe_protocol",
+    "//testing:probe_process",
 ]
 
 # siblingProbeExecutablePath replaces the test filename, so the child must be in this package.
@@ -343,10 +351,10 @@ cc_test(
         "//:__pkg__",
         "//test:__pkg__",
     ],
-    deps = [":physical_store_test_support"] + STORAGE_TEST_DEPS + [
-        ":metrics_headers",
+    deps = [
+        ":physical_store_test_support",
         ":white_box_headers",
-    ],
+    ] + STORAGE_TEST_DEPS + [":metrics_headers"],
 )
 
 # Only the Linux regression executable interposes the native commit and admission calls.
@@ -365,5 +373,6 @@ cc_test(
     deps = [
         ":physical_store_test_support",
         ":library_test_support",
+        "//testing:common_test_support",
     ],
 )

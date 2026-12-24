@@ -129,6 +129,10 @@ cc_library(
     include_prefix = "systemmedia/test",
     strip_include_prefix = "test",
     target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        "//core/async:async_test_headers",
+        "//testing:common_test_support",
+    ],
 )
 
 # Adapter contracts and the real TUI process share one private audio and D-Bus context.
@@ -161,9 +165,13 @@ cc_test(
     deps = [
         "//core/audio:audio_fixture_support",
         "//testing:common_test_support",
-        "//app/runtime:runtime_test_support",
+        "//app/runtime:app_runtime_test_support",
+        "//core/async:async_test_support",
+        "//core/audio:audio_engine_test_support",
+        "//core/library:library_test_support",
         ":systemmedia_test_headers",
         "//app/runtime:succession_test_headers",
+        "//app/runtime:runtime_test_support",
         ":linux",
         ":private_headers",
         "//app/uimodel",

@@ -165,6 +165,7 @@ objc_library(
         # Reuse the existing media fixture owner; the smoke main keeps
         # Catch2Main unextracted while the WAV/TestId3v2 objects are pulled.
         "//core/media:media_test_support",
+        "//app/runtime:app_runtime_test_support",
         "//app/runtime:runtime_test_support",
     ],
     alwayslink = True,
@@ -238,6 +239,7 @@ cc_test(
         "//testing:common_test_support",
         "//core/library:library_test_support",
         "//app/i18n:message_catalog_test_support",
+        "//app/runtime:app_runtime_test_support",
         "//app/runtime:runtime_test_support",
         ":appkit",
         "//app/runtime",

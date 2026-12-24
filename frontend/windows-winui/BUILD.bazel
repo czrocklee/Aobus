@@ -179,6 +179,7 @@ cc_library(
     hdrs = MODEL_HEADERS,
     implementation_deps = [
         "//app/i18n",
+        "//core/async:async_headers",
         "//core/utility:unicode_text",
         "//core/utility:yaml_headers",
     ],
@@ -187,8 +188,12 @@ cc_library(
     deps = [
         ":admission_headers",
         ":window_placement",
+        "//app/i18n/include:catalog_headers",
+        "//app/runtime:runtime_headers",
         "//app/uimodel",
         "//app/uimodel:layout",
+        "//core/audio:audio_headers",
+        "//core/utility:utility_headers",
         "@aobus_native_deps//:rapidyaml",
     ],
 )
@@ -852,11 +857,16 @@ cc_test(
         "//:__pkg__",
         "//test:__pkg__",
     ],
-    # do not sort: preserve the fixture and native archive order.
-    deps = [
+    # do not sort: Windows links the executor archive after FakeIt, portable tests before Runtime.
+    deps = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["//core/async:async_test_support"],
+    }) + [
+        "//app/runtime:app_runtime_test_support",
         "//app/uimodel:track_presentation_test_support",
         "//app/i18n:message_catalog_test_support",
         "//app/runtime:runtime_test_support",
+        "//testing:common_test_support",
         "//app/i18n:catalog_pattern",
         ":model",
         ":window_placement",
