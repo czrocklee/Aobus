@@ -3,6 +3,13 @@
 
 zh_Hant:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "未收到完整回答，音樂庫未建立。" }
+    tui_startup_custom_creation_failed { "無法開啟 {database} 中的音樂庫：{detail}。請解決問題後再試一次。如果重試後提示缺少音樂庫所需的結構，請為 --database 選擇新路徑。" }
+    tui_startup_create_library { "音樂資料夾：{root}\n資料庫：{database}\n要使用以上路徑建立 Aobus 音樂庫嗎？[y/N]" }
+    tui_startup_scan_library { "要現在掃描音樂庫嗎？也可以稍後執行 :scan。[y/N]" }
+    tui_startup_terminal_required { "啟動確認需要透過互動式終端進行輸入和輸出。" }
+    tui_startup_missing_schema { "資料庫 {database} 中缺少 Aobus 音樂庫所需的結構。\n請在音樂資料夾 {root} 中執行以下命令：\n{command}\n完成後，請重新開啟 TUI。" }
+    tui_startup_missing_custom_schema { "資料庫 {database} 中缺少 Aobus 音樂庫所需的結構。\n命令列掃描只會將結果寫入預設資料庫。\n請檢查 --database，或選擇新路徑來建立音樂庫。" }
     track_field_recording_date { "錄音日期" }
     track_sort_recording_year { "錄音年份" }
     track_credits_heading { "製作人員" }

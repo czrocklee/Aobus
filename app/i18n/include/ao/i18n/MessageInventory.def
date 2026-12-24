@@ -5,6 +5,13 @@
 // to emit MessageId enumerators or MessageDefinition entries. Do not include
 // this fragment except from those two consumers.
 
+AO_I18N_MESSAGE(TuiStartupCreateLibrary, "tui_startup_create_library")
+AO_I18N_MESSAGE(TuiStartupConfirmationIncomplete, "tui_startup_confirmation_incomplete")
+AO_I18N_MESSAGE(TuiStartupCustomCreationFailed, "tui_startup_custom_creation_failed")
+AO_I18N_MESSAGE(TuiStartupScanLibrary, "tui_startup_scan_library")
+AO_I18N_MESSAGE(TuiStartupTerminalRequired, "tui_startup_terminal_required")
+AO_I18N_MESSAGE(TuiStartupMissingSchema, "tui_startup_missing_schema")
+AO_I18N_MESSAGE(TuiStartupMissingCustomSchema, "tui_startup_missing_custom_schema")
 AO_I18N_MESSAGE(PilotLibraryTitle, "pilot_library_title")
 AO_I18N_MESSAGE(PilotGreeting, "pilot_greeting")
 AO_I18N_MESSAGE(PilotCopySummary, "pilot_copy_summary")

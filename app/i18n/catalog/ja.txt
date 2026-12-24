@@ -3,6 +3,13 @@
 
 ja:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "回答を最後まで受け取れませんでした。ライブラリは作成されませんでした。" }
+    tui_startup_custom_creation_failed { "{database} のライブラリを開けませんでした: {detail}。エラーを解消してから再試行してください。再試行時にライブラリのスキーマが見つからないと表示された場合は、--database に新しいパスを指定してください。" }
+    tui_startup_create_library { "音楽フォルダー: {root}\nデータベース: {database}\n上記のパスを使って Aobus ライブラリを作成しますか？ [y/N]" }
+    tui_startup_scan_library { "今すぐライブラリをスキャンしますか？後で :scan を実行することもできます。 [y/N]" }
+    tui_startup_terminal_required { "起動時の確認には、入力と出力の両方に対話型端末が必要です。" }
+    tui_startup_missing_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\n音楽フォルダー {root} で次のコマンドを実行してください。\n{command}\n実行後、TUI を開き直してください。" }
+    tui_startup_missing_custom_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\nCLI はスキャン結果を既定のデータベースにのみ書き込みます。\n--database を確認するか、新しいパスを選んでライブラリを作成してください。" }
     track_field_recording_date { "録音日" }
     track_sort_recording_year { "録音年" }
     track_credits_heading { "クレジット" }

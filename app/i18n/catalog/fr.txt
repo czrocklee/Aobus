@@ -3,6 +3,13 @@
 
 fr:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "Aucune réponse complète n’a été reçue. La bibliothèque n’a pas été créée." }
+    tui_startup_custom_creation_failed { "Impossible d’ouvrir la bibliothèque dans {database} : {detail}. Corrigez l’erreur et réessayez. Si la prochaine tentative indique que le schéma de la bibliothèque est manquant, choisissez un nouveau chemin pour --database." }
+    tui_startup_create_library { "Dossier de musique : {root}\nBase de données : {database}\nCréer une bibliothèque Aobus avec ces chemins ? [y/N]" }
+    tui_startup_scan_library { "Analyser la bibliothèque maintenant ? Vous pouvez aussi exécuter :scan plus tard. [y/N]" }
+    tui_startup_terminal_required { "La confirmation au démarrage nécessite un terminal interactif pour l’entrée et la sortie." }
+    tui_startup_missing_schema { "Aucun schéma de bibliothèque Aobus n’a été trouvé dans {database}.\nDans le dossier de musique {root}, exécutez la commande suivante :\n{command}\nRouvrez ensuite l’interface TUI." }
+    tui_startup_missing_custom_schema { "Aucun schéma de bibliothèque Aobus n’a été trouvé dans {database}.\nLa CLI enregistre les résultats de l’analyse uniquement dans la base de données par défaut.\nVérifiez --database ou choisissez un nouveau chemin pour créer une bibliothèque." }
     track_field_recording_date { "Date d’enregistrement" }
     track_sort_recording_year { "Année d’enregistrement" }
     track_credits_heading { "Crédits" }

@@ -178,28 +178,22 @@ namespace ao::tui::detail
     return std::string{descriptor->name} + (overridden ? " (--cover-art-mode)" : "");
   }
 
-  std::optional<std::filesystem::path> resolveAppConfigPath()
+  Result<std::filesystem::path> resolveAppConfigPath()
   {
-    auto dirRes = utility::applicationConfigDirectory();
-
-    if (!dirRes)
-    {
-      APP_LOG_INFO("TUI: keeping no application preferences: {}", dirRes.error().message);
-      return std::nullopt;
-    }
-
-    return *dirRes / "tui.yaml";
+    return utility::applicationConfigDirectory().transform([](auto const& directory)
+                                                           { return directory / "tui.yaml"; });
   }
 
-  std::unique_ptr<rt::ConfigStore> openAppConfigStore(std::optional<std::filesystem::path> const& optAppConfigPath)
+  std::unique_ptr<rt::ConfigStore> openAppConfigStore(Result<std::filesystem::path> const& configPathRes)
   {
-    if (!optAppConfigPath)
+    if (!configPathRes)
     {
+      APP_LOG_INFO("TUI: keeping no application preferences: {}", configPathRes.error().message);
       return std::make_unique<rt::ConfigStore>(rt::ConfigStore::NoLocation{});
     }
 
     auto ec = std::error_code{};
-    std::filesystem::create_directories(optAppConfigPath->parent_path(), ec);
+    std::filesystem::create_directories(configPathRes->parent_path(), ec);
 
     if (ec)
     {
@@ -207,7 +201,7 @@ namespace ao::tui::detail
       return std::make_unique<rt::ConfigStore>(rt::ConfigStore::NoLocation{});
     }
 
-    return std::make_unique<rt::ConfigStore>(*optAppConfigPath);
+    return std::make_unique<rt::ConfigStore>(*configPathRes);
   }
 
   std::filesystem::path resolveCacheDirectory()

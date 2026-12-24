@@ -4,13 +4,15 @@ Open an Aobus library from a terminal (`aobus-tui`), browse Lists and presentati
 
 ## Open, scan, and play a library
 
-Opening a folder without an Aobus database creates an empty database without auto-scanning. Either initialize and scan first with `aobus -C /music init` ([Use the Aobus CLI](use-cli.md)), or run `:scan` inside the TUI.
+If you omit `--library`, the TUI uses the current directory, even if you set `AOBUS_ROOT` for the CLI. For scripts, [create and index the default database](manage-library.md#scan-for-file-changes) with `aobus -C /music scan` instead of piping answers to the TUI.
 
 1. Launch the TUI against your music root:
 
    ```bash
    aobus-tui --library /music
    ```
+
+   If prompted to create a library, check the music folder and database paths. Press `Enter` to exit without writing anything, or type `y` and press `Enter` to create the library. At the next prompt, type `y` and press `Enter` to scan for music, or press `Enter` to open the empty library and run `:scan` later.
 
 2. Navigate rows with `Up`/`Down` (or `j`/`k`), `PageUp`/`PageDown`, `Home`/`End`, and `{`/`}` for previous/next group.
 3. Press `Enter` to start playback from the focused track (group headings are skipped as playback follows the flat sort order).

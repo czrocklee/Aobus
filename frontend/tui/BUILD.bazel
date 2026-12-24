@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("@rules_python//python:defs.bzl", "py_test")
 load("//bazel:compiler_policy.bzl", "PIPEWIRE_SPA_COPTS")
 load("//bazel:frontend_query_headers.bzl", "frontend_query_headers")
 load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
@@ -224,6 +225,7 @@ cc_library(
         "src/app/Executor.cpp",
         "src/app/ExitController.cpp",
         "src/app/FrameTimer.cpp",
+        "src/app/LibraryStartup.cpp",
         "src/app/PeriodicRefresh.cpp",
         "src/app/TerminalTitle.cpp",
         "src/command/Command.cpp",
@@ -390,6 +392,7 @@ cc_binary(
         "//core:ao",
         "//core/async:async_headers",
         "//core/audio",
+        "//core/library:library_headers",
         "//core/utility:utility_headers",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:ftxui",
@@ -399,6 +402,33 @@ cc_binary(
         "//bazel:windows_system_media_enabled": [":system_media_windows"],
         "//conditions:default": [":system_media_none"],
     }),
+)
+
+py_test(
+    name = "library_startup_test",
+    srcs = ["test/library_startup_test.py"],
+    args = [
+        "$(rlocationpath :aobus-tui)",
+        "$(rlocationpath //frontend/cli:aobus)",
+        "$(rlocationpaths //test/data/audio:tui_fixtures)",
+    ] + select({
+        "//test:linux_tsan": ["$(rlocationpath //test:tsan_suppression_file)"],
+        "//conditions:default": [],
+    }),
+    data = [
+        ":aobus-tui",
+        "//frontend/cli:aobus",
+        "//test/data/audio:tui_fixtures",
+    ] + select({
+        "//test:linux_tsan": ["//test:tsan_suppression_file"],
+        "//conditions:default": [],
+    }),
+    main = "test/library_startup_test.py",
+    visibility = [
+        "//:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = ["@rules_python//python/runfiles"],
 )
 
 AUDIO_TEST_COPTS = TEST_WARNING_COPTS + select({
@@ -486,6 +516,7 @@ cc_test(
         "test/app/ExecutorTest.cpp",
         "test/app/ExitControllerTest.cpp",
         "test/app/FrameTimerTest.cpp",
+        "test/app/LibraryStartupTest.cpp",
         "test/app/PeriodicRefreshTest.cpp",
         "test/app/TerminalTitleTest.cpp",
         "test/command/CommandCompletionStateTest.cpp",
