@@ -116,13 +116,32 @@ def _rule_roots(root: Path, roots: tuple[str, ...]) -> Iterable[Path]:
         yield path
 
 
-def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...]) -> list[Finding]:
+def _audit_files(
+    directory: Path, subtrees: tuple[Path, ...], suffixes: frozenset[str] = RAW_SUFFIXES
+) -> Iterable[Path]:
+    yield from source_files(directory, suffixes)
+    for subtree in subtrees:
+        if directory not in subtree.parents:
+            continue
+        # rglob stops at directory links. The nearest required ancestor covers ordinary descendants.
+        path = subtree
+        while path != directory:
+            if path.is_symlink():
+                if subtree.suffix in suffixes or subtree.is_dir():
+                    yield from source_files(subtree, suffixes)
+                break
+            path = path.parent
+            if path in subtrees:
+                break
+
+
+def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...], *, subtrees: tuple[Path, ...] = ()) -> list[Finding]:
     findings = []
     contents: dict[Path, str] = {}
     for rule in rules:
         seen: set[Path] = set()
         for directory in _rule_roots(root, rule.roots):
-            for path in source_files(directory):
+            for path in _audit_files(directory, subtrees):
                 if path in seen:
                     continue
                 seen.add(path)
@@ -248,7 +267,7 @@ def audit_frontend(kind: str, root: Path | str | None) -> AuditResult:
         raise AuditInputError(f"unknown frontend audit: {kind}")
     root = _directory(root, "ROOT")
     findings = []
-    for path in source_files(root, NARROW_SUFFIXES):
+    for path in _audit_files(root, (root / "src",), NARROW_SUFFIXES):
         relative = path.relative_to(root).as_posix()
         if relative.partition("/")[0] in TEST_ROOTS:
             continue
@@ -687,7 +706,7 @@ def architecture_self_test() -> None:
 def audit_architecture_rules(root: Path) -> AuditResult:
     root = _directory(root, "AOBUS_SOURCE_DIR")
     name = "ao_application_architecture_audit"
-    for required in (
+    required = (
         RUNTIME_SOURCE,
         UIMODEL_PUBLIC,
         UIMODEL_SOURCE,
@@ -701,9 +720,13 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "frontend/macos-appkit/src",
         "frontend/tui/src",
         "frontend/windows-winui/src",
-    ):
-        _directory(root / required, required)
-    findings = _scan_rules(root, name, architecture_rules(root))
+    )
+    rules = architecture_rules(root)
+    subtrees = tuple(_directory(root / relative, relative) for relative in required)
+    rule_paths = dict.fromkeys(root / relative for rule in rules for relative in rule.roots)
+    subtrees += tuple(path for path in rule_paths if path.exists())
+    subtrees += tuple(root / "app/uimodel" / area for area in TEST_ROOTS)
+    findings = _scan_rules(root, name, rules, subtrees=subtrees)
     includes = [root / "include", root / "app/include"]
     for group in COMPONENT_GROUPS:
         includes.extend(sorted(root.glob(f"{group}/*/include")))
@@ -724,7 +747,7 @@ def audit_architecture_rules(root: Path) -> AuditResult:
     for relative in (*PRODUCTION_ROOTS, *TEST_ROOTS):
         directory = root / relative
         if directory.is_dir():
-            for path in source_files(directory, unsupported):
+            for path in _audit_files(directory, subtrees, unsupported):
                 findings.append(
                     Finding(
                         name,
