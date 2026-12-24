@@ -14,6 +14,7 @@
 #include "tui/shell/PanelResize.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusActionHitRegion.h"
+#include "tui/track/TrackDetailLines.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -31,6 +32,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ao::tui
 {
@@ -431,19 +433,56 @@ namespace ao::tui
 
     ftxui::Element detailStatus(i18n::MessageCatalog const& textCatalog,
                                 StatusBarViewState const& state,
-                                bool const hasActivity)
+                                bool const hasActivity,
+                                KeymapPlan const& keymap)
     {
       using namespace ftxui;
-      auto const hintColumns =
-        std::max(0, state.terminalColumns - (hasActivity ? style::kClassicStatusSlotColumns : 0));
-      auto const fullHint = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeys);
-      auto const hint = cellWidth(fullHint) <= hintColumns
-                          ? fullHint
-                          : i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeysCompact);
-      return hbox({
-        hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
-        text(ellipsizeToCellWidth(hint, hintColumns)) | dim,
-      });
+      static auto const kPaneKeys = []
+      {
+        auto keys = std::vector{
+          Event::ArrowLeft,
+          Event::ArrowRight,
+          Event::Return,
+          Event::Character('j'),
+          Event::Character('k'),
+          Event::CtrlK,
+        };
+
+        for (std::size_t index = 0; index < kTrackCreditShortcutCount; ++index)
+        {
+          keys.push_back(Event::Character(std::to_string(index + 1)));
+        }
+
+        return keys;
+      }();
+
+      auto hintColumns = std::max(0, state.terminalColumns - (hasActivity ? style::kClassicStatusSlotColumns : 0));
+      auto const compact = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeysCompact);
+      auto parts = Elements{hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex};
+
+      if (state.hasTrackSelection)
+      {
+        auto const compactColumns = cellWidth(compact);
+        auto const appendEdit = [&](KeyAction const action, i18n::MessageId const id)
+        {
+          auto const key = keymap.shortcutFor(action, kPaneKeys);
+          auto const label = i18n::requiredText(textCatalog, id);
+          auto const columns = cellWidth(key) + 1 + cellWidth(label) + 3;
+
+          if (!key.empty() && columns + compactColumns <= hintColumns)
+          {
+            parts.push_back(statusAction(style::shortcutChip(key, label), action, state));
+            parts.push_back(style::mutedSeparator());
+            hintColumns -= columns;
+          }
+        };
+        appendEdit(KeyAction::EditProperties, i18n::MessageId::TrackPropertiesTitle);
+        appendEdit(KeyAction::EditTags, i18n::MessageId::TrackFieldTags);
+      }
+
+      auto const full = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeys);
+      parts.push_back(text(ellipsizeToCellWidth(cellWidth(full) <= hintColumns ? full : compact, hintColumns)) | dim);
+      return hbox(std::move(parts));
     }
 
     ftxui::Element navigationStatus(i18n::MessageCatalog const& catalog,
@@ -686,7 +725,7 @@ namespace ao::tui
 
     if (shell.isDetailFocused() && !shell.isInputActive() && !isModalOverlay(shell.overlay()))
     {
-      return detailStatus(textCatalog, state, hasActivity);
+      return detailStatus(textCatalog, state, hasActivity, keymapPlan);
     }
 
     if (shell.isNavigationFocused() && !shell.isInputActive() && !isModalOverlay(shell.overlay()))

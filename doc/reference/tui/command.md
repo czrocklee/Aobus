@@ -131,7 +131,7 @@ Rows not marked **fixed protocol** are configurable via their stable action ids 
 | `m`, `v`, `Shift+A`, `u`              | Toggle mark (`m`), start/confirm visual range (`v`), mark all in view (`Shift+A`), clear marks (`u`)         | Configurable                                          |
 | `Alt+Up` / `Alt+Down`                 | Move selection one unselected position up/down in manual order                                               | Configurable                                          |
 | `Alt+Home` / `Alt+End`                | Move selection to top/bottom in manual order                                                                 | Configurable                                          |
-| `e` / `t`                             | Open `Track Properties` editor (`e`) or quick tag popover (`t`)                                              | Configurable                                          |
+| `e` / `t`                             | Open `Track Properties` (`e`) or quick tags (`t`) from Tracks or Detail                                      | Configurable                                          |
 | `/` / `:`                             | Open empty live Quick Filter (`/`) or Command Palette (`:`)                                                  | Configurable                                          |
 | `F` (`Shift+F`)                       | Edit the current Quick Filter                                                                                | Configurable                                          |
 | `Q` (`Shift+Q`)                       | Request normal exit                                                                                          | Configurable                                          |
@@ -155,7 +155,9 @@ They differ on confirmation and cancellation:
 
 ### Quick tag popover and Track Properties editor keys
 
-`t` / `:tags` opens the quick tag popover over marked tracks (or the focused track when none are marked):
+Properties, including Credits, and quick tags capture the marked tracks when opened, or the focused track when none are marked. Reload keeps those targets. For a single track, check its title, filename, or track ID. If a different track has focus, a warning follows the name when space permits. For a batch, the editor shows the count and warns when the focused track is excluded.
+
+`t` / `:tags` opens the quick tag popover:
 
 - Type to filter tags or propose a new tag (spaces remain query text); `Tab` / `Shift+Tab` switches between query and results; `Up`/`Down` and `PageUp`/`PageDown` navigate results.
 - `Space` (in results) or clicking a row cycles that tag's pending state; `Ctrl+G` restores the focused tag's baseline state.
@@ -189,7 +191,7 @@ Lists docks as a sidebar when pinned (`L` / `:sidebar`) and its width (26 column
 
 Overlay-specific controls:
 
-- **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures.
+- **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures. When Detail has focus and a track is selected, the status line shows the active Properties and quick-tag shortcuts as space permits. Click either shortcut to open its editor.
 - **Output (`o`):** Opens on the confirmed device/profile when listed, leaving focus clear during a pending request or missing named PipeWire route (`Enter` is a no-op until a row is focused). `Enter` on a device/profile selects it and closes; `Enter` on `Let system use other outputs` toggles route permission and keeps the popover open.
 - **Notifications (`n`):** Focus starts on the dismissible compact status or the first clearable detail. `Up`/`Down` or `k`/`j` move between dismissible rows, skipping pinned details and running tasks. At either end they scroll one line instead. `PageUp`/`PageDown`, `Home`/`End`, and the wheel scroll without moving focus. `x` hides the focused row only while it is visible. Clicking a dismissible row hides it directly. Hiding the compact status leaves the details available. `Escape` closes the panel.
 - **Views (`p`), Pipeline (`a`), Help (`?` / `F1`):** `Escape` closes; `Enter` activates in Views; navigation keys scroll Help.
@@ -232,7 +234,7 @@ Left-clicking outside a floating menu or centered Help dismisses it and consumes
 - Quick Filter and `:filter <text>` share a completer. Expressions get structured query completions; plain search terms get frequency-ranked suggestions from live titles, artists, albums, album artists, genres, composers, works, and tags (excluding List names and other fields).
 - Opening `Track Properties` or the quick tag popover is refused with a warning when the selection is empty, the library is busy/unavailable, or any captured target no longer exists.
 - Opening or closing an overlay, entering text input, switching Lists, pressing another mouse button, or shutting down cancels an in-progress column-width drag without saving.
-- Fixed protocol keys take precedence in their active scopes so custom root bindings (`Enter`, `Escape`, arrows, text-editing chords) cannot trap an overlay or input. Empty shortcut sequences unbind both root dispatch and hints; unsupported terminal chords and later projected collisions omit only those entries.
+- Fixed protocol keys take precedence in their active scopes, including Detail's `Ctrl+K` and `1`–`9`, so custom root bindings cannot override them or trap an overlay or input. Empty shortcut sequences unbind both root dispatch and hints; unsupported terminal chords and later projected collisions omit only those entries.
 - Manual-order commands and keys require a saved List in a flat unsorted presentation (if a temporary header sort blocks ordering, the notification prompts re-selecting the current view to clear it). They move marked tracks in current view order (or the focused track when unmarked) and drop commands arriving while an order write is already in flight.
 
 ## Compatibility and versioning

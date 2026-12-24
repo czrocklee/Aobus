@@ -4,21 +4,34 @@
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
 #include "tui/common/TextCell.h"
+#include "tui/shell/Render.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/dom/node.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ao::tui
 {
+  namespace
+  {
+    std::int32_t requiredRows(ftxui::Element const& elementPtr)
+    {
+      elementPtr->ComputeRequirement();
+      return elementPtr->requirement().min_y;
+    }
+  } // namespace
+
   bool TrackPropertiesEditor::tryHandleTagPopoverEvent(ftxui::Event const& event)
   {
     using namespace ftxui;
@@ -147,26 +160,54 @@ namespace ao::tui
     }
   }
 
-  ftxui::Element TrackPropertiesEditor::renderTagPopover(std::int32_t const columns,
-                                                         std::int32_t const availableRows) const
+  ftxui::Element TrackPropertiesEditor::renderTagPopover(std::int32_t const terminalColumns,
+                                                         std::int32_t const terminalRows) const
   {
     using namespace ftxui;
     using i18n::MessageId;
     _mouseBindings.clear();
     _bodyBox = kEmptyMouseBox;
     _mouseReady = true;
-    auto rows = Elements{
-      style::panelBody(
-        text(i18n::requiredFormat(_textCatalog, MessageId::TuiTagPopoverTitle, {{"count", targetCount()}})) |
-        style::accent() | bold | xflex),
-    };
+    constexpr std::int32_t kHalo = 2;
+    constexpr std::int32_t kQueryDividerAndResultRows = 3;
+    auto const preferredRows = std::clamp(_tagEditor.visibleRowCount() + 10, 14, kTagPopoverRows);
+    auto const hasDiagnostic = _status == TrackEditorStatus::Ready && !_diagnostic.empty();
+    auto const compact = hasDiagnostic && terminalRows < preferredRows + kHalo;
+    auto const halo = compact ? 0 : kHalo;
+    auto const columns = std::clamp(terminalColumns - halo, 1, kTagPopoverColumns);
+    auto const availableRows = std::clamp(terminalRows - halo, 1, preferredRows);
+    auto const title = i18n::requiredFormat(_textCatalog, MessageId::TuiTagPopoverTitle, {{"count", targetCount()}});
+    auto rows = Elements{};
 
-    if (targetCount() == 1 && availableRows >= kTagPopoverNavigationRows)
+    if (!compact)
     {
-      rows.push_back(style::panelBody(text(_targets.front().title) | xflex | dim));
+      rows.push_back(style::panelBody(text(title) | style::accent() | bold | xflex));
     }
 
-    rows.push_back(style::panelBody(separator()));
+    auto const bodyColumns = style::popupPanelBodyColumns(columns);
+    auto summaryPtr = renderTargetSummary(bodyColumns);
+    auto const contentRows = availableRows - (compact ? 2 : 3) - requiredRows(summaryPtr);
+    auto diagnostic = hasDiagnostic ? wrapCellText(_diagnostic, bodyColumns) : std::vector<std::string>{};
+    auto footerPtr = renderTagPopoverFooter(
+      bodyColumns, contentRows - static_cast<std::int32_t>(diagnostic.size()) - kQueryDividerAndResultRows);
+    auto const remainingRows = contentRows - requiredRows(footerPtr);
+    auto const maxDiagnosticRows = static_cast<std::size_t>(std::max(0, remainingRows - 1));
+
+    if (diagnostic.size() > maxDiagnosticRows)
+    {
+      diagnostic = maxDiagnosticRows == 0 ? std::vector<std::string>{}
+                                          : wrapCellText(_diagnostic, bodyColumns, {.maxLines = maxDiagnosticRows});
+    }
+
+    auto const bodyRows = remainingRows - static_cast<std::int32_t>(diagnostic.size());
+    auto const showSeparators = bodyRows >= kQueryDividerAndResultRows + 2;
+
+    rows.push_back(style::panelBody(std::move(summaryPtr)));
+
+    if (showSeparators)
+    {
+      rows.push_back(style::panelBody(separator()));
+    }
 
     if (_status == TrackEditorStatus::Stale || _status == TrackEditorStatus::Failed)
     {
@@ -177,22 +218,29 @@ namespace ao::tui
     }
     else
     {
-      rows.push_back(style::scrollablePanelBody(_tagEditor.render(_tagQueryFocused, columns - 4)) | reflect(_bodyBox));
+      auto bodyPtr = _tagEditor.render(_tagQueryFocused, bodyColumns, showSeparators ? bodyRows - 2 : bodyRows);
+      rows.push_back(style::scrollablePanelBody(std::move(bodyPtr)) | reflect(_bodyBox));
     }
 
-    rows.push_back(style::panelBody(separator()));
-
-    if (_status == TrackEditorStatus::Ready && !_diagnostic.empty())
+    if (showSeparators)
     {
-      rows.push_back(style::panelBody(paragraph(_diagnostic) | style::warning()));
+      rows.push_back(style::panelBody(separator()));
     }
 
-    rows.push_back(style::panelBody(renderTagPopoverFooter(columns - 4, availableRows >= kTagPopoverNavigationRows)));
-    return vbox(std::move(rows)) | border | reflect(_tagPopoverBox);
+    for (auto const& line : diagnostic)
+    {
+      rows.push_back(style::panelBody(text(line) | style::warning()));
+    }
+
+    rows.push_back(style::panelBody(std::move(footerPtr)));
+    auto panelPtr = compact ? style::titledPanel(title, vbox(std::move(rows))) : vbox(std::move(rows)) | border;
+    panelPtr =
+      std::move(panelPtr) | reflect(_tagPopoverBox) | size(WIDTH, EQUAL, columns) | size(HEIGHT, EQUAL, availableRows);
+    return compact ? std::move(panelPtr) | clear_under | center : centerPopover(std::move(panelPtr));
   }
 
   ftxui::Element TrackPropertiesEditor::renderTagPopoverFooter(std::int32_t const columns,
-                                                               bool const showNavigation) const
+                                                               std::int32_t const availableRows) const
   {
     using namespace ftxui;
     using i18n::MessageId;
@@ -223,59 +271,33 @@ namespace ao::tui
       });
     }
 
-    auto rows = Elements{};
-
-    if (showNavigation)
+    auto const pairedHints = [columns](Element firstPtr, Element secondPtr)
     {
-      auto navigation = Elements{
-        filler(),
-        _mouseBindings.bind(text("↑ ") | style::accent() | bold, Event::ArrowUp),
-        hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown),
-      };
+      auto rowPtr = hbox({filler(), firstPtr, style::mutedSeparator(), secondPtr});
+      rowPtr->ComputeRequirement();
 
-      if (!_tagQueryFocused)
+      if (rowPtr->requirement().min_x <= columns)
       {
-        auto const toggleLabel =
-          _tagEditor.isCreatingTag() ? MessageId::TuiEditorHintAdd : MessageId::TuiEditorHintToggle;
-        auto togglePtr = hint("Space", toggleLabel, Event::Character(' '));
-        auto const navigationColumns = 13 +
-                                       cellWidth(i18n::requiredText(_textCatalog, MessageId::TuiEditorHintSelect)) +
-                                       cellWidth(i18n::requiredText(_textCatalog, toggleLabel));
-
-        if (navigationColumns > columns)
-        {
-          rows.push_back(hbox(std::move(navigation)));
-          navigation = Elements{filler(), std::move(togglePtr)};
-        }
-        else
-        {
-          navigation.push_back(style::mutedSeparator());
-          navigation.push_back(std::move(togglePtr));
-        }
+        return rowPtr;
       }
 
-      rows.push_back(hbox(std::move(navigation)));
-    }
+      return vbox({hbox({filler(), std::move(firstPtr)}), hbox({filler(), std::move(secondPtr)})});
+    };
 
     auto const createsTag = _tagQueryFocused ? _tagEditor.hasNewTagOffer() : _tagEditor.isCreatingTag();
     auto const applyLabel = createsTag ? MessageId::TuiTagPopoverAddApply : MessageId::CommonApply;
-    auto applyPtr = hint("Enter", applyLabel, Event::Return);
-    auto cancelPtr = hint("Esc", cancelLabel, Event::Escape);
-    // "Enter " (6), separator " · " (3), and "Esc " (4).
-    constexpr std::int32_t kActionFixedColumns = 13;
-    auto const actionColumns = kActionFixedColumns + cellWidth(i18n::requiredText(_textCatalog, applyLabel)) +
-                               cellWidth(i18n::requiredText(_textCatalog, cancelLabel));
+    auto const actionsPtr =
+      pairedHints(hint("Enter", applyLabel, Event::Return), hint("Esc", cancelLabel, Event::Escape));
 
-    if (actionColumns > columns)
-    {
-      rows.push_back(hbox({filler(), std::move(applyPtr)}));
-      rows.push_back(hbox({filler(), std::move(cancelPtr)}));
-    }
-    else
-    {
-      rows.push_back(hbox({filler(), std::move(applyPtr), style::mutedSeparator(), std::move(cancelPtr)}));
-    }
-
-    return vbox(std::move(rows));
+    auto arrowsPtr = hbox({
+      _mouseBindings.bind(text("↑ ") | style::accent() | bold, Event::ArrowUp),
+      hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown),
+    });
+    auto const toggleLabel = _tagEditor.isCreatingTag() ? MessageId::TuiEditorHintAdd : MessageId::TuiEditorHintToggle;
+    auto navigationPtr = _tagQueryFocused
+                           ? hbox({filler(), std::move(arrowsPtr)})
+                           : pairedHints(std::move(arrowsPtr), hint("Space", toggleLabel, Event::Character(' ')));
+    auto const footerPtr = vbox({std::move(navigationPtr), actionsPtr});
+    return requiredRows(footerPtr) <= availableRows ? footerPtr : actionsPtr;
   }
 } // namespace ao::tui

@@ -39,7 +39,7 @@ namespace ao::tui
 {
   void EventController::editSelectedTrackProperties(TrackEditorMode const mode)
   {
-    if (!_trackEdit.tryOpen(_library.selectedTrackIds(), mode))
+    if (!_trackEdit.tryOpen(_library.trackSelection(), mode))
     {
       return;
     }

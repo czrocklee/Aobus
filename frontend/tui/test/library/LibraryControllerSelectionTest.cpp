@@ -7,6 +7,7 @@
 #include "tui/library/LibraryController.h"
 #include "tui/list/ListNavigationModel.h"
 #include "tui/test/support/LibraryControllerTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackPresentation.h>
@@ -35,13 +36,21 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
     REQUIRE(controller.tracks().size() == 3);
 
+    auto const focused = controller.trackSelection();
+    CHECK(focused.ids == std::vector<TrackId>{firstId});
+    CHECK(focused.scope == TrackSelectionScope::Focused);
+
     controller.toggleFocusedMark();
     CHECK(controller.markedIds().contains(firstId));
-    CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId});
+    auto const marked = controller.trackSelection();
+    CHECK(marked.ids == focused.ids);
+    CHECK(marked.scope == TrackSelectionScope::Marked);
 
     controller.moveTrackSelection(1);
     CHECK(controller.selectedTrack() == 1);
-    CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId});
+    auto const offCursor = controller.trackSelection();
+    CHECK(offCursor.ids == marked.ids);
+    CHECK(offCursor.scope == TrackSelectionScope::MarkedWithoutFocus);
 
     controller.toggleFocusedMark();
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId, secondId});

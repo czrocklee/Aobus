@@ -4,6 +4,7 @@
 #pragma once
 
 #include "tui/common/MouseBindings.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackCreditsEditor.h"
 #include "tui/track/edit/TrackMetadataEditor.h"
 #include "tui/track/edit/TrackTagEditor.h"
@@ -48,6 +49,7 @@ namespace ao::tui
   struct TrackEditorPreparation final
   {
     std::vector<TrackEditorTarget> targets{};
+    TrackSelectionScope scope = TrackSelectionScope::Focused;
     /// Captured count and aggregate fields; tags-only preparation omits the fields, not the count.
     uimodel::TrackPropertiesFormModel baseline;
     /// Per-tag counts on the captured tracks: tag and how many tracks carry it.
@@ -116,6 +118,7 @@ namespace ao::tui
     std::size_t targetCount() const noexcept { return _metadataEditor.targetCount(); }
     /// The captured targets, in the order they will be written.
     std::vector<TrackEditorTarget> const& targets() const noexcept { return _targets; }
+    TrackSelection selection() const;
     TrackEditorMode mode() const noexcept { return _mode; }
     TrackEditorTab tab() const noexcept { return _tab; }
     bool isDirty() const noexcept;
@@ -140,20 +143,20 @@ namespace ao::tui
 
     /// Consumes @p event; an active editor answers for every key the terminal delivers.
     bool tryHandleEvent(ftxui::Event const& event);
-    ftxui::Element render() const;
     ftxui::Element renderModal(std::int32_t terminalColumns, std::int32_t terminalRows) const;
 
   private:
+    static constexpr std::int32_t kMinModalColumns = 80;
     static constexpr std::int32_t kTagPopoverColumns = 66;
     static constexpr std::int32_t kTagPopoverRows = 20;
-    static constexpr std::int32_t kTagPopoverNavigationRows = 12;
     /// Terminal lines one target occupies: its title, then its path.
     static constexpr std::int32_t kTargetRowLines = 2;
 
     bool tryHandleTagPopoverEvent(ftxui::Event const& event);
     void handleTagPopoverMouse(ftxui::Mouse const& mouse);
-    ftxui::Element renderTagPopover(std::int32_t columns, std::int32_t availableRows) const;
-    ftxui::Element renderTagPopoverFooter(std::int32_t columns, bool showNavigation) const;
+    ftxui::Element renderProperties(std::int32_t columns) const;
+    ftxui::Element renderTagPopover(std::int32_t terminalColumns, std::int32_t terminalRows) const;
+    ftxui::Element renderTagPopoverFooter(std::int32_t columns, std::int32_t availableRows) const;
     void handleMouse(ftxui::Mouse const& mouse);
     void handleTargetEvent(ftxui::Event const& event);
     void scrollTargets(std::int32_t delta);
@@ -163,6 +166,7 @@ namespace ao::tui
     bool tryHandleConfirmationEvent(ftxui::Event const& event);
     bool tryHandleHiddenBatchClear(ftxui::Event const& event);
     bool hasTracksTab() const noexcept { return targetCount() > 1; }
+    ftxui::Element renderTargetSummary(std::int32_t columns) const;
     ftxui::Element renderTabStrip() const;
     ftxui::Element renderTargetBody() const;
     ftxui::Element renderFooter() const;
@@ -171,6 +175,7 @@ namespace ao::tui
 
     i18n::MessageCatalog _textCatalog;
     std::vector<TrackEditorTarget> _targets{};
+    TrackSelectionScope _scope;
     TrackMetadataEditor _metadataEditor;
     TrackTagEditor _tagEditor;
     TrackEditorMode _mode = TrackEditorMode::Properties;

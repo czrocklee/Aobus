@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackEditControllerTestSupport.h"
+#include "tui/test/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackEditController.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/library/RecordingDate.h>
@@ -24,7 +25,7 @@ namespace ao::tui::test::track_edit
       fixture.addTrack({.album = "Old", .recordingDate = firstDate, .uri = "first.flac", .year = 1959});
     auto const secondId = fixture.addTrack({.album = "Older", .uri = "second.flac", .year = 0});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
 
     auto const replacements = std::array{
       std::pair{"Album", "Unified"},
@@ -162,7 +163,7 @@ namespace ao::tui::test::track_edit
     auto const firstId = fixture.addTrack({.title = "First", .album = "", .uri = "first.flac", .year = 2003});
     auto const secondId = fixture.addTrack({.title = "Second", .album = "", .uri = "second.flac", .year = 2003});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
     auto const* const editor = controller.activeEditor();
     REQUIRE(editor != nullptr);
 
@@ -182,14 +183,14 @@ namespace ao::tui::test::track_edit
     SECTION("Clearing an already empty album leaves no pending clear")
     {
       clearField(controller, "Album");
-      CHECK_FALSE(renderElement(editor->render(), 80, 24).text.contains("Clear for all 2 tracks"));
+      CHECK_FALSE(frame(*editor).contains("Clear for all 2 tracks"));
       checkClean();
     }
 
     SECTION("An equivalent numeric spelling remains editable without a change to save")
     {
       replaceField(controller, "Year", "02003");
-      CHECK(renderElement(editor->render(), 80, 24).text.contains("02003"));
+      CHECK(frame(*editor).contains("02003"));
       checkClean();
     }
 
@@ -198,7 +199,7 @@ namespace ao::tui::test::track_edit
       replaceField(controller, "Year", "02003x");
       CHECK(editor->isDirty());
       CHECK_FALSE(editor->canApply());
-      CHECK(renderElement(editor->render(), 80, 24).text.contains("02003x"));
+      CHECK(frame(*editor).contains("02003x"));
       controller.tryHandleEvent(ftxui::Event::Escape);
       REQUIRE(editor->isConfirmingDiscard());
       controller.tryHandleEvent(ftxui::Event::Escape);
@@ -236,7 +237,7 @@ namespace ao::tui::test::track_edit
     auto fixture = EditFixture{};
     auto const trackId = fixture.addTrack({.album = "Old", .recordingDate = {2003, 5, 12}, .year = 2003});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     replaceField(controller, "Album", "");
     replaceField(controller, "Year", "");
     replaceField(controller, "Recording Date", "");
@@ -259,7 +260,7 @@ namespace ao::tui::test::track_edit
     auto const originalDate = library::RecordingDate{.year = 2003, .month = 5, .day = 12};
     auto const trackId = fixture.addTrack({.recordingDate = originalDate, .year = 2003});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     auto const* const editor = controller.activeEditor();
     REQUIRE(editor != nullptr);
 
@@ -299,10 +300,10 @@ namespace ao::tui::test::track_edit
 
       controller.tryHandleEvent(ftxui::Event::Backspace);
       checkClean();
-      CHECK(renderElement(editor->render(), 80, 24).text.contains("02003"));
+      CHECK(frame(*editor).contains("02003"));
       controller.tryHandleEvent(ftxui::Event::Backspace);
       typeText(controller, "4");
-      CHECK(renderElement(editor->render(), 80, 24).text.contains("02004"));
+      CHECK(frame(*editor).contains("02004"));
       REQUIRE(editor->canApply());
       CHECK(editor->patchSummary() == TrackEditorPatchSummary{.fieldCount = 1});
       CHECK(editor->buildPatch().metadata.optYear == 2004);
@@ -323,7 +324,7 @@ namespace ao::tui::test::track_edit
     auto fixture = EditFixture{};
     auto const trackId = fixture.addTrack({.album = "", .year = 0});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     auto const* const editor = controller.activeEditor();
     REQUIRE(editor != nullptr);
 

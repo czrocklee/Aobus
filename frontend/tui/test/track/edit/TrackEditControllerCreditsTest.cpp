@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "tui/test/support/TrackEditControllerTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackEditController.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>
@@ -36,7 +37,7 @@ namespace ao::tui::test::track_edit
            uimodel::trackCreditScope(K::Conductor) | uimodel::trackCreditScope(K::Soloist),
          })
     {
-      CHECK_FALSE(controller.tryOpenCredits({id}, scope));
+      CHECK_FALSE(controller.tryOpenCredits({.ids = {id}}, scope));
       CHECK(controller.activeEditor() == nullptr);
       CHECK_FALSE(controller.isActive());
       CHECK_FALSE(controller.hasPendingSubmission());
@@ -64,7 +65,8 @@ namespace ao::tui::test::track_edit
     auto fixture = EditFixture{};
     auto const id = fixture.addTrack({.title = "Present", .uri = "present.flac"});
     auto controller = fixture.makeController();
-    CHECK_FALSE(controller.tryOpenCredits({id, TrackId{9999}}, uimodel::allTrackCreditKinds()));
+    CHECK_FALSE(controller.tryOpenCredits(
+      {.ids = {id, TrackId{9999}}, .scope = TrackSelectionScope::Marked}, uimodel::allTrackCreditKinds()));
     CHECK(controller.activeEditor() == nullptr);
     CHECK_FALSE(controller.isActive());
     CHECK_FALSE(controller.hasPendingSubmission());
@@ -81,7 +83,7 @@ namespace ao::tui::test::track_edit
     auto const first = fixture.addTrack({.title = "First", .album = "Old", .uri = "first.flac"});
     auto const second = fixture.addTrack({.title = "Second", .uri = "second.flac"});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({first}));
+    REQUIRE(controller.tryOpen({.ids = {first}}));
     replaceField(controller, "Album", "Draft");
     auto const* const editor = controller.activeEditor();
     REQUIRE(editor != nullptr);
@@ -95,7 +97,7 @@ namespace ao::tui::test::track_edit
            std::bitset<library::kCreditKindCount>{},
          })
     {
-      CHECK_FALSE(controller.tryOpenCredits({second}, scope));
+      CHECK_FALSE(controller.tryOpenCredits({.ids = {second}}, scope));
       REQUIRE(controller.activeEditor() == editor);
       REQUIRE(editor->targetCount() == 1);
       CHECK(editor->targets()[0].id == first);
@@ -120,12 +122,12 @@ namespace ao::tui::test::track_edit
       fixture.addTrack({.title = "First", .credits = {{"A", K::Soloist, "Violin"}}, .uri = "first.flac"});
     auto const second = fixture.addTrack({.title = "Second", .uri = "second.flac"});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpenCredits({first}, uimodel::trackCreditScope(K::Soloist)));
+    REQUIRE(controller.tryOpenCredits({.ids = {first}}, uimodel::trackCreditScope(K::Soloist)));
     controller.tryHandleEvent(ftxui::Event::End);
     typeText(controller, " draft");
     auto const* const editor = controller.activeEditor();
     auto const refreshCount = fixture.refreshCount;
-    CHECK_FALSE(controller.tryOpenCredits({second}, uimodel::allTrackCreditKinds()));
+    CHECK_FALSE(controller.tryOpenCredits({.ids = {second}}, uimodel::allTrackCreditKinds()));
     REQUIRE(controller.activeEditor() == editor);
     CHECK(editor->isEditingCredits());
     CHECK(editor->targets()[0].id == first);
@@ -150,7 +152,7 @@ namespace ao::tui::test::track_edit
     auto controller = fixture.makeController();
     controller.retire();
     auto const refreshCount = fixture.refreshCount;
-    CHECK_FALSE(controller.tryOpenCredits({id}, uimodel::allTrackCreditKinds()));
+    CHECK_FALSE(controller.tryOpenCredits({.ids = {id}}, uimodel::allTrackCreditKinds()));
     CHECK(controller.activeEditor() == nullptr);
     CHECK_FALSE(controller.isActive());
     CHECK_FALSE(controller.hasPendingSubmission());
@@ -175,7 +177,7 @@ namespace ao::tui::test::track_edit
     for (auto const scope : scopes)
     {
       auto controller = fixture.makeController();
-      REQUIRE(controller.tryOpenCredits({first, second}, scope));
+      REQUIRE(controller.tryOpenCredits({.ids = {first, second}, .scope = TrackSelectionScope::Marked}, scope));
       auto const* const editor = controller.activeEditor();
       REQUIRE(editor != nullptr);
       CHECK(editor->isEditingCredits());
@@ -202,7 +204,7 @@ namespace ao::tui::test::track_edit
     }
 
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpenCredits({first}, uimodel::allTrackCreditKinds()));
+    REQUIRE(controller.tryOpenCredits({.ids = {first}}, uimodel::allTrackCreditKinds()));
     REQUIRE(controller.activeEditor()->targetCount() == 1);
     CHECK(controller.activeEditor()->targets()[0].id == first);
   }
@@ -224,7 +226,7 @@ namespace ao::tui::test::track_edit
       .uri = "second.flac",
     });
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
     replaceField(controller, "Album", "New");
     controller.tryHandleEvent(ftxui::Event::Tab);
     typeText(controller, "tag");
@@ -262,7 +264,7 @@ namespace ao::tui::test::track_edit
     auto const id =
       fixture.addTrack({.title = "Track", .credits = {{"A", CreditKind::Soloist, "violin"}}, .uri = "track.flac"});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpenCredits({id}, uimodel::allTrackCreditKinds()));
+    REQUIRE(controller.tryOpenCredits({.ids = {id}}, uimodel::allTrackCreditKinds()));
     controller.tryHandleEvent(ftxui::Event::End);
     typeText(controller, " draft");
     fixture.commitUnrelatedChange();

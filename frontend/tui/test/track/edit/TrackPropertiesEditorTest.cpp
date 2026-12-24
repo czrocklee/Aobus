@@ -3,9 +3,15 @@
 
 #include "tui/track/edit/TrackPropertiesEditor.h"
 
+#include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/track/TrackSelection.h"
+#include <ao/CoreIds.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
 
@@ -41,6 +47,41 @@ namespace ao::tui::test
     }
   } // namespace
 
+  TEST_CASE("TrackPropertiesEditor - unusable display names fall back to the localized ID without changing the path")
+  {
+    for (auto const* locale : {"en", "zh-Hans", "zh-Hant", "ja", "de", "es", "fr"})
+    {
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto const fallback = i18n::requiredFormat(catalog, i18n::MessageId::TrackFallback, {{"id", 42}});
+
+      for (auto const scope : {TrackSelectionScope::Focused, TrackSelectionScope::Marked})
+      {
+        CAPTURE(locale, scope);
+        auto const label = scope == TrackSelectionScope::Focused ? i18n::MessageId::TuiEditorFocusedTrack
+                                                                 : i18n::MessageId::TuiEditorMarkedTrack;
+
+        for (auto const& [title, expected] : {
+               std::pair{"legacy-\xff.flac", fallback},
+               std::pair{"  \t ", fallback},
+               std::pair{"序曲.flac", std::string{"序曲.flac"}},
+             })
+        {
+          auto const path = std::string{"/music/"} + title;
+          auto preparation = TrackEditorPreparation{
+            .targets = {{.id = TrackId{42}, .title = title, .path = path}},
+            .scope = scope,
+            .baseline = uimodel::TrackPropertiesFormModel{catalog, 1},
+          };
+          auto const editor = TrackPropertiesEditor{catalog, std::move(preparation), {}, TrackEditorMode::Tags};
+          REQUIRE(editor.targets().front().title == expected);
+          CHECK(editor.targets().front().id == TrackId{42});
+          CHECK(editor.targets().front().path == path);
+          CHECK(frame(editor).contains(i18n::requiredFormat(catalog, label, {{"title", expected}})));
+        }
+      }
+    }
+  }
+
   TEST_CASE("TrackPropertiesEditor - opens a single target without mixed markers")
   {
     auto editor = makeEditor({TrackFixture{.title = "So What", .album = "Kind of Blue", .year = 1959}});
@@ -55,7 +96,8 @@ namespace ao::tui::test
     // One target agrees with itself, so nothing is mixed and no batch language
     // belongs on the surface.
     CHECK_FALSE(text.contains("<Multiple Values>"));
-    CHECK_FALSE(text.contains("Applies to all"));
+    CHECK_FALSE(
+      text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiEditorMarkedTracks)));
     // A single target has nothing to review, so the page is not offered. The
     // strip is checked rather than the frame, because "Total Tracks" is an
     // ordinary metadata row label.
@@ -88,7 +130,7 @@ namespace ao::tui::test
 
     CHECK(editor.targetCount() == 3);
     CHECK(text.contains("Edit 3 tracks"));
-    CHECK(text.contains("Changes apply to all 3 tracks"));
+    CHECK(text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiEditorMarkedTracks)));
     // Album agrees across the batch, so it shows its real value; Title and Year
     // disagree, and neither may be shown as though it spoke for the selection.
     CHECK(text.contains("Kind of Blue"));
@@ -221,7 +263,7 @@ namespace ao::tui::test
       TrackFixture{.title = "Blue in Green", .album = "Kind of Blue", .year = 1959},
     });
 
-    auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+    auto const rendered = renderEditor(editor);
 
     CHECK(rendered.screen.dimx() == kTerminalColumns);
     CHECK(rendered.screen.dimy() == kTerminalRows);
@@ -370,7 +412,7 @@ namespace ao::tui::test
     focusRow(editor, "Title");
     typeText(editor, std::string(90, 'x') + "END");
 
-    auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+    auto const rendered = renderEditor(editor);
     auto const titleLine = lineIndexContaining(rendered.text, "* Title");
     REQUIRE(titleLine >= 0);
 
@@ -391,7 +433,7 @@ namespace ao::tui::test
     {
       focusRow(editor, "Title");
 
-      auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+      auto const rendered = renderEditor(editor);
       auto const titleLine = lineIndexContaining(rendered.text, "Title");
       REQUIRE(titleLine >= 0);
 
@@ -404,7 +446,7 @@ namespace ao::tui::test
       focusRow(editor, "Title");
       editor.tryHandleEvent(clearEvent());
 
-      auto const rendered = renderElement(editor.render(), kTerminalColumns, kTerminalRows);
+      auto const rendered = renderEditor(editor);
       auto const titleLine = lineIndexContaining(rendered.text, "* Title");
       REQUIRE(titleLine >= 0);
 

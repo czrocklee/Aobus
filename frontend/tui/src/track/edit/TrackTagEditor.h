@@ -45,7 +45,9 @@ namespace ao::tui
     void handleEvent(ftxui::Event const& event);
     bool isQueryHit(ftxui::Mouse const& mouse) const;
     std::int32_t visibleRowCount() const noexcept;
-    ftxui::Element render(bool queryFocused = true, std::optional<std::int32_t> optColumns = std::nullopt) const;
+    ftxui::Element render(bool queryFocused = true,
+                          std::optional<std::int32_t> optColumns = std::nullopt,
+                          std::optional<std::int32_t> optRows = std::nullopt) const;
 
   private:
     enum class TagIntent : std::uint8_t

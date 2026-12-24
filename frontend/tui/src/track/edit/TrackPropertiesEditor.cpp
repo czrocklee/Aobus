@@ -5,10 +5,13 @@
 
 #include "tui/common/MouseBindings.h"
 #include "tui/common/SelectionNavigation.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackCreditsEditor.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/utility/String.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
@@ -16,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +33,7 @@ namespace ao::tui
                                                TrackCreditsEditor::CompletionProvider creditCompletionProvider)
     : _textCatalog{std::move(textCatalog)}
     , _targets{std::move(preparation.targets)}
+    , _scope{preparation.scope}
     , _metadataEditor{_textCatalog,
                       std::move(preparation.baseline),
                       std::move(completionProvider),
@@ -39,6 +44,24 @@ namespace ao::tui
   {
     AO_EXPECTS(targetCount() == _targets.size(),
                "Track editor baseline and prepared identities must have the same target count");
+    AO_EXPECTS(_scope != TrackSelectionScope::Focused || targetCount() == 1,
+               "A focused selection must identify exactly one track");
+
+    for (auto& target : _targets)
+    {
+      if (utility::trim(target.title).empty() || !utility::validateUtf8(target.title))
+      {
+        target.title = i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackFallback, {{"id", target.id.raw()}});
+      }
+    }
+  }
+
+  TrackSelection TrackPropertiesEditor::selection() const
+  {
+    return {
+      .ids = _targets | std::views::transform(&TrackEditorTarget::id) | std::ranges::to<std::vector>(),
+      .scope = _scope,
+    };
   }
 
   bool TrackPropertiesEditor::isDirty() const noexcept

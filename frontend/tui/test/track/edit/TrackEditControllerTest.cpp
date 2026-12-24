@@ -7,6 +7,8 @@
 #include "async/testing/ExecutorTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackEditControllerTestSupport.h"
+#include "tui/test/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -86,7 +88,7 @@ namespace ao::tui::test::track_edit
     auto const secondId = fixture.addTrack({.title = "Second", .album = "Blue", .uri = "second.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
     REQUIRE(controller.isActive());
 
     auto const* const editor = controller.activeEditor();
@@ -112,12 +114,12 @@ namespace ao::tui::test::track_edit
     {
       auto controller = fixture.makeController();
       controller.setTextOrderingPolicy(policy);
-      REQUIRE(controller.tryOpen({selectedId}, TrackEditorMode::Tags));
+      REQUIRE(controller.tryOpen({.ids = {selectedId}}, TrackEditorMode::Tags));
       CHECK_FALSE(fixture.hasNotifications());
 
       auto const* const editor = controller.activeEditor();
       REQUIRE(editor != nullptr);
-      auto const text = renderElement(editor->renderModal(80, 24), 80, 24).text;
+      auto const text = frame(*editor);
       INFO(text);
       auto previousLine = lineIndexContaining(text, "[x] Chosen");
       REQUIRE(previousLine >= 0);
@@ -168,9 +170,22 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Present", .uri = "present.flac"});
     auto controller = fixture.makeController();
 
-    CHECK_FALSE(controller.tryOpen({trackId, TrackId{9999}}));
+    CHECK_FALSE(controller.tryOpen({.ids = {trackId, TrackId{9999}}, .scope = TrackSelectionScope::Marked}));
     CHECK_FALSE(controller.isActive());
     CHECK(fixture.lastMessage().starts_with("The complete selection could not be opened"));
+  }
+
+  TEST_CASE("TrackEditController - refuses a batch without a marked scope")
+  {
+    auto fixture = EditFixture{};
+    auto const first = fixture.addTrack({.title = "First", .uri = "first.flac"});
+    auto const second = fixture.addTrack({.title = "Second", .uri = "second.flac"});
+    auto controller = fixture.makeController();
+
+    CHECK_FALSE(controller.tryOpen({.ids = {first, second}}));
+    CHECK_FALSE(controller.isActive());
+    CHECK(fixture.lastMessage() == "The complete selection could not be opened");
+    CHECK(controller.tryOpen({.ids = {first, second}, .scope = TrackSelectionScope::Marked}));
   }
 
   TEST_CASE("TrackEditController - a second open is refused while an editor is active")
@@ -179,10 +194,10 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     auto const* const editor = controller.activeEditor();
 
-    CHECK_FALSE(controller.tryOpen({trackId}));
+    CHECK_FALSE(controller.tryOpen({.ids = {trackId}}));
     CHECK(controller.activeEditor() == editor);
   }
 
@@ -194,7 +209,7 @@ namespace ao::tui::test::track_edit
 
     controller.retire();
 
-    CHECK_FALSE(controller.tryOpen({trackId}));
+    CHECK_FALSE(controller.tryOpen({.ids = {trackId}}));
     CHECK_FALSE(controller.isActive());
     CHECK_FALSE(fixture.hasNotifications());
   }
@@ -205,7 +220,7 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
 
     CHECK_FALSE(controller.isActive());
@@ -220,7 +235,7 @@ namespace ao::tui::test::track_edit
     auto const secondId = fixture.addTrack({.title = "Second", .album = "Older", .uri = "second.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
     replaceField(controller, "Album", "Blue");
     REQUIRE(controller.activeEditor()->canApply());
 
@@ -253,7 +268,7 @@ namespace ao::tui::test::track_edit
     auto const draft = outcome == NoOp ? std::string{"Cafe\u0301"} : std::string{"Blue"};
     auto const id = fixture.addTrack({.album = original});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({id}));
+    REQUIRE(controller.tryOpen({.ids = {id}}));
     clearField(controller, "Album");
     controller.tryHandleEvent(ftxui::Event::Character(draft));
     REQUIRE(controller.activeEditor()->canApply());
@@ -321,7 +336,7 @@ namespace ao::tui::test::track_edit
       CHECK_FALSE(editor->canApply());
       CHECK(editor->buildPatch().metadata.optAlbum == draft);
       CHECK(editor->diagnostic() == "The library is busy; try again");
-      CHECK(renderElement(editor->render(), 80, 24).text.contains("The library changed; reload to edit again"));
+      CHECK(frame(*editor).contains("The library changed; reload to edit again"));
       CHECK_FALSE(fixture.hasNotifications());
     }
     else
@@ -338,7 +353,7 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .album = "Old", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     replaceField(controller, "Album", "Blue");
     fixture.executor->drain();
     controller.tryHandleEvent(applyEvent());
@@ -362,7 +377,7 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .album = "Old", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     replaceField(controller, "Album", "Blue");
     fixture.commitUnrelatedChange();
 
@@ -383,14 +398,14 @@ namespace ao::tui::test::track_edit
     auto const firstId = fixture.addTrack({.title = "First", .uri = "first.flac"});
     auto const secondId = fixture.addTrack({.title = "Second", .uri = "second.flac"});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
     replaceField(controller, "Title", "Draft");
 
     fixture.commitUnrelatedChange();
     auto const* const editor = controller.activeEditor();
     REQUIRE(editor != nullptr);
     REQUIRE(editor->status() == TrackEditorStatus::Stale);
-    CHECK_FALSE(renderElement(editor->render(), 80, 24).text.contains("Ctrl-D"));
+    CHECK_FALSE(frame(*editor).contains("Ctrl-D"));
 
     controller.tryHandleEvent(ftxui::Event::CtrlD);
 
@@ -404,7 +419,7 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .album = "Old", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     replaceField(controller, "Album", "Blue");
     fixture.commitUnrelatedChange();
     REQUIRE(controller.activeEditor()->status() == TrackEditorStatus::Stale);
@@ -433,7 +448,7 @@ namespace ao::tui::test::track_edit
     auto const trackId = fixture.addTrack({.title = "Only", .album = "Old", .uri = "only.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({trackId}));
+    REQUIRE(controller.tryOpen({.ids = {trackId}}));
     replaceField(controller, "Album", "Blue");
     REQUIRE(controller.activeEditor()->canApply());
     controller.tryHandleEvent(applyEvent());
@@ -457,7 +472,7 @@ namespace ao::tui::test::track_edit
     auto const secondId = fixture.addTrack({.title = "Second", .album = "Older", .uri = "second.flac"});
     auto controller = fixture.makeController();
 
-    REQUIRE(controller.tryOpen({firstId, secondId}));
+    REQUIRE(controller.tryOpen({.ids = {firstId, secondId}, .scope = TrackSelectionScope::Marked}));
 
     replaceField(controller, "Album", "Blue");
 
@@ -491,14 +506,22 @@ namespace ao::tui::test::track_edit
     auto fixture = EditFixture{};
     auto const firstId = fixture.addTrack({.title = "First", .album = "Old", .uri = "first.flac", .tags = {"rock"}});
     auto const secondId = fixture.addTrack({.title = "Second", .album = "Other", .uri = "second.flac"});
+    auto const focusedId = fixture.addTrack({.title = "Focused", .uri = "focused.flac"});
     auto controller = fixture.makeController();
-    REQUIRE(controller.tryOpen({firstId}, TrackEditorMode::Tags));
+    REQUIRE(controller.tryOpen(
+      {.ids = {firstId, secondId}, .scope = TrackSelectionScope::MarkedWithoutFocus}, TrackEditorMode::Tags));
     typeText(controller, "discarded");
     fixture.commitUnrelatedChange();
     controller.tryHandleEvent(reloadEvent());
-    REQUIRE(controller.isActive());
-    CHECK(controller.activeEditor()->mode() == TrackEditorMode::Tags);
-    CHECK_FALSE(controller.activeEditor()->isDirty());
+    auto const* const editor = controller.activeEditor();
+    REQUIRE(editor != nullptr);
+    CHECK(editor->mode() == TrackEditorMode::Tags);
+    CHECK(editor->selection().scope == TrackSelectionScope::MarkedWithoutFocus);
+    CHECK_FALSE(editor->isDirty());
+    auto const text = frame(*editor);
+    INFO(text);
+    CHECK(text.contains("Focused track excluded"));
+    CHECK_FALSE(text.contains("discarded"));
     typeText(controller, "late night");
     controller.tryHandleEvent(ftxui::Event::Return);
     REQUIRE(controller.hasPendingSubmission());
@@ -508,7 +531,8 @@ namespace ao::tui::test::track_edit
     CHECK_FALSE(controller.isActive());
     CHECK(fixture.trackSpec(firstId).tags == std::vector<std::string>{"rock", "late night"});
     CHECK(fixture.trackSpec(firstId).album == "Old");
-    CHECK(fixture.trackSpec(secondId).tags.empty());
+    CHECK(fixture.trackSpec(secondId).tags == std::vector<std::string>{"late night"});
     CHECK(fixture.trackSpec(secondId).album == "Other");
+    CHECK(fixture.trackSpec(focusedId).tags.empty());
   }
 } // namespace ao::tui::test::track_edit

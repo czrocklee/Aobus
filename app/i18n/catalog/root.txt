@@ -679,6 +679,10 @@ root:table {
     tui_presentation_custom_from { "custom from {id}" }
     tui_editor_title { "Track Properties" }
     tui_editor_title_multiple { "Edit {count, plural, one {# track} other {# tracks}}" }
+    tui_editor_focused_track { "Focused: {title}" }
+    tui_editor_marked_track { "Marked: {title}" }
+    tui_editor_marked_tracks { "All marked tracks" }
+    tui_editor_focus_excluded { "Focused track excluded" }
     tui_editor_applies_to_all { "Changes apply to all {count, plural, one {# track} other {# tracks}}" }
     tui_editor_tab_properties { "Properties" }
     tui_editor_tab_tracks { "Tracks" }
