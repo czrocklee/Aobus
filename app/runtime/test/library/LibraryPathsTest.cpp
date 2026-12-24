@@ -10,11 +10,15 @@
 #include <ao/Error.h>
 
 #include <catch2/catch_test_macros.hpp>
+#ifndef _WIN32
+#include <gsl-lite/gsl-lite.hpp>
+#endif
 
 #include <filesystem>
 #include <fstream>
 #include <ios>
 #include <string>
+#include <system_error>
 
 namespace ao::rt::test
 {
@@ -113,7 +117,63 @@ namespace ao::rt::test
     CHECK_FALSE(inspectLibraryDatabase(alias / "child"));
   }
 
-#ifndef _WIN32
+#ifdef _WIN32
+  TEST_CASE("LibraryPaths - ordinary and extended Windows paths inspect the same database")
+  {
+    auto const tempDir = ao::test::TempDir{};
+
+    if (tempDir.path().root_name().native().size() != 2)
+    {
+      SKIP("Extended drive paths require a temporary directory on a local drive");
+    }
+
+    auto const databasePath = (tempDir.path() / "db").make_preferred();
+    auto const extendedPath = std::filesystem::path{LR"(\\?\)" + databasePath.native()};
+    auto const checkMarker = [&](LibraryDatabaseMarker expected)
+    {
+      CHECK(ao::test::requireValue(inspectLibraryDatabase(databasePath)) == expected);
+      CHECK(ao::test::requireValue(inspectLibraryDatabase(extendedPath)) == expected);
+    };
+
+    SECTION("missing directory directly under the drive root")
+    {
+      auto const missing =
+        (tempDir.path().root_path() / (tempDir.path().filename().native() + L"_missing")).make_preferred();
+      auto const extended = std::filesystem::path{LR"(\\?\)" + missing.native()};
+
+      for (auto const& path : {missing, extended})
+      {
+        REQUIRE(std::filesystem::symlink_status(path).type() == std::filesystem::file_type::not_found);
+        CHECK(ao::test::requireValue(inspectLibraryDatabase(path)) == LibraryDatabaseMarker::MissingOrEmpty);
+        CHECK(std::filesystem::symlink_status(path).type() == std::filesystem::file_type::not_found);
+      }
+    }
+
+    SECTION("missing, empty and nonempty data file")
+    {
+      checkMarker(LibraryDatabaseMarker::MissingOrEmpty);
+      REQUIRE(std::filesystem::create_directory(databasePath));
+      REQUIRE(std::filesystem::equivalent(databasePath, extendedPath));
+      auto const dataPath = databasePath / "data.mdb";
+      REQUIRE(std::ofstream{dataPath});
+      checkMarker(LibraryDatabaseMarker::MissingOrEmpty);
+      REQUIRE(std::ofstream{dataPath}.put('x'));
+      checkMarker(LibraryDatabaseMarker::Nonempty);
+    }
+
+    SECTION("dangling junction ancestor")
+    {
+      auto const target = tempDir.path() / "target";
+      REQUIRE(std::filesystem::create_directory(target));
+      auto const link = ao::test::JunctionFixture{target, databasePath};
+      checkMarker(LibraryDatabaseMarker::MissingOrEmpty);
+      REQUIRE(std::filesystem::remove(target));
+      auto const markerRes = inspectLibraryDatabase(extendedPath / "child");
+      REQUIRE_FALSE(markerRes);
+      CHECK(markerRes.error().code == Error::Code::IoError);
+    }
+  }
+#else
   TEST_CASE("LibraryPaths - inspection errors escape control characters in paths")
   {
     auto const tempDir = ao::test::TempDir{};
@@ -157,6 +217,31 @@ namespace ao::rt::test
       auto const link = ao::test::SymlinkFixture{tempDir.path() / "missing", dataPath, ao::test::SymlinkType::File};
       checkError();
     }
+
+#ifndef _WIN32
+    SECTION("unreadable empty data file in an accessible directory")
+    {
+      REQUIRE(std::filesystem::create_directory(databasePath));
+      REQUIRE(std::ofstream{dataPath});
+      REQUIRE(std::ifstream{dataPath});
+      auto const original = std::filesystem::status(dataPath).permissions();
+      auto const restore = gsl_lite::finally(
+        [&]
+        {
+          auto error = std::error_code{};
+          std::filesystem::permissions(dataPath, original, error);
+        });
+      std::filesystem::permissions(dataPath, std::filesystem::perms::none);
+      REQUIRE(std::filesystem::file_size(dataPath) == 0);
+
+      if (std::ifstream{dataPath})
+      {
+        SKIP("The current process can bypass file access restrictions");
+      }
+
+      checkError();
+    }
+#endif
 
     SECTION("inaccessible database directory")
     {

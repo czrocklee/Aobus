@@ -17,6 +17,8 @@ namespace ao::library
   };
 
   /// Catalog observed in the opening transaction, before any initialization or schema validation.
+  /// An observation can be available even when open fails. Empty alone says
+  /// nothing about whether initialization was committed.
   enum class InitialLibraryCatalog : std::uint8_t
   {
     Unchecked,

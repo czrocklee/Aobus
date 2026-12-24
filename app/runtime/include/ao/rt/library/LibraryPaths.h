@@ -16,6 +16,9 @@ namespace ao::rt
     Nonempty,
   };
 
+  /// Allows missing directories, but rejects dangling links and non-directory ancestors without creating anything.
+  Result<> validateLibraryDirectory(std::filesystem::path directory);
+
   /// Inspects the database directory without creating it. A nonempty data file is a marker, not proof of a schema.
   Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath);
 

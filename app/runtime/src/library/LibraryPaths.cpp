@@ -6,6 +6,7 @@
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -28,46 +29,24 @@ namespace ao::rt
              (!error || error == std::errc::no_such_file_or_directory);
     }
 
-    Result<LibraryDatabaseMarker> dataFileMarker(std::filesystem::path const& dataPath)
+    Result<std::filesystem::file_type> inspectEntry(std::filesystem::path const& path)
     {
-      auto error = std::error_code{};
-      auto const size = std::filesystem::file_size(dataPath, error);
-
-      if (error)
-      {
-        return makeError(
-          Error::Code::IoError, std::format("Cannot inspect {:?}: {}", utility::pathToUtf8(dataPath), error.message()));
-      }
-
-      // Failed Windows preparation can leave an empty file before LMDB initializes the library.
-      return size > 0 ? LibraryDatabaseMarker::Nonempty : LibraryDatabaseMarker::MissingOrEmpty;
-    }
-  } // namespace
-
-  Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath)
-  {
-    if (databasePath.empty())
-    {
-      return makeError(Error::Code::InvalidInput, "Missing database path");
-    }
-
-    // A dangling ancestor otherwise looks like a missing database directory.
-    auto const dataPath = databasePath / utility::pathFromUtf8(kLmdbDataFileName);
-    auto path = dataPath.root_path();
-
-    for (auto const& component : dataPath.relative_path())
-    {
-      path /= component;
       auto error = std::error_code{};
       auto const status = std::filesystem::status(path, error);
 
+      // A dangling link otherwise looks like an absent directory or data file.
       if (isMissing(status, error))
       {
         auto const entry = std::filesystem::symlink_status(path, error);
 
         if (isMissing(entry, error))
         {
-          return LibraryDatabaseMarker::MissingOrEmpty;
+          return std::filesystem::file_type::not_found;
+        }
+
+        if (!error)
+        {
+          return makeError(Error::Code::IoError, std::format("Cannot resolve {:?}", utility::pathToUtf8(path)));
         }
       }
 
@@ -77,13 +56,81 @@ namespace ao::rt
           Error::Code::IoError, std::format("Cannot inspect {:?}: {}", utility::pathToUtf8(path), error.message()));
       }
 
-      auto const expected =
-        path == dataPath ? std::filesystem::file_type::regular : std::filesystem::file_type::directory;
+      return status.type();
+    }
 
-      if (status.type() != expected)
+    std::filesystem::path parentDirectory(std::filesystem::path const& path)
+    {
+      auto parent = path.parent_path();
+#ifdef _WIN32
+      // MSVC treats the drive in an extended path as a filename. Keep the root separator to avoid naming the volume.
+      if (parent.native().starts_with(LR"(\\?\)") && parent.native().size() == 6 &&
+          parent.relative_path().has_root_name())
       {
-        return makeError(Error::Code::IoError, std::format("Unexpected file type at {:?}", utility::pathToUtf8(path)));
+        parent += L'\\';
       }
+#endif
+      return parent;
+    }
+  } // namespace
+
+  Result<> validateLibraryDirectory(std::filesystem::path directory)
+  {
+    if (directory.empty())
+    {
+      return makeError(Error::Code::InvalidInput, "Missing directory path");
+    }
+
+    while (!directory.empty())
+    {
+      auto const typeRes = inspectEntry(directory);
+
+      if (!typeRes)
+      {
+        return std::unexpected{typeRes.error()};
+      }
+
+      if (*typeRes == std::filesystem::file_type::directory)
+      {
+        return {};
+      }
+
+      if (auto parent = parentDirectory(directory);
+          *typeRes == std::filesystem::file_type::not_found && parent != directory)
+      {
+        directory = std::move(parent);
+        continue;
+      }
+
+      return makeError(Error::Code::IoError, std::format("Not a directory: {:?}", utility::pathToUtf8(directory)));
+    }
+
+    return {};
+  }
+
+  Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath)
+  {
+    if (databasePath.empty())
+    {
+      return makeError(Error::Code::InvalidInput, "Missing database path");
+    }
+
+    auto const dataPath = databasePath / utility::pathFromUtf8(kLmdbDataFileName);
+    auto const typeRes = inspectEntry(dataPath);
+
+    if (!typeRes)
+    {
+      return std::unexpected{typeRes.error()};
+    }
+
+    if (*typeRes == std::filesystem::file_type::not_found)
+    {
+      return validateLibraryDirectory(databasePath).transform([] { return LibraryDatabaseMarker::MissingOrEmpty; });
+    }
+
+    if (*typeRes != std::filesystem::file_type::regular)
+    {
+      return makeError(Error::Code::IoError, std::format("Not a regular file: {:?}", utility::pathToUtf8(dataPath)));
     }
 
     if (!std::ifstream{dataPath, std::ios::binary})
@@ -91,7 +138,17 @@ namespace ao::rt
       return makeError(Error::Code::IoError, std::format("Cannot read {:?}", utility::pathToUtf8(dataPath)));
     }
 
-    return dataFileMarker(dataPath);
+    auto error = std::error_code{};
+    auto const size = std::filesystem::file_size(dataPath, error);
+
+    if (error)
+    {
+      return makeError(
+        Error::Code::IoError, std::format("Cannot inspect {:?}: {}", utility::pathToUtf8(dataPath), error.message()));
+    }
+
+    // Failed Windows preparation can leave an empty file before LMDB initializes the library.
+    return size > 0 ? LibraryDatabaseMarker::Nonempty : LibraryDatabaseMarker::MissingOrEmpty;
   }
 
   LibraryPaths::LibraryPaths(std::filesystem::path musicRoot)
@@ -117,6 +174,8 @@ namespace ao::rt
 
   bool LibraryPaths::hasExistingDatabase() const
   {
-    return dataFileMarker(databasePath() / utility::pathFromUtf8(kLmdbDataFileName)) == LibraryDatabaseMarker::Nonempty;
+    auto error = std::error_code{};
+    auto const size = std::filesystem::file_size(databasePath() / utility::pathFromUtf8(kLmdbDataFileName), error);
+    return !error && size > 0;
   }
 } // namespace ao::rt

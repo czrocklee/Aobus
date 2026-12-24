@@ -127,7 +127,7 @@ namespace ao::library
 
       if (error || size == 0)
       {
-        return makeError(Error::Code::NotFound, "no existing library database; scan this root first");
+        return makeError(Error::Code::NotFound, "no existing library database: data.mdb is missing or empty");
       }
 
       return {};
@@ -1242,7 +1242,7 @@ namespace ao::library
 
       if (catalogEmpty && options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
       {
-        return makeError(Error::Code::NotFound, "No existing library schema; scan this root first");
+        return makeError(Error::Code::NotFound, "No existing library schema");
       }
 
       auto admittedSchemaRes = catalogEmpty ? createFreshSchema(*initializationTransactionRes)
