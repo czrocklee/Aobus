@@ -16,7 +16,7 @@ from ao.core.paths import PROJECT_ROOT
 SCHEMA_VERSION = 4
 REPORT_NAME = "concept-report.json"
 
-CORE_ROOTS = ("include/ao", "core/*/include/ao")
+CORE_ROOTS = ("core/*/include/ao",)
 # Platform adapters also have private include/ao trees under app/.
 APPLICATION_ROOTS = tuple(
     f"app/{component}/include/ao" for component in ("desktop", "i18n", "runtime", "systemmedia", "uimodel")

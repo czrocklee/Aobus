@@ -763,7 +763,7 @@ def _secondary_inventory(
 def aggregate_headers(root: Path) -> tuple[Path, ...]:
     """The source-header read set of the existing aggregate inventory."""
     candidates: list[Path] = []
-    for relative_root in ("include", *COMPONENT_GROUPS):
+    for relative_root in COMPONENT_GROUPS:
         base = root / relative_root
         if not base.is_dir():
             continue

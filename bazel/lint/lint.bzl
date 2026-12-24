@@ -184,15 +184,13 @@ def _header_inputs(target, ctx):
 def _component(file):
     # Match ao.policy.lint_ownership.component_parts for scoped and graph pairing.
     parts = file.short_path.split("/")[:-1]
-    if parts[:2] == ["include", "ao"]:
-        return "/".join(["lib"] + parts[2:])
     if parts and parts[0] in COMPONENT_GROUPS:
         if parts[2:4] == ["include", "ao"]:
             return "/".join(parts[:2] + parts[5:])
         if parts[2:3] == ["src"]:
             return "/".join(parts[:2] + parts[3:])
         return "/".join(parts)
-    if parts and parts[0] in ["lib", "tool"] + TEST_ROOTS:
+    if parts and parts[0] in ["tool"] + TEST_ROOTS:
         return "/".join(parts)
     return None
 

@@ -152,6 +152,11 @@ class StrictCollectionTests(unittest.TestCase):
                 )
                 self.assertEqual(bazel_coverage.production_report([lines], identities, authored), production)
 
+    def test_removed_source_roots_are_not_authored_namespaces(self):
+        for name in ("lib/audio/Player.cpp", "include/ao/audio/Player.h"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "unknown relative coverage source"):
+                collector.source_name(self.fixture.root, name, {})
+
     def test_test_only_gcov_input_still_requires_valid_line_counters(self):
         gcc = {
             "format_version": "2",
@@ -180,9 +185,10 @@ class StrictCollectionTests(unittest.TestCase):
         fixture = self.fixture
         fixture.tool = _file(self.root, "gcov", "selected GCC reader")
         fixture.environment["AOBUS_COVERAGE_COMPILER"] = "gcc"
-        _file(fixture.root, "include/Value.h", "inline int value(int n) {\n  if (n) return 1;\n  return 0;\n}\n")
+        header = "core/audio/include/ao/audio/Value.h"
+        _file(fixture.root, header, "inline int value(int n) {\n  if (n) return 1;\n  return 0;\n}\n")
         alias = "bazel-out/dbg/bin/_virtual_includes/value/Value.h"
-        standard = _file(self.root, "standard-mappings.txt", f"{alias}:include/Value.h\n")
+        standard = _file(self.root, "standard-mappings.txt", f"{alias}:{header}\n")
         fixture.environment["COVERAGE_REPORTED_TO_ACTUAL_SOURCES_FILE"] = str(standard)
         for name in ("first", "second"):
             notes, profile = fixture.add(name)
@@ -201,7 +207,7 @@ class StrictCollectionTests(unittest.TestCase):
             (pair / "object.gcov.json.gz").write_bytes(gzip.compress(json.dumps(report).encode()))
             return subprocess.CompletedProcess(argv, 0, "", "")
 
-        self.assertEqual(fixture.collect(reader), {"include/Value.h": {2: 2, 3: 0}})
+        self.assertEqual(fixture.collect(reader), {header: {2: 2, 3: 0}})
 
     def test_unlinked_archive_notes_do_not_block_an_observed_profile(self):
         self.fixture.add("linked")
@@ -262,11 +268,13 @@ class StrictCollectionTests(unittest.TestCase):
     def test_standard_map_keeps_two_same_named_headers_separate(self):
         fixture = self.fixture
         fixture.add("linked")
-        for path in ("include/one/Value.h", "include/two/Value.h"):
+        first = "core/one/include/ao/one/Value.h"
+        second = "app/two/include/ao/two/Value.h"
+        for path in (first, second):
             _file(fixture.root, path, "inline int value() { return 3; }\n")
         alias = "bazel-out/dbg/bin/_virtual_includes/one/Value.h"
         generated = "bazel-out/dbg/bin/app/codegen/Tags.h"
-        standard = _file(self.root, "standard-mappings.txt", f"{alias}:include/one/Value.h\n")
+        standard = _file(self.root, "standard-mappings.txt", f"{alias}:{first}\n")
         fixture.environment["COVERAGE_REPORTED_TO_ACTUAL_SOURCES_FILE"] = str(standard)
 
         def reader(argv, **kwargs):
@@ -275,7 +283,7 @@ class StrictCollectionTests(unittest.TestCase):
                 _file(
                     Path(kwargs["cwd"]),
                     "Value.cpp.gcov",
-                    f"file:{alias}\nlcount:1,2\nfile:include/two/Value.h\nlcount:1,0\nfile:{generated}\nlcount:7000,1\n",
+                    f"file:{alias}\nlcount:1,2\nfile:{second}\nlcount:1,0\nfile:{generated}\nlcount:7000,1\n",
                 )
             return result
 
@@ -285,7 +293,7 @@ class StrictCollectionTests(unittest.TestCase):
         data, sources = bazel_coverage._collection(archive, self.root / "retained", "run-fixture", "//test:fixture")
         self.assertEqual(
             bazel_coverage.production_report([data], sources, fixture.root),
-            {"include/one/Value.h": {1: 2}, "include/two/Value.h": {1: 0}},
+            {first: {1: 2}, second: {1: 0}},
         )
 
 
@@ -362,10 +370,10 @@ class CoverageRunnerTests(unittest.TestCase):
 class ProductionReportTests(unittest.TestCase):
     def test_lcov_accumulates_duplicate_line_and_source_records_without_losing_zero_hits(self):
         text = (
-            "SF:lib/audio/Ctor.cpp\nDA:5,2\nDA:5,3\nDA:7,0\nLF:2\nLH:1\nend_of_record\n"
-            "SF:lib/audio/Ctor.cpp\nDA:7,4\nDA:9,0\nLF:2\nLH:1\nend_of_record\n"
+            "SF:core/audio/src/Ctor.cpp\nDA:5,2\nDA:5,3\nDA:7,0\nLF:2\nLH:1\nend_of_record\n"
+            "SF:core/audio/src/Ctor.cpp\nDA:7,4\nDA:9,0\nLF:2\nLH:1\nend_of_record\n"
         )
-        self.assertEqual(bazel_coverage.parse_lcov(text), {"lib/audio/Ctor.cpp": {5: 5, 7: 4, 9: 0}})
+        self.assertEqual(bazel_coverage.parse_lcov(text), {"core/audio/src/Ctor.cpp": {5: 5, 7: 4, 9: 0}})
 
     def test_scope_retains_zero_hits_and_does_not_match_a_sibling_prefix(self):
         with tempfile.TemporaryDirectory(prefix="aobus-coverage-") as temporary:
@@ -377,11 +385,9 @@ class ProductionReportTests(unittest.TestCase):
             selected = bazel_coverage.production_report([report], identities, root, ["app/runtime/"])
             self.assertEqual(selected, {"app/runtime/src/Foo.cpp": {1: 1, 2: 0}})
 
-    def test_mixed_layout_keeps_production_identities_and_zero_hit_headers_only(self):
+    def test_only_component_production_sources_contribute_identities_and_hits(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="aobus-coverage-")))
         production = {
-            "lib/audio/Player.cpp": {1: 3},
-            "include/ao/audio/Player.h": {1: 0},
             "app/runtime/include/ao/rt/Runtime.h": {1: 1},
             "app/runtime/src/Runtime.cpp": {1: 0},
             "core/async/src/Executor.cpp": {1: 4},
@@ -398,11 +404,12 @@ class ProductionReportTests(unittest.TestCase):
             "frontend/cli/test/MainTest.cpp": {1: 8},
             "frontend/cli/testing/Fixture.cpp": {1: 8},
         }
-        for name in production | tests:
+        removed = {"lib/async/Executor.cpp": {1: 9}, "include/ao/async/Executor.h": {1: 9}}
+        for name in production | tests | removed:
             _file(root, name, name)
         identities = bazel_coverage._source_identity(root)
         self.assertEqual(identities, {name: hashlib.sha256(name.encode()).hexdigest() for name in production})
-        report = [production | tests]
+        report = [production | tests | removed]
         self.assertEqual(
             bazel_coverage.production_report(report, identities, root, require_application=True), production
         )
@@ -446,24 +453,23 @@ class ProductionReportTests(unittest.TestCase):
     def test_header_lines_hit_merge_across_suites(self):
         with tempfile.TemporaryDirectory(prefix="aobus-coverage-") as temporary:
             root = Path(temporary)
-            header = _file(root, "include/Value.h", "one\ntwo\nthree\n")
+            name = "core/audio/include/ao/audio/Value.h"
+            header = _file(root, name, "one\ntwo\nthree\n")
             reports = [
-                {"include/Value.h": {1: 0, 2: 2}, "test/ValueTest.cpp": {1: 8}},
-                {"include/Value.h": {1: 5, 2: 1, 3: 0}},
+                {name: {1: 0, 2: 2}, "test/ValueTest.cpp": {1: 8}},
+                {name: {1: 5, 2: 1, 3: 0}},
             ]
-            merged = bazel_coverage.production_report(reports, {"include/Value.h": collector.digest(header)}, root)
-            self.assertEqual(merged, {"include/Value.h": {1: 5, 2: 3, 3: 0}})
+            merged = bazel_coverage.production_report(reports, {name: collector.digest(header)}, root)
+            self.assertEqual(merged, {name: {1: 5, 2: 3, 3: 0}})
 
     def test_every_requested_scope_needs_measured_lines(self):
         with tempfile.TemporaryDirectory(prefix="aobus-coverage-") as temporary:
             root = Path(temporary)
-            header = _file(root, "include/Value.h", "one\n")
-            with self.assertRaises(ValueError):
+            name = "core/audio/include/ao/audio/Value.h"
+            header = _file(root, name, "one\n")
+            with self.assertRaisesRegex(ValueError, "no executable coverage data for scope: app/runtime"):
                 bazel_coverage.production_report(
-                    [{"include/Value.h": {1: 3}}],
-                    {"include/Value.h": collector.digest(header)},
-                    root,
-                    ["include", "app/runtime"],
+                    [{name: {1: 3}}], {name: collector.digest(header)}, root, ["core/audio/include", "app/runtime"]
                 )
 
     def test_lcov_function_only_baseline_does_not_add_lines(self):
@@ -488,8 +494,6 @@ class CoverageGraphTests(unittest.TestCase):
 
     def test_test_and_production_compiles_are_both_filtered_and_checked(self):
         labels = (
-            "//lib/audio:audio",
-            "//include:audio_headers",
             "//test:audio_test",
             "//test/audio:probe",
             "//testing:main",
@@ -508,7 +512,14 @@ class CoverageGraphTests(unittest.TestCase):
             (pattern,) = [flag.split("=", 1)[1] for flag in flags if flag.startswith("--instrumentation_filter=")]
             for label in labels:
                 self.assertRegex(label, pattern)
-            for label in ("//coreutils:tool", "//testingtools:tool", "@external//frontend/cli:cli", "//tool:helper"):
+            for label in (
+                "//lib/audio:audio",
+                "//include:audio_headers",
+                "//coreutils:tool",
+                "//testingtools:tool",
+                "@external//frontend/cli:cli",
+                "//tool:helper",
+            ):
                 self.assertNotRegex(label, pattern)
         for label in labels:
             with self.subTest(label=label), self.assertRaisesRegex(ValueError, "not gcov instrumented"):
@@ -551,8 +562,9 @@ class CoverageGraphTests(unittest.TestCase):
         for source in ("core/lmdb/src/Value.h", "frontend/cli/testing/Value.h", "testing/Value.h"):
             with self.subTest(source=source):
                 self.assertEqual(bazel_coverage._action_mappings(self._symlink(source, alias)), {alias: source})
-        with self.assertRaisesRegex(ValueError, "unsupported virtual header Symlink source namespace"):
-            bazel_coverage._action_mappings(self._symlink("coreutils/Value.h", alias))
+        for source in ("coreutils/Value.h", "lib/audio/Value.h", "include/ao/audio/Value.h"):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "unsupported virtual header Symlink"):
+                bazel_coverage._action_mappings(self._symlink(source, alias))
 
     def test_private_header_alias_requires_lmdb_implementation_source(self):
         for source in ("core/lmdb/testing/Value.h", "core/lmdb/include/ao/lmdb/Value.h", "core/library/src/Value.h"):
@@ -577,23 +589,24 @@ class CoverageAdmissionTests(unittest.TestCase):
                     with self.subTest(scope=scope), self.assertRaisesRegex(ValueError, "not a production prefix"):
                         bazel_coverage.normalize_scopes([scope])
         self.assertEqual(
-            bazel_coverage.normalize_scopes(["core/", "frontend/cli/src", "app/runtime/testing-tools", "app/include/"]),
-            ("core", "frontend/cli/src", "app/runtime/testing-tools", "app/include"),
+            bazel_coverage.normalize_scopes(
+                ["core/", "frontend/cli/src", "app/runtime/testing-tools", "app/runtime/include/"]
+            ),
+            ("core", "frontend/cli/src", "app/runtime/testing-tools", "app/runtime/include"),
         )
 
     def test_invalid_report_scope_is_rejected_during_cli_preflight(self):
-        with (
-            mock.patch.object(bazel_coverage.native, "native_platform", return_value="linux"),
-            contextlib.redirect_stderr(io.StringIO()),
-            self.assertRaises(SystemExit) as failure,
-        ):
-            build_env.requires_build_env("measure", ["coverage", "--scope", "lib/../test"])
-        self.assertEqual(failure.exception.code, 1)
+        with mock.patch.object(bazel_coverage.native, "native_platform", return_value="linux"):
+            for scope in ("core/../app", "lib", "lib/audio", "include", "include/ao/audio"):
+                with self.subTest(scope=scope), contextlib.redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as failure:
+                        build_env.requires_build_env("measure", ["coverage", "--scope", scope])
+                    self.assertEqual(failure.exception.code, 1)
 
     def test_analysis_rejects_a_report_scope(self):
         with mock.patch.object(bazel_coverage.native, "native_platform", return_value="linux"):
             with self.assertRaises(BazelWorkspaceError):
-                bazel_coverage.validate_options(CoverageRequest(analysis_only=True, scope=("lib",)))
+                bazel_coverage.validate_options(CoverageRequest(analysis_only=True, scope=("core",)))
 
     def test_child_environment_blocks_ambient_profile_and_rc_redirection(self):
         hostile = {

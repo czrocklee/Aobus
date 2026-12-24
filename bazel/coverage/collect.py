@@ -27,7 +27,6 @@ if __name__ == "__main__":
 
 from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 
-_PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "lib", "include")
 _SOURCE_SUFFIXES = {".h", ".hpp", ".hh", ".hxx", ".inc", ".cpp", ".cc", ".c", ".cxx", ".m", ".mm"}
 
 
@@ -96,7 +95,7 @@ def source_name(
     for view in (root, authored_root or root):
         if path.is_relative_to(view):
             relative = path.relative_to(view)
-            if relative.parts and relative.parts[0] in _PRODUCTION_ROOTS:
+            if relative.parts and relative.parts[0] in COMPONENT_GROUPS:
                 if ".." in reported.parts and reported.is_absolute() and not reported.is_relative_to(view):
                     continue
                 # Execroot paths identify authored names, not readable runtime
@@ -270,7 +269,7 @@ def collect(
         "profiles": [],
         "sources": {},
         "source_identity_scope": (
-            f"authored production C/C++/Objective-C under {', '.join(_PRODUCTION_ROOTS)}; "
+            f"authored production C/C++/Objective-C under {', '.join(COMPONENT_GROUPS)}; "
             "excludes test/ and testing/; all source/line records remain checked"
         ),
     }

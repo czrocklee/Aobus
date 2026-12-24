@@ -160,7 +160,7 @@ cc_test(
     # do not sort: preserve fixture archive and header search order.
     deps = [
         "//core/audio:audio_fixture_support",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//app/runtime:runtime_test_support",
         ":systemmedia_test_headers",
         "//app/runtime:succession_test_headers",

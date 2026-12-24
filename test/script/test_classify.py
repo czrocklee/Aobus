@@ -19,7 +19,7 @@ from ao.portal.source_scope import SourceScope
 class SourceClassificationTest(unittest.TestCase):
     def test_only_project_and_component_test_roles_relax_policy(self):
         for relative, expected in (
-            ("lib/audio/Foo.cpp", "STRICT"),
+            ("core/audio/src/Foo.cpp", "STRICT"),
             ("frontend/macos-appkit/src/Application.mm", "STRICT"),
             ("tool/lint/Check.cpp", "STRICT"),
             ("test/audio/FooTest.cpp", "RELAXED"),
@@ -170,23 +170,23 @@ class TidySourceRootOptionsTest(unittest.TestCase):
     def test_analyzer_filter_admits_checkout_spellings_without_foreign_prefixes(self):
         for platform in ("linux", "windows"):
             identity = bazel_lint_action.Identity(
-                "@@//lib/audio:audio",
+                "@@//core/audio:audio",
                 "bazel-out/k8-dbg/bin",
-                "lib/audio/Foo.cpp",
-                "lib/audio/Foo.cpp",
-                ("bazel-out/k8-dbg/bin/lib/audio/_objs/audio/Foo.o",),
+                "core/audio/src/Foo.cpp",
+                "core/audio/src/Foo.cpp",
+                ("bazel-out/k8-dbg/bin/core/audio/_objs/audio/Foo.o",),
                 "ANALYZER",
                 platform,
             )
             expression = bazel_lint_action._header_filter(
                 identity, {"header_filter": None}, bazel_lint_action._runtime_roots(), {}
             )
-            absolute = (absolute_path(PROJECT_ROOT) / "lib/audio/Foo.h").as_posix()
-            for spelling in ("lib/audio/Foo.h", absolute):
+            absolute = (absolute_path(PROJECT_ROOT) / "core/audio/src/Foo.h").as_posix()
+            for spelling in ("core/audio/src/Foo.h", absolute):
                 self.assertIsNotNone(re.search(expression, spelling))
             self.assertEqual(re.search(expression, absolute.replace("/", "\\")) is not None, platform == "windows")
             self.assertIsNone(
-                re.search(expression, absolute_path(PROJECT_ROOT).as_posix() + "-foreign/lib/audio/Foo.h")
+                re.search(expression, absolute_path(PROJECT_ROOT).as_posix() + "-foreign/core/audio/src/Foo.h")
             )
 
     def test_source_root_encoding_does_not_depend_on_mapping_suffix(self):

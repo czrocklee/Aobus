@@ -35,14 +35,15 @@ class AbsolutePathTest(unittest.TestCase):
 
 class DriveRootFilterTest(unittest.TestCase):
     def test_project_filters_accept_both_separators_at_a_windows_drive_root(self):
-        for mode, folder in (("STRICT", "lib"), ("RELAXED", "test"), ("ANALYZER", "lib")):
+        for mode, folder in (("STRICT", "core/sample/src"), ("RELAXED", "test"), ("ANALYZER", "core/sample/src")):
+            source = f"{folder}/Foo.cpp"
             expression = bazel_lint_action._header_filter(
                 bazel_lint_action.Identity(
-                    "@@//lib:lib",
+                    "@@//core/sample:sample",
                     "bazel-out/k8-dbg/bin",
-                    "lib/Foo.cpp",
-                    "lib/Foo.cpp",
-                    ("bazel-out/k8-dbg/bin/lib/_objs/Foo.o",),
+                    source,
+                    source,
+                    ("bazel-out/k8-dbg/bin/core/sample/_objs/Foo.o",),
                     mode,
                     "windows",
                 ),
@@ -50,7 +51,8 @@ class DriveRootFilterTest(unittest.TestCase):
                 (Path("Y:/"),),
                 {},
             )
-            for path in (f"Y:/{folder}/Foo.cpp", f"Y:\\{folder}\\Foo.cpp"):
+            absolute = f"Y:/{source}"
+            for path in (absolute, absolute.replace("/", "\\")):
                 with self.subTest(mode=mode, path=path):
                     self.assertIsNotNone(re.search(expression, path))
             self.assertIsNone(re.search(expression, "Y:/outside/Foo.cpp"))

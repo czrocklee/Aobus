@@ -83,7 +83,7 @@ class TidyPathLineFilterTest(unittest.TestCase):
         )
         directory = "bazel-out/native/bin/lib/_virtual_includes/mixed/"
         origins = {
-            directory + "Player.h": "include/ao/Player.h",
+            directory + "Player.h": "core/audio/include/ao/audio/Player.h",
             directory + "Generated.h": None,
             directory + "Other.h": "tool/other/A.h",
         }
@@ -152,11 +152,21 @@ class TidyPathLineFilterTest(unittest.TestCase):
                     "windows",
                 )
                 expression = action._header_filter(
-                    identity, {"header_filter": None}, (), {virtual: "include/ao/Player.h", generated: None}
+                    identity,
+                    {"header_filter": None},
+                    (),
+                    {virtual: "core/audio/include/ao/audio/Player.h", generated: None},
                 )
-                for name in (accepted, "INCLUDE/AO/PLAYER.H", virtual.upper().replace("/", "\\")):
+                for name in (accepted, "CORE/AUDIO/INCLUDE/AO/AUDIO/PLAYER.H", virtual.upper().replace("/", "\\")):
                     self.assertIsNotNone(re.search(expression, name), name)
-                for name in (rejected, generated.upper(), "EXTERNAL/include/ao/Player.h", "other/Player.h"):
+                for name in (
+                    rejected,
+                    generated.upper(),
+                    "EXTERNAL/core/audio/include/ao/audio/Player.h",
+                    "other/Player.h",
+                    "INCLUDE/AO/PLAYER.H",
+                    r"LIB\AUDIO\PLAYER.H",
+                ):
                     self.assertIsNone(re.search(expression, name), name)
 
     def test_same_basename_in_another_directory_is_not_selected(self):

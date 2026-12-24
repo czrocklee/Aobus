@@ -23,10 +23,12 @@ test_suite(
 
 filegroup(
     name = "library_fixtures",
+    testonly = True,
     srcs = glob([
         "data/library/**/*.yaml",
         "data/library/**/data.mdb",
     ]),
+    visibility = ["//app/runtime:__pkg__"],
 )
 
 # Preserve fixture archive order when Buildifier sorts deps.
@@ -163,58 +165,6 @@ cc_binary(
 exports_files(
     ["TestFixtureSupportTest.cpp"],
     visibility = ["//core/utility:__pkg__"],
-)
-
-# Media fixtures need Windows access control but not storage or fatal-probe objects.
-cc_library(
-    name = "common_test_support",
-    testonly = True,
-    srcs = [
-        "FilesystemTestSupport.cpp",
-        "TestFixtureSupport.cpp",
-    ] + select({
-        "@platforms//os:windows": ["FilesystemTestSupportWindows.cpp"],
-        "//conditions:default": ["FilesystemTestSupportPosix.cpp"],
-    }),
-    hdrs = [
-        "FilesystemTestSupport.h",
-        "TestFixtureSupport.h",
-    ],
-    include_prefix = "testing",
-    linkopts = select({
-        "@platforms//os:windows": ["Advapi32.lib"],
-        "//conditions:default": [],
-    }),
-    linkstatic = True,
-    strip_include_prefix = ".",
-    deps = [
-        "//core/utility",
-        "@aobus_test_deps//:catch2",
-        "@rules_cc//cc/runfiles",
-    ],
-)
-
-cc_library(
-    name = "probe_process",
-    testonly = True,
-    srcs = select({
-        "@platforms//os:windows": ["fatal/ProbeProcessWindows.cpp"],
-        "//conditions:default": ["fatal/ProbeProcessPosix.cpp"],
-    }),
-    hdrs = ["fatal/ProbeProcess.h"],
-    include_prefix = "testing",
-    linkstatic = True,
-    strip_include_prefix = "fatal",
-    visibility = [
-        "//app/runtime:__pkg__",
-        "//app/uimodel:__pkg__",
-        "//core/audio:__pkg__",
-        "//core/library:__pkg__",
-        "//core/utility:__pkg__",
-        "//frontend/linux-gtk:__pkg__",
-        "//frontend/tui:__pkg__",
-    ],
-    deps = ["//bazel:compile_contract"],
 )
 
 # Analysis only: the adjacent launcher program must be a Windows test runfile.

@@ -672,9 +672,9 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             )
             self.assertTrue(git_files._escapes_checkout("doc/tracked.md"))
 
-    def test_all_and_changed_source_scopes_cover_mixed_layouts(self):
-        unchanged = "lib/Player.cpp"
-        (self.root / "lib").mkdir()
+    def test_all_and_changed_source_scopes_cover_component_and_project_roots(self):
+        unchanged = "core/audio/src/Player.cpp"
+        (self.root / unchanged).parent.mkdir(parents=True)
         (self.root / unchanged).touch()
         base = self.commit("base")
         changed = (
@@ -682,7 +682,7 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             "app/runtime/src/AppRuntime.cpp",
             "app/runtime/test/AppRuntimeTest.cpp",
             "app/runtime/testing/AppRuntimeTestSupport.h",
-            "core/audio/src/Player.cpp",
+            "core/audio/include/ao/audio/Player.h",
             "core/audio/README.md",
             "frontend/linux-gtk/BUILD.bazel",
             "frontend/linux-gtk/app.css",
@@ -691,7 +691,13 @@ class GitWorkflowFixtureTest(GitCheckoutTestCase):
             "testing/process/Child.cpp",
             "testing/process/README.md",
         )
-        for name in (*changed, "test/lint/fixture/Case.cpp", "core-output/stale.cpp"):
+        for name in (
+            *changed,
+            "test/lint/fixture/Case.cpp",
+            "core-output/stale.cpp",
+            "lib/Player.cpp",
+            "include/ao/Player.h",
+        ):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()

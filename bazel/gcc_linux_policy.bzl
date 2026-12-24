@@ -45,7 +45,7 @@ GCOV_COMPILE_ARGS = ["-fprofile-update=atomic", "-fcanon-prefix-map"]
 # exact manifest names. Map canonical authored subroots back to those names
 # before that filter, including sparse sandboxes with individual file symlinks.
 # Profile-only maps leave runtime __FILE__ strings and line counts unchanged.
-GCOV_SOURCE_ROOTS = COMPONENT_GROUPS + ["lib", "include"] + TEST_ROOTS
+GCOV_SOURCE_ROOTS = COMPONENT_GROUPS + TEST_ROOTS
 GCOV_SOURCE_MAP_ARG = "-fprofile-prefix-map=%s/%s=%s"
 
 # Preserve the pre-Bazel version-scoped compatibility contracts. GCC 16 cannot

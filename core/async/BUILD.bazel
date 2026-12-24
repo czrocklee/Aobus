@@ -46,7 +46,6 @@ cc_library(
         "//app/runtime:__pkg__",
         "//core:__pkg__",
         "//core/audio:__pkg__",
-        "//test:__pkg__",
     ],
     deps = [
         ":async_headers",

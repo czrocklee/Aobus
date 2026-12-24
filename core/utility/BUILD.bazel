@@ -172,7 +172,7 @@ cc_binary(
     visibility = ["//test:__pkg__"],
     deps = [
         ":fatal_probe_protocol",
-        "//test:probe_process",
+        "//testing:probe_process",
     ] + [":fatal"],
 )
 
@@ -220,9 +220,9 @@ cc_test(
     ],
     # do not sort: keep the probe archives before Utility and ICU.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":fatal_probe_protocol",
-        "//test:probe_process",
+        "//testing:probe_process",
         ":runtime_compat_headers",
         ":yaml_headers",
         ":utility",

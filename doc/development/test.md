@@ -121,7 +121,7 @@ CHECK(optView->metadata().year() == 2025);
 Integrate bug reproducers beside related behavior cases rather than creating standalone
 `RegressionTest.cpp` files.
 Reuse narrow `*TestSupport.h` headers ([naming conventions](naming-convention.md)) in the owning
-layer (`test/TestFixtureSupport.h`, `core/async/testing/`, `core/audio/testing/`,
+layer (`testing/TestFixtureSupport.h`, `core/async/testing/`, `core/audio/testing/`,
 `core/library/testing/`, `core/lmdb/testing/`, `core/media/testing/`, `app/runtime/test/`,
 `app/runtime/testing/`, `app/uimodel/testing/`, `frontend/linux-gtk/test/`) before
 adding helpers, keep concrete fixture setup/I/O/event-driving implementations in paired `.cpp`

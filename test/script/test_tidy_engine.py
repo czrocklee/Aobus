@@ -84,7 +84,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "frontend/linux-gtk/test/GtkTest.cpp",
             "app/systemmedia/include/ao/systemmedia/linux/MprisBridge.h",
             "app/systemmedia/src/linux/MprisBusSession.cpp",
-            "lib/audio/backend/PipewireBackend.cpp",
+            "core/audio/src/backend/PipeWireBackend.cpp",
             "frontend/linux-gtk/src/MainWindow.cpp",
             "app/systemmedia/test/linux/MprisBusSessionTest.cpp",
             "core/utility/src/AtomicFilePosix.cpp",
@@ -98,7 +98,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "frontend/windows-winui/src/MainWindow.xaml.cpp",
             "frontend/windows-winui/test/ThemeTest.cpp",
             "core/utility/src/AtomicFileWindows.cpp",
-            "lib/audio/backend/WasapiProvider.cpp",
+            "core/audio/src/backend/WasapiProvider.cpp",
             "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/src/windows/SmtcBridge.cpp",
             "frontend/tui/test/platform/MainLoopWaitWindowsTest.cpp",
@@ -111,11 +111,11 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "frontend/macos-appkit/src/AppKitAdapter.mm",
             "app/systemmedia/src/macos/MediaPlayerAdapter.mm",
             "app/systemmedia/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
-            "test/macos/CoreAudioOutputTest.cpp",
+            "core/audio/test/backend/CoreAudioTestOutputTest.cpp",
             "frontend/macos-appkit/test/AppKitSmokeMain.mm",
             "app/uimodel/test/field/TrackFieldLocalTimeProbeMacos.cpp",
             "frontend/tui/test/platform/MainLoopWaitMacosTest.cpp",
-            "lib/audio/backend/CoreAudioProvider.cpp",
+            "core/audio/src/backend/CoreAudioProvider.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
@@ -165,7 +165,7 @@ class ComponentMappingTest(unittest.TestCase):
     def test_public_include_roots_map_to_their_implementation_components(self):
         cases = (
             (("core", "utility", "include", "ao", "utility", "Path.h"), ("core", "utility", "Path.h")),
-            (("include", "ao", "library", "MusicLibrary.h"), ("lib", "library", "MusicLibrary.h")),
+            (("core", "library", "include", "ao", "library"), ("core", "library")),
             (("app", "runtime", "include", "ao", "rt", "library"), ("app", "runtime", "library")),
             (("app", "runtime", "src", "library"), ("app", "runtime", "library")),
             (("app", "uimodel", "include", "ao", "uimodel", "field"), ("app", "uimodel", "field")),
@@ -179,7 +179,7 @@ class ComponentMappingTest(unittest.TestCase):
                 self.assertEqual(tidy_engine.component_parts(parent), expected)
 
     def test_implementation_roots_map_to_themselves_and_others_are_rejected(self):
-        for parent in (("lib", "utility"), ("app", "runtime"), ("test", "core"), ("tool", "lint")):
+        for parent in (("core", "utility"), ("app", "runtime"), ("test", "core"), ("tool", "lint")):
             with self.subTest(parent=parent):
                 self.assertEqual(tidy_engine.component_parts(parent), parent)
         for parent in ((), ("script", "ao"), ("doc", "development"), ("include", "thirdparty", "x.h")):

@@ -24,17 +24,17 @@ class ReportsTestCase(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.bep = self.root / "current.bep.json"
-        self.owner = "@@//lib/sample:sample"
+        self.owner = "@@//core/sample:sample"
         self.configuration = "bazel-out/k8-dbg/bin"
         # Real full configuration IDs are opaque; no short-id derivation is valid.
         self.config_id = "8a60e16eaec5ea3e4ae9b2bce3f936768e73b9126ea3c0d4d3528b322fcf287c"
-        self.index_name = self.configuration + "/lib/sample/sample.aobus-lint.index.json"
+        self.index_name = self.configuration + "/core/sample/sample.aobus-lint.index.json"
         self.identity = {
             "owner": self.owner,
             "configuration": self.configuration,
-            "source": "lib/sample/Sample.cpp",
-            "main": "lib/sample/Sample.cpp",
-            "outputs": [self.configuration + "/lib/sample/_objs/sample/Sample.o"],
+            "source": "core/sample/src/Sample.cpp",
+            "main": "core/sample/src/Sample.cpp",
+            "outputs": [self.configuration + "/core/sample/_objs/sample/Sample.o"],
             "mode": "STRICT",
             "platform": "linux",
         }
@@ -43,7 +43,7 @@ class ReportsTestCase(unittest.TestCase):
             "owner": self.owner,
             "configuration": self.configuration,
             "reports": [],
-            "sources": ["lib/sample/Sample.cpp"],
+            "sources": ["core/sample/src/Sample.cpp"],
             "uncovered": [],
         }
         self.files = []
@@ -72,7 +72,7 @@ class ReportsTestCase(unittest.TestCase):
 
     def add_report(self, identity, outcome="clean", log="", status=0, includes=()):
         index = len(self.index["reports"])
-        prefix = self.configuration + f"/lib/sample/sample.aobus-lint/{index}"
+        prefix = self.configuration + f"/core/sample/sample.aobus-lint/{index}"
         report, log_name = prefix + ".report.json", prefix + ".log"
         self.materialize(report, self.report_json(identity, outcome, status, includes))
         self.materialize(log_name, log)
@@ -87,7 +87,7 @@ class ReportsTestCase(unittest.TestCase):
         # Bazel 9.2 includes both parameter defaults even when neither is passed.
         target_id = {
             "targetCompleted": {
-                "label": "//lib/sample:sample",
+                "label": "//core/sample:sample",
                 "configuration": {"id": self.config_id},
                 "aspect": '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{}",aobus_lint_inputs="off"]',
             }
@@ -136,7 +136,7 @@ class CurrentReportsTest(ReportsTestCase):
         self.save()
         with patch("subprocess.run", side_effect=AssertionError("reader must never launch tools")):
             first = read_reports(self.bep, [self.owner])
-            second = read_reports(self.bep, ["//lib/sample:sample"])
+            second = read_reports(self.bep, ["//core/sample:sample"])
             self.assertEqual(first, second)
             self.assertEqual(first[0].bep_configuration, self.config_id)
             self.assertEqual(first[0].configuration, self.configuration)
@@ -144,7 +144,7 @@ class CurrentReportsTest(ReportsTestCase):
         self.assertFalse(any("action" in event for event in self.events))
 
     def test_full_delivery_does_not_use_scoped_candidate_evidence(self):
-        self.index["candidate_inputs"] = ["include/ao/sample/Interface.h"]
+        self.index["candidate_inputs"] = ["core/sample/include/ao/sample/Interface.h"]
         self.assertIsNone(self.read()[0].candidate_inputs)
         with self.assertRaisesRegex(ValueError, "requires scoped output groups"):
             read_reports(self.bep, [self.owner], input_index=True)
@@ -160,8 +160,8 @@ class CurrentReportsTest(ReportsTestCase):
 
     def test_findings_are_gated_on_each_read_even_without_analyzer_execution(self):
         for outcome, status, log in (
-            ("warning", 0, "lib/sample/Sample.cpp:3:4: warning: prefix [aobus-example]\n"),
-            ("compiler_error", 1, "lib/sample/Sample.cpp:3:4: error: unknown type [clang-diagnostic-error]\n"),
+            ("warning", 0, "core/sample/src/Sample.cpp:3:4: warning: prefix [aobus-example]\n"),
+            ("compiler_error", 1, "core/sample/src/Sample.cpp:3:4: error: unknown type [clang-diagnostic-error]\n"),
         ):
             with self.subTest(outcome=outcome):
                 report = self.root / "execroot/_main" / self.index["reports"][0]["report"]
@@ -176,8 +176,8 @@ class CurrentReportsTest(ReportsTestCase):
 
     def test_selection_gates_complete_context_logs_including_header_notes_and_dedup(self):
         log = (
-            "include/ao/sample/Sample.h:2:3: warning: included diagnostic [aobus-example]\n"
-            "include/ao/sample/Sample.h:1:1: note: declaration\n"
+            "core/sample/include/ao/sample/Sample.h:2:3: warning: included diagnostic [aobus-example]\n"
+            "core/sample/include/ao/sample/Sample.h:1:1: note: declaration\n"
         )
         for entry in self.index["reports"]:
             self.materialize(entry["log"], log)
@@ -185,15 +185,15 @@ class CurrentReportsTest(ReportsTestCase):
                 entry["report"],
                 self.report_json(entry["identity"], "warning", 0),
             )
-        variant = {**self.identity, "outputs": [self.configuration + "/lib/sample/_objs/sample/Sample.pic.o"]}
+        variant = {**self.identity, "outputs": [self.configuration + "/core/sample/_objs/sample/Sample.pic.o"]}
         self.add_report(variant, "warning", log)
         other = {
             **self.identity,
-            "source": "lib/sample/Other.cpp",
-            "main": "lib/sample/Other.cpp",
-            "outputs": [self.configuration + "/lib/sample/_objs/sample/Other.o"],
+            "source": "core/sample/src/Other.cpp",
+            "main": "core/sample/src/Other.cpp",
+            "outputs": [self.configuration + "/core/sample/_objs/sample/Other.o"],
         }
-        self.add_report(other, "warning", "lib/sample/Other.cpp:1:1: warning: unselected [aobus-example]\n")
+        self.add_report(other, "warning", "core/sample/src/Other.cpp:1:1: warning: unselected [aobus-example]\n")
         output = self.root / "diagnostics.txt"
         inventories = self.read()
         self.assertEqual(gate_reports(inventories, {self.identity["main"]}, output), 1)
@@ -201,10 +201,10 @@ class CurrentReportsTest(ReportsTestCase):
         self.assertEqual(text.count("included diagnostic"), 1)
         self.assertIn("note: declaration", text)
         self.assertNotIn("unselected", text)
-        self.assertEqual(self.quiet_gate(inventories, {"include/ao/sample/Sample.h"}), 2)
+        self.assertEqual(self.quiet_gate(inventories, {"core/sample/include/ao/sample/Sample.h"}), 2)
 
     def test_compatible_unpaired_header_is_uncovered_not_a_green_partial_pass(self):
-        header = "include/ao/sample/Unpaired.h"
+        header = "core/sample/include/ao/sample/Unpaired.h"
         self.index["sources"].append(header)
         self.index["uncovered"].append({"path": header, "reason": "no unambiguous same-owner source"})
         inventories = self.read()
@@ -213,7 +213,7 @@ class CurrentReportsTest(ReportsTestCase):
         self.assertEqual(inventories[0].uncovered[0].reason, "no unambiguous same-owner source")
 
     def test_another_owners_report_covers_a_header_this_owner_cannot_pair(self):
-        header = "include/ao/sample/Sample.h"
+        header = "core/sample/include/ao/sample/Sample.h"
         self.add_report(
             {**self.identity, "main": header}, "warning", f"{header}:1:1: warning: paired [aobus-example]\n"
         )
@@ -221,7 +221,7 @@ class CurrentReportsTest(ReportsTestCase):
         reason = "no unambiguous same-component native header companion"
         # A header-only dependency lists the same interface in a consumer owner.
         consumer = dataclasses.replace(
-            paired, owner="@@//lib/sample:consumer", reports=(), uncovered=(Uncovered(header, reason),)
+            paired, owner="@@//core/sample:consumer", reports=(), uncovered=(Uncovered(header, reason),)
         )
         output = self.root / "diagnostics.txt"
         self.assertEqual(gate_reports((paired, consumer), {header}, output), 1)
@@ -235,21 +235,21 @@ class CurrentReportsTest(ReportsTestCase):
     def test_reports_carry_the_checkout_includes_their_analysis_recorded(self):
         other = {
             **self.identity,
-            "source": "lib/sample/Other.cpp",
-            "main": "lib/sample/Other.cpp",
-            "outputs": [self.configuration + "/lib/sample/_objs/sample/Other.o"],
+            "source": "core/sample/src/Other.cpp",
+            "main": "core/sample/src/Other.cpp",
+            "outputs": [self.configuration + "/core/sample/_objs/sample/Other.o"],
         }
-        self.add_report(other, includes=["app/include/ao/i18n/MessageInventory.def", "lib/sample/Other.h"])
+        self.add_report(other, includes=["app/i18n/include/ao/i18n/MessageInventory.def", "core/sample/src/Other.h"])
         reports = {report.identity.main: report for report in self.read()[0].reports}
-        self.assertEqual(reports["lib/sample/Sample.cpp"].includes, ())
+        self.assertEqual(reports["core/sample/src/Sample.cpp"].includes, ())
         self.assertEqual(
-            reports["lib/sample/Other.cpp"].includes,
-            ("app/include/ao/i18n/MessageInventory.def", "lib/sample/Other.h"),
+            reports["core/sample/src/Other.cpp"].includes,
+            ("app/i18n/include/ao/i18n/MessageInventory.def", "core/sample/src/Other.h"),
         )
 
     def test_caller_reason_replaces_index_reasons_for_a_path_no_report_covers(self):
-        header = "include/ao/sample/Unpaired.h"
-        fragment = "include/ao/sample/Table.def"
+        header = "core/sample/include/ao/sample/Unpaired.h"
+        fragment = "core/sample/include/ao/sample/Table.def"
         self.index["sources"].append(header)
         self.index["uncovered"].append({"path": header, "reason": "no companion"})
         output = self.root / "diagnostics.txt"
@@ -266,8 +266,8 @@ class CurrentReportsTest(ReportsTestCase):
 
     def test_report_paths_display_through_the_checkout_or_their_execution_root(self):
         log = (
-            "lib/sample/Sample.cpp:1:2: warning: source [aobus-example]\n"
-            "bazel-out/k8-dbg/bin/lib/sample/Generated.h:3:4: warning: generated [aobus-example]\n"
+            "core/sample/src/Sample.cpp:1:2: warning: source [aobus-example]\n"
+            "bazel-out/k8-dbg/bin/core/sample/Generated.h:3:4: warning: generated [aobus-example]\n"
             "external/dependency/Header.h:5:6: warning: external [aobus-example]\n"
         )
         entry = self.index["reports"][0]
@@ -279,19 +279,19 @@ class CurrentReportsTest(ReportsTestCase):
         self.assertEqual(
             [line.partition(": warning:")[0] for line in output.read_text(encoding="utf-8").splitlines()],
             [
-                f"{absolute_path(PROJECT_ROOT / 'lib/sample/Sample.cpp')}:1:2",
-                f"{absolute_path(execroot / 'bazel-out/k8-dbg/bin/lib/sample/Generated.h')}:3:4",
+                f"{absolute_path(PROJECT_ROOT / 'core/sample/src/Sample.cpp')}:1:2",
+                f"{absolute_path(execroot / 'bazel-out/k8-dbg/bin/core/sample/Generated.h')}:3:4",
                 f"{absolute_path(execroot / 'external/dependency/Header.h')}:5:6",
             ],
         )
 
     def test_reports_from_different_execution_roots_cannot_be_gated_together(self):
         inventory = self.read()[0]
-        elsewhere = dataclasses.replace(inventory, owner="@@//lib/sample:other", execroot=self.root / "other")
+        elsewhere = dataclasses.replace(inventory, owner="@@//core/sample:other", execroot=self.root / "other")
         self.assertEqual(self.quiet_gate((inventory, elsewhere), {self.identity["main"]}), 2)
 
     def test_header_as_main_is_a_distinct_report_not_its_companion_translation_unit(self):
-        header = "include/ao/sample/Sample.h"
+        header = "core/sample/include/ao/sample/Sample.h"
         self.add_report(
             {**self.identity, "main": header}, "warning", f"{header}:1:1: warning: header main [aobus-example]\n"
         )
@@ -307,13 +307,16 @@ class CurrentReportsTest(ReportsTestCase):
             lint_aspect_id(input_index=True),
             '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{}",aobus_lint_inputs="on"]',
         )
-        consumers = '{"@@//lib/sample:sample":[["lib/sample/Sample.cpp","include/ao/sample/Sample.h"]]}'
+        consumers = (
+            '{"@@//core/sample:sample":[["core/sample/src/Sample.cpp","core/sample/include/ao/sample/Sample.h"]]}'
+        )
         # The escaped mapping spelling matches the native 9.2 parameterized-aspect
         # BEP identity, including the backslash-escaped quotes inside the value.
         self.assertEqual(
             lint_aspect_id(consumers),
             '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{'
-            '\\"@@//lib/sample:sample\\":[[\\"lib/sample/Sample.cpp\\",\\"include/ao/sample/Sample.h\\"]]}",aobus_lint_inputs="off"]',
+            '\\"@@//core/sample:sample\\":[[\\"core/sample/src/Sample.cpp\\",'
+            '\\"core/sample/include/ao/sample/Sample.h\\"]]}",aobus_lint_inputs="off"]',
         )
         self.assertEqual(
             lint_aspect_id('{"a": 1}'),
@@ -331,7 +334,9 @@ class CurrentReportsTest(ReportsTestCase):
         self.assertEqual(read_reports(self.bep, [self.owner]), read_reports(self.bep, [self.owner], consumers="{}"))
 
     def test_explicit_consumer_mapping_binds_only_its_exact_aspect_identity(self):
-        consumers = '{"@@//lib/sample:sample":[["lib/sample/Sample.cpp","include/ao/sample/Sample.h"]]}'
+        consumers = (
+            '{"@@//core/sample:sample":[["core/sample/src/Sample.cpp","core/sample/include/ao/sample/Sample.h"]]}'
+        )
         self.events[4]["id"]["targetCompleted"]["aspect"] = lint_aspect_id(consumers)
         self.save()
         self.assertEqual(read_reports(self.bep, [self.owner], consumers=consumers)[0].owner, self.owner)
@@ -350,7 +355,7 @@ class CurrentReportsTest(ReportsTestCase):
             {
                 "id": {
                     "targetCompleted": {
-                        "label": "//lib/sample:foreign",
+                        "label": "//core/sample:foreign",
                         "configuration": {"id": "another-full-configuration-id"},
                         "aspect": '//bazel/lint:lint.bzl%origin_aspect[aobus_lint_consumers="{}"]',
                     }
@@ -373,7 +378,7 @@ class CurrentReportsTest(ReportsTestCase):
                 elif fault == "missing-file":
                     output["uri"] = (self.root / "missing" / self.index["reports"][0]["report"]).as_uri()
                 elif fault == "wrong-local-prefix":
-                    path = self.materialize("bazel-out/other/bin/lib/sample/sample.aobus-lint/0.report.json", "{}")
+                    path = self.materialize("bazel-out/other/bin/core/sample/sample.aobus-lint/0.report.json", "{}")
                     output["uri"] = path.as_uri()
                 elif fault == "traversal":
                     output["name"] = "../" + output["name"]
@@ -388,17 +393,17 @@ class CurrentReportsTest(ReportsTestCase):
             with self.subTest(fault=fault):
                 self.index = copy.deepcopy(original)
                 if fault == "unaccounted":
-                    self.index["sources"].append("include/ao/sample/Unpaired.h")
+                    self.index["sources"].append("core/sample/include/ao/sample/Unpaired.h")
                 else:
                     key = fault.removeprefix("foreign-")
-                    self.index["reports"][0][key] = self.configuration + "/lib/other/stale." + key
+                    self.index["reports"][0][key] = self.configuration + "/core/other/stale." + key
                 with self.assertRaises(ValueError):
                     self.read()
 
     def test_infrastructure_log_or_missing_log_cannot_be_gated_clean(self):
         entry = self.index["reports"][0]
         for log in (
-            "Skipping lib/sample/Sample.cpp.\n",
+            "Skipping core/sample/src/Sample.cpp.\n",
             "Could not auto-detect compilation database\n",
             "Stack dump:\n",
             "Error: no checks enabled.\n",
@@ -416,12 +421,12 @@ class CurrentReportsTest(ReportsTestCase):
 class ScopedReportsTest(ReportsTestCase):
     INDEX = "aobus_lint_index"
     SOURCES = "aobus_lint_sources"
-    MAIN = "aobus_lint_main_lib_ssample_sSample_dcpp"
-    HEADER = "aobus_lint_main_include_sao_ssample_sSample_dh"
+    MAIN = "aobus_lint_main_core_ssample_ssrc_sSample_dcpp"
+    HEADER = "aobus_lint_main_core_ssample_sinclude_sao_ssample_sSample_dh"
 
     def setUp(self):
         super().setUp()
-        self.header = "include/ao/sample/Sample.h"
+        self.header = "core/sample/include/ao/sample/Sample.h"
         self.add_report({**self.identity, "main": self.header})
         self.groups = [{"name": self.INDEX, "inlineFiles": [self.file_entry(self.index_name)]}]
         self.events[4]["completed"]["outputGroup"] = self.groups
@@ -448,7 +453,7 @@ class ScopedReportsTest(ReportsTestCase):
         path = "A_1/B-2.h"
         self.assertEqual(group(path, windows=False), "aobus_lint_main_A__1_sB_h2_dh")
         self.assertEqual(group(path, windows=True), "aobus_lint_main_a__1_sb_h2_dh")
-        for path in ("lib/A B.cpp", "lib/\N{KELVIN SIGN}.cpp"):
+        for path in ("core/sample/src/A B.cpp", "core/sample/src/\N{KELVIN SIGN}.cpp"):
             with self.subTest(path=path):
                 self.assertIsNone(group(path, windows=True))
 
@@ -474,8 +479,8 @@ class ScopedReportsTest(ReportsTestCase):
 
     def test_donor_discovery_requires_a_shared_execution_root_across_owners(self):
         self.deliver(self.SOURCES, 0)
-        other = "@@//lib/sample:other"
-        name = self.configuration + "/lib/sample/other.aobus-lint.index.json"
+        other = "@@//core/sample:other"
+        name = self.configuration + "/core/sample/other.aobus-lint.index.json"
         index = self.materialize(name, json.dumps({**self.index, "owner": other, "sources": [], "reports": []}))
         entry = self.file_entry(name)
         target = {**self.events[4]["id"]["targetCompleted"], "label": other}
@@ -498,7 +503,7 @@ class ScopedReportsTest(ReportsTestCase):
             discover()
 
     def test_sources_and_selected_groups_must_each_deliver_every_matching_context(self):
-        pic = self.configuration + "/lib/sample/_objs/sample/Sample.pic.o"
+        pic = self.configuration + "/core/sample/_objs/sample/Sample.pic.o"
         self.add_report({**self.identity, "outputs": [pic]})
         self.deliver(self.SOURCES, 0, 2)
         main = self.deliver(self.MAIN, 0, 2)
@@ -543,7 +548,12 @@ class ScopedReportsTest(ReportsTestCase):
 
     def test_index_only_delivery_keeps_candidates_outside_the_owners_mains(self):
         self.enable_input_index()
-        candidates = [self.identity["source"], self.header, "lib/private/Forced.DEF", "include/ao/dependency"]
+        candidates = [
+            self.identity["source"],
+            self.header,
+            "core/sample/src/private/Forced.DEF",
+            "core/dependency/include/ao/dependency",
+        ]
         self.index["candidate_inputs"] = candidates
         inventory = self.scoped(input_index=True)
         self.assertEqual(inventory.reports, ())
@@ -568,7 +578,7 @@ class ScopedReportsTest(ReportsTestCase):
             [self.header, self.header],
             [self.header, "../checkout/Header.h"],
             [self.header, "C:\\checkout\\Header.h"],
-            [self.header, self.configuration + "/lib/Generated.h"],
+            [self.header, self.configuration + "/core/sample/Generated.h"],
             [self.header, "external/sdk/Header.h"],
             [self.header, ""],
             [self.header, "."],
@@ -586,16 +596,16 @@ class ScopedReportsTest(ReportsTestCase):
                 self.index = copy.deepcopy(original)
                 source, header = self.index["reports"]
                 if fault == "foreign-context":
-                    header["identity"]["owner"] = "@@//lib/sample:other"
+                    header["identity"]["owner"] = "@@//core/sample:other"
                 elif fault == "duplicate-identity":
                     header["identity"] = source["identity"]
                     self.index["sources"].remove(self.header)
                 elif fault == "foreign-path":
-                    header["report"] = self.configuration + "/lib/other/0.report.json"
+                    header["report"] = self.configuration + "/core/other/0.report.json"
                 elif fault == "shared-log":
                     header["log"] = source["log"]
                 else:
-                    self.index["sources"].append("lib/sample/Extra.cpp")
+                    self.index["sources"].append("core/sample/src/Extra.cpp")
                 with self.assertRaises(ValueError):
                     self.scoped()
 
@@ -871,7 +881,7 @@ class AnalyzerGateTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="ao-analyzer-gate-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.owner = "@@//lib/sample:sample"
+        self.owner = "@@//core/sample:sample"
         self.configuration = "bazel-out/k8-dbg/bin"
         self.execroot = self.root / "execroot"
         self.sequence = 0
@@ -882,7 +892,7 @@ class AnalyzerGateTest(unittest.TestCase):
             self.configuration,
             source or main,
             main,
-            (self.configuration + "/lib/sample/_objs/sample/Sample.o",),
+            (self.configuration + "/core/sample/_objs/sample/Sample.o",),
             "ANALYZER",
             "linux",
         )
@@ -910,71 +920,75 @@ class AnalyzerGateTest(unittest.TestCase):
         return status, out.getvalue(), err.getvalue()
 
     def test_clean_reports_claim_no_diagnostics(self):
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp"))
-        status, out, err = self.gate((inventory,), {"lib/sample/Sample.cpp"})
+        inventory = self.inventory(self.report("core/sample/src/Sample.cpp"))
+        status, out, err = self.gate((inventory,), {"core/sample/src/Sample.cpp"})
         self.assertEqual(status, 0)
         self.assertIn("No analyzer diagnostics found.", out)
         self.assertEqual(err, "")
 
     def test_findings_are_report_only_until_the_gate_is_requested(self):
-        log = "lib/sample/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp", outcome="warning", log=log))
-        status, out, _ = self.gate((inventory,), {"lib/sample/Sample.cpp"})
+        log = "core/sample/src/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
+        inventory = self.inventory(self.report("core/sample/src/Sample.cpp", outcome="warning", log=log))
+        status, out, _ = self.gate((inventory,), {"core/sample/src/Sample.cpp"})
         self.assertEqual(status, 0)
         self.assertIn("Analyzer diagnostics: 1", out)
         self.assertIn("leak", out)
-        status, _, _ = self.gate((inventory,), {"lib/sample/Sample.cpp"}, fail_on_diagnostics=True)
+        status, _, _ = self.gate((inventory,), {"core/sample/src/Sample.cpp"}, fail_on_diagnostics=True)
         self.assertEqual(status, 1)
 
     def test_compiler_errors_are_tool_failures_even_report_only(self):
-        log = "lib/sample/Sample.cpp:2:3: error: unknown type [clang-diagnostic-error]\n"
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp", outcome="compiler_error", log=log))
+        log = "core/sample/src/Sample.cpp:2:3: error: unknown type [clang-diagnostic-error]\n"
+        inventory = self.inventory(self.report("core/sample/src/Sample.cpp", outcome="compiler_error", log=log))
         for gate in (False, True):
             with self.subTest(fail_on_diagnostics=gate):
-                status, _, err = self.gate((inventory,), {"lib/sample/Sample.cpp"}, fail_on_diagnostics=gate)
+                status, _, err = self.gate((inventory,), {"core/sample/src/Sample.cpp"}, fail_on_diagnostics=gate)
                 self.assertEqual(status, 1)
                 self.assertIn("Analyzer tool failure output:", err)
                 self.assertIn("unknown type", err)
 
     def test_uncovered_and_missing_selected_paths_fail_like_tool_failures(self):
-        header = "include/ao/sample/Unpaired.h"
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp"), uncovered=(Uncovered(header, "no companion"),))
-        status, _, err = self.gate((inventory,), {header, "lib/sample/Missing.cpp"})
+        header = "core/sample/include/ao/sample/Unpaired.h"
+        inventory = self.inventory(
+            self.report("core/sample/src/Sample.cpp"), uncovered=(Uncovered(header, "no companion"),)
+        )
+        status, _, err = self.gate((inventory,), {header, "core/sample/src/Missing.cpp"})
         self.assertEqual(status, 1)
-        self.assertIn("Uncovered analyzer source: lib/sample/Missing.cpp", err)
+        self.assertIn("Uncovered analyzer source: core/sample/src/Missing.cpp", err)
         self.assertIn(f"{header}: no companion", err)
 
     def test_external_diagnostics_need_the_explicit_option(self):
         log = (
             "/external/dependency/Header.h:1:1: warning: external [clang-analyzer-core.DivideZero]\n"
-            "lib/sample/Sample.cpp:1:1: warning: internal [clang-analyzer-core.DivideZero]\n"
+            "core/sample/src/Sample.cpp:1:1: warning: internal [clang-analyzer-core.DivideZero]\n"
         )
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp", outcome="warning", log=log))
-        status, out, _ = self.gate((inventory,), {"lib/sample/Sample.cpp"}, include_external=False)
+        inventory = self.inventory(self.report("core/sample/src/Sample.cpp", outcome="warning", log=log))
+        status, out, _ = self.gate((inventory,), {"core/sample/src/Sample.cpp"}, include_external=False)
         self.assertEqual(status, 0)
         self.assertIn("internal", out)
         self.assertNotIn("external", out)
-        status, out, _ = self.gate((inventory,), {"lib/sample/Sample.cpp"}, include_external=True)
+        status, out, _ = self.gate((inventory,), {"core/sample/src/Sample.cpp"}, include_external=True)
         self.assertIn("external", out)
 
     def test_output_file_receives_the_diagnostics_and_the_written_notice(self):
-        log = "lib/sample/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
-        inventory = self.inventory(self.report("lib/sample/Sample.cpp", outcome="warning", log=log))
+        log = "core/sample/src/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
+        inventory = self.inventory(self.report("core/sample/src/Sample.cpp", outcome="warning", log=log))
         output = self.root / "analyzer.txt"
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            status = gate_analyzer_reports((inventory,), {"lib/sample/Sample.cpp"}, output, fail_on_diagnostics=True)
+            status = gate_analyzer_reports(
+                (inventory,), {"core/sample/src/Sample.cpp"}, output, fail_on_diagnostics=True
+            )
         self.assertEqual(status, 1)
         self.assertIn(f"Output written to {output}", out.getvalue())
         self.assertIn("leak", output.read_text(encoding="utf-8"))
 
     def test_deduplicated_findings_count_once_across_reports(self):
-        log = "include/ao/sample/Sample.h:2:3: warning: shared [clang-analyzer-core.NullDereference]\n"
+        log = "core/sample/include/ao/sample/Sample.h:2:3: warning: shared [clang-analyzer-core.NullDereference]\n"
         inventory = self.inventory(
-            self.report("lib/sample/Sample.cpp", outcome="warning", log=log),
-            self.report("lib/sample/Other.cpp", outcome="warning", log=log),
+            self.report("core/sample/src/Sample.cpp", outcome="warning", log=log),
+            self.report("core/sample/src/Other.cpp", outcome="warning", log=log),
         )
         status, out, _ = self.gate(
-            (inventory,), {"lib/sample/Sample.cpp", "lib/sample/Other.cpp"}, fail_on_diagnostics=True
+            (inventory,), {"core/sample/src/Sample.cpp", "core/sample/src/Other.cpp"}, fail_on_diagnostics=True
         )
         self.assertEqual(status, 1)
         self.assertIn("Analyzer diagnostics: 1", out)

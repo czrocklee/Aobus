@@ -344,11 +344,11 @@ class LintActionTest(unittest.TestCase):
         }
         self.verified()
         accepted = (
-            "include/ao/sample/Sample.h",
-            "./lib/sample/Detail.h",
+            "core/sample/include/ao/sample/Sample.h",
+            "./core/sample/src/Detail.h",
             "core/sample/src/Detail.h",
             "frontend/cli/src/Command.h",
-            f"{self.root.as_posix()}/lib/sample/Detail.h",
+            f"{self.root.as_posix()}/core/sample/src/Detail.h",
             (PROJECT_ROOT / "app/runtime/src/A.h").as_posix(),
             "app/runtime/include/ao/rt/AppRuntime.h",
             "tool/lint/Probe.h",
@@ -358,7 +358,9 @@ class LintActionTest(unittest.TestCase):
             shortened + "runtime/C.h",
         )
         rejected = (
-            "bazel-out/k8-dbg/bin/lib/sample/Generated.h",
+            "include/ao/sample/Sample.h",
+            "./lib/sample/Detail.h",
+            "bazel-out/k8-dbg/bin/core/sample/Generated.h",
             "external/dependency/Header.h",
             "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-gcc/include/vector",
             "test/fixture/Helper.h",
@@ -373,7 +375,6 @@ class LintActionTest(unittest.TestCase):
                 "RELAXED",
                 (
                     "test/fixture/Helper.h",
-                    "include/ao/sample/Sample.h",
                     "testing/Fixture.h",
                     "core/sample/include/ao/sample/Sample.h",
                     "frontend/cli/test/Support.h",
@@ -381,7 +382,13 @@ class LintActionTest(unittest.TestCase):
                     "app/runtime/test/fatal/RuntimeFatalProbeScenario.h",
                     "app/runtime/testing/Fake.h",
                 ),
-                ("app/runtime/src/A.h", private + "A.h", "core/sample/src/Detail.h", "frontend/cli/src/test/Support.h"),
+                (
+                    "app/runtime/src/A.h",
+                    private + "A.h",
+                    "core/sample/src/Detail.h",
+                    "frontend/cli/src/test/Support.h",
+                    "include/ao/sample/Sample.h",
+                ),
             ),
         ):
             with self.subTest(mode=mode):
@@ -420,7 +427,7 @@ class LintActionTest(unittest.TestCase):
         self.verified()
         self.assertEqual(self.run_phase("analyze"), 0)
         expression = self.header_filter()
-        for path in ("tool/lint/Probe.h", r"tool\lint\Probe.h", r"include\ao\sample\Sample.h"):
+        for path in ("tool/lint/Probe.h", r"tool\lint\Probe.h", r"core\sample\include\ao\sample\Sample.h"):
             with self.subTest(path=path):
                 self.assertIsNotNone(re.search(expression, path))
         for path in (r"external\dependency\Header.h", r"script\lib\Header.h"):
@@ -1059,27 +1066,29 @@ class LintActionTest(unittest.TestCase):
 
     def test_analyzer_header_filter_covers_the_command_project_folders(self):
         virtual = {
-            "bazel-out/x/_virtual_includes/sample/lib/util/Span.h": "lib/util/Span.h",
+            "bazel-out/x/_virtual_includes/sample/ao/util/Span.h": "core/util/include/ao/util/Span.h",
             "bazel-out/x/_virtual_includes/other/tool/other/A.h": "tool/other/A.h",
             "bazel-out/x/_virtual_includes/gen/lib/generated/G.h": None,
         }
         expression = action._header_filter(self.analyzer_identity(), self.policy, (self.root,), virtual)
         accepted = (
-            "lib/util/Span.h",
+            "core/util/src/Span.h",
             "app/runtime/src/Session.h",
             "frontend/linux-gtk/src/Window.h",
-            "include/ao/util/Span.h",
+            "core/util/include/ao/util/Span.h",
             "test/unit/SpanTest.h",
             "frontend/cli/test/Support.h",
             "core/sample/src/Detail.h",
             "testing/Fixture.h",
             "tool/lint/Runner.h",
-            self.root.as_posix() + "/lib/util/Span.h",
-            "bazel-out/x/_virtual_includes/sample/lib/util/Span.h",
+            self.root.as_posix() + "/core/util/src/Span.h",
+            "bazel-out/x/_virtual_includes/sample/ao/util/Span.h",
         )
         for path in accepted:
             self.assertIsNotNone(re.search(expression, path), path)
         for path in (
+            "include/ao/util/Span.h",
+            "lib/util/Span.h",
             "tool/other/A.h",
             "external/dependency/Header.h",
             "bazel-out/x/_virtual_includes/other/tool/other/A.h",

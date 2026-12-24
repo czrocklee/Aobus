@@ -17,8 +17,6 @@ TOP_DIRS = (
     "bazel",
     "config",
     "doc",
-    "include",
-    "lib",
     "script",
     *TEST_ROOTS,
     "tool",

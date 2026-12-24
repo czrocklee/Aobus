@@ -149,7 +149,7 @@ class CliDispatchTest(unittest.TestCase):
 
     def test_instrumentation_does_not_accept_a_measurement_scope(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failure:
-            main(["check", "instrumentation", "--scope", "lib"])
+            main(["check", "instrumentation", "--scope", "core"])
         self.assertEqual(failure.exception.code, 2)
 
     def test_invalid_options_are_rejected_before_portal_or_preflight_work(self):

@@ -27,8 +27,7 @@ load("//bazel:testing.bzl", "NativeContextInfo")
 _LINUX = ["@platforms//os:linux"]
 
 # Keep this identical to the existing coverage command's default filter.
-_PRODUCTION_ROOTS = COMPONENT_GROUPS + ["lib", "include"]
-_INSTRUMENTED_ROOTS = _PRODUCTION_ROOTS + TEST_ROOTS
+_INSTRUMENTED_ROOTS = COMPONENT_GROUPS + TEST_ROOTS
 _INSTRUMENTATION_FILTER = "^//(%s)(/|:)" % "|".join(_INSTRUMENTED_ROOTS)
 
 _PROFILE_FEATURES = {
@@ -350,7 +349,7 @@ def _check_private_header_mappings(target, ctx):
         for mapping in _virtual_header_mappings(dependency[CcInfo].compilation_context):
             if mapping not in mappings:
                 fail("coverage drops private implementation-header mapping for %s: %s" % (ctx.label, mapping))
-            if mapping[1].partition("/")[0] in _PRODUCTION_ROOTS and not is_test_path(mapping[1]):
+            if mapping[1].partition("/")[0] in COMPONENT_GROUPS and not is_test_path(mapping[1]):
                 count += 1
     return count
 

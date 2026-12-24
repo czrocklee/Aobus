@@ -258,7 +258,7 @@ cc_test(
     ],
     # do not sort: preserve the builder and audio fixture archive order.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":media_test_support",
         "//core/audio:audio_fixture_support",
         ":id3v2_test_headers",

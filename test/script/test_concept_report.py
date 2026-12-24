@@ -62,8 +62,9 @@ def _namespace(name: str, *inner: dict[str, object], file: str = "/tmp/root/incl
 
 
 class ConceptScopeTest(unittest.TestCase):
-    def test_component_headers_coexist_with_legacy_roots_without_promoting_private_or_test_headers(self):
-        core = ["core/async/include/ao/async/Executor.h", "core/utility/include/ao/Error.h", "include/ao/query/Keep.h"]
+    def test_component_header_inventories_exclude_retired_roots_and_test_headers(self):
+        core = ["core/async/include/ao/async/Executor.h", "core/utility/include/ao/Error.h"]
+        retired = ["include/ao/query/Old.h", "lib/query/Old.h"]
         bridge = "app/systemmedia/include/ao/systemmedia/windows/SmtcBridge.h"
         application = [
             "app/i18n/include/ao/i18n/Catalog.h",
@@ -95,7 +96,7 @@ class ConceptScopeTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in (*core, *application, *private, *tests):
+            for name in (*core, *application, *private, *tests, *retired):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
@@ -107,7 +108,7 @@ class ConceptScopeTest(unittest.TestCase):
             self.assertEqual(chains["systemmedia.SmtcBridge"], bridge)
             self.assertEqual(chains["winui.TrackListController"], controller)
             manifest = concept_scope.scope_manifest(root)
-            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "core/utility/include/ao", "include/ao"])
+            self.assertEqual(manifest["coreRoots"], ["core/async/include/ao", "core/utility/include/ao"])
             self.assertEqual(
                 manifest["applicationRoots"],
                 [
@@ -624,7 +625,7 @@ class ConceptMetricTest(unittest.TestCase):
     def test_source_aggregate_inventory_covers_collaborator_bags_and_skips_forwards(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            header = root / "app" / "frontend" / "LayoutBuildContext.h"
+            header = root / "frontend/linux-gtk/src/LayoutBuildContext.h"
             header.parent.mkdir(parents=True)
             header.write_text(
                 "\n".join(
@@ -641,7 +642,7 @@ class ConceptMetricTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            collaborators = root / "app" / "frontend" / "ShellCollaborators.h"
+            collaborators = root / "frontend/linux-gtk/src/ShellCollaborators.h"
             collaborators.write_text(
                 "\n".join(
                     [
@@ -664,13 +665,13 @@ class ConceptMetricTest(unittest.TestCase):
                     "name": "LayoutBuildContext",
                     "kind": "Context",
                     "fields": 2,
-                    "header": "app/frontend/LayoutBuildContext.h",
+                    "header": "frontend/linux-gtk/src/LayoutBuildContext.h",
                 },
                 {
                     "name": "ShellCollaborators",
                     "kind": "Collaborators",
                     "fields": 2,
-                    "header": "app/frontend/ShellCollaborators.h",
+                    "header": "frontend/linux-gtk/src/ShellCollaborators.h",
                 },
             ],
         )
@@ -706,7 +707,8 @@ class ConceptReportAssemblyTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        core = self.root / "include/ao/A.h"
+        self.core = "core/utility/include/ao/A.h"
+        core = self.root / self.core
         self.application = "app/systemmedia/include/ao/systemmedia/linux/B.h"
         application = self.root / self.application
         for path in (core, application):
@@ -715,10 +717,10 @@ class ConceptReportAssemblyTest(unittest.TestCase):
         self.headers = {"core": (core,), "application": (application,)}
         self.parses = [
             concept_report.HeaderParse(
-                "include/ao/A.h",
+                self.core,
                 "core",
-                declarations=[_decl("class", "ao::A", "include/ao/A.h")],
-                project_headers=["include/ao/A.h"],
+                declarations=[_decl("class", "ao::A", self.core)],
+                project_headers=[self.core],
                 include_bytes=7,
             ),
             concept_report.HeaderParse(
@@ -726,11 +728,11 @@ class ConceptReportAssemblyTest(unittest.TestCase):
                 "application",
                 declarations=[_decl("class", "ao::B", self.application, "application")],
                 pending_edges=[concept_report.PendingEdge("ao::B", "ao::A", "field")],
-                project_headers=[self.application, "include/ao/A.h"],
+                project_headers=[self.application, self.core],
                 include_bytes=14,
             ),
         ]
-        self.fan_out = {"include/ao/A.h": 2, self.application: 0}
+        self.fan_out = {self.core: 2, self.application: 0}
 
     def assemble(self, **changes):
         arguments = dict(
@@ -758,7 +760,7 @@ class ConceptReportAssemblyTest(unittest.TestCase):
         self.assertEqual(
             report["headerFanOut"],
             [
-                {"header": "include/ao/A.h", "area": "core", "translationUnits": 2},
+                {"header": self.core, "area": "core", "translationUnits": 2},
                 {"header": self.application, "area": "application", "translationUnits": 0},
             ],
         )
@@ -766,10 +768,10 @@ class ConceptReportAssemblyTest(unittest.TestCase):
 
     def test_missing_observation_is_not_a_zero_consumer_header(self):
         with self.assertRaises(ValueError):
-            self.assemble(fan_out={"include/ao/A.h": 2})
+            self.assemble(fan_out={self.core: 2})
 
     def test_new_public_header_cannot_be_silently_omitted(self):
-        (self.root / "include/ao/New.h").write_bytes(b"// new\n")
+        (self.root / "core/utility/include/ao/New.h").write_bytes(b"// new\n")
         with self.assertRaises(ValueError):
             self.assemble()
 

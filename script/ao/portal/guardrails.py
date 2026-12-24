@@ -18,18 +18,13 @@ from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 
 RAW_SUFFIXES = frozenset((".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".mm", ".inl", ".ipp", ".def"))
 NARROW_SUFFIXES = frozenset((".h", ".hpp", ".cpp"))
-PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "include", "lib", "tool")
+PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "tool")
 I18N_PUBLIC = "app/i18n/include/ao/i18n"
 I18N_SOURCE = "app/i18n/src"
 RUNTIME_PUBLIC = "app/runtime/include/ao/rt"
 RUNTIME_SOURCE = "app/runtime/src"
 UIMODEL_PUBLIC = "app/uimodel/include/ao/uimodel"
 UIMODEL_SOURCE = "app/uimodel/src"
-OPTIONAL_ROOTS = ("frontend", "testing", "include", "lib", "include/ao/audio/OutputCatalog.h")
-RELOCATED_ROOTS = {
-    "app/cli": "frontend/cli",
-    "include/ao/yaml": "core/utility/include/ao/yaml",
-}
 
 
 class AuditInputError(ValueError):
@@ -113,29 +108,22 @@ def _directory(root: Path | str | None, name: str) -> Path:
 def _rule_roots(root: Path, roots: tuple[str, ...]) -> Iterable[Path]:
     for relative in roots:
         path = root / relative
-        if relative in RELOCATED_ROOTS:
-            replacement = root / RELOCATED_ROOTS[relative]
-            existing = [candidate for candidate in (path, replacement) if candidate.is_dir()]
-            if not existing:
-                raise AuditInputError(f"root does not exist: {path} or {replacement}")
-            yield from existing
-        elif relative not in OPTIONAL_ROOTS or path.exists():
-            if relative.endswith(".h"):
-                if not path.is_file():
-                    raise AuditInputError(f"root is not a file: {path}")
-            elif not path.is_dir():
-                raise AuditInputError(f"root is not a directory: {path}")
-            yield path
+        if relative.endswith(".h"):
+            if not path.is_file():
+                raise AuditInputError(f"root is not a file: {path}")
+        elif not path.is_dir():
+            raise AuditInputError(f"root is not a directory: {path}")
+        yield path
 
 
-def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...], *, deduplicate: bool = False) -> list[Finding]:
+def _scan_rules(root: Path, audit: str, rules: tuple[Rule, ...]) -> list[Finding]:
     findings = []
     contents: dict[Path, str] = {}
     for rule in rules:
         seen: set[Path] = set()
         for directory in _rule_roots(root, rule.roots):
             for path in source_files(directory):
-                if deduplicate and path in seen:
+                if path in seen:
                     continue
                 seen.add(path)
                 relative = path.relative_to(root).as_posix()
@@ -404,12 +392,14 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
                 ),
             ),
         ),
+        # Path.rglob skips symlinked subdirectories. Keep required subtrees
+        # as explicit scan roots even when scanning the whole component.
         Audit(
             "ao_media_boundary_check",
             (
                 Rule(
                     "media",
-                    ("core/media/include/ao/media", "core/media/src"),
+                    ("core/media/include/ao/media", "core/media/src", "core/media"),
                     r'#[ \t]*include[ \t]*[<"](ao/(audio|library|rt|uimodel)/|runtime/|gtkmm/|gdkmm/|giomm/|glibmm/)',
                 ),
             ),
@@ -419,7 +409,7 @@ def _boundary_audits(root: Path) -> tuple[Audit, ...]:
             (
                 Rule(
                     "library_media_file",
-                    ("core/library/include/ao/library", "core/library/src"),
+                    ("core/library/include/ao/library", "core/library/src", "core/library"),
                     r'#[ \t]*include[ \t]*[<"]ao/media/file/',
                 ),
             ),
@@ -529,7 +519,6 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         r"[.>][ \t\r\n]*[Pp]layback[ \t\r\n]*\([ \t\r\n]*\))[ \t\r\n]*(\.|->)[ \t\r\n]*commands[ \t\r\n]*\("
     )
     comments = r"//[^\r\n]*|/[*]([^*]|[*]+[^*/])*[*]+/"
-    core = ("include", "lib", "core")
     frontend_headers = (
         r'(gtkmm|gdkmm|gtk|gdk)(/|[.]h[>"])|ftxui/|'
         r"(winrt/)?[Mm]icrosoft[.][Uu][Ii][.]|(linux-gtk|tui|windows-winui|ao/winui|macos-appkit)/"
@@ -559,19 +548,19 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         ),
         Rule(
             "playback_internal",
-            (RUNTIME_PUBLIC, "app/uimodel", *frontends, "app/cli"),
+            (RUNTIME_PUBLIC, "app/uimodel", *frontends, "frontend/cli"),
             r"(^|[^A-Za-z0-9_])(PlaybackTransport|PlaybackSuccession)([^A-Za-z0-9_]|$)",
         ),
         Rule(
             "core_reverse",
-            core,
+            ("core",),
             r'#[ \t]*(include|import)[ \t]*[<"]((ao/)?(rt|uimodel|desktop|systemmedia|i18n)/|'
             r"(app|frontend|runtime|cli|AppKit|Cocoa|Foundation|CoreGraphics)/|" + frontend_headers + r")",
             allowed=comments,
         ),
         Rule(
             "lower_presentation_vocabulary",
-            (*core, "app/runtime"),
+            ("core", "app/runtime"),
             r'"(ao-activity-status[A-Za-z0-9_.-]*|[A-Za-z0-9_.-]+-symbolic|'
             r"Unknown (Artist|Album|Year|Genre|Composer|Conductor|Ensemble|Work)|"
             r"Modern Linux audio server with low latency|"
@@ -586,7 +575,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         ),
         Rule(
             "backend_descriptor_copy",
-            ("core/audio/include/ao/audio/OutputCatalog.h", "include/ao/audio/OutputCatalog.h"),
+            ("core/audio/include/ao/audio/OutputCatalog.h",),
             r"std::string[ \t]+(name|description|iconName)[ \t]*[;{]",
         ),
         Rule(
@@ -601,7 +590,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         ),
         Rule(
             "core_yaml_domain",
-            ("include/ao/yaml",),
+            ("core/utility/include/ao/yaml",),
             r"#[ \t]*include[ \t]*[<\"]ao/(CoreIds[.]h|rt/|uimodel/)|APP_LOG_|#[ \t]*include[ \t]*[<\"]spdlog/",
         ),
         Rule(
@@ -642,7 +631,7 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
         ),
         Rule(
             "system_media_reverse",
-            ("app/runtime", "app/uimodel", "app/desktop", "app/i18n", "app/cli"),
+            ("app/runtime", "app/uimodel", "app/desktop", "app/i18n", "frontend/cli"),
             r'#[ \t]*(include|import)[ \t]*[<"](ao/)?systemmedia/',
             allowed=comments,
         ),
@@ -656,8 +645,8 @@ def architecture_rules(root: Path = PROJECT_ROOT) -> tuple[Rule, ...]:
             + commands,
             allowed=playback_commands,
         ),
-        Rule("frontend_library_path", (*frontends, "app/cli"), r'"([.]aobus|data[.]mdb)'),
-        Rule("cli_localization", ("app/cli",), r'#[ \t]*include[ \t]*[<"]ao/i18n/'),
+        Rule("frontend_library_path", (*frontends, "frontend/cli"), r'"([.]aobus|data[.]mdb)'),
+        Rule("cli_localization", ("frontend/cli",), r'#[ \t]*include[ \t]*[<"]ao/i18n/'),
     )
 
 
@@ -707,15 +696,14 @@ def audit_architecture_rules(root: Path) -> AuditResult:
         "app/desktop/src",
         "app/systemmedia/include/ao/systemmedia",
         "app/systemmedia/src",
+        "frontend/cli/src",
         "frontend/linux-gtk/src",
         "frontend/macos-appkit/src",
         "frontend/tui/src",
         "frontend/windows-winui/src",
     ):
         _directory(root / required, required)
-    if not (root / "app/cli").is_dir() and not (root / "frontend/cli/src").is_dir():
-        raise AuditInputError(f"root does not exist: {root / 'app/cli'} or {root / 'frontend/cli/src'}")
-    findings = _scan_rules(root, name, architecture_rules(root), deduplicate=True)
+    findings = _scan_rules(root, name, architecture_rules(root))
     includes = [root / "include", root / "app/include"]
     for group in COMPONENT_GROUPS:
         includes.extend(sorted(root.glob(f"{group}/*/include")))
