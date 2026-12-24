@@ -33,6 +33,15 @@ class FrontendContentTest(unittest.TestCase):
         self.assertIn(path_fragment, result.errors[0].path)
         self.assertIn(message, result.errors[0].detail)
 
+    def test_frontend_roots_must_be_existing_directories(self):
+        self.put({"Leaf.cpp": "AppRuntime* reach;"})
+        for kind in ("gtk-leaf", "winui-leaf", "winui-events", "winui-state"):
+            for root in (self.root / "missing", self.root / "Leaf.cpp"):
+                with self.subTest(kind=kind, root=root):
+                    with self.assertRaises(guardrails.AuditInputError) as error:
+                        guardrails.audit_frontend(kind, root)
+                    self.assertIn(str(root), str(error.exception))
+
     def test_leaf_kinds_reject_a_high_authority_reach(self):
         for kind in ("gtk-leaf", "winui-leaf"):
             with self.subTest(kind=kind):

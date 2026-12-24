@@ -161,7 +161,7 @@ cc_library(
     strip_include_prefix = "test",
     # do not sort: preserve fixture archive order before Query.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         ":query",
         "@aobus_test_deps//:catch2",
@@ -209,7 +209,7 @@ cc_test(
     ],
     # do not sort: preserve fixture archive order before Query.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         ":query_test_support",
         "//core/library:physical_store_test_support",

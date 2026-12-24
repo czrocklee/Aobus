@@ -402,7 +402,7 @@ cc_library(
         "//core/async:async_test_support",
         "//core/audio:audio_backend_test_support",
         "//core/audio:audio_fixture_support",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         ":runtime",
         "//core/audio:null_backend_test_headers",
@@ -473,7 +473,7 @@ cc_library(
     include_prefix = "runtime/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//test:probe_process"],
+    deps = ["//testing:probe_process"],
 )
 
 STORAGE_TEST_DEPS = [
@@ -496,7 +496,7 @@ cc_test(
     ],
     # do not sort: preserve fixture archive order.
     deps = STORAGE_TEST_DEPS + [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         "//core/audio:audio_fixture_support",
         ":runtime",
@@ -544,7 +544,7 @@ cc_test(
     visibility = ["//:__pkg__"],
     # do not sort: keep fixtures ahead of the Runtime archive.
     deps = STORAGE_TEST_DEPS + [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         ":runtime_test_support",
         ":test_headers",
@@ -590,7 +590,7 @@ cc_test(
         "@platforms//os:linux": ["//core/audio:alsa_mixer_test_support"],
         "//conditions:default": [],
     }) + [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":fatal_probe_support",
         "//core/media:media_test_support",
         "//app/i18n:message_catalog_test_support",

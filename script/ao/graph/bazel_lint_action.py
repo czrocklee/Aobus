@@ -564,12 +564,13 @@ def _header_filter(
 ) -> str:
     """Match project headers under each spelling the native include paths produce.
 
-    Bazel include paths are execution-relative, so clang names a header as
-    ``include/...``, ``./lib/...`` or a ``_virtual_includes`` symlink, while
-    the roots cover absolute spellings. A virtual header qualifies through the
-    folder of its checkout original; generated headers never qualify. A
-    header main reports only itself. LLVM compiles the filter as a POSIX
-    extended expression, so groups must not use Python-only syntax.
+    Clang can name a header by absolute path, relative to the execution root,
+    or through a ``_virtual_includes`` symlink. For virtual headers, the
+    original file's directory determines eligibility. Generated headers
+    never qualify. A header main reports only itself.
+
+    LLVM compiles the filter as a POSIX extended expression, so groups
+    must not use Python-only syntax.
     """
     windows = identity.platform == "windows"
     separator = _SEPARATOR if windows else "/"
@@ -599,7 +600,9 @@ def _header_filter(
     if identity.mode == "RELAXED":
         groups = "|".join(_spelling(group, windows=windows) for group in COMPONENT_GROUPS)
         component = r"[^/\\]+" if windows else "[^/]+"
-        folder_pattern = f"(({groups}){separator}{component}{separator})?{folder_pattern}"
+        component_root = f"({groups}){separator}{component}{separator}"
+        public = _spelling("include", windows=windows) + separator
+        folder_pattern = f"({folder_pattern}|{component_root}({folder_pattern}|{public}))"
     accepted_path = re.compile(folder_pattern)
     qualifies: dict[str, list[tuple[str, bool]]] = {}
     for virtual, original in sorted(virtual_headers.items()):

@@ -36,10 +36,10 @@ class TextFormatTest(unittest.TestCase):
         text.assert_called_once_with(list(scope.files), check=True, provision=False)
 
     def test_broken_native_formatter_does_not_hide_text_findings_or_become_an_ordinary_finding(self):
-        self.checkout("lib/Foo.cpp", "README.md")
+        self.checkout("core/sample/src/Foo.cpp", "README.md")
 
         def unavailable(argv, *, cwd):
-            self.assertEqual(argv, ["fixture-clang-format", "--dry-run", "-Werror", "lib/Foo.cpp"])
+            self.assertEqual(argv, ["fixture-clang-format", "--dry-run", "-Werror", "core/sample/src/Foo.cpp"])
             self.assertEqual(cwd, self.root)
             raise OSError("fixture-clang-format is unavailable")
 
@@ -48,7 +48,10 @@ class TextFormatTest(unittest.TestCase):
             mock.patch.object(prettier, "run", return_value=1) as text,
         ):
             self.assertEqual(
-                source_format.check(SourceScope(("lib/Foo.cpp", "README.md")), clang_format="fixture-clang-format"), 2
+                source_format.check(
+                    SourceScope(("core/sample/src/Foo.cpp", "README.md")), clang_format="fixture-clang-format"
+                ),
+                2,
             )
         text.assert_called_once_with(["README.md"], check=True, provision=False)
         self.assertIn("fixture-clang-format is unavailable", self.diagnostics.getvalue())
@@ -64,7 +67,7 @@ class TextFormatTest(unittest.TestCase):
         self.assertIn("formatter cache is invalid", self.diagnostics.getvalue())
 
     def test_deleted_prettier_control_file_expands_text_without_selecting_unchanged_native_sources(self):
-        self.checkout("AGENTS.md", ".agents/skills/example/SKILL.md", "lib/Foo.cpp")
+        self.checkout("AGENTS.md", ".agents/skills/example/SKILL.md", "core/sample/src/Foo.cpp")
         with mock.patch.object(git_files, "changed_paths", return_value=[".prettierignore"]):
             self.assertEqual(source_scope.resolve(Selection()).files, (".agents/skills/example/SKILL.md", "AGENTS.md"))
 
@@ -75,11 +78,11 @@ class TextFormatTest(unittest.TestCase):
             self.assertEqual(source_scope.resolve(Selection()).files, ("bazel/coverage/collect.py", "doc/guide.md"))
 
     def test_all_scope_uses_git_selection_for_text_but_keeps_owned_native_files(self):
-        self.checkout("doc/guide.md", "doc/ignored.md", "lib/Foo.cpp", "bazel/coverage/collect.py")
+        self.checkout("doc/guide.md", "doc/ignored.md", "core/sample/src/Foo.cpp", "bazel/coverage/collect.py")
         with mock.patch.object(git_files, "prettier_sources", return_value=["doc/guide.md"]):
             self.assertEqual(
                 source_scope.resolve(Selection(all=True)).files,
-                ("bazel/coverage/collect.py", "doc/guide.md", "lib/Foo.cpp"),
+                ("bazel/coverage/collect.py", "core/sample/src/Foo.cpp", "doc/guide.md"),
             )
 
 

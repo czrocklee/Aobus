@@ -20,12 +20,12 @@ from ao.graph.bazel_graph_lint_gate import main as gate_main
 from ao.graph.bazel_lint_schema import Identity
 from ao.policy import lint_ownership, source_layout
 
-_OWNER = "@@//lib/sample:sample"
+_OWNER = "@@//core/sample:sample"
 _CONFIGURATION = "bazel-out/k8-dbg/bin"
-_SOURCE = "lib/sample/Sample.cpp"
-_HEADER = "include/ao/sample/Sample.h"
+_SOURCE = "core/sample/src/Sample.cpp"
+_HEADER = "core/sample/include/ao/sample/Sample.h"
 _FOREIGN = "frontend/windows-winui/src/View.h"
-_GENERATED = f"{_CONFIGURATION}/lib/sample/generated.cpp"
+_GENERATED = f"{_CONFIGURATION}/core/sample/generated.cpp"
 
 
 def _identity(source, *, main=None, owner=_OWNER, configuration=_CONFIGURATION, platform="linux"):
@@ -45,7 +45,7 @@ class ReplaySelectionTest(unittest.TestCase):
         alternate = "@@//app/example:example"
         entries = {
             "nearby.json": _identity(_SOURCE),
-            "paired.json": _identity(_SOURCE, main="lib/sample/Other.h"),
+            "paired.json": _identity(_SOURCE, main="core/sample/src/Other.h"),
             "consumer.json": _identity("app/example/Main.cpp", owner=alternate),
         }
         candidates = [
@@ -97,8 +97,8 @@ class ReplayModeTest(unittest.TestCase):
     def test_replay_mode_matches_the_lint_aspect_for_every_source_class(self):
         identity_mode = _aspect_functions()["_identity_mode"]
         for path, expected in (
-            ("lib/sample/Sample.cpp", "STRICT"),
-            ("include/ao/Sample.h", "STRICT"),
+            (_SOURCE, "STRICT"),
+            (_HEADER, "STRICT"),
             ("test/sample/SampleTest.cpp", "RELAXED"),
             ("testing/Process.h", "RELAXED"),
             ("core/sample/test/Sample.cpp", "RELAXED"),
@@ -131,6 +131,13 @@ class ReplayModeTest(unittest.TestCase):
             with self.subTest(folder=folder):
                 self.assertEqual(paired(header, source), expected)
                 self.assertEqual(lint_ownership.same_component(header.short_path, source.short_path), expected)
+
+    def test_retired_layout_has_no_component_for_scoped_or_graph_pairing(self):
+        component = _aspect_functions()["_component"]
+        for path in ("lib/sample", "include/ao/sample"):
+            with self.subTest(path=path):
+                self.assertIsNone(component(SimpleNamespace(short_path=path + "/File.h")))
+                self.assertIsNone(lint_ownership.component_parts(tuple(path.split("/"))))
 
     def test_scoped_and_graph_pairing_agree_on_interface_and_implementation_directories(self):
         aspect = _aspect_functions()
@@ -335,9 +342,9 @@ class ReplayDriverTest(GraphWorkspace):
         consumer = self.consumer("local", _identity(_SOURCE))
         marker = self.select(consumer, selected=consumer)
         for field, identity in (
-            ("owner", _identity(_SOURCE, owner="@@//lib/foreign:foreign")),
+            ("owner", _identity(_SOURCE, owner="@@//core/foreign:foreign")),
             ("configuration", _identity(_SOURCE, configuration="bazel-out/k8-opt/bin")),
-            ("source", _identity("lib/sample/Other.cpp", main=_SOURCE)),
+            ("source", _identity("core/sample/src/Other.cpp", main=_SOURCE)),
             ("main", _identity(_SOURCE, main=_HEADER)),
             ("platform", _identity(_SOURCE, platform="windows")),
         ):

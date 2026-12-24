@@ -71,7 +71,7 @@ cc_test(
     ],
     # do not sort: preserve fixture archive order.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":desktop_launch",
         "@aobus_test_deps//:catch2",
     ],

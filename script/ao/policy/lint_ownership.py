@@ -8,15 +8,13 @@ from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 
 def component_parts(parent: tuple[str, ...]) -> tuple[str, ...] | None:
     """Map a public/private source directory to its actual implementation component."""
-    if parent[:2] == ("include", "ao"):
-        return ("lib", *parent[2:])
     if parent and parent[0] in COMPONENT_GROUPS:
         if parent[2:4] == ("include", "ao"):
             return parent[:2] + parent[5:]
         if parent[2:3] == ("src",):
             return parent[:2] + parent[3:]
         return parent
-    if parent and parent[0] in ("lib", "tool", *TEST_ROOTS):
+    if parent and parent[0] in ("tool", *TEST_ROOTS):
         return parent
     return None
 

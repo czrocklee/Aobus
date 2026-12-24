@@ -244,7 +244,7 @@ cc_library(
     ],
     deps = [
         ":library",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "@aobus_test_deps//:catch2",
     ],
 )
@@ -258,7 +258,7 @@ cc_library(
     include_prefix = "library/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//test:probe_process"],
+    deps = ["//testing:probe_process"],
 )
 
 cc_library(

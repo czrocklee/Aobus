@@ -27,36 +27,36 @@ from ao.portal.source_scope import SourceScope
 
 QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
 <query version="2">
-  <rule class="cc_library" location="/checkout/lib/sample/BUILD:1:1" name="//lib/sample:sample">
+  <rule class="cc_library" location="/checkout/core/sample/BUILD:1:1" name="//core/sample:sample">
     <string name="name" value="sample"/>
     <list name="srcs">
-      <label value="//lib/sample:Sample.cpp"/>
-      <label value="//lib/sample:SampleLinux.cpp"/>
-      <label value="//lib/sample:Sample.h"/>
-      <label value="//lib/sample:group"/>
+      <label value="//core/sample:src/Sample.cpp"/>
+      <label value="//core/sample:src/SampleLinux.cpp"/>
+      <label value="//core/sample:src/Sample.h"/>
+      <label value="//core/sample:group"/>
     </list>
     <list name="hdrs">
-      <label value="//include/ao/sample:Sample.h"/>
+      <label value="//core/sample:include/ao/sample/Sample.h"/>
     </list>
     <list name="textual_hdrs">
-      <label value="//lib/sample:Internal.h"/>
+      <label value="//core/sample:src/Internal.h"/>
     </list>
     <list name="deps">
-      <label value="//lib/other:other"/>
+      <label value="//core/other:other"/>
     </list>
   </rule>
-  <rule class="filegroup" name="//lib/sample:group">
+  <rule class="filegroup" name="//core/sample:group">
     <list name="srcs">
-      <label value="//lib/sample:Grouped.cpp"/>
-      <label value="//lib/sample:alias"/>
+      <label value="//core/sample:src/Grouped.cpp"/>
+      <label value="//core/sample:alias"/>
     </list>
   </rule>
-  <rule class="alias" name="//lib/sample:alias">
-    <label name="actual" value="//lib/sample:Aliased.cpp"/>
+  <rule class="alias" name="//core/sample:alias">
+    <label name="actual" value="//core/sample:src/Aliased.cpp"/>
   </rule>
-  <rule class="cc_library" name="//lib/other:other">
+  <rule class="cc_library" name="//core/other:other">
     <list name="srcs">
-      <label value="//lib/other:Other.cpp"/>
+      <label value="//core/other:src/Other.cpp"/>
     </list>
   </rule>
   <rule class="cc_library" name="//core/utility:utility">
@@ -65,9 +65,9 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
       <label value="//core/utility:src/AtomicFileWindows.cpp"/>
     </list>
   </rule>
-  <rule class="cc_library" name="//lib/sample:header_only">
+  <rule class="cc_library" name="//core/sample:header_only">
     <list name="hdrs">
-      <label value="//lib/sample:Only.h"/>
+      <label value="//core/sample:src/Only.h"/>
     </list>
   </rule>
   <rule class="cc_binary" name="//app/sample:app">
@@ -79,12 +79,12 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
       <label value="//app/foo:include/ao/foo/Bar.h"/>
     </list>
   </rule>
-  <rule class="cc_library" name="//lib/foo:foo">
+  <rule class="cc_library" name="//core/foo:foo">
     <list name="srcs">
-      <label value="//lib/foo:BarPosix.cpp"/>
+      <label value="//core/foo:src/BarPosix.cpp"/>
     </list>
     <list name="hdrs">
-      <label value="//include/ao/foo:Bar.h"/>
+      <label value="//core/foo:include/ao/foo/Bar.h"/>
     </list>
   </rule>
   <rule class="cc_test" name="//frontend/windows-winui:winui_test">
@@ -105,16 +105,16 @@ QUERY_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
 # header-only libraries by owners with native sources.
 CONSUMER_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
 <query version="2">
-  <rule class="cc_library" name="//include:util_headers">
-    <list name="hdrs"><label value="//include:ao/util/Span.h"/></list>
+  <rule class="cc_library" name="//core/util:util_headers">
+    <list name="hdrs"><label value="//core/util:include/ao/util/Span.h"/></list>
   </rule>
-  <rule class="cc_library" name="//lib/util:util">
-    <list name="srcs"><label value="//lib/util:Clock.cpp"/></list>
-    <list name="deps"><label value="//include:util_headers"/></list>
+  <rule class="cc_library" name="//core/util:util">
+    <list name="srcs"><label value="//core/util:src/Clock.cpp"/></list>
+    <list name="deps"><label value="//core/util:util_headers"/></list>
   </rule>
   <rule class="cc_test" name="//test/unit:unit">
     <list name="srcs"><label value="//test/unit:SpanTest.cpp"/></list>
-    <list name="deps"><label value="//lib/util:util"/><label value="@@external+//:dependency"/></list>
+    <list name="deps"><label value="//core/util:util"/><label value="@@external+//:dependency"/></list>
   </rule>
   <rule class="cc_library" name="//app/include:catalog_headers">
     <list name="hdrs"><label value="//app/include:ao/i18n/Inventory.def"/></list>
@@ -136,7 +136,7 @@ CONSUMER_XML = """<?xml version="1.1" encoding="UTF-8" standalone="no"?>
   </rule>
 </query>
 """
-SPAN = "include/ao/util/Span.h"
+SPAN = "core/util/include/ao/util/Span.h"
 INVENTORY = "app/include/ao/i18n/Inventory.def"
 _CONSUMER_CONFIG_PREFIX = "build:aobus_lint_consumers "
 _CONSUMER_PARAMETER_OPTION = "--aspects_parameters=aobus_lint_consumers="
@@ -215,37 +215,42 @@ class QueryGraphTest(unittest.TestCase):
         self.graph = bazel_lint.parse_query_xml(self.path)
 
     def test_source_ownership_follows_actual_srcs_through_filegroups_and_aliases(self):
-        self.assertEqual(self.graph.source_owners("lib/sample/Sample.cpp"), ("//lib/sample:sample",))
-        self.assertEqual(self.graph.source_owners("lib/sample/Grouped.cpp"), ("//lib/sample:sample",))
-        self.assertEqual(self.graph.source_owners("lib/sample/Aliased.cpp"), ("//lib/sample:sample",))
-        self.assertEqual(self.graph.source_owners("lib/other/Other.cpp"), ("//lib/other:other",))
-        self.assertEqual(self.graph.source_owners("lib/sample/Only.h"), ())
+        self.assertEqual(self.graph.source_owners("core/sample/src/Sample.cpp"), ("//core/sample:sample",))
+        self.assertEqual(self.graph.source_owners("core/sample/src/Grouped.cpp"), ("//core/sample:sample",))
+        self.assertEqual(self.graph.source_owners("core/sample/src/Aliased.cpp"), ("//core/sample:sample",))
+        self.assertEqual(self.graph.source_owners("core/other/src/Other.cpp"), ("//core/other:other",))
+        self.assertEqual(self.graph.source_owners("core/sample/src/Only.h"), ())
 
     def test_optional_nonownership_label_does_not_block_actual_source_owners(self):
         self.path.write_text(
-            '<query><rule class="cc_library" name="//lib/sample:sample">'
-            '<list name="srcs"><label value="//lib/sample:Sample.cpp"/></list></rule>'
+            '<query><rule class="cc_library" name="//core/sample:sample">'
+            '<list name="srcs"><label value="//core/sample:src/Sample.cpp"/></list></rule>'
             '<rule class="native_context_test" name="//test:wrapped">'
             '<label name="gtk_enabled"/></rule></query>',
             encoding="utf-8",
         )
         graph = bazel_lint.parse_query_xml(self.path)
-        self.assertEqual(graph.source_owners("lib/sample/Sample.cpp"), ("//lib/sample:sample",))
-        self.assertEqual(graph.native_sources("//lib/sample:sample"), ("lib/sample/Sample.cpp",))
+        self.assertEqual(graph.source_owners("core/sample/src/Sample.cpp"), ("//core/sample:sample",))
+        self.assertEqual(graph.native_sources("//core/sample:sample"), ("core/sample/src/Sample.cpp",))
 
     def test_dependencies_are_not_treated_as_lint_scope(self):
-        self.assertNotIn("//lib/other:other", self.graph.source_owners("lib/sample/Sample.cpp"))
+        self.assertNotIn("//core/other:other", self.graph.source_owners("core/sample/src/Sample.cpp"))
         self.assertEqual(
-            self.graph.native_sources("//lib/sample:sample"),
-            ("lib/sample/Sample.cpp", "lib/sample/SampleLinux.cpp", "lib/sample/Grouped.cpp", "lib/sample/Aliased.cpp"),
+            self.graph.native_sources("//core/sample:sample"),
+            (
+                "core/sample/src/Sample.cpp",
+                "core/sample/src/SampleLinux.cpp",
+                "core/sample/src/Grouped.cpp",
+                "core/sample/src/Aliased.cpp",
+            ),
         )
 
     def test_header_ownership_requires_a_same_component_companion_source(self):
-        self.assertEqual(self.graph.header_owners("include/ao/sample/Sample.h"), ("//lib/sample:sample",))
+        self.assertEqual(self.graph.header_owners("core/sample/include/ao/sample/Sample.h"), ("//core/sample:sample",))
         self.assertEqual(self.graph.header_owners("app/foo/include/ao/foo/Bar.h"), ("//app/sample:app",))
-        self.assertEqual(self.graph.header_owners("include/ao/foo/Bar.h"), ("//lib/foo:foo",))
-        self.assertEqual(self.graph.header_owners("include/ao/sample/Unpaired.h"), ())
-        self.assertEqual(self.graph.header_owners("lib/sample/Only.h"), ())
+        self.assertEqual(self.graph.header_owners("core/foo/include/ao/foo/Bar.h"), ("//core/foo:foo",))
+        self.assertEqual(self.graph.header_owners("core/sample/include/ao/sample/Unpaired.h"), ())
+        self.assertEqual(self.graph.header_owners("core/sample/src/Only.h"), ())
 
     def test_runtime_public_header_pairs_with_implementation_not_same_package_test_support(self):
         self.path.write_text(
@@ -267,17 +272,21 @@ class QueryGraphTest(unittest.TestCase):
         )
 
     def test_all_header_declarations_reach_consumer_owners(self):
-        for path in ("include/ao/sample/Sample.h", "lib/sample/Internal.h", "lib/sample/Sample.h"):
+        for path in (
+            "core/sample/include/ao/sample/Sample.h",
+            "core/sample/src/Internal.h",
+            "core/sample/src/Sample.h",
+        ):
             with self.subTest(path=path):
-                self.assertEqual(self.graph.consumer_owners(path), ("//lib/sample:sample",))
+                self.assertEqual(self.graph.consumer_owners(path), ("//core/sample:sample",))
 
     def test_consumer_owners_reach_declarers_through_dependencies_and_have_sources(self):
         self.path.write_text(CONSUMER_XML, encoding="utf-8")
         graph = bazel_lint.parse_query_xml(self.path)
-        self.assertEqual(graph.consumer_owners(SPAN), ("//lib/util:util", "//test/unit:unit"))
+        self.assertEqual(graph.consumer_owners(SPAN), ("//core/util:util", "//test/unit:unit"))
         self.assertEqual(graph.consumer_owners(INVENTORY), ("//app/i18n:i18n", "//tool/catalog:compiler"))
         self.assertEqual(graph.consumer_owners("app/include/ao/i18n/Ids.h"), ("//app/i18n:i18n",))
-        self.assertEqual(graph.consumer_owners("include/ao/util/Undeclared.h"), ())
+        self.assertEqual(graph.consumer_owners("core/util/include/ao/util/Undeclared.h"), ())
 
     def test_bare_target_labels_reject_patterns_external_repositories_and_duplicates(self):
         self.assertEqual(
@@ -315,17 +324,18 @@ class ConsumerSelectionTest(unittest.TestCase):
         )
 
     def test_same_component_then_longest_prefix_then_labels_choose_the_consumer(self):
+        fragment = "core/util/include/ao/util/detail/Inventory.def"
         inventories = (
-            self.inventory("@@//test/unit:unit", "test/unit/SpanTest.cpp", includes=(SPAN, INVENTORY)),
-            self.inventory("@@//lib/util:util", "lib/util/Zeta.cpp", "lib/util/Clock.cpp", includes=(SPAN,)),
-            self.inventory("@@//app/runtime:runtime", "app/runtime/src/AppRuntime.cpp", includes=(INVENTORY,)),
-            self.inventory("@@//tool/catalog:compiler", "tool/catalog/Main.cpp", includes=(INVENTORY,)),
+            self.inventory("@@//app/runtime:runtime", "app/runtime/src/AppRuntime.cpp", includes=(fragment,)),
+            self.inventory("@@//core/util:base", "core/util/src/base/Base.cpp", includes=(SPAN, fragment)),
+            self.inventory("@@//core/util:wrapper", "core/util/src/Adapter.cpp", includes=(SPAN,)),
+            self.inventory("@@//core/util:util", "core/util/src/Zeta.cpp", "core/util/src/Clock.cpp", includes=(SPAN,)),
         )
         self.assertEqual(
-            bazel_lint._choose_consumers([SPAN, INVENTORY, "include/ao/util/Unused.h"], inventories),
+            bazel_lint._choose_consumers([SPAN, fragment, "core/util/include/ao/util/Unused.h"], inventories),
             {
-                SPAN: ("@@//lib/util:util", "lib/util/Clock.cpp"),
-                INVENTORY: ("@@//app/runtime:runtime", "app/runtime/src/AppRuntime.cpp"),
+                SPAN: ("@@//core/util:util", "core/util/src/Clock.cpp"),
+                fragment: ("@@//core/util:base", "core/util/src/base/Base.cpp"),
             },
         )
 
@@ -342,26 +352,26 @@ class _OrchestrationHarness:
         self.checkout.mkdir()
         self.tree.mkdir()
         for name in (
-            "lib/sample/Sample.cpp",
-            "lib/sample/Grouped.cpp",
-            "lib/sample/Aliased.cpp",
-            "lib/other/Other.cpp",
+            "core/sample/src/Sample.cpp",
+            "core/sample/src/Grouped.cpp",
+            "core/sample/src/Aliased.cpp",
+            "core/other/src/Other.cpp",
             "core/utility/src/AtomicFilePosix.cpp",
             "core/utility/src/AtomicFileWindows.cpp",
-            "include/ao/sample/Sample.h",
-            "include/ao/sample/Unpaired.h",
+            "core/sample/include/ao/sample/Sample.h",
+            "core/sample/include/ao/sample/Unpaired.h",
             "frontend/macos-appkit/src/Foo.mm",
             "frontend/macos-appkit/src/Foo.h",
             "frontend/macos-appkit/src/Unmapped.mm",
             "frontend/windows-winui/test/ThemeTest.cpp",
             "app/foo/include/ao/foo/Bar.h",
             "app/foo/src/BarWindows.cpp",
-            "include/ao/foo/Bar.h",
-            "lib/foo/BarPosix.cpp",
-            "lib/sample/Foo.def",
-            "lib/sample/Unknown.cpp",
+            "core/foo/include/ao/foo/Bar.h",
+            "core/foo/src/BarPosix.cpp",
+            "core/sample/src/Foo.def",
+            "core/sample/src/Unknown.cpp",
             SPAN,
-            "lib/util/Clock.cpp",
+            "core/util/src/Clock.cpp",
             "test/unit/SpanTest.cpp",
             INVENTORY,
             "app/i18n/Catalog.cpp",
@@ -373,7 +383,7 @@ class _OrchestrationHarness:
 
         self.query_xml = QUERY_XML
         self.query_status = 0
-        self.cquery_text = "@@//lib/sample:sample|False\n"
+        self.cquery_text = "@@//core/sample:sample|False\n"
         self.cquery_status = 0
         self.cquery_texts: list[str] = []
         self.build_status = 0
@@ -604,7 +614,7 @@ class _OrchestrationHarness:
             configuration,
             source,
             main,
-            (configuration + "/lib/sample/_objs/sample/Sample.o",),
+            (configuration + "/core/sample/_objs/sample/Sample.o",),
             "STRICT",
             "linux",
         )
@@ -701,7 +711,7 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
             status = run(scope, request)
         return status, output.getvalue(), diagnostics.getvalue()
 
-    def inventory(self, kind, *, main="lib/sample/Sample.cpp", owner="@@//lib/sample:sample", **diagnostic):
+    def inventory(self, kind, *, main="core/sample/src/Sample.cpp", owner="@@//core/sample:sample", **diagnostic):
         report = self.report(owner, main, **diagnostic)
         if kind == "analyzer":
             report = replace(report, identity=replace(report.identity, mode="ANALYZER"))
@@ -709,12 +719,12 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_explicit_linux_file_does_not_make_scanned_macos_directory_explicit(self):
         scope = source_scope.resolve(
-            source_scope.Selection(paths=("lib/sample/Sample.cpp", "frontend/macos-appkit/src"))
+            source_scope.Selection(paths=("core/sample/src/Sample.cpp", "frontend/macos-appkit/src"))
         )
-        self.assertEqual(scope.explicit_files, ("lib/sample/Sample.cpp",))
+        self.assertEqual(scope.explicit_files, ("core/sample/src/Sample.cpp",))
         scanned = set(scope.files) - set(scope.explicit_files)
         self.assertIn("frontend/macos-appkit/src/Foo.mm", scanned)
-        self.cquery_text = "@@//frontend/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
+        self.cquery_text = "@@//frontend/macos-appkit:appkit|True\n@@//core/sample:sample|False\n"
         for kind in ("lint", "analyzer"):
             with self.subTest(kind=kind):
                 self.inventories = self.inventory(kind)
@@ -723,7 +733,7 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
                 receipt = json.loads(
                     next((self.tree / kind).glob("run-*/run.receipt.json")).read_text(encoding="utf-8")
                 )
-                self.assertEqual(receipt["selected"], ["lib/sample/Sample.cpp"])
+                self.assertEqual(receipt["selected"], ["core/sample/src/Sample.cpp"])
                 self.assertEqual(set(receipt["deferred"]), scanned)
 
     def system_media_test_files(self):
@@ -753,11 +763,11 @@ class PerFileProvenanceTest(_OrchestrationHarness, unittest.TestCase):
         return files
 
     def test_completion_defers_disabled_system_media_tests_and_foreign_files_but_keeps_native_findings(self):
-        local = "lib/sample/Sample.cpp"
+        local = "core/sample/src/Sample.cpp"
         foreign = "frontend/macos-appkit/src/Foo.mm"
         media_files = self.system_media_test_files()
         self.cquery_text = (
-            "@@//frontend/macos-appkit:appkit|True\n@@//lib/sample:sample|False\n"
+            "@@//frontend/macos-appkit:appkit|True\n@@//core/sample:sample|False\n"
             "@@//app/systemmedia:systemmedia_test.native|True\n"
         )
         self.inventories = self.inventory(
@@ -958,62 +968,62 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             return bazel_lint.run(self.lint_request(**options), scope)
 
     def test_report_only_suppresses_findings_but_not_compiler_or_missing_context_failures(self):
-        owner = "@@//lib/sample:sample"
+        owner = "@@//core/sample:sample"
         for advisory in (False, True):
             for outcome, expected in (("clean", 0), ("warning", 0 if advisory else 1), ("compiler_error", 2)):
                 with self.subTest(advisory=advisory, outcome=outcome):
                     report = self.report(
                         owner,
-                        "lib/sample/Sample.cpp",
+                        "core/sample/src/Sample.cpp",
                         outcome=outcome,
-                        log="lib/sample/Sample.cpp:1:1: warning: finding [aobus-example]\n"
+                        log="core/sample/src/Sample.cpp:1:1: warning: finding [aobus-example]\n"
                         if outcome == "warning"
                         else "",
                     )
                     self.inventories = (self.owner_inventory(owner, report),)
                     self.assertEqual(
-                        self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), report_only=advisory),
+                        self.run_quiet(explicit_scope("core/sample/src/Sample.cpp"), report_only=advisory),
                         expected,
                     )
         self.inventories = (
             self.owner_inventory(
-                owner, self.report(owner, "lib/sample/Sample.cpp", header="include/ao/sample/Sample.h")
+                owner, self.report(owner, "core/sample/src/Sample.cpp", header="core/sample/include/ao/sample/Sample.h")
             ),
         )
-        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//lib/sample:sample",), report_only=True), 2)
+        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//core/sample:sample",), report_only=True), 2)
 
     def test_stale_findings_do_not_mask_explicit_missing_compile_context(self):
-        owner = "@@//lib/sample:sample"
-        source = self.checkout / "lib/sample/Sample.cpp"
+        owner = "@@//core/sample:sample"
+        source = self.checkout / "core/sample/src/Sample.cpp"
         source.write_text("// NOLINT(misc-multiple-inheritance)\nint value;\n", encoding="utf-8")
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),)
         for advisory in (False, True):
             with self.subTest(advisory=advisory):
                 self.assertEqual(
                     self.run_quiet(
-                        explicit_scope("lib/sample/Sample.cpp", "frontend/macos-appkit/src/Unmapped.mm"),
+                        explicit_scope("core/sample/src/Sample.cpp", "frontend/macos-appkit/src/Unmapped.mm"),
                         report_only=advisory,
                     ),
                     2,
                 )
 
     def test_named_checker_bypasses_the_unrelated_stale_suppression_audit(self):
-        owner = "@@//lib/sample:sample"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
+        owner = "@@//core/sample:sample"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),)
         with patch.object(
             bazel_lint,
             "find_stale_nolint_suppressions",
             side_effect=AssertionError("named check must not audit unrelated suppressions"),
         ):
             self.assertEqual(
-                self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), tidy_check="aobus-example"),
+                self.run_quiet(explicit_scope("core/sample/src/Sample.cpp"), tidy_check="aobus-example"),
                 0,
             )
 
     def test_default_lint_leaves_previous_custom_configuration_unselected(self):
-        owner = "@@//lib/sample:sample"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
-        scope = explicit_scope("lib/sample/Sample.cpp")
+        owner = "@@//core/sample:sample"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),)
+        scope = explicit_scope("core/sample/src/Sample.cpp")
         configuration = self.tree / "configuration" / "lint.json"
         for option, value, key, expected in (
             ("tidy_check", "aobus-example", "check", "aobus-example"),
@@ -1031,17 +1041,17 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                 self.assertEqual(configuration.read_bytes(), custom)
 
     def test_advisory_stale_findings_do_not_bypass_native_admission(self):
-        source = self.checkout / "lib/sample/Sample.cpp"
+        source = self.checkout / "core/sample/src/Sample.cpp"
         source.write_text("// NOLINT(misc-multiple-inheritance)\nint value;\n", encoding="utf-8")
         with patch.object(
             bazel_lint.bazel_workspace, "prepare_workspace", side_effect=native.BazelWorkspaceError("missing ready SDK")
         ) as prepare:
-            self.assertEqual(self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), report_only=True), 2)
+            self.assertEqual(self.run_quiet(explicit_scope("core/sample/src/Sample.cpp"), report_only=True), 2)
         prepare.assert_called_once()
 
     def test_lint_queries_use_the_prepared_state_root_and_windows_shell_without_ambient_overrides(self):
-        owner = "@@//lib/sample:sample"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
+        owner = "@@//core/sample:sample"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),)
         ambient = self.root / "ambient.bazelrc"
         ambient.write_text("build --aspects_parameters=aobus_lint_consumers=ambient\n", encoding="utf-8")
         child = (
@@ -1060,7 +1070,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             patch.object(native, "native_platform", return_value="windows"),
             patch.object(bazel_lint.bazel_workspace, "_git_bash", return_value=shell),
         ):
-            self.assertEqual(self.run_quiet(explicit_scope("lib/sample/Sample.cpp")), 0)
+            self.assertEqual(self.run_quiet(explicit_scope("core/sample/src/Sample.cpp")), 0)
             stdout, stderr = self.root / "child.env.json", self.root / "child.stderr"
             self.assertEqual(self.real_run_process([sys.executable, "-c", child], stdout, stderr), 0)
         self.assertEqual(
@@ -1080,13 +1090,13 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertTrue(all(call["isolate_rc"] for call in self.execute_calls))
 
     def test_scoped_lint_forwards_explicit_feature_selections_to_the_prepared_workspace(self):
-        owner = "@@//lib/sample:sample"
-        self.cquery_text = "@@//lib/sample:sample|False\n"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
+        owner = "@@//core/sample:sample"
+        self.cquery_text = "@@//core/sample:sample|False\n"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),)
         # A fixed Linux profile keeps the cross-host assertion deterministic.
         linux = argparse.Namespace(name="linux")
         with patch.object(bazel_lint.bazel_workflows.build_dir, "platform_profile", return_value=linux):
-            status = self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), compiler="clang", gtk="off")
+            status = self.run_quiet(explicit_scope("core/sample/src/Sample.cpp"), compiler="clang", gtk="off")
         self.assertEqual(status, 0)
         self.assertFalse(self.prepare_calls[0]["lockfile_readonly"])
         self.assertEqual(
@@ -1095,54 +1105,56 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         )
 
     def test_target_only_selects_source_and_paired_header_reports(self):
-        owner = "@@//lib/sample:sample"
-        source = self.report(owner, "lib/sample/Sample.cpp")
+        owner = "@@//core/sample:sample"
+        source = self.report(owner, "core/sample/src/Sample.cpp")
         header = self.report(
             owner,
-            "lib/sample/Sample.cpp",
-            header="include/ao/sample/Sample.h",
+            "core/sample/src/Sample.cpp",
+            header="core/sample/include/ao/sample/Sample.h",
             outcome="warning",
-            log="include/ao/sample/Sample.h:1:1: warning: header [aobus-example]\n",
+            log="core/sample/include/ao/sample/Sample.h:1:1: warning: header [aobus-example]\n",
         )
         self.inventories = (self.owner_inventory(owner, source, header),)
-        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//lib/sample:sample",)), 1)
+        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//core/sample:sample",)), 1)
         self.assert_report_groups(("build", {_FULL_GROUP}))
         receipt = json.loads((self.tree / "lint").glob("run-*/run.receipt.json").__next__().read_text(encoding="utf-8"))
-        self.assertEqual(receipt["selected"], ["include/ao/sample/Sample.h", "lib/sample/Sample.cpp"])
+        self.assertEqual(receipt["selected"], ["core/sample/include/ao/sample/Sample.h", "core/sample/src/Sample.cpp"])
 
     def test_explicit_owner_query_is_bounded_and_uses_native_inventory_for_grouped_sources(self):
-        self.query_xml = """<query><rule class="cc_library" name="//lib/sample:sample">
-        <list name="srcs"><label value="//lib/sample:group"/></list></rule></query>"""
-        owner = "@@//lib/sample:sample"
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Grouped.cpp")),)
-        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//lib/sample:sample",)), 0)
+        self.query_xml = """<query><rule class="cc_library" name="//core/sample:sample">
+        <list name="srcs"><label value="//core/sample:group"/></list></rule></query>"""
+        owner = "@@//core/sample:sample"
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/sample/src/Grouped.cpp")),)
+        self.assertEqual(self.run_quiet(SourceScope(), owner_targets=("//core/sample:sample",)), 0)
         query = next(command for command in self.commands if bazel_action_of(command) == "query")
-        self.assertEqual(bazel_expression_of(query), 'kind("rule", set("//lib/sample:sample"))')
+        self.assertEqual(bazel_expression_of(query), 'kind("rule", set("//core/sample:sample"))')
         receipt = json.loads((self.tree / "lint").glob("run-*/run.receipt.json").__next__().read_text(encoding="utf-8"))
-        self.assertEqual(receipt["selected"], ["lib/sample/Grouped.cpp"])
+        self.assertEqual(receipt["selected"], ["core/sample/src/Grouped.cpp"])
 
     def test_scoped_source_requests_its_encoded_main_without_siblings_or_donors(self):
-        owner = "@@//lib/sample:sample"
-        main = "lib/sample-extra/Selected_Name.cpp"
+        owner = "@@//core/sample:sample"
+        main = "core/sample-extra/src/Selected_Name.cpp"
         self.touch(main)
-        self.query_xml = QUERY_XML.replace("//lib/sample:Sample.cpp", "//lib/sample-extra:Selected_Name.cpp")
+        self.query_xml = QUERY_XML.replace("//core/sample:src/Sample.cpp", "//core/sample-extra:src/Selected_Name.cpp")
         selected = self.report(owner, main)
-        sibling = self.report(owner, "lib/sample/Grouped.cpp")
+        sibling = self.report(owner, "core/sample/src/Grouped.cpp")
         self.inventories = (self.owner_inventory(owner, selected, sibling),)
 
         self.assertEqual(self.run_quiet(explicit_scope(main)), 0)
-        self.assert_report_groups(("build", {_INDEX_GROUP, "aobus_lint_main_lib_ssample_hextra_sSelected__Name_dcpp"}))
+        self.assert_report_groups(
+            ("build", {_INDEX_GROUP, "aobus_lint_main_core_ssample_hextra_ssrc_sSelected__Name_dcpp"})
+        )
 
     def test_mixed_file_scope_builds_checker_verification_without_widening_reports(self):
-        ordinary_owner = "//lib/sample:sample"
-        ordinary_source = "lib/sample/Sample.cpp"
+        ordinary_owner = "//core/sample:sample"
+        ordinary_source = "core/sample/src/Sample.cpp"
         checker = self.checker_inventory()
         self.cquery_text += f"{checker.owner}|False\n"
         self.inventories = (
             self.owner_inventory(
                 "@@" + ordinary_owner,
                 self.report("@@" + ordinary_owner, ordinary_source),
-                self.report("@@" + ordinary_owner, "lib/sample/Grouped.cpp"),
+                self.report("@@" + ordinary_owner, "core/sample/src/Grouped.cpp"),
             ),
             checker,
         )
@@ -1153,7 +1165,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                 "build",
                 {
                     _INDEX_GROUP,
-                    "aobus_lint_main_lib_ssample_sSample_dcpp",
+                    "aobus_lint_main_core_ssample_ssrc_sSample_dcpp",
                     "aobus_lint_main_tool_slint_scheck_sUseEraseIfCheck_dcpp",
                 },
             )
@@ -1171,9 +1183,9 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertCountEqual(self.assert_checker_report_binding(), [_CHECKER_SOURCE, _CHECKER_SIBLING])
 
     def test_windows_case_alias_materializes_and_gates_the_canonical_main(self):
-        owner = "@@//lib/sample:sample"
-        canonical = "lib/sample/Sample.cpp"
-        alias = "lib/sample/SAMPLE.CPP"
+        owner = "@@//core/sample:sample"
+        canonical = "core/sample/src/Sample.cpp"
+        alias = "core/sample/src/SAMPLE.CPP"
         self.touch(alias)
         report = self.report(
             owner, canonical, outcome="warning", log=f"{canonical}:1:1: warning: finding [aobus-example]\n"
@@ -1181,45 +1193,49 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         report = replace(report, identity=replace(report.identity, platform="windows"))
         self.inventories = (self.owner_inventory(owner, report),)
         with patch.object(bazel_lint, "os", SimpleNamespace(name="nt")):
-            self.assertEqual(self.run_quiet(explicit_scope(alias), owner_targets=("//lib/sample:sample",)), 1)
-        self.assert_report_groups(("build", {_INDEX_GROUP, "aobus_lint_main_lib_ssample_ssample_dcpp"}))
+            self.assertEqual(self.run_quiet(explicit_scope(alias), owner_targets=("//core/sample:sample",)), 1)
+        self.assert_report_groups(("build", {_INDEX_GROUP, "aobus_lint_main_core_ssample_ssrc_ssample_dcpp"}))
         receipt = json.loads(next((self.tree / "lint").glob("run-*/run.receipt.json")).read_text(encoding="utf-8"))
         self.assertEqual(receipt["selected"], [canonical])
 
     def test_explicit_owner_header_scope_uses_the_index_to_admit_the_companion_tu(self):
-        owner = "@@//lib/sample:sample"
+        owner = "@@//core/sample:sample"
         source = self.report(
             owner,
-            "lib/sample/Sample.cpp",
+            "core/sample/src/Sample.cpp",
             outcome="warning",
-            log="lib/sample/Sample.cpp:1:1: warning: source [aobus-example]\n",
+            log="core/sample/src/Sample.cpp:1:1: warning: source [aobus-example]\n",
         )
-        header = self.report(owner, "lib/sample/Sample.cpp", header="include/ao/sample/Sample.h")
+        header = self.report(owner, "core/sample/src/Sample.cpp", header="core/sample/include/ao/sample/Sample.h")
         self.inventories = (self.owner_inventory(owner, source, header),)
         self.assertEqual(
-            self.run_quiet(explicit_scope("include/ao/sample/Sample.h"), owner_targets=("//lib/sample:sample",)),
+            self.run_quiet(
+                explicit_scope("core/sample/include/ao/sample/Sample.h"), owner_targets=("//core/sample:sample",)
+            ),
             0,
         )
-        self.assert_report_groups(("build", {_INDEX_GROUP, "aobus_lint_main_include_sao_ssample_sSample_dh"}))
+        self.assert_report_groups(
+            ("build", {_INDEX_GROUP, "aobus_lint_main_core_ssample_sinclude_sao_ssample_sSample_dh"})
+        )
         receipt = json.loads((self.tree / "lint").glob("run-*/run.receipt.json").__next__().read_text(encoding="utf-8"))
-        self.assertEqual(receipt["selected"], ["include/ao/sample/Sample.h"])
+        self.assertEqual(receipt["selected"], ["core/sample/include/ao/sample/Sample.h"])
 
     def test_discovered_owner_labels_with_punctuation_are_quoted_in_queries(self):
         self.query_xml = (
-            '<query><rule class="cc_library" name="//lib/odd:odd@rule">'
-            '<list name="srcs"><label value="//lib/odd:Source=File.cpp"/></list></rule></query>'
+            '<query><rule class="cc_library" name="//core/odd:odd@rule">'
+            '<list name="srcs"><label value="//core/odd:src/Source=File.cpp"/></list></rule></query>'
         )
-        self.touch("lib/odd/Source=File.cpp")
-        odd = "@@//lib/odd:odd@rule"
+        self.touch("core/odd/src/Source=File.cpp")
+        odd = "@@//core/odd:odd@rule"
         self.cquery_text = odd + "|False\n"
-        self.inventories = (self.owner_inventory(odd, self.report(odd, "lib/odd/Source=File.cpp")),)
+        self.inventories = (self.owner_inventory(odd, self.report(odd, "core/odd/src/Source=File.cpp")),)
         self.assertEqual(
-            self.run_quiet(explicit_scope("lib/odd/Source=File.cpp")),
+            self.run_quiet(explicit_scope("core/odd/src/Source=File.cpp")),
             0,
         )
         cquery = next(command for command in self.commands if bazel_action_of(command) == "cquery")
-        self.assertEqual(bazel_expression_of(cquery), 'config(set("//lib/odd:odd@rule"), target)')
-        self.assertIn("//lib/odd:odd@rule", self.execute_calls[0]["targets"])
+        self.assertEqual(bazel_expression_of(cquery), 'config(set("//core/odd:odd@rule"), target)')
+        self.assertIn("//core/odd:odd@rule", self.execute_calls[0]["targets"])
         self.assert_report_groups(("build", {_FULL_GROUP}))
 
     def test_all_explicit_owners_incompatible_fails_without_a_report_build(self):
@@ -1231,17 +1247,17 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertFalse(self.execute_calls)
 
     def test_file_scope_cannot_hide_an_empty_explicit_owner_beside_a_covering_owner(self):
-        owner = "@@//lib/sample:sample"
-        empty = "@@//lib/sample:header_only"
+        owner = "@@//core/sample:sample"
+        empty = "@@//core/sample:header_only"
         self.cquery_text = owner + "|False\n" + empty + "|False\n"
         self.inventories = (
-            self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),
+            self.owner_inventory(owner, self.report(owner, "core/sample/src/Sample.cpp")),
             self.owner_inventory(empty),
         )
         self.assertEqual(
             self.run_quiet(
-                explicit_scope("lib/sample/Sample.cpp"),
-                owner_targets=("//lib/sample:sample", "//lib/sample:header_only"),
+                explicit_scope("core/sample/src/Sample.cpp"),
+                owner_targets=("//core/sample:sample", "//core/sample:header_only"),
             ),
             2,
         )
@@ -1266,11 +1282,11 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def _excluded_foreign_inputs_fixture(self):
         self.query_xml = CONSUMER_XML
-        util = "@@//lib/util:util"
+        util = "@@//core/util:util"
         i18n = "@@//app/i18n:i18n"
         compiler = "@@//tool/catalog:compiler"
         unit = "@@//test/unit:unit"
-        direct = "lib/util/Clock.cpp"
+        direct = "core/util/src/Clock.cpp"
         self.cquery_texts = [f"{util}|False\n{i18n}|False\n", f"{compiler}|False\n{unit}|True\n"]
         clock = self.report(util, direct, outcome="warning", log=f"{direct}:1:1: warning: selected [aobus-example]\n")
         catalog = self.report(i18n, "app/i18n/Catalog.cpp")
@@ -1283,8 +1299,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         held = (self.owner_inventory(compiler, main, candidate_inputs=frozenset({main.identity.source})),)
         direct_groups = {
             _INDEX_GROUP,
-            "aobus_lint_main_lib_sutil_sClock_dcpp",
-            "aobus_lint_main_include_sao_sutil_sSpan_dh",
+            "aobus_lint_main_core_sutil_ssrc_sClock_dcpp",
+            "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh",
             "aobus_lint_main_app_sinclude_sao_si18n_sInventory_ddef",
         }
         return SourceScope((direct, SPAN, INVENTORY)), primary, held, direct_groups
@@ -1303,7 +1319,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertEqual(probe["incompatible"], ["//test/unit:unit"])
         self.assertEqual(self.read_calls[1][1], [held[0].owner])
         receipt = json.loads((run_dir / "run.receipt.json").read_text(encoding="utf-8"))
-        self.assertEqual(receipt["selected"], ["lib/util/Clock.cpp"])
+        self.assertEqual(receipt["selected"], ["core/util/src/Clock.cpp"])
         self.assertCountEqual(receipt["deferred"], [SPAN, INVENTORY])
         self.assertEqual(receipt["input_pruned"], sorted((SPAN, INVENTORY)))
 
@@ -1359,7 +1375,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         run_dir = self.read_calls[0][0].parent
         self.assertFalse((run_dir / "cquery-platform-inputs.receipt.json").exists())
         receipt = json.loads((run_dir / "run.receipt.json").read_text(encoding="utf-8"))
-        self.assertEqual(receipt["selected"], ["lib/util/Clock.cpp"])
+        self.assertEqual(receipt["selected"], ["core/util/src/Clock.cpp"])
         self.assertCountEqual(receipt["deferred"], [SPAN, INVENTORY])
         self.assertEqual(receipt["input_pruned"], [])
 
@@ -1368,10 +1384,10 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             "</query>",
             '<rule class="cc_test" name="//test/other:unit">'
             '<list name="srcs"><label value="//test/other:Other.cpp"/></list>'
-            '<list name="deps"><label value="//lib/util:util"/></list>'
+            '<list name="deps"><label value="//core/util:util"/></list>'
             "</rule></query>",
         )
-        util = "@@//lib/util:util"
+        util = "@@//core/util:util"
         i18n = "@@//app/i18n:i18n"
         compiler = "@@//tool/catalog:compiler"
         other = "@@//test/other:unit"
@@ -1386,7 +1402,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         def owner_excluding(owner, path):
             return self.owner_inventory(owner, self.report(owner, path), candidate_inputs=frozenset({path}))
 
-        clock = "lib/util/Clock.cpp"
+        clock = "core/util/src/Clock.cpp"
         configured = {
             util: self.owner_inventory(util, self.report(util, clock), candidate_inputs=frozenset({clock, SPAN})),
             i18n: owner_excluding(i18n, direct),
@@ -1411,7 +1427,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         direct_groups = {
             _INDEX_GROUP,
             "aobus_lint_main_app_si18n_sCatalog_dcpp",
-            "aobus_lint_main_include_sao_sutil_sSpan_dh",
+            "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh",
             "aobus_lint_main_app_sinclude_sao_si18n_sInventory_ddef",
         }
         self.assert_report_groups(
@@ -1584,8 +1600,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_foreign_header_with_unknown_primary_inputs_still_discovers_its_donor(self):
         self.query_xml = CONSUMER_XML
-        owner = "@@//lib/util:util"
-        donor = "lib/util/Clock.cpp"
+        owner = "@@//core/util:util"
+        donor = "core/util/src/Clock.cpp"
         self.cquery_text = f"{owner}|False\n"
         source = self.report(owner, donor, includes=(SPAN,))
         header = self.report(
@@ -1597,7 +1613,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         with patch.object(bazel_lint, "_platform_incompatible", return_value=True):
             self.assertEqual(self.run_quiet(SourceScope((SPAN,))), 1)
 
-        direct = {_INDEX_GROUP, "aobus_lint_main_include_sao_sutil_sSpan_dh"}
+        direct = {_INDEX_GROUP, "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh"}
         self.assert_report_groups(("build", direct), ("discovery", direct | {_SOURCES_GROUP}), ("consumers", direct))
         self.assert_input_index_passes("build", "discovery")
         self.assertEqual(self.execute_calls[-1]["consumers"], {owner: [[donor, SPAN]]})
@@ -1606,14 +1622,14 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_foreign_header_with_no_observed_consumer_is_not_recorded_as_input_pruned(self):
         self.query_xml = CONSUMER_XML
-        owner = "@@//lib/util:util"
+        owner = "@@//core/util:util"
         self.cquery_texts = [f"{owner}|False\n", "@@//test/unit:unit|True\n"]
-        self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/util/Clock.cpp")),)
+        self.inventories = (self.owner_inventory(owner, self.report(owner, "core/util/src/Clock.cpp")),)
 
         with patch.object(bazel_lint, "_platform_incompatible", return_value=True):
             self.assertEqual(self.run_quiet(SourceScope((SPAN,))), 0)
 
-        direct = {_INDEX_GROUP, "aobus_lint_main_include_sao_sutil_sSpan_dh"}
+        direct = {_INDEX_GROUP, "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh"}
         self.assert_report_groups(("build", direct), ("discovery", direct | {_SOURCES_GROUP}))
         self.assert_input_index_passes("build", "discovery")
         receipt = json.loads((self.read_calls[0][0].parent / "run.receipt.json").read_text(encoding="utf-8"))
@@ -1626,10 +1642,10 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             '<list name="srcs"><label value="//app/i18n:Catalog.cpp"/><label value="//app/i18n:Sibling.cpp"/></list>',
         )
         owner = "@@//app/i18n:i18n"
-        util = "@@//lib/util:util"
+        util = "@@//core/util:util"
         direct = "app/i18n/Catalog.cpp"
         donor = "app/i18n/Sibling.cpp"
-        clock = "lib/util/Clock.cpp"
+        clock = "core/util/src/Clock.cpp"
         self.cquery_text = f"{owner}|False\n{util}|False\n"
         catalog = self.report(owner, direct)
         source = self.report(owner, donor, includes=(SPAN,))
@@ -1647,7 +1663,11 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         with patch.object(bazel_lint, "_platform_incompatible", return_value=True):
             self.assertEqual(self.run_quiet(SourceScope((direct, SPAN))), 1)
 
-        groups = {_INDEX_GROUP, "aobus_lint_main_app_si18n_sCatalog_dcpp", "aobus_lint_main_include_sao_sutil_sSpan_dh"}
+        groups = {
+            _INDEX_GROUP,
+            "aobus_lint_main_app_si18n_sCatalog_dcpp",
+            "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh",
+        }
         self.assert_report_groups(("build", groups), ("discovery", groups | {_SOURCES_GROUP}), ("consumers", groups))
         self.assertEqual(self.read_calls[1][1], [owner])
         self.assert_input_index_passes("build", "discovery")
@@ -1658,8 +1678,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_windows_header_candidate_matches_selected_path_ignoring_case(self):
         self.query_xml = CONSUMER_XML
-        owner = "@@//lib/util:util"
-        donor = "lib/util/Clock.cpp"
+        owner = "@@//core/util:util"
+        donor = "core/util/src/Clock.cpp"
         self.cquery_text = f"{owner}|False\n"
         source = self.report(owner, donor, includes=(SPAN,))
         header = self.report(owner, donor, header=SPAN)
@@ -1675,7 +1695,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         ):
             self.assertEqual(self.run_quiet(SourceScope((SPAN,))), 0)
 
-        direct = {_INDEX_GROUP, "aobus_lint_main_include_sao_sutil_sspan_dh"}
+        direct = {_INDEX_GROUP, "aobus_lint_main_core_sutil_sinclude_sao_sutil_sspan_dh"}
         self.assert_report_groups(("build", direct), ("discovery", direct | {_SOURCES_GROUP}), ("consumers", direct))
         self.assert_input_index_passes("build", "discovery")
         self.assertEqual(self.execute_calls[-1]["consumers"], {owner: [[donor, SPAN]]})
@@ -1707,12 +1727,12 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_observed_include_invalidates_empty_candidate_inputs_and_discovers_a_better_donor(self):
         self.query_xml = CONSUMER_XML.replace(
-            '<label value="//lib/util:Clock.cpp"/>',
-            '<label value="//lib/util:detail/Clock.cpp"/><label value="//lib/util:Near.cpp"/>',
+            '<label value="//core/util:src/Clock.cpp"/>',
+            '<label value="//core/util:src/detail/Clock.cpp"/><label value="//core/util:src/Near.cpp"/>',
         )
-        owner = "@@//lib/util:util"
-        weaker = "lib/util/detail/Clock.cpp"
-        stronger = "lib/util/Near.cpp"
+        owner = "@@//core/util:util"
+        weaker = "core/util/src/detail/Clock.cpp"
+        stronger = "core/util/src/Near.cpp"
         self.touch(weaker, stronger)
         self.assertLess(consumer_rank(SPAN, owner, stronger), consumer_rank(SPAN, owner, weaker))
         self.cquery_text = f"{owner}|False\n"
@@ -1733,8 +1753,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
         direct = {
             _INDEX_GROUP,
-            "aobus_lint_main_lib_sutil_sdetail_sClock_dcpp",
-            "aobus_lint_main_include_sao_sutil_sSpan_dh",
+            "aobus_lint_main_core_sutil_ssrc_sdetail_sClock_dcpp",
+            "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh",
         }
         self.assert_report_groups(("build", direct), ("discovery", direct | {_SOURCES_GROUP}), ("consumers", direct))
         self.assert_input_index_passes("build", "discovery")
@@ -1835,19 +1855,19 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assert_input_index_passes()
 
     def test_unpaired_header_replay_keeps_the_direct_source_but_not_its_donor(self):
-        direct = "lib/util/Time.cpp"
+        direct = "core/util/src/Time.cpp"
         self.touch(direct)
         self.query_xml = CONSUMER_XML.replace(
-            '<label value="//lib/util:Clock.cpp"/>',
-            '<label value="//lib/util:Clock.cpp"/><label value="//lib/util:Time.cpp"/>',
+            '<label value="//core/util:src/Clock.cpp"/>',
+            '<label value="//core/util:src/Clock.cpp"/><label value="//core/util:src/Time.cpp"/>',
         )
-        owner = "@@//lib/util:util"
+        owner = "@@//core/util:util"
         self.cquery_text = owner + "|False\n"
         selected = self.report(owner, direct)
-        source = self.report(owner, "lib/util/Clock.cpp", includes=(SPAN, "lib/util/Clock.h"))
+        source = self.report(owner, "core/util/src/Clock.cpp", includes=(SPAN, "core/util/src/Clock.h"))
         header = self.report(
             owner,
-            "lib/util/Clock.cpp",
+            "core/util/src/Clock.cpp",
             header=SPAN,
             outcome="warning",
             log=f"{SPAN}:1:1: warning: header [aobus-example]\n",
@@ -1858,8 +1878,8 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
         selected_groups = {
             _INDEX_GROUP,
-            "aobus_lint_main_include_sao_sutil_sSpan_dh",
-            "aobus_lint_main_lib_sutil_sTime_dcpp",
+            "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh",
+            "aobus_lint_main_core_sutil_ssrc_sTime_dcpp",
         }
         self.assert_report_groups(
             ("build", selected_groups),
@@ -1867,7 +1887,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             ("consumers", selected_groups),
         )
         self.assertEqual(
-            [call["consumers"] for call in self.execute_calls], [{}, {}, {owner: [["lib/util/Clock.cpp", SPAN]]}]
+            [call["consumers"] for call in self.execute_calls], [{}, {}, {owner: [["core/util/src/Clock.cpp", SPAN]]}]
         )
         run_dir = self.read_calls[0][0].parent
         latest = self.tree / "build.log"
@@ -1877,9 +1897,9 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         latest.write_bytes(b"unrelated Bazel command output\n")
         self.assertEqual((run_dir / "consumers.log").read_bytes(), replay_output)
         self.inventories = (self.owner_inventory(owner, source),)
-        self.assertEqual(self.run_quiet(explicit_scope("lib/util/Clock.cpp")), 0)
+        self.assertEqual(self.run_quiet(explicit_scope("core/util/src/Clock.cpp")), 0)
         self.assertEqual(self.execute_calls[-1]["consumers"], {})
-        self.assertCountEqual(self.read_calls[-1][2], {_INDEX_GROUP, "aobus_lint_main_lib_sutil_sClock_dcpp"})
+        self.assertCountEqual(self.read_calls[-1][2], {_INDEX_GROUP, "aobus_lint_main_core_sutil_ssrc_sClock_dcpp"})
         self.assertEqual(latest.read_bytes(), b"build stdout\nbuild stderr\n")
         self.assertEqual((run_dir / "build.log").read_bytes(), b"build stdout\nbuild stderr\n")
         self.assertEqual((run_dir / "discovery.log").read_bytes(), b"discovery stdout\ndiscovery stderr\n")
@@ -1919,9 +1939,11 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("// portable header\n", encoding="utf-8")
         self.query_xml = (
-            CONSUMER_XML.replace("//include:ao/util/Span.h", "//frontend/windows-winui:include/ao/winui/Unpaired.h")
-            .replace("//include:util_headers", "//frontend/windows-winui:headers")
-            .replace("//lib/util:util", "//frontend/windows-winui:native")
+            CONSUMER_XML.replace(
+                "//core/util:include/ao/util/Span.h", "//frontend/windows-winui:include/ao/winui/Unpaired.h"
+            )
+            .replace("//core/util:util_headers", "//frontend/windows-winui:headers")
+            .replace("//core/util:util", "//frontend/windows-winui:native")
         )
         owner = "@@//test/unit:unit"
         self.cquery_texts = ["//frontend/windows-winui:native|True\n", owner + "|False\n"]
@@ -1946,21 +1968,21 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
 
     def test_compatible_header_that_no_analyzed_unit_includes_fails_with_its_reason(self):
         self.query_xml = CONSUMER_XML
-        owner = "@@//lib/util:util"
+        owner = "@@//core/util:util"
         test = "@@//test/unit:unit"
         self.cquery_texts = [owner + "|False\n", test + "|False\n"]
         self.pass_inventories = [
-            (self.owner_inventory(owner, self.report(owner, "lib/util/Clock.cpp")),),
-            (self.owner_inventory(owner, self.report(owner, "lib/util/Clock.cpp")),),
+            (self.owner_inventory(owner, self.report(owner, "core/util/src/Clock.cpp")),),
+            (self.owner_inventory(owner, self.report(owner, "core/util/src/Clock.cpp")),),
             (
-                self.owner_inventory(owner, self.report(owner, "lib/util/Clock.cpp")),
+                self.owner_inventory(owner, self.report(owner, "core/util/src/Clock.cpp")),
                 self.owner_inventory(test, self.report(test, "test/unit/SpanTest.cpp")),
             ),
         ]
         stderr = io.StringIO()
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
             self.assertEqual(bazel_lint.run(self.lint_request(), explicit_scope(SPAN)), 2)
-        selected_groups = {_INDEX_GROUP, "aobus_lint_main_include_sao_sutil_sSpan_dh"}
+        selected_groups = {_INDEX_GROUP, "aobus_lint_main_core_sutil_sinclude_sao_sutil_sSpan_dh"}
         self.assert_report_groups(
             ("build", selected_groups),
             ("discovery", selected_groups | {_SOURCES_GROUP}),
@@ -1984,14 +2006,14 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                 patch.object(bazel_lint.bazel_workspace, "bazel_executable", side_effect=AssertionError("tool")),
             ):
                 self.assertEqual(
-                    self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), tidy_args=(argument,)),
+                    self.run_quiet(explicit_scope("core/sample/src/Sample.cpp"), tidy_args=(argument,)),
                     2,
                 )
 
     def test_frozen_missing_and_outside_checkout_paths_fail_before_workspace(self):
         outside = self.root / "outside.cpp"
         outside.write_text("// outside\n", encoding="utf-8")
-        for path in ("lib/sample/Missing.cpp", str(outside)):
+        for path in ("core/sample/src/Missing.cpp", str(outside)):
             for scope in (explicit_scope(path), SourceScope((path,))):
                 with (
                     self.subTest(scope=scope),
@@ -2001,7 +2023,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                     self.assertEqual(self.run_quiet(scope), 2)
 
     def test_file_removed_after_admission_is_still_required_by_lint(self):
-        name = "lib/sample/Sample.cpp"
+        name = "core/sample/src/Sample.cpp"
         source = absolute_path(self.checkout / name)
         is_file = Path.is_file
 
@@ -2016,18 +2038,18 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             self.assertEqual(self.run_quiet(SourceScope((name,))), 2)
         self.assertFalse(source.exists())
         self.assertEqual(len(self.execute_calls), 1)
-        self.assertIn("aobus_lint_main_lib_ssample_sSample_dcpp", self.execute_calls[0]["output_groups"])
+        self.assertIn("aobus_lint_main_core_ssample_ssrc_sSample_dcpp", self.execute_calls[0]["output_groups"])
 
     def test_query_failure_stops_before_compatibility_or_report_build(self):
         self.query_status = 1
-        self.assertEqual(self.run_quiet(explicit_scope("lib/sample/Sample.cpp")), 2)
+        self.assertEqual(self.run_quiet(explicit_scope("core/sample/src/Sample.cpp")), 2)
         self.assertFalse(any(bazel_action_of(command) == "cquery" for command in self.commands))
         self.assertFalse(self.execute_calls)
 
     def test_report_build_failure_preserves_its_output_without_gating_an_inventory(self):
         self.build_status = 1
         with contextlib.redirect_stderr(io.StringIO()) as diagnostics:
-            status = bazel_lint.run(self.lint_request(report_only=True), explicit_scope("lib/sample/Sample.cpp"))
+            status = bazel_lint.run(self.lint_request(report_only=True), explicit_scope("core/sample/src/Sample.cpp"))
         self.assertEqual(status, 2)
         self.assertFalse(self.read_calls)
         (log,) = (self.tree / "lint").glob("run-*/build.log")
@@ -2055,8 +2077,8 @@ class AnalyzerOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         return replace(report, identity=replace(report.identity, mode="ANALYZER"))
 
     def test_alpha_reaches_the_analyzer_policy_in_its_native_fastbuild_context(self):
-        owner = "@@//lib/sample:sample"
-        source = "lib/sample/Sample.cpp"
+        owner = "@@//core/sample:sample"
+        source = "core/sample/src/Sample.cpp"
         self.inventories = (self.owner_inventory(owner, self.report(owner, source)),)
         status, _, diagnostics = self.run_analyzer(self.args(alpha=True), [source], explicit_files=(source,))
         self.assertEqual(status, 0, diagnostics)
@@ -2078,29 +2100,29 @@ class AnalyzerOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertEqual(self.assert_checker_report_binding(), [_CHECKER_SOURCE])
 
     def test_analyzer_findings_fail_by_default_and_report_only_is_explicit(self):
-        log = "lib/sample/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
-        owner = "@@//lib/sample:sample"
-        source = "lib/sample/Sample.cpp"
+        log = "core/sample/src/Sample.cpp:1:1: warning: leak [clang-analyzer-cplusplus.NewDeleteLeaks]\n"
+        owner = "@@//core/sample:sample"
+        source = "core/sample/src/Sample.cpp"
         self.inventories = (self.owner_inventory(owner, self.report(owner, source, outcome="warning", log=log)),)
         status, out, _ = self.run_analyzer(
             self.args(),
-            [str(self.checkout / "lib/sample/Sample.cpp")],
-            explicit_files=(str(self.checkout / "lib/sample/Sample.cpp"),),
+            [str(self.checkout / "core/sample/src/Sample.cpp")],
+            explicit_files=(str(self.checkout / "core/sample/src/Sample.cpp"),),
         )
         self.assertEqual(status, 1)
         self.assertIn("Analyzer diagnostics: 1", out)
         self.assertIn("leak", out)
         status, out, _ = self.run_analyzer(
             self.args(report_only=True),
-            [str(self.checkout / "lib/sample/Sample.cpp")],
-            explicit_files=(str(self.checkout / "lib/sample/Sample.cpp"),),
+            [str(self.checkout / "core/sample/src/Sample.cpp")],
+            explicit_files=(str(self.checkout / "core/sample/src/Sample.cpp"),),
         )
         self.assertEqual(status, 0)
 
     def test_analyzer_compiler_errors_stay_nonzero_even_report_only(self):
-        log = "lib/sample/Sample.cpp:2:3: error: unknown type [clang-diagnostic-error]\n"
-        owner = "@@//lib/sample:sample"
-        source = "lib/sample/Sample.cpp"
+        log = "core/sample/src/Sample.cpp:2:3: error: unknown type [clang-diagnostic-error]\n"
+        owner = "@@//core/sample:sample"
+        source = "core/sample/src/Sample.cpp"
         self.inventories = (self.owner_inventory(owner, self.report(owner, source, outcome="compiler_error", log=log)),)
         status, _, err = self.run_analyzer(self.args(report_only=True), [source], explicit_files=(source,))
         self.assertEqual(status, 2)

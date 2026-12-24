@@ -112,7 +112,7 @@ cc_library(
     deps = [
         ":lmdb",
         "@aobus_test_deps//:catch2",
-        "//test:common_test_support",
+        "//testing:common_test_support",
     ],
 )
 
@@ -155,7 +155,7 @@ cc_test(
     visibility = ["//:__pkg__"],
     # do not sort: keep the runfiles library before the LMDB archive.
     deps = [
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":lmdb_test_support",
         ":lmdb",
         ":test_headers",

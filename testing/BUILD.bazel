@@ -1,0 +1,71 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(
+    default_visibility = ["//visibility:private"],
+    features = ["aobus_test_warnings"],
+)
+
+# Media fixtures need Windows access control but not storage or fatal-probe objects.
+cc_library(
+    name = "common_test_support",
+    testonly = True,
+    srcs = [
+        "FilesystemTestSupport.cpp",
+        "TestFixtureSupport.cpp",
+    ] + select({
+        "@platforms//os:windows": ["FilesystemTestSupportWindows.cpp"],
+        "//conditions:default": ["FilesystemTestSupportPosix.cpp"],
+    }),
+    hdrs = [
+        "FilesystemTestSupport.h",
+        "TestFixtureSupport.h",
+    ],
+    include_prefix = "testing",
+    linkopts = select({
+        "@platforms//os:windows": ["Advapi32.lib"],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/desktop:__pkg__",
+        "//app/runtime:__pkg__",
+        "//app/systemmedia:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//core/audio:__pkg__",
+        "//core/library:__pkg__",
+        "//core/lmdb:__pkg__",
+        "//core/media:__pkg__",
+        "//core/query:__pkg__",
+        "//core/utility:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
+    ],
+    deps = [
+        "//core/utility",
+        "@aobus_test_deps//:catch2",
+        "@rules_cc//cc/runfiles",
+    ],
+)
+
+cc_library(
+    name = "probe_process",
+    testonly = True,
+    srcs = select({
+        "@platforms//os:windows": ["ProbeProcessWindows.cpp"],
+        "//conditions:default": ["ProbeProcessPosix.cpp"],
+    }),
+    hdrs = ["ProbeProcess.h"],
+    include_prefix = "testing",
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//core/audio:__pkg__",
+        "//core/library:__pkg__",
+        "//core/utility:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+        "//frontend/tui:__pkg__",
+    ],
+    deps = ["//bazel:compile_contract"],
+)

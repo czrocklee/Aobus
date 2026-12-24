@@ -406,7 +406,7 @@ cc_library(
     include_prefix = "tui/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//test:probe_process"],
+    deps = ["//testing:probe_process"],
 )
 
 cc_library(

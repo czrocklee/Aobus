@@ -235,7 +235,7 @@ cc_test(
     # do not sort: keep the fixture archives ahead of AppKit.
     deps = [
         "//core/async:async_test_support",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "//core/library:library_test_support",
         "//app/i18n:message_catalog_test_support",
         "//app/runtime:runtime_test_support",

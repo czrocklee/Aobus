@@ -403,7 +403,7 @@ cc_library(
     ],
     deps = [
         "//core/utility",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         "@aobus_test_deps//:catch2",
     ],
 )
@@ -499,7 +499,7 @@ cc_library(
         ":capturing_backend_headers",
         "//core/media:media_test_support",
         ":audio_fixture_support",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":audio",
         ":test_headers",
         "@aobus_native_deps//:boost",
@@ -539,7 +539,7 @@ cc_library(
     include_prefix = "audio/test",
     linkstatic = True,
     strip_include_prefix = "test",
-    deps = ["//test:probe_process"],
+    deps = ["//testing:probe_process"],
 )
 
 # siblingProbeExecutablePath requires the original name beside the test binary.
@@ -850,7 +850,7 @@ cc_binary(
     target_compatible_with = ["@platforms//os:macos"],
     deps = [
         ":coreaudio_test_support",
-        "//test:probe_process",
+        "//testing:probe_process",
     ],
 )
 

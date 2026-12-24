@@ -36,8 +36,7 @@ if TYPE_CHECKING:
     from ao.portal.measurements import CoverageRequest
 
 _SUITES = {"default", "all", "core", "application", "backend", "tui", "cli", "gtk"}
-_PRODUCTION_ROOTS = (*COMPONENT_GROUPS, "lib", "include")
-_INSTRUMENTED_ROOTS = (*_PRODUCTION_ROOTS, *TEST_ROOTS)
+_INSTRUMENTED_ROOTS = COMPONENT_GROUPS + TEST_ROOTS
 _INSTRUMENTATION_FILTER = f"^//({'|'.join(_INSTRUMENTED_ROOTS)})(/|:)"
 _PROFILE_ENV = {"LLVM_PROFILE_FILE", "GCOV_PREFIX", "GCOV_PREFIX_STRIP", "IGNORE_COVERAGE_COLLECTION_FAILURES"}
 _SOURCE_SUFFIXES = {".h", ".hpp", ".hh", ".hxx", ".inc", ".cpp", ".cc", ".c", ".cxx", ".m", ".mm"}
@@ -81,7 +80,7 @@ def _java_runtime(server_home: Path) -> Path:
 
 def _source_identity(root: Path) -> dict[str, str]:
     identities = {}
-    for top in _PRODUCTION_ROOTS:
+    for top in COMPONENT_GROUPS:
         for path in (root / top).rglob("*"):
             relative = path.relative_to(root).as_posix()
             if path.suffix in _SOURCE_SUFFIXES and not is_test_path(relative) and path.is_file():
@@ -106,7 +105,7 @@ def _source(
         if not normalize_authored_parents or (path.is_absolute() and not path.is_relative_to(root.as_posix())):
             raise ValueError(f"unsafe coverage source: {value}")
         relative = normalized.relative_to(root.as_posix()) if normalized.is_relative_to(root.as_posix()) else normalized
-        if len(relative.parts) < 2 or relative.parts[0] not in _PRODUCTION_ROOTS or ".." in relative.parts:
+        if len(relative.parts) < 2 or relative.parts[0] not in COMPONENT_GROUPS or ".." in relative.parts:
             raise ValueError(f"parent-relative coverage source is not authored: {value}")
         path, value = normalized, normalized.as_posix()
     if path.is_absolute():
@@ -114,7 +113,7 @@ def _source(
             value = path.relative_to(root.as_posix()).as_posix()
         except ValueError:
             return None
-    if value.partition("/")[0] not in _PRODUCTION_ROOTS:
+    if value.partition("/")[0] not in COMPONENT_GROUPS:
         return None
     if value != PurePosixPath(value).as_posix():
         raise ValueError(f"noncanonical coverage source: {value}")
@@ -184,7 +183,7 @@ def normalize_scopes(scopes: Sequence[str]) -> tuple[str, ...]:
         ):
             raise ValueError(f"invalid coverage scope: {scope}")
         prefix = scope.rstrip("/")
-        if prefix.partition("/")[0] not in _PRODUCTION_ROOTS or is_test_path(prefix):
+        if prefix.partition("/")[0] not in COMPONENT_GROUPS or is_test_path(prefix):
             raise ValueError(f"scope is not a production prefix: {scope}")
         normalized.append(prefix)
     return tuple(normalized)

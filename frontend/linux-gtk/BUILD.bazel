@@ -345,7 +345,7 @@ cc_test_binary(
     srcs = ["test/platform/GApplicationReplacementProbeMain.cpp"],
     copts = TEST_WARNING_COPTS + GTK_HEADER_COPTS,
     target_compatible_with = ["@platforms//os:linux"],
-    deps = ["//test:probe_process"] + [
+    deps = ["//testing:probe_process"] + [
         ":gtk_session_bus_test_support",
         "@aobus_native_deps//:gtkmm",
     ],
@@ -375,7 +375,7 @@ cc_test(
     visibility = ["//:__pkg__"],
     # do not sort: preserve the probe and fixture archive order.
     deps = [
-        "//test:probe_process",
+        "//testing:probe_process",
         ":gtk_test_support",
         "//core/media:media_test_support",
         "//core/audio:audio_fixture_support",
@@ -405,7 +405,7 @@ cc_test_binary(
     visibility = ["//:__pkg__"],
     # do not sort: preserve the probe and fixture archive order.
     deps = [
-        "//test:probe_process",
+        "//testing:probe_process",
         ":gtk_test_support",
         "//app/i18n:completion",
         ":gtk",

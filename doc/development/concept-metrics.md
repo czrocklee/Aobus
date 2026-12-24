@@ -9,7 +9,7 @@ ownership gains rather than treating any single count as an automatic veto
 ## What the vector measures
 
 `script/ao/policy/concept_scope.py` (schema 4) defines the denominator over core
-(`include/ao`, `core/*/include/ao`) and application
+(`core/*/include/ao`) and application
 (`app/{desktop,i18n,runtime,systemmedia,uimodel}/include/ao`) public headers:
 
 | Component                                | Definition                                                                                                                                                            |

@@ -71,20 +71,22 @@ class LintScopeTest(GitCheckoutTestCase):
                 self.assertEqual(lint_scope.plan(comparison).files, expected)
 
     def test_verified_comparisons_select_changed_native_files_but_not_lint_fixtures(self):
-        base = self.commit_files({"lib/Unchanged.cpp": "// base\n"})
+        base = self.commit_files({"core/sample/src/Unchanged.cpp": "// base\n"})
         self.git("checkout", "-b", "topic")
-        self.commit_files({"lib/Input.cc": "// input\n", "include/Api.hxx": "// declaration\n"})
+        self.commit_files(
+            {"core/sample/src/Input.cc": "// input\n", "core/sample/include/ao/Api.hxx": "// declaration\n"}
+        )
         self.commit_files(
             {
                 "frontend/macos-appkit/src/Window.mm": "// implementation\n",
-                "include/Detail.def": "// fragment\n",
+                "core/sample/include/ao/Detail.def": "// fragment\n",
                 "shared/Native.hpp": "// header outside the traditional source roots\n",
                 "app/uimodel/test/field/TrackRowFieldTest.cpp": "// test\n",
                 "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h": "// helper\n",
                 "tool/lint/AobusLintModule.cpp": "// checker module\n",
                 "test/lint/fixture/case.cpp": "// negative fixture\n",
                 "test/lint/Infrastructure.h": "// fixture infrastructure\n",
-                "lib/Legacy.C": "// no report for this extension in the Bazel lint aspect\n",
+                "core/sample/src/Legacy.C": "// no report for this extension in the Bazel lint aspect\n",
             }
         )
         self.assert_scope(
@@ -92,10 +94,10 @@ class LintScopeTest(GitCheckoutTestCase):
             (
                 "app/uimodel/test/field/TrackRowFieldTest.cpp",
                 "app/uimodel/testing/library/presentation/TrackPresentationTestSupport.h",
+                "core/sample/include/ao/Api.hxx",
+                "core/sample/include/ao/Detail.def",
+                "core/sample/src/Input.cc",
                 "frontend/macos-appkit/src/Window.mm",
-                "include/Api.hxx",
-                "include/Detail.def",
-                "lib/Input.cc",
                 "shared/Native.hpp",
                 "tool/lint/AobusLintModule.cpp",
             ),
@@ -104,11 +106,11 @@ class LintScopeTest(GitCheckoutTestCase):
     @unittest.skipIf(os.name == "nt", "Windows forbids newlines in filenames")
     def test_pr_lint_preserves_newlines_and_spaces_in_git_paths(self):
         base = self.commit_files({"README.md": "base"})
-        self.commit_files({"lib/one\ntwo space.cpp": ""})
-        self.assertEqual(lint_scope.plan(base).files, ("lib/one\ntwo space.cpp",))
+        self.commit_files({"core/sample/src/one\ntwo space.cpp": ""})
+        self.assertEqual(lint_scope.plan(base).files, ("core/sample/src/one\ntwo space.cpp",))
 
     def test_verified_empty_comparison_skips_production_lint(self):
-        base = self.commit_files({"lib/Input.cpp": "// unchanged\n"})
+        base = self.commit_files({"core/sample/src/Input.cpp": "// unchanged\n"})
         self.assertEqual(lint_scope.plan(base).files, ())
         self.git("commit", "--allow-empty", "-m", "unchanged tree")
         self.assert_scope(base, ())
@@ -116,19 +118,19 @@ class LintScopeTest(GitCheckoutTestCase):
     def test_pr_lint_requires_the_base_commit_to_reach_the_checked_out_merge(self):
         self.commit_files({"README.md": "base"})
         self.git("checkout", "-b", "topic")
-        self.commit_files({"lib/input.cpp": ""})
+        self.commit_files({"core/sample/src/input.cpp": ""})
         self.git("checkout", "main")
         base = self.commit_files({"README.md": "advanced main"})
         self.git("checkout", "topic")
         self.assertIsNone(lint_scope.plan(base).files)
         self.git("merge", "--no-ff", "main", "-m", "merge the base into topic")
-        self.assertEqual(lint_scope.plan(base).files, ("lib/input.cpp",))
+        self.assertEqual(lint_scope.plan(base).files, ("core/sample/src/input.cpp",))
 
     def test_pr_lint_rejects_invalid_bases_and_dirty_checkouts(self):
         base = self.commit_files({"README.md": "base"})
         self.git("tag", "-a", "annotated", "-m", "annotated")
-        self.commit_files({"lib/input.cpp": ""})
-        self.assertEqual(lint_scope.plan(base).files, ("lib/input.cpp",))
+        self.commit_files({"core/sample/src/input.cpp": ""})
+        self.assertEqual(lint_scope.plan(base).files, ("core/sample/src/input.cpp",))
         for invalid in (base[:12], "--all", "HEAD", "0" * 40, self.git("rev-parse", "annotated")):
             with self.subTest(invalid=invalid):
                 self.assertIsNone(lint_scope.plan(invalid).files)
@@ -144,7 +146,7 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_lint_rejects_malformed_git_bindings(self):
         base = self.commit_files({"README.md": "base"})
-        self.commit_files({"lib/Input.cpp": "change"})
+        self.commit_files({"core/sample/src/Input.cpp": "change"})
         metadata = str(self.root / ".git")
         worktree = str(self.root)
         for binding, diagnosis in (
@@ -165,7 +167,7 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_lint_rejects_missing_effective_metadata_but_ignores_another_checkout_binding(self):
         base = self.commit_files({"README.md": "base"})
-        self.commit_files({"lib/Input.cpp": "change"})
+        self.commit_files({"core/sample/src/Input.cpp": "change"})
         other = self.root.parent / "other-checkout"
         other.mkdir()
         metadata = other / "missing-metadata.git"
@@ -173,7 +175,7 @@ class LintScopeTest(GitCheckoutTestCase):
         for comparison in (base, None):
             with self.subTest(comparison=comparison):
                 with mock.patch.dict(os.environ, binding):
-                    self.assertEqual(lint_scope.plan(comparison).files, ("lib/Input.cpp",))
+                    self.assertEqual(lint_scope.plan(comparison).files, ("core/sample/src/Input.cpp",))
                 with (
                     mock.patch.dict(os.environ, {**binding, "AOBUS_GIT_WORK_TREE": str(self.root)}),
                     self.assertRaises(ValueError) as error,
@@ -183,24 +185,24 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_lint_does_not_narrow_a_clean_sparse_checkout(self):
         base = self.commit_files({"README.md": "base", "frontend/linux-gtk/test/HiddenTest.cpp": ""})
-        self.commit_files({"lib/input.cpp": ""})
-        self.git("sparse-checkout", "set", "--cone", "lib")
+        self.commit_files({"core/sample/src/input.cpp": ""})
+        self.git("sparse-checkout", "set", "--cone", "core/sample")
         self.assertFalse((self.root / "frontend/linux-gtk/test/HiddenTest.cpp").exists())
         self.assert_scope(base, None)
 
     def test_ignored_files_and_local_untracked_controls_do_not_expand_scope(self):
         base = self.commit_files({".gitignore": "build-*/\n", "README.md": "base\n"})
-        self.commit_files({"lib/Input.cpp": "// changed\n"})
-        self.write_file("lib/build-preview/Generated.cpp", "// ignored native source\n")
-        self.write_file("lib/build-preview/BUILD.bazel", "# ignored control\n")
-        self.assert_scope(base, ("lib/Input.cpp",))
+        self.commit_files({"core/sample/src/Input.cpp": "// changed\n"})
+        self.write_file("core/sample/build-preview/Generated.cpp", "// ignored native source\n")
+        self.write_file("core/sample/build-preview/BUILD.bazel", "# ignored control\n")
+        self.assert_scope(base, ("core/sample/src/Input.cpp",))
 
-        self.write_file("lib/BUILD.bazel", "# untracked package\n")
-        self.assertEqual(lint_scope.plan(None).files, ("lib/Input.cpp",))
+        self.write_file("core/sample/BUILD.bazel", "# untracked package\n")
+        self.assertEqual(lint_scope.plan(None).files, ("core/sample/src/Input.cpp",))
 
     def test_verified_scope_ignores_controls_with_or_without_added_source(self):
-        alias = 'alias(name="check", actual="//lib:default")\n'
-        base = self.commit_files({"BUILD.bazel": alias, "lib/Unchanged.cpp": "// unchanged\n"})
+        alias = 'alias(name="check", actual="//core/sample:default")\n'
+        base = self.commit_files({"BUILD.bazel": alias, "core/sample/src/Unchanged.cpp": "// unchanged\n"})
         controls = self.commit_files(
             {
                 "BUILD.bazel": alias.replace(":default", ":native"),
@@ -216,15 +218,17 @@ class LintScopeTest(GitCheckoutTestCase):
 
         self.commit_files(
             {
-                "lib/BUILD.bazel": 'cc_library(name="new", srcs=["New.cpp"])\n',
-                "lib/New.cpp": "// new implementation\n",
+                "core/sample/BUILD.bazel": 'cc_library(name="new", srcs=["src/New.cpp"])\n',
+                "core/sample/src/New.cpp": "// new implementation\n",
             }
         )
-        self.assert_scope(controls, ("lib/New.cpp",))
+        self.assert_scope(controls, ("core/sample/src/New.cpp",))
 
     def test_verified_deletions_do_not_select_missing_files_or_the_full_graph(self):
-        base = self.commit_files({"lib/Deleted.cpp": "// removed\n", "lib/BUILD.bazel": "# removed package\n"})
-        self.git("rm", "lib/Deleted.cpp", "lib/BUILD.bazel")
+        base = self.commit_files(
+            {"core/sample/src/Deleted.cpp": "// removed\n", "core/sample/BUILD.bazel": "# removed package\n"}
+        )
+        self.git("rm", "core/sample/src/Deleted.cpp", "core/sample/BUILD.bazel")
         self.commit("delete native input and package")
         self.assert_scope(base, ())
 
@@ -241,20 +245,20 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_local_lint_uses_previous_commit_on_main(self):
         self.commit_files({"README.md": "initial commit"})
-        previous = self.commit_files({"lib/Earlier.cpp": "earlier commit"})
-        self.commit_files({"lib/MainChange.cpp": "last commit"})
+        previous = self.commit_files({"core/sample/src/Earlier.cpp": "earlier commit"})
+        self.commit_files({"core/sample/src/MainChange.cpp": "last commit"})
         plan = lint_scope.plan(None)
-        self.assertEqual(plan.files, ("lib/MainChange.cpp",))
+        self.assertEqual(plan.files, ("core/sample/src/MainChange.cpp",))
         self.assertIn(previous, plan.reason)
 
     def test_local_lint_uses_only_the_actual_main_branch_as_topic_base(self):
         base = self.commit_files({"README.md": "initial commit"})
         self.git("checkout", "-b", "topic")
-        self.commit_files({"lib/Earlier.cpp": "earlier topic commit"})
-        tip = self.commit_files({"lib/Latest.cpp": "latest topic commit"})
+        self.commit_files({"core/sample/src/Earlier.cpp": "earlier topic commit"})
+        tip = self.commit_files({"core/sample/src/Latest.cpp": "latest topic commit"})
         self.git("tag", "main", tip)
 
-        expected = ("lib/Earlier.cpp", "lib/Latest.cpp")
+        expected = ("core/sample/src/Earlier.cpp", "core/sample/src/Latest.cpp")
         with self.subTest(main="branch and tag"):
             plan = lint_scope.plan(None)
             self.assertEqual(plan.files, expected)
@@ -285,7 +289,7 @@ class LintScopeTest(GitCheckoutTestCase):
                 if history == "unrelated branch":
                     self.git("checkout", "--orphan", "unrelated")
                     self.git("rm", "-rf", "--", ".")
-                    self.commit_files({"lib/Input.cpp": "unrelated root"})
+                    self.commit_files({"core/sample/src/Input.cpp": "unrelated root"})
                 with mock.patch.dict(os.environ, environment), contextlib.redirect_stderr(io.StringIO()) as stderr:
                     plan = lint_scope.plan(None)
                 self.assertIsNone(plan.files)
@@ -295,15 +299,17 @@ class LintScopeTest(GitCheckoutTestCase):
                 self.assertNotRegex(plan.reason, r"Command \[|returned non-zero|--no-replace-objects|fatal:|--commit")
 
     def test_local_lint_combines_topic_commit_and_dirty_paths_without_main_only_changes(self):
-        self.commit_files({"include/Unstaged.hpp": "base", "lib/MainOnly.cpp": "common ancestor"})
+        self.commit_files(
+            {"core/sample/include/ao/Unstaged.hpp": "base", "core/sample/src/MainOnly.cpp": "common ancestor"}
+        )
         self.git("checkout", "-b", "topic")
-        self.commit_files({"lib/Committed.cpp": "topic commit"})
+        self.commit_files({"core/sample/src/Committed.cpp": "topic commit"})
         self.git("checkout", "main")
-        self.commit_files({"lib/MainOnly.cpp": "main-only edit"})
+        self.commit_files({"core/sample/src/MainOnly.cpp": "main-only edit"})
         self.git("checkout", "topic")
-        self.write_file("include/Unstaged.hpp", "working tree")
-        self.write_file("lib/Staged.cpp", "new source")
-        self.git("add", "lib/Staged.cpp")
+        self.write_file("core/sample/include/ao/Unstaged.hpp", "working tree")
+        self.write_file("core/sample/src/Staged.cpp", "new source")
+        self.git("add", "core/sample/src/Staged.cpp")
         self.write_file("frontend/windows-winui/src/new source.cpp", "")
 
         index = self.root / ".git" / "index"
@@ -311,22 +317,22 @@ class LintScopeTest(GitCheckoutTestCase):
         self.assertEqual(
             lint_scope.plan(None).files,
             (
+                "core/sample/include/ao/Unstaged.hpp",
+                "core/sample/src/Committed.cpp",
+                "core/sample/src/Staged.cpp",
                 "frontend/windows-winui/src/new source.cpp",
-                "include/Unstaged.hpp",
-                "lib/Committed.cpp",
-                "lib/Staged.cpp",
             ),
         )
         self.assertEqual(index.read_bytes(), before)
 
     def test_local_lint_ignores_replace_refs_when_selecting_the_base(self):
         os.environ.pop("GIT_NO_REPLACE_OBJECTS", None)
-        self.commit_files({"lib/Input.cpp": "base", "lib/MainOnly.cpp": "base"})
+        self.commit_files({"core/sample/src/Input.cpp": "base", "core/sample/src/MainOnly.cpp": "base"})
         self.git("branch", "topic")
-        replacement = self.commit_files({"lib/MainOnly.cpp": "main-only edit"})
-        main = self.commit_files({"lib/Input.cpp": "shared edit", "lib/MainOnly.cpp": "base"})
+        replacement = self.commit_files({"core/sample/src/MainOnly.cpp": "main-only edit"})
+        main = self.commit_files({"core/sample/src/Input.cpp": "shared edit", "core/sample/src/MainOnly.cpp": "base"})
         self.git("checkout", "topic")
-        topic = self.commit_files({"lib/Input.cpp": "shared edit"})
+        topic = self.commit_files({"core/sample/src/Input.cpp": "shared edit"})
 
         # The real main tree matches topic. The replacement main tree instead
         # differs at both paths, and the graft makes it look like an ancestor.
@@ -334,34 +340,34 @@ class LintScopeTest(GitCheckoutTestCase):
         self.git("replace", main, replacement)
         self.assertEqual(git_files.diff_base(), main)
 
-        self.assertEqual(lint_scope.plan(None).files, ("lib/Input.cpp",))
+        self.assertEqual(lint_scope.plan(None).files, ("core/sample/src/Input.cpp",))
 
     def test_local_lint_drops_a_touch_but_keeps_a_same_size_edit(self):
-        name = "lib/Input.cpp"
+        name = "core/sample/src/Input.cpp"
         original = "// original\n"
         base = self.commit_files({".gitattributes": "*.cpp text eol=lf\n", name: original})
         self.git("checkout", "-b", "topic")
-        self.commit_files({"lib/Topic.cpp": "// topic\n"})
+        self.commit_files({"core/sample/src/Topic.cpp": "// topic\n"})
         self.advance_mtime(name)
 
         index = self.root / ".git" / "index"
         before = index.read_bytes(), index.stat().st_mtime_ns
-        self.assert_scope(base, ("lib/Topic.cpp",))
+        self.assert_scope(base, ("core/sample/src/Topic.cpp",))
         self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), before)
 
         # A touch and a same-size edit can both yield an all-zero worktree OID.
         self.write_file(name, original.replace("original", "modified"))
         self.advance_mtime(name)
-        self.assertEqual(lint_scope.plan(None).files, (name, "lib/Topic.cpp"))
+        self.assertEqual(lint_scope.plan(None).files, (name, "core/sample/src/Topic.cpp"))
 
         self.git("add", name)
         self.write_file(name, original)
         self.advance_mtime(name)
-        self.assertEqual(lint_scope.plan(None).files, ("lib/Topic.cpp",))
+        self.assertEqual(lint_scope.plan(None).files, ("core/sample/src/Topic.cpp",))
         self.assertIsNone(lint_scope.plan(base).files)  # explicit comparison still requires a clean index
 
     def test_local_lint_compares_native_bytes_after_checkout_eol_conversion(self):
-        name = "lib/Input.cpp"
+        name = "core/sample/src/Input.cpp"
         self.commit_files({".gitattributes": "*.cpp text eol=crlf\n", name: "// original\n"})
         self.git("checkout", "-b", "topic")
         path = self.root / name
@@ -377,7 +383,7 @@ class LintScopeTest(GitCheckoutTestCase):
         self.assertEqual(lint_scope.plan(None).files, (name,))
 
     def test_local_lint_keeps_uncertain_native_inputs_with_a_custom_filter(self):
-        name = "lib/Input.cpp"
+        name = "core/sample/src/Input.cpp"
         self.commit_files({".gitattributes": "*.cpp filter=unspecified\n", name: "// original\n"})
         self.git("checkout", "-b", "topic")
         self.advance_mtime(name)
@@ -385,7 +391,7 @@ class LintScopeTest(GitCheckoutTestCase):
 
     @unittest.skipIf(os.name == "nt", "Windows discovery deliberately ignores executable-bit changes")
     def test_local_lint_keeps_mode_only_native_change(self):
-        name = "lib/Input.cpp"
+        name = "core/sample/src/Input.cpp"
         self.commit_files({name: "// original\n"})
         self.git("checkout", "-b", "topic")
         self.git("config", "core.filemode", "true")
@@ -394,13 +400,17 @@ class LintScopeTest(GitCheckoutTestCase):
 
     def test_renames_select_only_surviving_eligible_destinations(self):
         base = self.commit_files(
-            {"lib/Retired.cpp": "// retired\n", "lib/Old.cpp": "// renamed\n", "doc/sample.md": "// promoted\n"}
+            {
+                "core/sample/src/Retired.cpp": "// retired\n",
+                "core/sample/src/Old.cpp": "// renamed\n",
+                "doc/sample.md": "// promoted\n",
+            }
         )
         self.git("checkout", "-b", "topic")
-        (self.root / "lib/Retired.cpp").rename(self.root / "doc/retired.md")
-        (self.root / "lib/Old.cpp").rename(self.root / "lib/New.cpp")
-        (self.root / "doc/sample.md").rename(self.root / "lib/Promoted.h")
-        expected = ("lib/New.cpp", "lib/Promoted.h")
+        (self.root / "core/sample/src/Retired.cpp").rename(self.root / "doc/retired.md")
+        (self.root / "core/sample/src/Old.cpp").rename(self.root / "core/sample/src/New.cpp")
+        (self.root / "doc/sample.md").rename(self.root / "core/sample/src/Promoted.h")
+        expected = ("core/sample/src/New.cpp", "core/sample/src/Promoted.h")
         self.assertEqual(lint_scope.plan(None).files, expected)
         self.git("add", "--all")
         self.assertEqual(lint_scope.plan(None).files, expected)
@@ -409,21 +419,21 @@ class LintScopeTest(GitCheckoutTestCase):
 
     @unittest.skipIf(os.name == "nt", "native symlink creation needs separate Windows privileges")
     def test_only_regular_sides_of_native_symlink_transitions_are_selected(self):
-        base = self.commit_files({"README.md": "link target\n", "lib/ToLink.cpp": "// original\n"})
-        (self.root / "lib/ToRegular.hpp").symlink_to("../README.md")
+        base = self.commit_files({"README.md": "link target\n", "core/sample/src/ToLink.cpp": "// original\n"})
+        (self.root / "core/sample/src/ToRegular.hpp").symlink_to("../../../README.md")
         links = self.commit("add native-named symlink")
         self.assert_scope(base, ())
         self.git("checkout", "-b", "topic")
 
-        untracked = self.root / "lib/Untracked.cpp"
-        untracked.symlink_to("../README.md")
+        untracked = self.root / "core/sample/src/Untracked.cpp"
+        untracked.symlink_to("../../../README.md")
         self.assertEqual(lint_scope.plan(None).files, ())
         untracked.unlink()
 
-        to_link = self.root / "lib/ToLink.cpp"
+        to_link = self.root / "core/sample/src/ToLink.cpp"
         to_link.unlink()
-        to_link.symlink_to("../README.md")
-        to_regular = "lib/ToRegular.hpp"
+        to_link.symlink_to("../../../README.md")
+        to_regular = "core/sample/src/ToRegular.hpp"
         (self.root / to_regular).unlink()
         self.write_file(to_regular, "// declaration\n")
         self.assertEqual(lint_scope.plan(None).files, (to_regular,))
@@ -433,25 +443,25 @@ class LintScopeTest(GitCheckoutTestCase):
     def test_verified_scope_skips_gitlinks_and_symlinks_materialized_as_text(self):
         base = self.commit_files({"README.md": "link target\n"})
         self.git("config", "core.symlinks", "false")
-        symlink = "lib/Link.cpp"
+        symlink = "core/sample/src/Link.cpp"
         payload = self.git("hash-object", "-w", "README.md")
         self.git("update-index", "--add", "--cacheinfo", f"120000,{payload},{symlink}")
         self.git("checkout-index", "--", symlink)
         self.assertTrue((self.root / symlink).is_file())
         self.assertFalse((self.root / symlink).is_symlink())
 
-        submodule = "lib/Nested.cpp"
+        submodule = "core/sample/src/Nested.cpp"
         self.git("update-index", "--add", "--cacheinfo", f"160000,{base},{submodule}")
         (self.root / submodule).mkdir()
-        self.write_file("lib/Input.cpp", "// native source\n")
-        self.git("add", "lib/Input.cpp")
+        self.write_file("core/sample/src/Input.cpp", "// native source\n")
+        self.git("add", "core/sample/src/Input.cpp")
         self.git("commit", "-m", "record non-regular Git modes alongside a source")
-        self.assert_scope(base, ("lib/Input.cpp",))
+        self.assert_scope(base, ("core/sample/src/Input.cpp",))
 
     def test_lint_falls_back_when_index_flags_can_hide_changes(self):
-        name = "lib/Input.cpp"
+        name = "core/sample/src/Input.cpp"
         base = self.commit_files({name: "// original\n"})
-        self.commit_files({"include/Api.h": "// declaration\n"})
+        self.commit_files({"core/sample/include/ao/Api.h": "// declaration\n"})
         for flag in ("assume-unchanged", "skip-worktree"):
             with self.subTest(flag=flag):
                 self.git("update-index", f"--{flag}", name)
@@ -462,7 +472,7 @@ class LintScopeTest(GitCheckoutTestCase):
         name = "BUILD.bazel"
         self.commit_files({name: "# base\n"})
         self.git("checkout", "-b", "topic")
-        self.commit_files({name: "# topic\n", "lib/Input.cpp": "// new source\n"})
+        self.commit_files({name: "# topic\n", "core/sample/src/Input.cpp": "// new source\n"})
         self.git("checkout", "main")
         self.commit_files({name: "# main\n"})
         self.git("checkout", "topic")

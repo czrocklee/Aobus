@@ -22,8 +22,8 @@ HEADER_SUFFIXES = (".h", ".hh", ".hpp", ".hxx")
 FRAGMENT_SUFFIXES = (".def",)
 LINT_SUFFIXES = (*TRANSLATION_UNIT_SUFFIXES, *HEADER_SUFFIXES, *FRAGMENT_SUFFIXES)
 
-STRICT_HEADER_FOLDERS = ("lib", *COMPONENT_GROUPS, "include", "tool")
-RELAXED_HEADER_FOLDERS = (*TEST_ROOTS, "include")
+STRICT_HEADER_FOLDERS = (*COMPONENT_GROUPS, "tool")
+RELAXED_HEADER_FOLDERS = TEST_ROOTS
 
 # Clang tooling does not consume MSVC code-generation toggles or its warning
 # promotion: /WX would turn Clang-only compatibility warnings into hard errors.

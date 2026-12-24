@@ -229,7 +229,7 @@ cc_binary(
     testonly = True,
     srcs = ["test/field/TrackFieldLocalTimeProbeMacos.cpp"],
     target_compatible_with = ["@platforms//os:macos"],
-    deps = ["//test:probe_process"],
+    deps = ["//testing:probe_process"],
 )
 
 cc_test(
@@ -247,7 +247,7 @@ cc_test(
     # do not sort: preserve fixture archive order across the platform selections.
     deps = [
         "//core/audio:audio_fixture_support",
-        "//test:common_test_support",
+        "//testing:common_test_support",
         ":uimodel_test_support",
         ":track_presentation_test_support",
         "//app/i18n:message_catalog_test_support",
@@ -266,7 +266,7 @@ cc_test(
         "//core/query",
         "@aobus_test_deps//:catch2",
     ] + select({
-        "@platforms//os:macos": ["//test:probe_process"],
+        "@platforms//os:macos": ["//testing:probe_process"],
         "//conditions:default": [],
     }),
 )

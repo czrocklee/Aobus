@@ -2,7 +2,7 @@
 
 COMPONENT_GROUPS = ("core", "app", "frontend")
 TEST_ROOTS = ("test", "testing")
-ANALYZER_FOLDERS = ("lib", "include", *COMPONENT_GROUPS, *TEST_ROOTS, "tool/lint")
+ANALYZER_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "tool/lint")
 TEST_PATH_PATTERN = rf"^(({'|'.join(COMPONENT_GROUPS)})/[^/]+/)?({'|'.join(TEST_ROOTS)})/"
 
 

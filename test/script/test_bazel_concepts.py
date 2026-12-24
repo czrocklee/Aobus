@@ -16,6 +16,8 @@ from ao.portal import bazel_concepts as concepts
 from ao.portal.dependency_checks import Request
 
 CHECKSUM = "a" * 64
+CONSUMER = "//frontend/tui:consumer"
+SOURCE = "frontend/tui/src/Use.cpp"
 
 
 def _sha(path: Path) -> str:
@@ -37,10 +39,10 @@ def _action(owner, mnemonic, inputs, outputs, **fields):
     return dict(owner=owner, mnemonic=mnemonic, inputs=inputs, outputs=outputs, **fields)
 
 
-def _compile(*, source="lib/Use.cpp", output="bazel-out/target/bin/Use.o", owner="//lib:consumer", inputs=(), **fields):
+def _compile(*, source=SOURCE, output="bazel-out/target/bin/Use.o", owner=CONSUMER, inputs=(), **fields):
     argv = [
         "clang++",
-        "-Iinclude",
+        "-Icore/utility/include",
         "-Iapp/systemmedia/include",
         "-std=c++26",
         "-Werror",
@@ -104,12 +106,12 @@ def _document(actions, *, tree_artifacts=()):
 def _standalone_compile(argv=None, *, environment=()):
     action = _compile()
     return concepts.CompileAction(
-        "//lib:consumer",
+        CONSUMER,
         CHECKSUM,
         False,
         "CppCompile",
-        "lib/Use.cpp",
-        "lib/Use.cpp",
+        SOURCE,
+        SOURCE,
         tuple(argv if argv is not None else action["arguments"]),
         tuple(environment),
         frozenset(action["inputs"]),
@@ -123,15 +125,15 @@ class ConfiguredConceptCohortTest(unittest.TestCase):
             source="tool/Generate.cpp", output="bazel-out/exec/Generate.o", owner="//tool:generator", tool=True
         )
         native = _compile(inputs=(builder["outputs"][0],))
-        pic = _compile(output="bazel-out/target/bin/Use.pic.o", inputs=("include/ao/Unused.h",))
-        link = _action("//app:product", "CppLink", native["outputs"][:1], ["bazel-out/target/bin/product"])
+        pic = _compile(output="bazel-out/target/bin/Use.pic.o", inputs=("core/utility/include/ao/Unused.h",))
+        link = _action("//frontend/tui:product", "CppLink", native["outputs"][:1], ["bazel-out/target/bin/product"])
         graph = concepts.ActionGraph(_document([native, pic, builder, link]), "linux")
         selected = graph.reachable(link["outputs"])
         self.assertEqual(
             [(action.outputs[0], action.is_tool) for action in selected],
             [(native["outputs"][0], False), (builder["outputs"][0], True)],
         )
-        self.assertNotIn("include/ao/Unused.h", graph.required_inputs)
+        self.assertNotIn("core/utility/include/ao/Unused.h", graph.required_inputs)
 
     def test_shared_python_bytecode_does_not_drop_the_native_consumer(self):
         # rules_python legitimately emits identical precompilation actions under two owners.
@@ -145,14 +147,14 @@ class ConfiguredConceptCohortTest(unittest.TestCase):
             executionPlatform="@@platforms//host:host",
         )
         graph = concepts.ActionGraph(_document([native, bytecode, {**bytecode, "owner": "//py:second"}]), "linux")
-        self.assertEqual([action.source for action in graph.reachable(bytecode["outputs"])], ["lib/Use.cpp"])
+        self.assertEqual([action.source for action in graph.reachable(bytecode["outputs"])], [SOURCE])
 
     def test_tree_child_reaches_the_declared_tree_producer(self):
         native = _compile()
         tree = "bazel-out/target/bin/generated"
-        generate = _action("//lib:tree", "GenerateTree", native["outputs"][:1], [tree])
+        generate = _action("//frontend/tui:tree", "GenerateTree", native["outputs"][:1], [tree])
         graph = concepts.ActionGraph(_document([native, generate], tree_artifacts=(tree,)), "linux")
-        self.assertEqual([action.source for action in graph.reachable([tree + "/nested/config.h"])], ["lib/Use.cpp"])
+        self.assertEqual([action.source for action in graph.reachable([tree + "/nested/config.h"])], [SOURCE])
 
     def test_inline_response_arguments_recover_the_compile_source(self):
         action = _compile()
@@ -167,17 +169,20 @@ class ConceptGraphQueryTest(unittest.TestCase):
     def test_windows_opaque_response_uses_the_scoped_compile_context_write(self):
         # Bazel 9.2 fails when the broad query asks for all FileWrite bytes.
         native = _compile(arguments=["cl.exe", "@opaque.params"])
-        expanded = ["cl.exe", "/Iinclude", "/c", "lib/Use.cpp", "/Fo" + native["outputs"][0]]
+        expanded = ["cl.exe", "/Icore/utility/include", "/c", SOURCE, "/Fo" + native["outputs"][0]]
         context = _action(
             native["owner"], "FileWrite", [], ["bazel-out/target/bin/consumer.aobus-compile-context.json"]
         )
         write = {
             **context,
             "fileContents": json.dumps(
-                {"quote_includes": ["include"], "compile_argv": [{"outputs": native["outputs"], "argv": expanded}]}
+                {
+                    "quote_includes": ["core/utility/include"],
+                    "compile_argv": [{"outputs": native["outputs"], "argv": expanded}],
+                }
             ),
         }
-        expression = 'deps(set("//lib:consumer"))'
+        expression = 'deps(set("//frontend/tui:consumer"))'
 
         def query(action, arguments):
             self.assertEqual(action, "aquery")
@@ -190,7 +195,7 @@ class ConceptGraphQueryTest(unittest.TestCase):
 
         attempt = object.__new__(concepts._Attempt)
         attempt.invoke = query
-        graph = attempt.graph(["//lib:consumer"], "windows")
+        graph = attempt.graph([CONSUMER], "windows")
         self.assertEqual(graph.reachable(native["outputs"])[0].argv, tuple(expanded))
 
 
@@ -200,7 +205,7 @@ class NativeDependencyTransportTest(unittest.TestCase):
         native = _standalone_compile(
             [
                 "g++",
-                "-Iinclude",
+                "-Icore/utility/include",
                 "-Werror",
                 "-flto=auto",
                 "-fno-canonical-system-headers",
@@ -208,7 +213,7 @@ class NativeDependencyTransportTest(unittest.TestCase):
                 "-MF",
                 output + ".d",
                 "-c",
-                "lib/Use.cpp",
+                SOURCE,
                 "-o",
                 output,
             ]
@@ -248,10 +253,10 @@ class NativeDependencyTransportTest(unittest.TestCase):
         argv = concepts._ast_command(native, "linux", metadata, header, depfile)
         self.assertEqual(argv[0], metadata["clang"])
         self.assertIn("-DBOOST_PFR_USE_CPP26=0", argv)
-        self.assertIn("-Iinclude", argv)
+        self.assertIn("-Icore/utility/include", argv)
         self.assertIn("-isystem/nix/store/include", argv)
         self.assertTrue(
-            {"-flto=auto", "-fno-fat-lto-objects", "-fno-canonical-system-headers", "lib/Use.cpp"}.isdisjoint(argv)
+            {"-flto=auto", "-fno-fat-lto-objects", "-fno-canonical-system-headers", SOURCE}.isdisjoint(argv)
         )
         self.assertEqual(argv[-1], str(header))
 
@@ -260,7 +265,7 @@ class NativeDependencyTransportTest(unittest.TestCase):
             [
                 "cl.exe",
                 "/c",
-                "lib/Use.cpp",
+                SOURCE,
                 "/WX",
                 "/GL",
                 "/FIpch.h",
@@ -281,7 +286,7 @@ class NativeDependencyTransportTest(unittest.TestCase):
 
     def test_clang_cl_ast_addresses_a_header_with_spaces_as_one_argument(self):
         native = _standalone_compile(
-            ["cl.exe", "/c", "lib/Use.cpp", "/WX", "/FIpch.h", "/Fooriginal.obj", "/showIncludes"],
+            ["cl.exe", "/c", SOURCE, "/WX", "/FIpch.h", "/Fooriginal.obj", "/showIncludes"],
             environment=(("VSLANG", "1033"),),
         )
         metadata = {"clang": "clang-cl", "system_arguments": [], "analysis_arguments": []}
@@ -319,23 +324,28 @@ class NativeDependencyTransportTest(unittest.TestCase):
 
     def test_make_depfile_preserves_make_escapes_and_unicode_in_paths(self):
         text = (
-            "out\\ file.o: lib/Source.cpp path\\ with\\ space.h hash\\#name.h cash$$name.h \\\n"
-            " include/ao/No\u2028Break.h\n"
+            "out\\ file.o: frontend/tui/src/Source.cpp path\\ with\\ space.h hash\\#name.h cash$$name.h \\\n"
+            " core/utility/include/ao/No\u2028Break.h\n"
         )
         target, dependencies = concepts.parse_dependencies(text)
         self.assertEqual(target, ["out file.o"])
         self.assertEqual(
             dependencies,
-            ["lib/Source.cpp", "path with space.h", "hash#name.h", "cash$name.h", "include/ao/No\u2028Break.h"],
+            [
+                "frontend/tui/src/Source.cpp",
+                "path with space.h",
+                "hash#name.h",
+                "cash$name.h",
+                "core/utility/include/ao/No\u2028Break.h",
+            ],
         )
 
 
 class ConceptConsumerTest(unittest.TestCase):
     """Run the real cohort, dependency, AST and report consumers over a tiny graph."""
 
-    source = "lib/Use.cpp"
     extra_sources = ()
-    core = "include/ao/Used.h"
+    core = "core/utility/include/ao/Used.h"
     application = "app/systemmedia/include/ao/systemmedia/linux/Unused.h"
     script = "script/smoke.py"
     wrapper = "bazel-out/target/bin/wrapper"
@@ -358,7 +368,7 @@ class ConceptConsumerTest(unittest.TestCase):
         _write(self.root, ".bazelversion", "9.2.0\n")
         _write(self.root, self.core, "namespace ao { struct A {}; }\n")
         _write(self.root, self.application, "#include <ao/Used.h>\nnamespace ao { struct B { A value; }; }\n")
-        _write(self.root, self.source, "#include <ao/Used.h>\nint main() { return 0; }\n")
+        _write(self.root, SOURCE, "#include <ao/Used.h>\nint main() { return 0; }\n")
         _write(self.root, self.script, "# wrapper's direct source, not a compiler input\n")
         self.bazel = _write(self.base, "bazel", "fixture Bazel")
         self.prepared = self.base / "prepared"
@@ -492,7 +502,7 @@ class ConceptConsumerTest(unittest.TestCase):
 
     def materialize(self, arguments):
         for name in (
-            self.source,
+            SOURCE,
             *self.extra_sources,
             self.core,
             self.application,
@@ -532,7 +542,7 @@ class ConceptConsumerTest(unittest.TestCase):
         if "-E" in argv:
             self.assertEqual(argv[0], self.compiler_relative)
             source = argv[argv.index("-E") + 1]
-            self.assertIn(source, (self.source, *self.extra_sources))
+            self.assertIn(source, (SOURCE, *self.extra_sources))
             output = Path(argv[argv.index("-o") + 1])
             output.write_bytes(b"// fresh preprocess\n")
             dependency_text = f"{_make_word(str(output))}: {source} {self.core}\n"
@@ -581,7 +591,7 @@ class ConceptConsumerTest(unittest.TestCase):
                 realpath = os.path.realpath
                 aliases = {
                     os.path.normcase(str(self.execution_root / name)): self.root / name
-                    for name in (self.source, *self.extra_sources, self.core, self.application, self.script)
+                    for name in (SOURCE, *self.extra_sources, self.core, self.application, self.script)
                 }
 
                 def resolve(path, *args, **kwargs):
@@ -595,7 +605,7 @@ class ConceptConsumerTest(unittest.TestCase):
             stack.enter_context(patch.object(concepts.bazel_workspace, "invocation", return_value=[str(self.bazel)]))
             stack.enter_context(patch.object(concepts.bazel_workflows, "selected_compiler", return_value="clang"))
             stack.enter_context(patch.object(concepts, "_process", side_effect=self.process))
-            chain = concept_scope.ConstructionChain("fixture", self.source, ("construct A", "construct B"))
+            chain = concept_scope.ConstructionChain("fixture", SOURCE, ("construct A", "construct B"))
             stack.enter_context(patch.object(concept_scope, "CONSTRUCTION_CHAINS", (chain,)))
             return concepts.write_bazel_report(
                 Request(config="debug", path=str(self.tree), jobs=1), sdk_facts=self.sdk, root=self.root
@@ -619,7 +629,7 @@ class ConceptConsumerTest(unittest.TestCase):
         contexts = report["measurement"]["headerContexts"]
         self.assertEqual(
             {row["header"]: row["owner"] for row in contexts},
-            {self.core: "//lib:consumer", self.application: "//lib:consumer"},
+            {self.core: "//frontend/tui:consumer", self.application: "//frontend/tui:consumer"},
         )
 
     def test_wrapped_cpp_output_counts_actual_includes_and_retains_the_unused_public_header(self):

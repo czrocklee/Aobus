@@ -11,7 +11,7 @@ from ao.core.proc import die
 from ao.policy.source_layout import COMPONENT_GROUPS, TEST_ROOTS, is_test_path
 from ao.portal import git_files
 
-AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "include", "lib", "tool")
+AUDIT_FOLDERS = (*COMPONENT_GROUPS, *TEST_ROOTS, "tool")
 LINT_FIXTURE_PARTS = ("test", "lint", "fixture")
 
 GTK_ROLE_PREFIXES = ("frontend/linux-gtk/src/", "frontend/linux-gtk/test/", "frontend/linux-gtk/testing/")

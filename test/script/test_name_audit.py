@@ -77,7 +77,7 @@ class NameAuditTest(unittest.TestCase):
             files = [
                 ("app/FooUtils.h", "struct Foo final {};", "generic-file"),
                 ("app/FooHelpers.h", "struct Foo final {};", "generic-file"),
-                ("lib/audio/BadController.cpp", controller, "role-location"),
+                ("core/audio/src/BadController.cpp", controller, "role-location"),
                 ("app/linux-gtk/BadController.h", controller, "role-location"),
                 ("test/linux-gtk/BadController.h", controller, "role-location"),
                 ("frontend/linux-gtk/include/BadController.h", controller, "role-location"),
@@ -90,8 +90,10 @@ class NameAuditTest(unittest.TestCase):
                 ("app/tui/BadController.h", controller, "role-location"),
                 ("test/tui/BadController.h", controller, "role-location"),
                 ("frontend/tui/include/BadController.h", controller, "role-location"),
-                ("include/ao/FakeBackend.h", "class FakeBackend final {};", "test-double"),
-                ("include/ao/SpyProbe.h", "class SpyProbe final {};", "test-double"),
+                ("core/audio/include/ao/audio/FakeBackend.h", "class FakeBackend final {};", "test-double"),
+                ("core/audio/include/ao/audio/SpyProbe.h", "class SpyProbe final {};", "test-double"),
+                ("lib/audio/BadController.cpp", controller, None),
+                ("include/ao/audio/FakeBackend.h", "class FakeBackend final {};", None),
             ]
             for name, source, _ in files:
                 path = root / name
@@ -102,7 +104,7 @@ class NameAuditTest(unittest.TestCase):
 
         self.assertCountEqual(
             [(issue.path, issue.kind) for issue in issues],
-            [(root / name, kind) for name, _, kind in files],
+            [(root / name, kind) for name, _, kind in files if kind is not None],
         )
 
     def test_shared_media_bridge_location_does_not_admit_runtime_or_sibling_bridges(self):
@@ -138,7 +140,7 @@ class NameAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             files = {
-                "include/ao/PlaybackTransport.h": "struct PlaybackTransportTestAccess;",
+                "core/audio/include/ao/audio/PlaybackTransport.h": "struct PlaybackTransportTestAccess;",
                 "app/runtime/src/TestAccess.cpp": "class TestAccess final {};",
                 "app/runtime/testing/AppRuntimeTestSupport.h": "class RuntimeTestAccess final {};",
             }

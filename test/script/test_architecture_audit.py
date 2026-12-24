@@ -38,10 +38,11 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "frontend/macos-appkit/src",
                 "frontend/windows-winui/src",
                 "frontend/tui/src",
-                "app/cli",
+                "frontend/cli/src",
                 "core/audio/include/ao/audio",
                 "core/utility/include/ao/yaml",
                 "test",
+                "testing",
             ):
                 (source_root / relative_dir).mkdir(parents=True, exist_ok=True)
 
@@ -83,7 +84,7 @@ class ArchitectureAuditTest(unittest.TestCase):
             (source_root / "app/runtime/src/Reverse.cpp").write_text(
                 '#include "systemmedia/linux/MprisBusSession.h"\n', encoding="utf-8"
             )
-            (source_root / "app/cli/Reverse.cpp").write_text(
+            (source_root / "frontend/cli/src/Reverse.cpp").write_text(
                 '#include "ao/systemmedia/linux/MprisBridge.h"\n', encoding="utf-8"
             )
             (source_root / public_field / "Reverse.h").write_text(
@@ -170,7 +171,7 @@ class ArchitectureAuditTest(unittest.TestCase):
             self.assertIn(("system_media_frontend", f"{media_src}/{name}"), findings)
         for name in ("Native.cpp", "Documented.h", "Os.cpp", "Input.cpp"):
             self.assertNotIn(("system_media_frontend", f"{media_src}/{name}"), findings)
-        for reverse in ("app/runtime/src/Reverse.cpp", "app/cli/Reverse.cpp", f"{public_field}/Reverse.h"):
+        for reverse in ("app/runtime/src/Reverse.cpp", "frontend/cli/src/Reverse.cpp", f"{public_field}/Reverse.h"):
             self.assertIn(("system_media_reverse", reverse), findings)
         self.assertIn(("frontend_core", "frontend/tui/src/Violation.cpp"), findings)
         self.assertIn(("frontend_core", "frontend/tui/src/Violation.mm"), findings)
