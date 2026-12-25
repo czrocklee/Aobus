@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "audio/backend/detail/BackendGraphRegistry.h"
 #include "audio/backend/detail/BackendObserverDispatcher.h"
 #include <ao/audio/OpenedPcmMode.h>
 #include <ao/audio/flow/Graph.h>
@@ -46,6 +47,7 @@ namespace ao::audio::backend::detail
   public:
     AlsaGraphPublisher() = default;
 
+    BackendGraphRegistry::PendingDelivery preparePublish(AlsaRouteState const& state) const;
     void publish(AlsaRouteState state) const;
     void clear(std::string_view routeAnchor) const;
 

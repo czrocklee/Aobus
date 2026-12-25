@@ -14,6 +14,7 @@
 #include "audio/backend/detail/AlsaPcmVolume.h"
 #include "audio/backend/detail/AlsaPrewarmCache.h"
 #include "audio/backend/detail/AudioBackendRenderProgress.h"
+#include "audio/backend/detail/BackendGraphRegistry.h"
 #include "audio/backend/detail/SpeakerSet.h"
 #include "audio/detail/DecoderOutput.h"
 #include "audio/detail/OpenedModeValidation.h"
@@ -215,7 +216,8 @@ namespace ao::audio::backend
     void reportPcmFailure(std::int32_t status, std::string_view operation, std::stop_token const& stopToken) const;
 
     detail::AlsaMixerStateSnapshot observeAndPublishMixerState() const;
-    void publishGraphState(detail::AlsaMixerStateSnapshot const& mixerState) const;
+    detail::BackendGraphRegistry::PendingDelivery prepareGraphState(
+      detail::AlsaMixerStateSnapshot const& mixerState) const;
     void closeMixerAndClearGraph();
 
     Result<> setVolumeProperty(PropertyValue const& value) const;
@@ -542,13 +544,14 @@ namespace ao::audio::backend
 
     if (mixerState.volumeMode != detail::AlsaVolumeControlMode::Unavailable)
     {
-      publishGraphState(mixerState);
+      prepareGraphState(mixerState).deliver();
     }
 
     return mixerState;
   }
 
-  void AlsaExclusiveBackend::Impl::publishGraphState(detail::AlsaMixerStateSnapshot const& mixerState) const
+  detail::BackendGraphRegistry::PendingDelivery AlsaExclusiveBackend::Impl::prepareGraphState(
+    detail::AlsaMixerStateSnapshot const& mixerState) const
   {
     auto optMode = std::optional<OpenedPcmMode>{};
 
@@ -557,7 +560,7 @@ namespace ao::audio::backend
       optMode = optOpenedMode;
     }
 
-    graphPublisher.publish({
+    return graphPublisher.preparePublish({
       .routeAnchor = deviceId.raw(),
       .displayName = openedDisplayName,
       .optMode = optMode,
@@ -587,14 +590,14 @@ namespace ao::audio::backend
       return res;
     }
 
-    publishGraphState(mixerPtr->stateSnapshot());
+    prepareGraphState(mixerPtr->stateSnapshot()).deliver();
     return res;
   }
 
   Result<> AlsaExclusiveBackend::Impl::setMutedProperty(PropertyValue const& value) const
   {
     auto const mixerState = mixerPtr->setMuted(std::get<bool>(value));
-    publishGraphState(mixerState);
+    prepareGraphState(mixerState).deliver();
     return {};
   }
 
@@ -1040,9 +1043,11 @@ namespace ao::audio::backend
 
     _implPtr->pcmPtr = std::move(safePcmPtr);
 
-    _implPtr->publishGraphState(*optMixerState);
-
+    // Route-ready may publish newer mixer state, and graph observers may close the backend.
+    // Commit the snapshot first, but wait until route-ready returns to deliver it.
+    auto delivery = _implPtr->prepareGraphState(*optMixerState);
     target.handleRouteReady(_implPtr->deviceId.raw());
+    std::move(delivery).deliver();
 
     return negotiatedRes->mode;
   }

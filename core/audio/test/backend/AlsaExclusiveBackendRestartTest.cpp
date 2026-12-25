@@ -20,6 +20,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 extern "C"
 {
@@ -190,7 +191,17 @@ namespace ao::audio::backend::test
 
       void handleDrainComplete() noexcept override {}
 
-      void handleRouteReady(std::string_view routeAnchor) noexcept override { _routeAnchors.emplace_back(routeAnchor); }
+      void setRouteReadyCallback(std::function<void()> callback) { _onRouteReady = std::move(callback); }
+
+      void handleRouteReady(std::string_view routeAnchor) noexcept override
+      {
+        _routeAnchors.emplace_back(routeAnchor);
+
+        if (_onRouteReady)
+        {
+          _onRouteReady();
+        }
+      }
 
       void handleFormatChanged(PcmFormat const& /*format*/) noexcept override {}
 
@@ -220,6 +231,7 @@ namespace ao::audio::backend::test
       bool _drainWhenEmpty = false;
       CallbackCounts _counts;
       std::vector<std::string> _routeAnchors;
+      std::function<void()> _onRouteReady;
       std::uint32_t _nextPositionFrames = 0;
       std::uint32_t _followingPositionFrames = 0;
       std::mutex _mutex;
@@ -900,6 +912,46 @@ namespace ao::audio::backend::test
       CHECK(playback.requireSink().objectPath == kRouteKey);
       requireRestartProgress();
     }
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - graph observer close retires the opening route")
+  {
+    auto const reopenSameTarget = GENERATE(false, true);
+    CAPTURE(reopenSameTarget);
+    auto playback = PlaybackFixture{};
+    auto optAnchorCountBeforeClose = std::optional<std::size_t>{};
+    bool reopened = false;
+    auto const closeOnActiveGraph = [&](flow::Graph const& graph)
+    {
+      if (!optAnchorCountBeforeClose && std::ranges::any_of(graph.connections, &flow::Connection::isActive))
+      {
+        optAnchorCountBeforeClose = playback.target.routeAnchors().size();
+        playback.backend.close();
+
+        if (reopenSameTarget)
+        {
+          reopened = playback.backend.open(kPlaybackFormat, playback.target).has_value();
+        }
+      }
+    };
+    auto const observation = playback.registry.subscribe(kRouteKey, closeOnActiveGraph);
+
+    playback.requireOpen();
+    REQUIRE(optAnchorCountBeforeClose == 1U);
+    REQUIRE(reopened == reopenSameTarget);
+    CHECK(playback.target.routeAnchors().size() == (reopened ? 2U : 1U));
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - mute set by the route-ready callback survives initial graph delivery")
+  {
+    auto playback = PlaybackFixture{};
+    bool muteAccepted = false;
+    playback.target.setRouteReadyCallback([&]
+                                          { muteAccepted = playback.backend.set(props::kMuted, true).has_value(); });
+
+    playback.requireOpen();
+    REQUIRE(muteAccepted);
+    CHECK(playback.requireSink().isMuted);
   }
 
   TEST_CASE("AlsaExclusiveBackend - only current discovery and matching native PCM INFO admit playback")

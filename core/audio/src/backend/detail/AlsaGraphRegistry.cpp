@@ -116,15 +116,19 @@ namespace ao::audio::backend::detail
   {
   }
 
-  void AlsaGraphPublisher::publish(AlsaRouteState state) const
+  BackendGraphRegistry::PendingDelivery AlsaGraphPublisher::preparePublish(AlsaRouteState const& state) const
   {
     if (!_statePtr)
     {
-      return;
+      return {};
     }
 
-    auto const anchor = state.routeAnchor;
-    _statePtr->registry.publish(anchor, buildGraph(state));
+    return _statePtr->registry.preparePublish(state.routeAnchor, buildGraph(state));
+  }
+
+  void AlsaGraphPublisher::publish(AlsaRouteState state) const
+  {
+    preparePublish(state).deliver();
   }
 
   void AlsaGraphPublisher::clear(std::string_view const routeAnchor) const
