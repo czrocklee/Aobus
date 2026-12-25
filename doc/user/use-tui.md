@@ -22,6 +22,8 @@ If you omit `--library`, the TUI uses the current directory, even if you set `AO
    - `Shift+S` toggles shuffle and `r` cycles repeat (clicking the four-character mode badge cycles presets; see [TUI command reference](../reference/tui/command.md)).
 4. Press `l` for the **Lists** chooser, `Shift+L` to pin or unpin the Lists sidebar, `p` for **Views** (presentations), and `?` or `F1` for **Help** (which reflects your active shortcut bindings).
 
+Track rows show the library's recorded file status: `?` for a missing file or `!` for a file error. A scan warning or failure alone does not add `!`. Focus the track and press `Shift+D` to see the explanation in **Detail**. If you scrolled down, press `k` to return to **Metadata**. After restoring a missing file, run `:scan` to update its status.
+
 In saved Lists using **Manual Order**, rearrange tracks with `Alt+Up`, `Alt+Down`, `Alt+Home`, `Alt+End`, or `:order up|down|top|bottom|reset` (reselect **Manual Order** via `p` to clear a blocking column sort; see [Organize music with Lists and Playlists](organize-with-lists.md)). Create, edit, or delete Lists with `:list new`, `:list edit`, and `:list delete`.
 
 ## Filter and run commands

@@ -14,6 +14,7 @@
 #include "tui/track/TrackTableRows.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
@@ -49,9 +50,15 @@ namespace ao::tui
              ftxui::size(ftxui::WIDTH, ftxui::EQUAL, width);
     }
 
-    ftxui::Element columnSeparator(std::size_t const index, std::string_view const interColumnSeparator)
+    ftxui::Element fileStatusCell(library::FileStatus const status)
     {
-      return ftxui::text(index == 0 ? kTrackTableLeadingColumnSeparator : interColumnSeparator) | ftxui::dim;
+      if (auto const optIssue = trackFileIssue(status); optIssue)
+      {
+        constexpr auto kColumns = static_cast<std::int32_t>(kTrackTableLeadingColumnSeparator.size());
+        return fixedCell(std::string{optIssue->marker}, kColumns) | ftxui::bold;
+      }
+
+      return ftxui::text(kTrackTableLeadingColumnSeparator) | ftxui::dim;
     }
 
     ftxui::Element trailingColumnSeparator()
@@ -403,7 +410,7 @@ namespace ao::tui
       for (std::size_t index = 0; index < columns.size(); ++index)
       {
         auto const& column = columns[index];
-        cells.push_back(columnSeparator(index, kTrackTableHeaderColumnSeparator));
+        cells.push_back(text(index == 0 ? kTrackTableLeadingColumnSeparator : kTrackTableHeaderColumnSeparator) | dim);
 
         auto cellPtr = trackHeaderCell(column, presentation) | style::accent() | bold;
 
@@ -431,7 +438,6 @@ namespace ao::tui
       return hbox(std::move(cells));
     }
 
-    // The row body: column cells and separators without the playing marker.
     // Cached per track id so a re-entering row skips both text fitting and
     // FTXUI node allocation; per-frame decorators wrap it fresh every frame.
     static ftxui::Element trackRowBody(i18n::MessageCatalog const& textCatalog,
@@ -442,12 +448,16 @@ namespace ao::tui
 
       auto cells = Elements{};
       cells.reserve((columns.size() * 2) + 2);
+      cells.push_back(fileStatusCell(track.status));
 
       for (std::size_t index = 0; index < columns.size(); ++index)
       {
-        auto const& column = columns[index];
-        cells.push_back(columnSeparator(index, kTrackTableRowColumnSeparator));
+        if (index != 0)
+        {
+          cells.push_back(text(kTrackTableRowColumnSeparator) | dim);
+        }
 
+        auto const& column = columns[index];
         auto const display = formatFieldDisplayText(textCatalog, column.field, track);
         auto cellPtr = fieldCell(display.text, column);
 

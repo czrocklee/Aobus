@@ -1053,6 +1053,8 @@ fr:table {
     tui_panel_resize_keys_compact { "Tab · ←/→ · Enter · Esc" }
     tui_panel_resize { "Déplacer la séparation du panneau actif" }
     tui_detail_file_name { "Nom du fichier" }
+    tui_detail_file_missing { "Fichier manquant" }
+    tui_detail_file_error { "Erreur de fichier" }
     tui_detail_focus { "Accéder aux détails du morceau" }
     tui_detail_keys { "Shift+←/→ largeur · j/k sections · Enter basculer · ←/→ replier/déplier · PgUp/PgDn défiler · Esc morceaux" }
     tui_detail_keys_compact { "Shift+←/→ largeur · Enter basculer · Esc morceaux" }

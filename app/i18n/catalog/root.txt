@@ -1056,6 +1056,8 @@ root:table {
     tui_panel_resize_keys_compact { "Tab · ←/→ · Enter · Esc" }
     tui_panel_resize { "Move focused sidebar divider" }
     tui_detail_file_name { "File Name" }
+    tui_detail_file_missing { "File missing" }
+    tui_detail_file_error { "File error" }
     tui_detail_focus { "Focus track detail" }
     tui_detail_keys { "Shift+←/→ resize · j/k sections · Enter toggle · ←/→ collapse/expand · PgUp/PgDn scroll · Esc tracks" }
     tui_detail_keys_compact { "Shift+←/→ resize · Enter toggle · Esc tracks" }

@@ -4,10 +4,12 @@
 #include "tui/shell/ShellText.h"
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/library/FileStatus.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/uimodel/field/TrackRowField.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +21,19 @@ namespace ao::tui
   using i18n::MessageId;
   using i18n::requiredFormat;
   using i18n::requiredText;
+
+  std::optional<TrackFileIssue> trackFileIssue(library::FileStatus status) noexcept
+  {
+    switch (status)
+    {
+      case library::FileStatus::Available: break;
+      case library::FileStatus::Missing:
+        return TrackFileIssue{.marker = '?', .message = MessageId::TuiDetailFileMissing};
+      case library::FileStatus::Error: return TrackFileIssue{.marker = '!', .message = MessageId::TuiDetailFileError};
+    }
+
+    return std::nullopt;
+  }
 
   std::string chromeText(MessageCatalog const& catalog, MessageId const id)
   {

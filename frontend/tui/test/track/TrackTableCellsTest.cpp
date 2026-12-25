@@ -5,8 +5,10 @@
 #include "tui/shell/ShellText.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackTableTestSupport.h"
+#include "tui/track/TerminalTrackColumnLayout.h"
 #include "tui/track/TrackTable.h"
 #include <ao/CoreIds.h>
+#include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
@@ -17,6 +19,7 @@
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/screen/string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -85,6 +88,86 @@ namespace ao::tui::test
       CHECK(rendered.text.contains("Solo +1"));
       CHECK_FALSE(rendered.text.contains("Group +"));
     }
+  }
+
+  TEST_CASE("TrackTable - file issues remain visible when all data columns are hidden")
+  {
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Hidden", .status = library::FileStatus::Missing},
+      rt::TrackRow{.id = TrackId{2}, .status = library::FileStatus::Error},
+      rt::TrackRow{.id = TrackId{3}},
+    };
+    auto const presentation = rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title}};
+    auto const layout = TerminalTrackColumnLayout{.availableColumns = 24};
+    auto const rendered =
+      renderElement(trackTableView(tracks, 0, TrackId{1}, presentation, {.columnLayout = &layout}), 24);
+    REQUIRE_FALSE(rendered.text.contains("Hidden"));
+    auto const playing = lineIndexContaining(rendered.text, ">");
+    REQUIRE(playing >= 0);
+    REQUIRE(playing + 2 < rendered.screen.dimy());
+    CHECK(rendered.screen.PixelAt(2, playing).character == "?");
+    CHECK(rendered.screen.PixelAt(2, playing + 1).character == "!");
+    CHECK(rendered.screen.PixelAt(2, playing + 2).character == " ");
+  }
+
+  TEST_CASE("TrackTable - file issues stay distinct from playback and marks without shifting columns")
+  {
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "One", .status = library::FileStatus::Missing},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta", .artist = "Two", .status = library::FileStatus::Error},
+      rt::TrackRow{.id = TrackId{3}, .title = "Gamma", .artist = "Three"},
+    };
+    auto const markedIds = std::unordered_set{TrackId{1}};
+    auto const presentation =
+      rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Artist}};
+    auto const options = TrackTableViewOptions{.availableColumns = 25, .markedTrackIds = &markedIds};
+    auto const rendered = renderElement(trackTableView(tracks, 0, TrackId{1}, presentation, options), 25);
+    auto const missing = lineIndexContaining(rendered.text, "Alpha");
+    auto const error = lineIndexContaining(rendered.text, "Beta");
+    auto const available = lineIndexContaining(rendered.text, "Gamma");
+    REQUIRE(missing >= 0);
+    REQUIRE(error >= 0);
+    REQUIRE(available >= 0);
+    CHECK(rendered.screen.PixelAt(0, missing).character == ">");
+    auto const& marker = rendered.screen.PixelAt(2, missing);
+    CHECK(marker.character == "?");
+    CHECK_FALSE(marker.dim);
+    CHECK(marker.inverted);
+    checkInteractiveSurface(marker);
+    CHECK(rendered.screen.PixelAt(2, error).character == "!");
+    CHECK(rendered.screen.PixelAt(2, available).character == " ");
+    CHECK(std::ranges::count(rendered.text, '?') == 1);
+    CHECK(std::ranges::count(rendered.text, '!') == 1);
+    CHECK(textColumn(rendered.text, "Alpha") == 4);
+    CHECK(textColumn(rendered.text, "Beta") == 4);
+    CHECK(textColumn(rendered.text, "Gamma") == 4);
+    CHECK(textColumn(rendered.text, "One") == 15);
+    CHECK(textColumn(rendered.text, "Two") == 15);
+    CHECK(textColumn(rendered.text, "Three") == 15);
+  }
+
+  TEST_CASE("TrackTable - a status-only revision updates the cached file marker")
+  {
+    auto tracks = std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha"}};
+    auto const presentation = rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title}};
+    auto cache = TrackTableRowTextCache{};
+    auto const marker = [&](std::uint64_t const revision)
+    {
+      auto const options = TrackTableViewOptions{.optRowTextCache = TrackTableRowCacheBinding{cache, revision}};
+      auto const rendered = renderTableAt(tracks, presentation, 0, 48, options);
+      auto const row = lineIndexContaining(rendered.text, "Alpha");
+      REQUIRE(row >= 0);
+      return rendered.screen.PixelAt(2, row).character;
+    };
+
+    CHECK(marker(1) == " ");
+    REQUIRE(cache.cachedRowCount() == 1);
+    tracks.front().status = library::FileStatus::Missing;
+    CHECK(marker(2) == "?");
+    tracks.front().status = library::FileStatus::Error;
+    CHECK(marker(3) == "!");
+    tracks.front().status = library::FileStatus::Available;
+    CHECK(marker(4) == " ");
   }
 
   TEST_CASE("TrackTable - selected row style fills the table width")

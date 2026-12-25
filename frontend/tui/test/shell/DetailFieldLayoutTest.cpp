@@ -8,6 +8,7 @@
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
+#include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -16,13 +17,16 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <ftxui/screen/box.hpp>
 
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ao::tui::test
 {
@@ -123,6 +127,73 @@ namespace ao::tui::test
       CHECK(optLabel->x_min == 2);
       CHECK(optLabel->y_min == optName->y_min);
     }
+  }
+
+  TEST_CASE("DetailFieldLayout - file issues remain readable above folded metadata in narrow panes")
+  {
+    for (auto const& locale : i18n::availableCatalogLocales())
+    {
+      CAPTURE(locale.tag);
+      auto const catalog = ao::test::messageCatalog(locale.tag);
+      auto const rowsAboveTitle = [&](library::FileStatus const status)
+      {
+        auto const track = rt::TrackRow{.title = "Fugue", .status = status};
+        auto const rendered = renderElement(
+          detailPane(catalog, &track, {}, 24, nullptr, 0, {.sections = {.expanded = {false, false}}}), 24, 8);
+        INFO(rendered.text);
+        auto const titleRow = lineIndexContaining(rendered.text, "Fugue");
+        REQUIRE(titleRow >= 1);
+        auto rows = std::vector<std::string>{};
+
+        for (std::int32_t row = 1; row < titleRow; ++row)
+        {
+          auto& line = rows.emplace_back();
+
+          for (std::int32_t column = 2; column < rendered.screen.dimx() - 2; ++column)
+          {
+            line += rendered.screen.PixelAt(column, row).character;
+          }
+        }
+
+        return rows;
+      };
+      auto const expectedRows = [&](std::string_view const prefix, i18n::MessageId const message)
+      {
+        auto rows = wrapCellText(i18n::requiredText(catalog, message), 18);
+        REQUIRE_FALSE(rows.empty());
+        rows.front().insert(0, prefix);
+        return rows;
+      };
+
+      CHECK(rowsAboveTitle(library::FileStatus::Available).empty());
+      CHECK(rowsAboveTitle(library::FileStatus::Missing) == expectedRows("? ", i18n::MessageId::TuiDetailFileMissing));
+      CHECK(rowsAboveTitle(library::FileStatus::Error) == expectedRows("! ", i18n::MessageId::TuiDetailFileError));
+    }
+  }
+
+  TEST_CASE("DetailFieldLayout - revealing Metadata restores the file issue outside the header hit area")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const track =
+      rt::TrackRow{.title = "Fugue", .composer = std::string(400, 'x'), .status = library::FileStatus::Missing};
+    auto headers = std::array<ftxui::Box, 2>{};
+    auto options = DetailPaneOptions{.headerBoxes = &headers, .focused = true};
+    auto const render = [&] { return renderElement(detailPane(catalog, &track, {}, 40, nullptr, 5, options), 40, 10); };
+
+    auto const missing = "? " + std::string{i18n::requiredText(catalog, i18n::MessageId::TuiDetailFileMissing)};
+    auto const heading = i18n::requiredText(catalog, i18n::MessageId::TrackMetadataHeading);
+    auto const scrolled = render();
+    REQUIRE_FALSE(scrolled.text.contains(missing));
+    REQUIRE_FALSE(scrolled.text.contains(heading));
+
+    options.sections.revealSelected = true;
+    auto const revealed = render();
+    auto const optIssue = findTextCells(revealed.screen, missing);
+    auto const optHeading = findTextCells(revealed.screen, heading);
+    REQUIRE(optHeading);
+    REQUIRE(optIssue);
+    CHECK(optIssue->y_max < headers[0].y_min);
+    CHECK(headers[0].Contain(optHeading->x_min, optHeading->y_min));
   }
 
   TEST_CASE("DetailFieldLayout - missing title retains filename identity in both section states")

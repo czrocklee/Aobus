@@ -262,6 +262,13 @@ namespace ao::tui
       };
       auto const metadataSummary = uimodel::formatMetadataHeader(trackDisplayTitle(textCatalog, row), row.artist);
 
+      if (auto const optIssue = trackFileIssue(row.status); optIssue)
+      {
+        auto const prefix = std::string{optIssue->marker, ' '};
+        auto const message = i18n::requiredText(textCatalog, optIssue->message);
+        elements.push_back(hbox({text(prefix), wrappedDetailText(message, bodyColumns - cellWidth(prefix))}) | bold);
+      }
+
       header(0,
              options.sections.expanded[0]
                ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMetadataHeading)}
@@ -540,14 +547,13 @@ namespace ao::tui
       metadataPtr = std::move(metadataPtr) | reflectLayout(regions->contentBox);
     }
 
-    metadataPtr = std::make_shared<DetailScrollNode>(std::move(metadataPtr),
-                                                     scrollRow,
-                                                     options.headerBoxes != nullptr && options.focused &&
-                                                         options.sections.revealSelected &&
-                                                         options.sections.selected < options.headerBoxes->size()
-                                                       ? &(*options.headerBoxes)[options.sections.selected]
-                                                       : nullptr) |
-                  flex;
+    auto const selected = options.sections.selected;
+    auto const* revealBox = options.focused && options.sections.revealSelected && options.headerBoxes != nullptr &&
+                                selected < options.headerBoxes->size()
+                              ? &(*options.headerBoxes)[selected]
+                              : nullptr;
+    auto const firstRow = revealBox != nullptr && selected == 0 ? 0 : scrollRow;
+    metadataPtr = std::make_shared<DetailScrollNode>(std::move(metadataPtr), firstRow, revealBox) | flex;
 
     if (regions != nullptr)
     {
