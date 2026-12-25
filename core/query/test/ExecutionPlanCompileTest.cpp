@@ -135,11 +135,13 @@ namespace ao::query::test
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"favorite"});
-    auto const tag = checkComparison(plan, OpCode::Eq, Field::Tag, 0, 0);
+    auto const tag = findInstruction(plan, OpCode::Exists);
     auto const negation = findInstruction(plan, OpCode::Not);
     CHECK(tag < negation);
-    CHECK(tag->operand == 1);
-    CHECK(negation->operand == tag->operand - 1);
+    CHECK(tag->field == static_cast<std::uint8_t>(Field::Tag));
+    CHECK(tag->dictionarySymbol == 0);
+    CHECK(tag->operand == 0);
+    CHECK(negation->operand == tag->operand);
   }
 
   TEST_CASE("ExecutionPlan - compiles existence tests")

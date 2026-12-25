@@ -147,17 +147,6 @@ namespace ao::query::test
     }
   }
 
-  TEST_CASE("PlanEvaluator - compiles tag fields into bindable field loads")
-  {
-    auto const plan = compileOk(parseOk("#tagname"));
-
-    REQUIRE(plan.instructions.size() >= 3);
-    CHECK(plan.instructions[0].op == OpCode::LoadField);
-    CHECK(plan.instructions[0].field == static_cast<std::uint8_t>(Field::Tag));
-    CHECK(plan.instructions.back().dictionarySymbol == 0);
-    CHECK(plan.dictionarySymbols == std::vector<std::string>{"tagname"});
-  }
-
   TEST_CASE("PlanEvaluator - reads track tag bloom bits from hot data")
   {
     {

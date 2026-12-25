@@ -24,6 +24,7 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -370,7 +371,8 @@ namespace ao::rt::test
   {
     auto fixture = ListMembershipFixture{};
     auto const trackId = fixture.addTrack("Computed");
-    auto const listId = fixture.seedList("Computed", R"(#"road-trip" and $year >= 2020)");
+    auto const* const expression = GENERATE(R"(#"road-trip" and $year >= 2020)", R"(#"road-trip"?)");
+    auto const listId = fixture.seedList("Computed", expression);
     auto const targets = fixture.bind(std::array{trackId});
 
     auto const res = fixture.run(fixture.commands().addTracksToListAsync(listId, targets));
