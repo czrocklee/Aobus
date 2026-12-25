@@ -11,6 +11,7 @@
 #include "macos-appkit/LibrarySession.h"
 #include "macos-appkit/PlaybackBar.h"
 #include "macos-appkit/TrackInspector.h"
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>
@@ -43,7 +44,7 @@ namespace
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
   using ao::appkit::utf8;
-  using ao::i18n::MessageId;
+  using ao::i18n::SharedMessageId;
   constexpr CGFloat kInspectorSheetWidth = 420;
   constexpr CGFloat kClassicStatusAreaHeight = 24;
   constexpr CGFloat kMinimumEmptyActionWidth = 152.0;
@@ -251,14 +252,14 @@ namespace
   [_splitController addSplitViewItem:_sidebarItem];
   [_splitController addSplitViewItem:_browserItem];
   [_splitController addSplitViewItem:_inspectorItem];
-  _libraryLabel = label([[self text:MessageId::AppKitLibrarySection] uppercaseString], kCaptionFontSize, YES);
+  _libraryLabel = label([[self text:SharedMessageId::LibrarySection] uppercaseString], kCaptionFontSize, YES);
   _libraryLabel.font = [NSFont systemFontOfSize:kCaptionFontSize weight:NSFontWeightSemibold];
   [_sidebar addSubview:_libraryLabel];
   _libraryBrowser = [[AobusLibraryBrowser alloc] initWithModel:_sessionPtr->browser() delegate:self];
-  _listMenu = [[NSMenu alloc] initWithTitle:[self text:MessageId::AppKitLists]];
+  _listMenu = [[NSMenu alloc] initWithTitle:[self text:SharedMessageId::ListsLabel]];
   _listMenu.delegate = self;
   _libraryBrowser.lists.menu = _listMenu;
-  _trackMenu = [[NSMenu alloc] initWithTitle:[self text:MessageId::AppKitTracks]];
+  _trackMenu = [[NSMenu alloc] initWithTitle:[self text:SharedMessageId::TracksLabel]];
   _trackMenu.delegate = self;
   _libraryBrowser.tracks.menu = _trackMenu;
   [_sidebar addSubview:_libraryBrowser.listScroll];
@@ -266,12 +267,12 @@ namespace
   _sidebarCover = [[AobusArtworkView alloc] initWithFrame:NSZeroRect];
   _sidebarCover.imageScaling = NSImageScaleProportionallyUpOrDown;
   _sidebarCover.accessibilityElement = YES;
-  _sidebarCover.accessibilityLabel = [self text:MessageId::AppKitPlayingArtwork];
-  _sidebarCover.accessibilityValue = [self text:MessageId::CoverArtNone];
+  _sidebarCover.accessibilityLabel = [self text:SharedMessageId::PlayingArtwork];
+  _sidebarCover.accessibilityValue = [self text:SharedMessageId::CoverArtNone];
   [_sidebar addSubview:_sidebarCover];
   _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
   _search.bezelStyle = NSTextFieldRoundedBezel;
-  _search.placeholderString = [self text:MessageId::LibraryFilterPlaceholder];
+  _search.placeholderString = [self text:SharedMessageId::LibraryFilterPlaceholder];
   _search.target = self;
   _search.action = @selector(filterTracks:);
   _search.delegate = self;
@@ -289,23 +290,23 @@ namespace
   _presentation.target = self;
   _presentation.action = @selector(selectPresentation:);
   [_browser addSubview:_presentation];
-  _browserTitle = label([self text:MessageId::LibraryAllTracks], kLargeTitleFontSize);
+  _browserTitle = label([self text:SharedMessageId::LibraryAllTracks], kLargeTitleFontSize);
   _browserTitle.font = [NSFont systemFontOfSize:kLargeTitleFontSize weight:NSFontWeightSemibold];
   [_browser addSubview:_browserTitle];
   _count = label(@"", kSecondaryFontSize, YES);
   [_browser addSubview:_count];
-  _empty = label([self text:MessageId::AppKitEmptyLibraryTitle], kLargeTitleFontSize, YES);
+  _empty = label([self text:SharedMessageId::EmptyLibraryTitle], kLargeTitleFontSize, YES);
   _empty.alignment = NSTextAlignmentCenter;
   _empty.font = [NSFont systemFontOfSize:kLargeTitleFontSize weight:NSFontWeightSemibold];
   [_browser addSubview:_empty];
   _emptyHint = label(@"", kBodyFontSize, YES);
   _emptyHint.alignment = NSTextAlignmentCenter;
   [_browser addSubview:_emptyHint];
-  _emptyAction = [NSButton buttonWithTitle:[self text:MessageId::ShellOpenLibrary]
+  _emptyAction = [NSButton buttonWithTitle:[self text:SharedMessageId::ShellOpenLibrary]
                                     target:self
                                     action:@selector(emptyAction:)];
   [_browser addSubview:_emptyAction];
-  _status = label([self text:MessageId::CommonReady], kSecondaryFontSize, YES);
+  _status = label([self text:SharedMessageId::CommonReady], kSecondaryFontSize, YES);
   [_root addSubview:_status];
   _playbackBar = [[AobusPlaybackBar alloc] initWithCatalog:_sessionPtr->catalog()
                                                     target:self

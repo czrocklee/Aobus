@@ -9,6 +9,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackPresentation.h>
@@ -59,7 +60,7 @@ namespace ao::tui::test
     auto const optError = fixture.runtime().views().trackListState(controller.activeViewId()).optFilterError;
     REQUIRE(optError);
     auto const expressionError = i18n::requiredFormat(
-      controller.textCatalog(), i18n::MessageId::TrackFilterError, {{"diagnostic", optError->message}});
+      controller.textCatalog(), i18n::SharedMessageId::TrackFilterError, {{"diagnostic", optError->message}});
     REQUIRE(controller.filterError() == expressionError);
     CHECK(controller.filterErrorFor("$artist =", uimodel::TrackFilterSyntax::Auto) == expressionError);
 
@@ -135,7 +136,7 @@ namespace ao::tui::test
     CHECK(filterRes.error().code == Error::Code::NotFound);
     CHECK(refreshedDraft == "Needle");
     CHECK(refreshedError == i18n::requiredFormat(controller.textCatalog(),
-                                                 i18n::MessageId::TrackFilterError,
+                                                 i18n::SharedMessageId::TrackFilterError,
                                                  {{"diagnostic", filterRes.error().message}}));
     CHECK(controller.currentListId() == rt::kAllTracksListId);
     CHECK(controller.filterDraft().empty());
@@ -241,7 +242,7 @@ namespace ao::tui::test
       auto const editRes = controller.beginFilterEdit();
       REQUIRE_FALSE(editRes);
       CHECK(editRes.error().message ==
-            i18n::requiredText(controller.textCatalog(), i18n::MessageId::TuiEditorOpenUnavailable));
+            i18n::requiredText(controller.textCatalog(), i18n::SharedMessageId::EditorOpenUnavailable));
     }
 
     SECTION("a closed view cannot provide its old filter")

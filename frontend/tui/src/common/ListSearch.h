@@ -5,7 +5,6 @@
 
 #include "tui/common/MouseBindings.h"
 #include "tui/common/TextFieldModel.h"
-#include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
@@ -17,6 +16,11 @@
 #include <span>
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

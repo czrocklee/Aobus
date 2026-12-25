@@ -17,6 +17,7 @@
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
@@ -873,7 +874,7 @@ namespace ao::appkit
   {
     runtime().notifications().post(
       rt::NotificationSeverity::Error,
-      i18n::requiredFormat(catalog(), i18n::MessageId::PlaybackFailed, {{"detail", error.message}}),
+      i18n::requiredFormat(catalog(), i18n::SharedMessageId::PlaybackFailed, {{"detail", error.message}}),
       rt::NotificationLifetime::history());
   }
 

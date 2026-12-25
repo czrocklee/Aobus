@@ -8,6 +8,7 @@
 #include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/PlaybackState.h>
 
 #include <algorithm>
@@ -19,9 +20,9 @@
 namespace ao::uimodel
 {
   using i18n::MessageCatalog;
-  using i18n::MessageId;
   using i18n::requiredFormat;
   using i18n::requiredText;
+  using i18n::SharedMessageId;
 
   AudioBackendPresentation audioBackendPresentation(MessageCatalog const& catalog, audio::BackendId const& id)
   {
@@ -29,7 +30,7 @@ namespace ao::uimodel
     {
       return AudioBackendPresentation{
         .label = "PipeWire",
-        .description = std::string{requiredText(catalog, MessageId::AudioBackendPipeWireDescription)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioBackendPipeWireDescription)},
         .shortLabel = "PW",
         .outputDeviceDescriptionFallback = "PipeWire",
         .iconKind = AudioIconKind::AudioServer,
@@ -40,7 +41,7 @@ namespace ao::uimodel
     {
       return AudioBackendPresentation{
         .label = "ALSA",
-        .description = std::string{requiredText(catalog, MessageId::AudioBackendAlsaDescription)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioBackendAlsaDescription)},
         .shortLabel = "ALSA",
         .iconKind = AudioIconKind::OutputDevice,
       };
@@ -50,10 +51,10 @@ namespace ao::uimodel
     {
       return AudioBackendPresentation{
         .label = "WASAPI",
-        .description = std::string{requiredText(catalog, MessageId::AudioBackendWasapiDescription)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioBackendWasapiDescription)},
         .shortLabel = "WASAPI",
         .outputDeviceDescriptionFallback =
-          std::string{requiredText(catalog, MessageId::AudioBackendWasapiOutputFallback)},
+          std::string{requiredText(catalog, SharedMessageId::AudioBackendWasapiOutputFallback)},
         .iconKind = AudioIconKind::OutputDevice,
       };
     }
@@ -62,10 +63,10 @@ namespace ao::uimodel
     {
       return AudioBackendPresentation{
         .label = "Core Audio",
-        .description = std::string{requiredText(catalog, MessageId::AudioBackendCoreAudioDescription)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioBackendCoreAudioDescription)},
         .shortLabel = "Core Audio",
         .outputDeviceDescriptionFallback =
-          std::string{requiredText(catalog, MessageId::AudioBackendCoreAudioOutputFallback)},
+          std::string{requiredText(catalog, SharedMessageId::AudioBackendCoreAudioOutputFallback)},
         .iconKind = AudioIconKind::OutputDevice,
       };
     }
@@ -79,16 +80,16 @@ namespace ao::uimodel
     if (id == audio::kProfileShared)
     {
       return AudioProfilePresentation{
-        .label = std::string{requiredText(catalog, MessageId::AudioProfileShared)},
-        .description = std::string{requiredText(catalog, MessageId::AudioProfileSharedDescription)},
+        .label = std::string{requiredText(catalog, SharedMessageId::AudioProfileShared)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioProfileSharedDescription)},
       };
     }
 
     if (id == audio::kProfileExclusive)
     {
       return AudioProfilePresentation{
-        .label = std::string{requiredText(catalog, MessageId::AudioProfileExclusive)},
-        .description = std::string{requiredText(catalog, MessageId::AudioProfileExclusiveDescription)},
+        .label = std::string{requiredText(catalog, SharedMessageId::AudioProfileExclusive)},
+        .description = std::string{requiredText(catalog, SharedMessageId::AudioProfileExclusiveDescription)},
       };
     }
 
@@ -122,7 +123,7 @@ namespace ao::uimodel
 
     if (device->isDefault && device->id.empty() && device->displayName.empty())
     {
-      return std::string{requiredText(catalog, MessageId::SystemDefaultOutputDevice)};
+      return std::string{requiredText(catalog, SharedMessageId::SystemDefaultOutputDevice)};
     }
 
     return device->displayName;
@@ -155,6 +156,6 @@ namespace ao::uimodel
       state = "hardware";
     }
 
-    return requiredFormat(catalog, MessageId::PlaybackVolumeTooltip, {{"percent", percent}, {"state", state}});
+    return requiredFormat(catalog, SharedMessageId::PlaybackVolumeTooltip, {{"percent", percent}, {"state", state}});
   }
 } // namespace ao::uimodel

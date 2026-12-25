@@ -29,7 +29,8 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/GtkMessageId.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/Log.h>
@@ -78,7 +79,8 @@ namespace ao::gtk
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::GtkMessageId;
+    using i18n::SharedMessageId;
 
     struct LayoutLoadResult final
     {
@@ -328,15 +330,15 @@ namespace ao::gtk
     {
       registerAction(uimodel::playbackCommandActionId(command),
                      uimodel::playbackActionLabel(_textCatalog, command),
-                     gtkText(_textCatalog, MessageId::GtkActionCategoryPlayback),
+                     gtkText(_textCatalog, SharedMessageId::ActionCategoryPlayback),
                      0,
                      execute(command),
                      isEnabled(command));
     }
 
     registerAction("playback.showOutputDeviceSelector",
-                   gtkText(_textCatalog, MessageId::PlaybackOutputDevices),
-                   gtkText(_textCatalog, MessageId::GtkActionCategoryPlayback),
+                   gtkText(_textCatalog, SharedMessageId::PlaybackOutputDevices),
+                   gtkText(_textCatalog, SharedMessageId::ActionCategoryPlayback),
                    uimodel::ActionCapability::RequiresAnchor | uimodel::ActionCapability::PresentsMenu,
                    [this](layout::ActionActivationContext& ctx)
                    {
@@ -356,8 +358,8 @@ namespace ao::gtk
   void ShellLayoutController::registerShellActions(RegisterActionFn const& registerAction)
   {
     registerAction("shell.showSystemMenu",
-                   gtkText(_textCatalog, MessageId::GtkActionSystemMenu),
-                   gtkText(_textCatalog, MessageId::GtkActionCategoryShell),
+                   gtkText(_textCatalog, GtkMessageId::ActionSystemMenu),
+                   gtkText(_textCatalog, SharedMessageId::ActionCategoryShell),
                    uimodel::ActionCapability::RequiresAnchor | uimodel::ActionCapability::PresentsMenu,
                    [this](layout::ActionActivationContext& ctx)
                    {
@@ -382,14 +384,14 @@ namespace ao::gtk
 
     registerAction("shell.showSoul",
                    "Aobus Soul",
-                   gtkText(_textCatalog, MessageId::GtkActionCategoryShell),
+                   gtkText(_textCatalog, SharedMessageId::ActionCategoryShell),
                    0,
                    [this](layout::ActionActivationContext& ctx) { presentSoul(ctx); },
                    {});
 
     registerAction("shell.editLayout",
-                   gtkText(_textCatalog, MessageId::GtkShellEditLayout),
-                   gtkText(_textCatalog, MessageId::GtkActionCategoryShell),
+                   gtkText(_textCatalog, GtkMessageId::ShellEditLayout),
+                   gtkText(_textCatalog, SharedMessageId::ActionCategoryShell),
                    0,
                    [this](layout::ActionActivationContext&)
                    {
@@ -463,8 +465,8 @@ namespace ao::gtk
   {
     registerAction(
       uimodel::kRevealCurrentTrackActionId,
-      gtkText(_textCatalog, MessageId::GtkActionRevealTrack),
-      gtkText(_textCatalog, MessageId::GtkActionCategoryWorkspace),
+      gtkText(_textCatalog, SharedMessageId::ActionRevealTrack),
+      gtkText(_textCatalog, SharedMessageId::ActionCategoryWorkspace),
       0,
       [this](layout::ActionActivationContext&) { _runtime.playback().commands().revealPlayingTrack(); },
       hasActiveSequence);
@@ -474,8 +476,8 @@ namespace ao::gtk
   {
     registerAction(
       "track.presentProperties",
-      gtkText(_textCatalog, MessageId::TrackPropertiesTitle),
-      gtkText(_textCatalog, MessageId::GtkActionCategoryTracks),
+      gtkText(_textCatalog, SharedMessageId::TrackPropertiesTitle),
+      gtkText(_textCatalog, SharedMessageId::ActionCategoryTracks),
       0,
       [this](layout::ActionActivationContext&)
       {
@@ -500,8 +502,8 @@ namespace ao::gtk
 
     registerAction(
       "track.editTags",
-      gtkText(_textCatalog, MessageId::GtkActionEditTags),
-      gtkText(_textCatalog, MessageId::GtkActionCategoryTracks),
+      gtkText(_textCatalog, SharedMessageId::ActionEditTags),
+      gtkText(_textCatalog, SharedMessageId::ActionCategoryTracks),
       uimodel::ActionCapability::RequiresAnchor | uimodel::ActionCapability::PresentsMenu,
       [this](layout::ActionActivationContext& ctx)
       {
@@ -535,7 +537,7 @@ namespace ao::gtk
       registerAction(
         id,
         label,
-        gtkText(_textCatalog, MessageId::GtkActionCategoryTracks),
+        gtkText(_textCatalog, SharedMessageId::ActionCategoryTracks),
         0,
         [this, command](layout::ActionActivationContext&)
         {
@@ -555,7 +557,7 @@ namespace ao::gtk
           {
             return {
               .enabled = false,
-              .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable),
+              .disabledReason = gtkText(_textCatalog, SharedMessageId::NoTrackViewAvailable),
             };
           }
 
@@ -565,7 +567,7 @@ namespace ao::gtk
           {
             return {
               .enabled = false,
-              .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable),
+              .disabledReason = gtkText(_textCatalog, SharedMessageId::NoTrackViewAvailable),
             };
           }
 
@@ -592,7 +594,7 @@ namespace ao::gtk
           if (!enabled)
           {
             disabledReason = capabilities.disabledReason.empty()
-                               ? gtkText(_textCatalog, i18n::MessageId::GtkListSelectTracksForOrder)
+                               ? gtkText(_textCatalog, SharedMessageId::ListSelectTracksForOrder)
                                : capabilities.disabledReason;
           }
 
@@ -601,20 +603,20 @@ namespace ao::gtk
     };
 
     registerOrderAction(
-      kTrackOrderMoveUpActionId, gtkText(_textCatalog, MessageId::GtkListMoveUpAction), TrackOrderCommand::MoveUp);
+      kTrackOrderMoveUpActionId, gtkText(_textCatalog, SharedMessageId::ListMoveUpAction), TrackOrderCommand::MoveUp);
     registerOrderAction(kTrackOrderMoveDownActionId,
-                        gtkText(_textCatalog, MessageId::GtkListMoveDownAction),
+                        gtkText(_textCatalog, SharedMessageId::ListMoveDownAction),
                         TrackOrderCommand::MoveDown);
     registerOrderAction(kTrackOrderMoveToTopActionId,
-                        gtkText(_textCatalog, MessageId::GtkListMoveToTopAction),
+                        gtkText(_textCatalog, SharedMessageId::ListMoveToTopAction),
                         TrackOrderCommand::MoveToTop);
     registerOrderAction(kTrackOrderMoveToBottomActionId,
-                        gtkText(_textCatalog, MessageId::GtkListMoveToBottomAction),
+                        gtkText(_textCatalog, SharedMessageId::ListMoveToBottomAction),
                         TrackOrderCommand::MoveToBottom);
     registerOrderAction(
-      kTrackOrderResetActionId, gtkText(_textCatalog, MessageId::GtkListResetOrderAction), TrackOrderCommand::Reset);
+      kTrackOrderResetActionId, gtkText(_textCatalog, SharedMessageId::ListResetOrderAction), TrackOrderCommand::Reset);
     registerOrderAction(kTrackOrderForgetHiddenActionId,
-                        gtkText(_textCatalog, MessageId::GtkListForgetHiddenPositions),
+                        gtkText(_textCatalog, SharedMessageId::ListForgetHiddenPositions),
                         TrackOrderCommand::ForgetHidden);
   }
 
@@ -796,7 +798,7 @@ namespace ao::gtk
   void ShellLayoutController::reportNewerLayout()
   {
     uimodel::reportNewerConfig(
-      _runtime.notifications(), _textCatalog, kShellLayoutConfigGroup, i18n::MessageId::GtkConfigNewerLayout);
+      _runtime.notifications(), _textCatalog, kShellLayoutConfigGroup, i18n::GtkMessageId::ConfigNewerLayout);
   }
 
   void ShellLayoutController::applyLoadedLayout(std::string presetId,

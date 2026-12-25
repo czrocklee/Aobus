@@ -4,12 +4,16 @@
 #pragma once
 
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackPresentation.h>
 
 #include <span>
 #include <string>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

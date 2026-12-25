@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 
 #pragma push_macro("GetCurrentTime")
 #include <unknwn.h>
@@ -59,7 +60,7 @@ namespace ao::winui
     void appendRow(std::size_t index);
     void focusDraftRow();
     void suggest(winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox const& input, std::size_t index, bool role);
-    winrt::Microsoft::UI::Xaml::Controls::Button makeButton(i18n::MessageId id, std::function<void()> action);
+    winrt::Microsoft::UI::Xaml::Controls::Button makeButton(i18n::SharedMessageId id, std::function<void()> action);
 
     struct RowControls final
     {

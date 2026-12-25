@@ -18,6 +18,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/WorkspaceSnapshot.h>
@@ -262,13 +263,13 @@ namespace ao::winui::layout
 
         if (state.canCreate && _createList)
         {
-          append(i18n::requiredText(_textCatalog, i18n::MessageId::ListNew),
+          append(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListNew),
                  [create = _createList, parentId = uimodel::parentForNewSmartList(row.id)] { create(parentId, {}); });
         }
 
         if (state.canEdit && _editList)
         {
-          append(i18n::requiredText(_textCatalog, i18n::MessageId::ListEdit),
+          append(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListEdit),
                  [edit = _editList, listId = row.id] { edit(listId); });
         }
 
@@ -280,12 +281,12 @@ namespace ao::winui::layout
 
         if (state.canDelete && _deleteList)
         {
-          append(i18n::requiredText(_textCatalog, i18n::MessageId::ListDelete),
+          append(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListDelete),
                  [remove = _deleteList, listId = row.id] { remove(listId, false); });
         }
         else if (state.canDeleteSubtree && _deleteList)
         {
-          append(i18n::requiredText(_textCatalog, i18n::MessageId::ListDeleteSubtree),
+          append(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListDeleteSubtree),
                  [remove = _deleteList, listId = row.id] { remove(listId, true); });
         }
 

@@ -7,6 +7,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/library/LibraryTaskEvents.h>
 #include <ao/rt/library/ScanPlan.h>
@@ -24,24 +25,24 @@
 namespace ao::uimodel
 {
   using i18n::MessageCatalog;
-  using i18n::MessageId;
   using i18n::requiredFormat;
   using i18n::requiredText;
+  using i18n::SharedMessageId;
 
   namespace
   {
     constexpr std::size_t kMaxScanCueIssues = 5;
     constexpr auto kScanMessageBytes = rt::NotificationFeedLimits::kDefaultMaxTextBytes;
 
-    MessageId completedScanMessageId(LibraryScanOutcome const& outcome)
+    SharedMessageId completedScanMessageId(LibraryScanOutcome const& outcome)
     {
       if (auto const& summary = outcome.summary;
           summary.newCount != 0 || summary.changedCount != 0 || summary.movedCount != 0 || summary.missingCount != 0)
       {
-        return MessageId::LibraryScanComplete;
+        return SharedMessageId::LibraryScanComplete;
       }
 
-      return MessageId::LibraryScanUpToDate;
+      return SharedMessageId::LibraryScanUpToDate;
     }
 
     std::string scanChangeSummary(MessageCatalog const& catalog, LibraryScanOutcome const& outcome)
@@ -50,7 +51,7 @@ namespace ao::uimodel
 
       if (outcome.relinkedCount > 0)
       {
-        relinked = requiredFormat(catalog, MessageId::LibraryScanRelinked, {{"count", outcome.relinkedCount}});
+        relinked = requiredFormat(catalog, SharedMessageId::LibraryScanRelinked, {{"count", outcome.relinkedCount}});
       }
 
       if (outcome.missingCount == 0)
@@ -58,7 +59,7 @@ namespace ao::uimodel
         return relinked;
       }
 
-      auto missing = requiredFormat(catalog, MessageId::LibraryScanMissing, {{"count", outcome.missingCount}});
+      auto missing = requiredFormat(catalog, SharedMessageId::LibraryScanMissing, {{"count", outcome.missingCount}});
 
       if (relinked.empty())
       {
@@ -66,25 +67,25 @@ namespace ao::uimodel
       }
 
       return requiredFormat(
-        catalog, MessageId::LibraryScanChangesCombined, {{"relinked", relinked}, {"missing", missing}});
+        catalog, SharedMessageId::LibraryScanChangesCombined, {{"relinked", relinked}, {"missing", missing}});
     }
 
     void appendScanCueIssue(std::string& message, MessageCatalog const& catalog, LibraryScanIssue const& issue)
     {
-      auto const optMessageId = [&] -> std::optional<MessageId>
+      auto const optMessageId = [&] -> std::optional<SharedMessageId>
       {
         switch (issue.cueDiagnostic)
         {
           case rt::ScanCueDiagnostic::None: return std::nullopt;
-          case rt::ScanCueDiagnostic::InvalidEncoding: return MessageId::LibraryScanCueInvalidEncoding;
-          case rt::ScanCueDiagnostic::SheetUnreadableOrMalformed: return MessageId::LibraryScanCueUnreadable;
-          case rt::ScanCueDiagnostic::AmbiguousSheets: return MessageId::LibraryScanCueAmbiguous;
-          case rt::ScanCueDiagnostic::UnsupportedCarrier: return MessageId::LibraryScanCueUnsupported;
-          case rt::ScanCueDiagnostic::NoMatchingAudio: return MessageId::LibraryScanCueNoMatchingAudio;
-          case rt::ScanCueDiagnostic::WholeFileAlreadyImported: return MessageId::LibraryScanCueWholeFile;
-          case rt::ScanCueDiagnostic::SheetMissingForCarrier: return MessageId::LibraryScanCueMissing;
-          case rt::ScanCueDiagnostic::LayoutMismatch: return MessageId::LibraryScanCueLayoutMismatch;
-          case rt::ScanCueDiagnostic::CarrierFactsMismatch: return MessageId::LibraryScanCueCarrierMismatch;
+          case rt::ScanCueDiagnostic::InvalidEncoding: return SharedMessageId::LibraryScanCueInvalidEncoding;
+          case rt::ScanCueDiagnostic::SheetUnreadableOrMalformed: return SharedMessageId::LibraryScanCueUnreadable;
+          case rt::ScanCueDiagnostic::AmbiguousSheets: return SharedMessageId::LibraryScanCueAmbiguous;
+          case rt::ScanCueDiagnostic::UnsupportedCarrier: return SharedMessageId::LibraryScanCueUnsupported;
+          case rt::ScanCueDiagnostic::NoMatchingAudio: return SharedMessageId::LibraryScanCueNoMatchingAudio;
+          case rt::ScanCueDiagnostic::WholeFileAlreadyImported: return SharedMessageId::LibraryScanCueWholeFile;
+          case rt::ScanCueDiagnostic::SheetMissingForCarrier: return SharedMessageId::LibraryScanCueMissing;
+          case rt::ScanCueDiagnostic::LayoutMismatch: return SharedMessageId::LibraryScanCueLayoutMismatch;
+          case rt::ScanCueDiagnostic::CarrierFactsMismatch: return SharedMessageId::LibraryScanCueCarrierMismatch;
         }
 
         return std::nullopt;
@@ -102,18 +103,19 @@ namespace ao::uimodel
            issue.cueDiagnostic == rt::ScanCueDiagnostic::LayoutMismatch) &&
           !issue.message.empty())
       {
-        message += requiredFormat(catalog, MessageId::LibraryScanCueDetail, {{"detail", issue.message}});
+        message += requiredFormat(catalog, SharedMessageId::LibraryScanCueDetail, {{"detail", issue.message}});
       }
       else if (issue.cueDiagnostic == rt::ScanCueDiagnostic::AmbiguousSheets && !issue.detail.empty())
       {
-        message += requiredFormat(catalog, MessageId::LibraryScanCueDetail, {{"detail", issue.detail}});
+        message += requiredFormat(catalog, SharedMessageId::LibraryScanCueDetail, {{"detail", issue.detail}});
       }
     }
 
     std::string scanCueOmission(MessageCatalog const& catalog, std::size_t count)
     {
-      return count == 0 ? std::string{}
-                        : '\n' + requiredFormat(catalog, MessageId::LibraryScanCueAdditionalIssues, {{"count", count}});
+      return count == 0
+               ? std::string{}
+               : '\n' + requiredFormat(catalog, SharedMessageId::LibraryScanCueAdditionalIssues, {{"count", count}});
     }
 
     void boundScanVerdict(std::string& message, MessageCatalog const& catalog, std::size_t maxBytes)
@@ -131,7 +133,7 @@ namespace ao::uimodel
       }
       else
       {
-        message = requiredFormat(catalog, MessageId::LibraryScanFailed, {{"hasError", "no"}, {"error", ""}});
+        message = requiredFormat(catalog, SharedMessageId::LibraryScanFailed, {{"hasError", "no"}, {"error", ""}});
       }
     }
 
@@ -195,8 +197,9 @@ namespace ao::uimodel
       return std::get<std::string>(message);
     }
 
-    auto const failureReason =
-      report->detail.empty() ? std::string{requiredText(catalog, MessageId::NotificationUnknownError)} : report->detail;
+    auto const failureReason = report->detail.empty()
+                                 ? std::string{requiredText(catalog, SharedMessageId::NotificationUnknownError)}
+                                 : report->detail;
     auto const trackLabel = [&]
     {
       if (!report->subject.empty())
@@ -206,10 +209,10 @@ namespace ao::uimodel
 
       if (report->trackId != kInvalidTrackId)
       {
-        return requiredFormat(catalog, MessageId::NotificationTrackLabel, {{"id", report->trackId.raw()}});
+        return requiredFormat(catalog, SharedMessageId::NotificationTrackLabel, {{"id", report->trackId.raw()}});
       }
 
-      return std::string{requiredText(catalog, MessageId::NotificationPlaybackSubject)};
+      return std::string{requiredText(catalog, SharedMessageId::NotificationPlaybackSubject)};
     };
 
     switch (report->templateId)
@@ -218,27 +221,27 @@ namespace ao::uimodel
       {
         auto const track = trackLabel();
         return requiredFormat(
-          catalog, MessageId::NotificationTrackOpenFailed, {{"track", track}, {"reason", failureReason}});
+          catalog, SharedMessageId::NotificationTrackOpenFailed, {{"track", track}, {"reason", failureReason}});
       }
       case rt::NotificationReportTemplate::PlaybackDecodeFailed:
       {
         auto const track = trackLabel();
         return requiredFormat(
-          catalog, MessageId::NotificationDecodeFailed, {{"track", track}, {"reason", failureReason}});
+          catalog, SharedMessageId::NotificationDecodeFailed, {{"track", track}, {"reason", failureReason}});
       }
       case rt::NotificationReportTemplate::PlaybackRouteActivationFailed:
-        return requiredFormat(catalog, MessageId::NotificationRouteActivationFailed, {{"reason", failureReason}});
+        return requiredFormat(catalog, SharedMessageId::NotificationRouteActivationFailed, {{"reason", failureReason}});
       case rt::NotificationReportTemplate::PlaybackDeviceLost:
-        return requiredFormat(catalog, MessageId::NotificationDeviceLost, {{"reason", failureReason}});
+        return requiredFormat(catalog, SharedMessageId::NotificationDeviceLost, {{"reason", failureReason}});
       case rt::NotificationReportTemplate::PlaybackSequenceFinished:
-        return std::string{requiredText(catalog, MessageId::NotificationSequenceFinished)};
+        return std::string{requiredText(catalog, SharedMessageId::NotificationSequenceFinished)};
       case rt::NotificationReportTemplate::PlaybackTracksSkipped:
-        return requiredFormat(catalog, MessageId::NotificationTracksSkipped, {{"count", report->count}});
+        return requiredFormat(catalog, SharedMessageId::NotificationTracksSkipped, {{"count", report->count}});
       case rt::NotificationReportTemplate::PlaybackStoppedAfterFailures:
-        return requiredFormat(catalog, MessageId::NotificationStoppedAfterFailures, {{"count", report->count}});
+        return requiredFormat(catalog, SharedMessageId::NotificationStoppedAfterFailures, {{"count", report->count}});
       case rt::NotificationReportTemplate::PlaybackStoppedForTrack:
         return requiredFormat(catalog,
-                              MessageId::NotificationStoppedForTrack,
+                              SharedMessageId::NotificationStoppedForTrack,
                               {
                                 {"hasSubject", report->subject.empty() ? "no" : "yes"},
                                 {"hasDetail", report->detail.empty() ? "no" : "yes"},
@@ -247,20 +250,20 @@ namespace ao::uimodel
                               });
     }
 
-    return std::string{requiredText(catalog, MessageId::NotificationFallback)};
+    return std::string{requiredText(catalog, SharedMessageId::NotificationFallback)};
   }
 
   std::string notificationGroupMessage(MessageCatalog const& catalog,
                                        rt::NotificationSeverity const severity,
                                        std::size_t const count)
   {
-    auto messageId = MessageId::NotificationGroupedInfo;
+    auto messageId = SharedMessageId::NotificationGroupedInfo;
 
     switch (severity)
     {
-      case rt::NotificationSeverity::Info: messageId = MessageId::NotificationGroupedInfo; break;
-      case rt::NotificationSeverity::Warning: messageId = MessageId::NotificationGroupedWarning; break;
-      case rt::NotificationSeverity::Error: messageId = MessageId::NotificationGroupedError; break;
+      case rt::NotificationSeverity::Info: messageId = SharedMessageId::NotificationGroupedInfo; break;
+      case rt::NotificationSeverity::Warning: messageId = SharedMessageId::NotificationGroupedWarning; break;
+      case rt::NotificationSeverity::Error: messageId = SharedMessageId::NotificationGroupedError; break;
     }
 
     return requiredFormat(catalog, messageId, {{"count", count}});
@@ -270,25 +273,27 @@ namespace ao::uimodel
                                         rt::LibraryTaskProgressKind const kind,
                                         std::string_view const subject)
   {
-    auto activityId = MessageId::LibraryTaskScanning;
+    auto activityId = SharedMessageId::LibraryTaskScanning;
 
     switch (kind)
     {
-      case rt::LibraryTaskProgressKind::Scanning: activityId = MessageId::LibraryTaskScanning; break;
-      case rt::LibraryTaskProgressKind::Updating: activityId = MessageId::LibraryTaskUpdating; break;
-      case rt::LibraryTaskProgressKind::Fingerprinting: activityId = MessageId::LibraryTaskFingerprinting; break;
+      case rt::LibraryTaskProgressKind::Scanning: activityId = SharedMessageId::LibraryTaskScanning; break;
+      case rt::LibraryTaskProgressKind::Updating: activityId = SharedMessageId::LibraryTaskUpdating; break;
+      case rt::LibraryTaskProgressKind::Fingerprinting: activityId = SharedMessageId::LibraryTaskFingerprinting; break;
       case rt::LibraryTaskProgressKind::IndexingAudioIdentity:
-        activityId = MessageId::LibraryTaskIndexingAudioIdentity;
+        activityId = SharedMessageId::LibraryTaskIndexingAudioIdentity;
         break;
-      case rt::LibraryTaskProgressKind::PreparingImport: activityId = MessageId::LibraryTaskPreparingImport; break;
-      case rt::LibraryTaskProgressKind::Importing: activityId = MessageId::LibraryTaskImporting; break;
-      case rt::LibraryTaskProgressKind::Exporting: activityId = MessageId::LibraryTaskExporting; break;
+      case rt::LibraryTaskProgressKind::PreparingImport:
+        activityId = SharedMessageId::LibraryTaskPreparingImport;
+        break;
+      case rt::LibraryTaskProgressKind::Importing: activityId = SharedMessageId::LibraryTaskImporting; break;
+      case rt::LibraryTaskProgressKind::Exporting: activityId = SharedMessageId::LibraryTaskExporting; break;
     }
 
     auto const activity = requiredText(catalog, activityId);
     return requiredFormat(
       catalog,
-      MessageId::LibraryTaskProgressDetail,
+      SharedMessageId::LibraryTaskProgressDetail,
       {{"hasSubject", subject.empty() ? "no" : "yes"}, {"activity", activity}, {"subject", subject}});
   }
 
@@ -299,9 +304,9 @@ namespace ao::uimodel
     switch (kind)
     {
       case rt::LibraryTaskProgressKind::Scanning:
-        return std::string{requiredText(catalog, MessageId::LibraryTaskScanningCompact)};
+        return std::string{requiredText(catalog, SharedMessageId::LibraryTaskScanningCompact)};
       case rt::LibraryTaskProgressKind::Updating:
-        return std::string{requiredText(catalog, MessageId::LibraryTaskUpdatingCompact)};
+        return std::string{requiredText(catalog, SharedMessageId::LibraryTaskUpdatingCompact)};
       case rt::LibraryTaskProgressKind::Fingerprinting:
       case rt::LibraryTaskProgressKind::IndexingAudioIdentity:
       case rt::LibraryTaskProgressKind::PreparingImport:
@@ -319,13 +324,14 @@ namespace ao::uimodel
                           [](LibraryScanIssue const& issue)
                           { return issue.isNotice && issue.cueDiagnostic == rt::ScanCueDiagnostic::None; });
     auto logNotice =
-      hasLogOnlyNotice ? requiredText(catalog, MessageId::LibraryScanNoticesNeedReview) : std::string_view{};
+      hasLogOnlyNotice ? requiredText(catalog, SharedMessageId::LibraryScanNoticesNeedReview) : std::string_view{};
 
     auto message = [&] -> std::string
     {
       switch (outcome.verdict)
       {
-        case LibraryScanVerdict::UpToDate: return std::string{requiredText(catalog, MessageId::LibraryScanUpToDate)};
+        case LibraryScanVerdict::UpToDate:
+          return std::string{requiredText(catalog, SharedMessageId::LibraryScanUpToDate)};
         case LibraryScanVerdict::Complete:
         case LibraryScanVerdict::NeedsReview:
         {
@@ -336,7 +342,7 @@ namespace ao::uimodel
 
           auto const messageId = completedScanMessageId(outcome);
 
-          if (messageId == MessageId::LibraryScanUpToDate && !logNotice.empty())
+          if (messageId == SharedMessageId::LibraryScanUpToDate && !logNotice.empty())
           {
             return std::string{std::exchange(logNotice, {})};
           }
@@ -347,22 +353,23 @@ namespace ao::uimodel
         {
           auto const changes = scanChangeSummary(catalog, outcome);
           return requiredFormat(catalog,
-                                MessageId::LibraryScanCompletedWithErrors,
+                                SharedMessageId::LibraryScanCompletedWithErrors,
                                 {{"hasChanges", changes.empty() ? "no" : "yes"}, {"changes", changes}});
         }
         case LibraryScanVerdict::Unreadable:
         {
-          return requiredFormat(catalog, MessageId::LibraryScanUnreadable, {{"count", outcome.failureCount}});
+          return requiredFormat(catalog, SharedMessageId::LibraryScanUnreadable, {{"count", outcome.failureCount}});
         }
         case LibraryScanVerdict::Failed:
         {
           auto const error = outcome.optError ? std::string_view{outcome.optError->message} : std::string_view{};
-          return requiredFormat(
-            catalog, MessageId::LibraryScanFailed, {{"hasError", error.empty() ? "no" : "yes"}, {"error", error}});
+          return requiredFormat(catalog,
+                                SharedMessageId::LibraryScanFailed,
+                                {{"hasError", error.empty() ? "no" : "yes"}, {"error", error}});
         }
       }
 
-      return requiredFormat(catalog, MessageId::LibraryScanFailed, {{"hasError", "no"}, {"error", ""}});
+      return requiredFormat(catalog, SharedMessageId::LibraryScanFailed, {{"hasError", "no"}, {"error", ""}});
     }();
 
     appendScanIssueSummary(message, catalog, outcome, logNotice);
@@ -373,7 +380,7 @@ namespace ao::uimodel
   {
     return rt::NotificationRequest{
       .severity = rt::NotificationSeverity::Warning,
-      .message = requiredFormat(catalog, MessageId::LibrarySwitchNotSaved, {{"detail", error.message}}),
+      .message = requiredFormat(catalog, SharedMessageId::LibrarySwitchNotSaved, {{"detail", error.message}}),
       .lifetime = rt::NotificationLifetime::history(),
     };
   }

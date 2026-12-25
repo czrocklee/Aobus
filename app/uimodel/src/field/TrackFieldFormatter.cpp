@@ -7,6 +7,7 @@
 #include <ao/AudioCodecText.h>
 #include <ao/FileTimestamp.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackFieldValue.h>
@@ -346,7 +347,7 @@ namespace ao::uimodel
     {
       if (showTechnicalUnknown && def != nullptr && def->category == rt::TrackFieldCategory::Technical)
       {
-        return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackTechnicalUnknown)};
+        return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackTechnicalUnknown)};
       }
 
       return {};

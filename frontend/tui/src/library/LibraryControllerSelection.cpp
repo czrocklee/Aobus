@@ -8,7 +8,7 @@
 #include "tui/track/TrackSection.h"
 #include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
@@ -239,7 +239,7 @@ namespace ao::tui
   {
     if (_sections.empty())
     {
-      return chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoSections);
+      return chromeText(_textCatalog, i18n::TuiMessageId::LibraryNoSections);
     }
 
     auto optContainingSection = std::optional<std::int32_t>{};
@@ -300,7 +300,7 @@ namespace ao::tui
   {
     if (sectionIndex < 0 || static_cast<std::size_t>(sectionIndex) >= _sections.size())
     {
-      return chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoSectionSelected);
+      return chromeText(_textCatalog, i18n::TuiMessageId::LibraryNoSectionSelected);
     }
 
     auto const& section = _sections[static_cast<std::size_t>(sectionIndex)];

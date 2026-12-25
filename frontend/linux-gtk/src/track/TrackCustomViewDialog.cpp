@@ -8,6 +8,7 @@
 #include "linux-gtk/common/AccessibleLabel.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/CustomPresentationEditorModel.h>
@@ -38,7 +39,7 @@ namespace ao::gtk
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     constexpr int kBoxSpacing = 6;
     constexpr int kRowIconButtonSize = 32;
@@ -89,8 +90,8 @@ namespace ao::gtk
       configureRowIconButton(
         button,
         ascending ? "view-sort-ascending-symbolic" : "view-sort-descending-symbolic",
-        gtkText(
-          textCatalog, ascending ? MessageId::GtkCustomViewSortAscending : MessageId::GtkCustomViewSortDescending));
+        gtkText(textCatalog,
+                ascending ? SharedMessageId::CustomViewSortAscending : SharedMessageId::CustomViewSortDescending));
     }
 
     void configureSectionAddButton(Gtk::Button& button, std::string_view tooltip)
@@ -121,7 +122,7 @@ namespace ao::gtk
                                                std::string_view initialLabel)
     : AppDialog{}, _textCatalog{std::move(textCatalog)}, _model{_textCatalog}
   {
-    set_title(gtkText(_textCatalog, MessageId::GtkCustomViewTitle));
+    set_title(gtkText(_textCatalog, SharedMessageId::CustomViewTitle));
     configureForParent(parent);
     setCloseResponse(Gtk::ResponseType::CANCEL);
 
@@ -133,14 +134,14 @@ namespace ao::gtk
 
   void TrackCustomViewDialog::buildUi()
   {
-    addCancelAction(gtkText(_textCatalog, MessageId::CommonCancel), Gtk::ResponseType::CANCEL);
-    addPrimaryAction(gtkText(_textCatalog, MessageId::CommonSave), Gtk::ResponseType::OK);
+    addCancelAction(gtkText(_textCatalog, SharedMessageId::CommonCancel), Gtk::ResponseType::CANCEL);
+    addPrimaryAction(gtkText(_textCatalog, SharedMessageId::CommonSave), Gtk::ResponseType::OK);
 
     auto* mainBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, kBoxSpacing * 2);
 
     auto* detailsList = Gtk::make_managed<FormBoxedList>();
-    _nameEntry.set_placeholder_text(gtkText(_textCatalog, MessageId::GtkCustomViewLabelPlaceholder));
-    detailsList->addEntryRow(gtkText(_textCatalog, MessageId::GtkCustomViewName), _nameEntry);
+    _nameEntry.set_placeholder_text(gtkText(_textCatalog, SharedMessageId::CustomViewLabelPlaceholder));
+    detailsList->addEntryRow(gtkText(_textCatalog, SharedMessageId::CustomViewName), _nameEntry);
 
     _groupDropdown.set_model(createOptionLabelsModel(_model.groupOptions()));
     _groupDropdown.property_selected().signal_changed().connect(
@@ -151,11 +152,11 @@ namespace ao::gtk
           _model.trySetGroupKeyByOptionIndex(selected);
         }
       });
-    detailsList->addRow(gtkText(_textCatalog, MessageId::GtkCustomViewGroupBy), _groupDropdown);
+    detailsList->addRow(gtkText(_textCatalog, SharedMessageId::CustomViewGroupBy), _groupDropdown);
     mainBox->append(*detailsList);
 
     auto* addSortBtn = Gtk::make_managed<Gtk::Button>();
-    configureSectionAddButton(*addSortBtn, gtkText(_textCatalog, MessageId::GtkCustomViewAddSortField));
+    configureSectionAddButton(*addSortBtn, gtkText(_textCatalog, SharedMessageId::CustomViewAddSortField));
     addSortBtn->signal_clicked().connect(
       [this]
       {
@@ -165,14 +166,14 @@ namespace ao::gtk
         }
       });
 
-    mainBox->append(*makeSectionHeader(gtkText(_textCatalog, MessageId::GtkCustomViewSortOrder), *addSortBtn));
+    mainBox->append(*makeSectionHeader(gtkText(_textCatalog, SharedMessageId::CustomViewSortOrder), *addSortBtn));
 
     _sortTermsList.add_css_class("ao-boxed-list");
     _sortTermsList.set_selection_mode(Gtk::SelectionMode::NONE);
     mainBox->append(_sortTermsList);
 
     auto* addVisibleBtn = Gtk::make_managed<Gtk::Button>();
-    configureSectionAddButton(*addVisibleBtn, gtkText(_textCatalog, MessageId::GtkCustomViewAddColumn));
+    configureSectionAddButton(*addVisibleBtn, gtkText(_textCatalog, SharedMessageId::CustomViewAddColumn));
     addVisibleBtn->signal_clicked().connect(
       [this]
       {
@@ -180,7 +181,8 @@ namespace ao::gtk
         rebuildVisibleFieldsList();
       });
 
-    mainBox->append(*makeSectionHeader(gtkText(_textCatalog, MessageId::GtkCustomViewVisibleColumns), *addVisibleBtn));
+    mainBox->append(
+      *makeSectionHeader(gtkText(_textCatalog, SharedMessageId::CustomViewVisibleColumns), *addVisibleBtn));
 
     _visibleFieldsList.add_css_class("ao-boxed-list");
     _visibleFieldsList.set_selection_mode(Gtk::SelectionMode::NONE);
@@ -248,7 +250,7 @@ namespace ao::gtk
       spacer->set_hexpand(true);
       box->append(*spacer);
 
-      auto* upBtn = makeRowIconButton("go-up-symbolic", gtkText(_textCatalog, MessageId::ListMoveUp));
+      auto* upBtn = makeRowIconButton("go-up-symbolic", gtkText(_textCatalog, SharedMessageId::ListMoveUp));
       upBtn->set_sensitive(i > 0);
 
       upBtn->signal_clicked().connect(
@@ -259,7 +261,7 @@ namespace ao::gtk
         });
       box->append(*upBtn);
 
-      auto* downBtn = makeRowIconButton("go-down-symbolic", gtkText(_textCatalog, MessageId::ListMoveDown));
+      auto* downBtn = makeRowIconButton("go-down-symbolic", gtkText(_textCatalog, SharedMessageId::ListMoveDown));
       downBtn->set_sensitive(i + 1 < sortTerms.size());
 
       downBtn->signal_clicked().connect(
@@ -270,7 +272,7 @@ namespace ao::gtk
         });
       box->append(*downBtn);
 
-      auto* removeBtn = makeRowIconButton("user-trash-symbolic", gtkText(_textCatalog, MessageId::CommonRemove));
+      auto* removeBtn = makeRowIconButton("user-trash-symbolic", gtkText(_textCatalog, SharedMessageId::CommonRemove));
       removeBtn->signal_clicked().connect(
         [this, i]
         {
@@ -317,7 +319,7 @@ namespace ao::gtk
       spacer->set_hexpand(true);
       box->append(*spacer);
 
-      auto* upBtn = makeRowIconButton("go-up-symbolic", gtkText(_textCatalog, MessageId::ListMoveUp));
+      auto* upBtn = makeRowIconButton("go-up-symbolic", gtkText(_textCatalog, SharedMessageId::ListMoveUp));
       upBtn->set_sensitive(i > 0);
 
       upBtn->signal_clicked().connect(
@@ -328,7 +330,7 @@ namespace ao::gtk
         });
       box->append(*upBtn);
 
-      auto* downBtn = makeRowIconButton("go-down-symbolic", gtkText(_textCatalog, MessageId::ListMoveDown));
+      auto* downBtn = makeRowIconButton("go-down-symbolic", gtkText(_textCatalog, SharedMessageId::ListMoveDown));
       downBtn->set_sensitive(i + 1 < visibleFields.size());
 
       downBtn->signal_clicked().connect(
@@ -339,7 +341,7 @@ namespace ao::gtk
         });
       box->append(*downBtn);
 
-      auto* removeBtn = makeRowIconButton("user-trash-symbolic", gtkText(_textCatalog, MessageId::CommonRemove));
+      auto* removeBtn = makeRowIconButton("user-trash-symbolic", gtkText(_textCatalog, SharedMessageId::CommonRemove));
       removeBtn->set_sensitive(visibleFields.size() > 1);
       removeBtn->signal_clicked().connect(
         [this, i]

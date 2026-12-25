@@ -8,6 +8,7 @@
 #include "tui/shell/ShellInteractionModel.h"
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
@@ -97,7 +98,7 @@ namespace ao::tui
 
     if (state.quality.assessments.empty())
     {
-      auto const empty = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline);
+      auto const empty = i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackNoAudioPipeline);
       contentColumns = std::max(contentColumns, cellWidth(empty));
       rows.push_back(text(empty));
     }

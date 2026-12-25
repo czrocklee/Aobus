@@ -8,6 +8,7 @@
 #include "tui/common/TextFieldModel.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
@@ -116,12 +117,12 @@ namespace ao::tui
 
     struct FieldRow final
     {
-      i18n::MessageId labelId{};
+      i18n::SharedMessageId labelId;
       TextFieldModel input{};
       /// Only the expression row completes; the others pass their edits through.
       bool completes = false;
-      /// Muted guidance shown while the field is empty; Count shows none.
-      i18n::MessageId placeholderId = i18n::MessageId::Count;
+      /// Muted guidance shown while the field is empty.
+      std::optional<i18n::TuiMessageId> optPlaceholderId{};
     };
 
     void moveField(std::int32_t delta);

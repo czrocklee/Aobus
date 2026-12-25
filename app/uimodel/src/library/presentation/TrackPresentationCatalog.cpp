@@ -4,6 +4,7 @@
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/WorkspaceService.h>
@@ -112,7 +113,7 @@ namespace ao::uimodel
     });
     items.push_back(TrackPresentationMenuItem{
       .type = TrackPresentationMenuItemType::CreateCustomView,
-      .label = std::string{i18n::requiredText(_textCatalog, i18n::MessageId::CreateCustomTrackPresentation)},
+      .label = std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::CreateCustomTrackPresentation)},
     });
 
     return items;

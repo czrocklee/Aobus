@@ -10,6 +10,7 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -73,7 +74,7 @@ namespace ao::gtk::portal
     if (_scanActive)
     {
       _notifications.post(rt::NotificationSeverity::Info,
-                          gtkText(_textCatalog, i18n::MessageId::LibraryScanAlreadyRunning),
+                          gtkText(_textCatalog, i18n::SharedMessageId::LibraryScanAlreadyRunning),
                           rt::NotificationLifetime::transient());
       return;
     }
@@ -131,19 +132,20 @@ namespace ao::gtk::portal
         {
           logStructuredError("Audio identity indexing failed", *optError);
           _notifications.post(rt::NotificationSeverity::Warning,
-                              gtkText(_textCatalog, i18n::MessageId::LibraryAudioIdentityIndexingFailed),
+                              gtkText(_textCatalog, i18n::SharedMessageId::LibraryAudioIdentityIndexingFailed),
                               rt::NotificationLifetime::history());
         }
         else if (failureCount > 0)
         {
-          _notifications.post(rt::NotificationSeverity::Warning,
-                              gtkText(_textCatalog, i18n::MessageId::LibraryAudioIdentityIndexingCompletedWithErrors),
-                              rt::NotificationLifetime::history());
+          _notifications.post(
+            rt::NotificationSeverity::Warning,
+            gtkText(_textCatalog, i18n::SharedMessageId::LibraryAudioIdentityIndexingCompletedWithErrors),
+            rt::NotificationLifetime::history());
         }
         else if (completedCount > 0)
         {
           _notifications.post(rt::NotificationSeverity::Info,
-                              gtkText(_textCatalog, i18n::MessageId::LibraryAudioIdentityIndexingComplete),
+                              gtkText(_textCatalog, i18n::SharedMessageId::LibraryAudioIdentityIndexingComplete),
                               rt::NotificationLifetime::transient());
         }
 
@@ -170,15 +172,15 @@ namespace ao::gtk::portal
       {
         if (!res)
         {
-          presentFailure(
-            "Export failed",
-            i18n::requiredFormat(_textCatalog, i18n::MessageId::LibraryExportFailed, {{"error", res.error().message}}),
-            res.error());
+          presentFailure("Export failed",
+                         i18n::requiredFormat(
+                           _textCatalog, i18n::SharedMessageId::LibraryExportFailed, {{"error", res.error().message}}),
+                         res.error());
           return;
         }
 
         _notifications.post(rt::NotificationSeverity::Info,
-                            gtkText(_textCatalog, i18n::MessageId::LibraryExported),
+                            gtkText(_textCatalog, i18n::SharedMessageId::LibraryExported),
                             rt::NotificationLifetime::transient());
       });
     auto* const jobs = &_libraryJobs;
@@ -196,10 +198,10 @@ namespace ao::gtk::portal
       {
         if (!res)
         {
-          presentFailure(
-            "Import failed",
-            i18n::requiredFormat(_textCatalog, i18n::MessageId::LibraryImportFailed, {{"error", res.error().message}}),
-            res.error());
+          presentFailure("Import failed",
+                         i18n::requiredFormat(
+                           _textCatalog, i18n::SharedMessageId::LibraryImportFailed, {{"error", res.error().message}}),
+                         res.error());
           return;
         }
 
@@ -208,7 +210,7 @@ namespace ao::gtk::portal
           auto const error =
             Error{.code = Error::Code::InvalidState, .message = "Library restore confirmation is unavailable"};
           presentFailure(
-            "Import failed", gtkText(_textCatalog, i18n::MessageId::LibraryImportConfirmationUnavailable), error);
+            "Import failed", gtkText(_textCatalog, i18n::SharedMessageId::LibraryImportConfirmationUnavailable), error);
           return;
         }
 
@@ -257,15 +259,15 @@ namespace ao::gtk::portal
       {
         if (!res)
         {
-          presentFailure(
-            "Import failed",
-            i18n::requiredFormat(_textCatalog, i18n::MessageId::LibraryImportFailed, {{"error", res.error().message}}),
-            res.error());
+          presentFailure("Import failed",
+                         i18n::requiredFormat(
+                           _textCatalog, i18n::SharedMessageId::LibraryImportFailed, {{"error", res.error().message}}),
+                         res.error());
           return;
         }
 
         _notifications.post(rt::NotificationSeverity::Info,
-                            gtkText(_textCatalog, i18n::MessageId::LibraryImported),
+                            gtkText(_textCatalog, i18n::SharedMessageId::LibraryImported),
                             rt::NotificationLifetime::transient());
       });
     auto* const jobs = &_libraryJobs;
@@ -303,7 +305,7 @@ namespace ao::gtk::portal
   void LibraryImportExportWorkflow::startAudioIdentityIndexing()
   {
     _notifications.post(rt::NotificationSeverity::Info,
-                        gtkText(_textCatalog, i18n::MessageId::LibraryReadyIndexingAudioIdentity),
+                        gtkText(_textCatalog, i18n::SharedMessageId::LibraryReadyIndexingAudioIdentity),
                         rt::NotificationLifetime::transient());
 
     spawnUiWorkflow(_asyncRuntime,

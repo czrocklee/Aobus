@@ -4,6 +4,7 @@
 #include <ao/uimodel/preference/NewerConfigNotice.h>
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/NotificationIds.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -17,7 +18,7 @@ namespace ao::uimodel
   void reportNewerConfig(rt::NotificationService& notifications,
                          i18n::MessageCatalog const& catalog,
                          std::string_view const member,
-                         i18n::MessageId const message)
+                         i18n::MessageRef const message)
   {
     notifications.createOrUpdate(rt::NotificationReportKey{std::format("config.newer.{}", member)},
                                  rt::NotificationRequest{

@@ -9,6 +9,7 @@
 #include "linux-gtk/track/TrackCustomViewDialog.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
@@ -36,7 +37,7 @@
 
 namespace ao::gtk
 {
-  using i18n::MessageId;
+  using i18n::SharedMessageId;
 
   struct TrackPresentationButton::CustomViewEditor final
   {
@@ -203,7 +204,7 @@ namespace ao::gtk
 
     if (_workspace.snapshot().activeViewId != selection.targetViewId)
     {
-      auto const message = gtkText(_textCatalog, MessageId::GtkPresentationViewInactive);
+      auto const message = gtkText(_textCatalog, SharedMessageId::PresentationViewInactive);
       APP_LOG_ERROR("Failed to apply track presentation: {}", message);
       showPresentationError(message);
       return;
@@ -234,11 +235,11 @@ namespace ao::gtk
     }
 
     auto* const dialog = AppDialog::presentMessage(*parentWindow,
-                                                   gtkText(_textCatalog, MessageId::GtkPresentationUnableToChange),
+                                                   gtkText(_textCatalog, SharedMessageId::PresentationUnableToChange),
                                                    std::string{message},
                                                    {
                                                      AppDialogAction{
-                                                       .label = gtkText(_textCatalog, MessageId::CommonClose),
+                                                       .label = gtkText(_textCatalog, SharedMessageId::CommonClose),
                                                        .responseId = Gtk::ResponseType::CLOSE,
                                                        .role = AppDialogActionRole::Cancel,
                                                      },
@@ -281,7 +282,8 @@ namespace ao::gtk
     auto const& spec = foundRes->presentation;
 
     auto const labelText = _catalog->labelFor(spec.presetId);
-    auto const label = i18n::requiredFormat(_textCatalog, MessageId::GtkPresentationCopyLabel, {{"label", labelText}});
+    auto const label =
+      i18n::requiredFormat(_textCatalog, SharedMessageId::PresentationCopyLabel, {{"label", labelText}});
     _customViewEditorPtr = std::make_unique<CustomViewEditor>(*parentWindow, _textCatalog, spec, label, targetViewId);
     auto& editor = *_customViewEditorPtr;
 

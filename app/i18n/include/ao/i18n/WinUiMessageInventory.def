@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Aobus Contributors
+
+AO_I18N_MESSAGE(ShellReloadTheme, "winui_shell_reload_theme")
+AO_I18N_MESSAGE(TrackPropertiesStale, "winui_track_properties_stale")
+AO_I18N_MESSAGE(TrackPropertiesUnstagedInputHint, "track_properties_unstaged_input_hint")
+AO_I18N_MESSAGE(ShellTrackDetailsResize, "winui_shell_track_details_resize")
+AO_I18N_MESSAGE(LibraryNavigationPaneResize, "winui_library_navigation_pane_resize")
+AO_I18N_MESSAGE(PlaybackOptions, "winui_playback_options")
+AO_I18N_MESSAGE(MoreMenu, "winui_more_menu")
+AO_I18N_MESSAGE(ConfigNewerSettings, "winui_config_newer_settings")
+AO_I18N_MESSAGE(ThemeOverrideRemoved, "winui_theme_override_removed")
+AO_I18N_MESSAGE(ThemeReloadFailed, "winui_theme_reload_failed")
+AO_I18N_MESSAGE(ThemeReloaded, "winui_theme_reloaded")
+AO_I18N_MESSAGE(ThemeRejected, "winui_theme_rejected")
+AO_I18N_MESSAGE(SmtcUnavailable, "winui_smtc_unavailable")
+AO_I18N_MESSAGE(ThemeFileNotFound, "winui_theme_file_not_found")

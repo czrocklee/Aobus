@@ -7,7 +7,7 @@
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
@@ -34,8 +34,8 @@ namespace ao::uimodel::test
     auto const german = ao::test::messageCatalog("de-DE");
     auto const description = describeListDeletion(german, preview, false);
 
-    CHECK(description.labels.title == i18n::MessageId::ListDeleteTitle);
-    CHECK(description.labels.action == i18n::MessageId::ListDeleteAction);
+    CHECK(description.labels.title == i18n::SharedMessageId::ListDeleteTitle);
+    CHECK(description.labels.action == i18n::SharedMessageId::ListDeleteAction);
     CHECK(description.question.starts_with("„Sommer“ löschen?"));
     CHECK_FALSE(description.question.contains("(41)"));
     CHECK_FALSE(description.optCleanup);
@@ -68,8 +68,8 @@ namespace ao::uimodel::test
     auto const& english = ao::test::englishMessageCatalog();
     auto const description = describeListDeletion(english, preview, true);
 
-    CHECK(description.labels.title == i18n::MessageId::ListDeleteSubtreeTitle);
-    CHECK(description.labels.action == i18n::MessageId::ListDeleteAllAction);
+    CHECK(description.labels.title == i18n::SharedMessageId::ListDeleteSubtreeTitle);
+    CHECK(description.labels.action == i18n::SharedMessageId::ListDeleteAllAction);
     CHECK(description.question.starts_with("Delete 2 Lists in this derived subtree?"));
     CHECK(description.question.contains("• Trail (41)\n• Child (42)\n"));
     CHECK(description.question.contains("Tags used by nested Playlists are kept."));

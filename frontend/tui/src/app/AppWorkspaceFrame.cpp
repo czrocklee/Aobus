@@ -21,6 +21,7 @@
 #include "tui/track/edit/TrackEditController.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -156,8 +157,8 @@ namespace ao::tui::detail
   {
     tableElementPtr = style::scrollablePanelBody(std::move(tableElementPtr));
     auto const showList = !hitRegions.navigationLayout.docked;
-    auto const listLabel = showList ? chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceList) : std::string{};
-    auto const viewLabel = chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceView);
+    auto const listLabel = showList ? chromeText(textCatalog, i18n::TuiMessageId::ShellWorkspaceList) : std::string{};
+    auto const viewLabel = chromeText(textCatalog, i18n::TuiMessageId::ShellWorkspaceView);
     auto const fixedColumns = 11 + cellWidth(viewLabel) + (showList ? cellWidth(listLabel) + 4 : 0);
     auto const panelColumns = hitRegions.navigationLayout.trackColumns + 2 + style::kPanelBodyPaddingColumns;
 
@@ -211,7 +212,7 @@ namespace ao::tui::detail
     using namespace ftxui;
     hitRegions.statusFilterProjectionPtr = library.filterProjectionPtr();
     return exitController.isWaitingForSubmittedWrite()
-             ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | style::warning()
+             ? text(i18n::requiredText(textCatalog, i18n::TuiMessageId::EditorExitWaiting)) | style::warning()
              : statusBar(textCatalog,
                          StatusBarViewState{
                            .activityStatus = &activityStatusViewModel.viewState(),

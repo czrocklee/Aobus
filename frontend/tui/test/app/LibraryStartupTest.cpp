@@ -8,6 +8,7 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -58,7 +59,7 @@ namespace ao::tui::test
     CHECK(recovery.contains("aobus -C . scan"));
     CHECK_FALSE(recovery.contains("aobus -C \""));
     CHECK(missingSchemaDiagnostic(root, custom) ==
-          i18n::requiredFormat(catalog, i18n::MessageId::TuiStartupMissingCustomSchema, {{"database", "\"custom\""}}));
+          i18n::requiredFormat(catalog, i18n::TuiMessageId::StartupMissingCustomSchema, {{"database", "\"custom\""}}));
   }
 
   TEST_CASE("LibraryStartup - a directory alias of the default database offers CLI recovery")

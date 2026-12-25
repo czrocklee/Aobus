@@ -12,6 +12,7 @@
 #include "linux-gtk/track/TrackRowObject.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/Log.h>
@@ -151,7 +152,7 @@ namespace ao::gtk
     , _parentListId{parentListId}
     , _trackRowCache{provider}
   {
-    set_title(gtkText(_textCatalog, i18n::MessageId::ListEditorNewTitle));
+    set_title(gtkText(_textCatalog, i18n::SharedMessageId::ListEditorNewTitle));
     configureForParent(parent);
     buildUi();
     buildPreview();
@@ -185,8 +186,8 @@ namespace ao::gtk
     _nameEntry.set_text(node.name);
     _descEntry.set_text(node.description);
     _exprBox.entry().set_text(node.expression);
-    set_title(gtkText(_textCatalog, i18n::MessageId::ListEditorEditTitle));
-    _okButton->set_label(gtkText(_textCatalog, i18n::MessageId::CommonSave));
+    set_title(gtkText(_textCatalog, i18n::SharedMessageId::ListEditorEditTitle));
+    _okButton->set_label(gtkText(_textCatalog, i18n::SharedMessageId::CommonSave));
 
     // Repeated population is reset-safe: an unavailable option installed by
     // a previous populate() is dropped before this stored id is resolved.
@@ -230,7 +231,7 @@ namespace ao::gtk
   {
     _submissionError.clear();
     _playlistTemplate = true;
-    set_title(gtkText(_textCatalog, i18n::MessageId::GtkSmartListNewPlaylistTitle));
+    set_title(gtkText(_textCatalog, i18n::SharedMessageId::SmartListNewPlaylistTitle));
     _membershipTagRow->set_visible(true);
     _exprBox.entry().set_editable(false);
     _nameEntry.set_text(std::string{initialName});
@@ -309,8 +310,9 @@ namespace ao::gtk
 
     set_default_size(-1, -1);
 
-    _cancelButton = addCancelAction(gtkText(_textCatalog, i18n::MessageId::CommonCancel), Gtk::ResponseType::CANCEL);
-    _okButton = addPrimaryAction(gtkText(_textCatalog, i18n::MessageId::CommonCreate), Gtk::ResponseType::OK);
+    _cancelButton =
+      addCancelAction(gtkText(_textCatalog, i18n::SharedMessageId::CommonCancel), Gtk::ResponseType::CANCEL);
+    _okButton = addPrimaryAction(gtkText(_textCatalog, i18n::SharedMessageId::CommonCreate), Gtk::ResponseType::OK);
     _okButton->set_sensitive(false);
 
     auto* const mainBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, kBoxSpacing * 2);
@@ -326,7 +328,7 @@ namespace ao::gtk
     _leftPanel.add_css_class("ao-dialog-config-pane");
 
     auto* const detailsList = Gtk::make_managed<FormBoxedList>();
-    _nameEntry.set_placeholder_text(gtkText(_textCatalog, i18n::MessageId::ListFieldNamePlaceholder));
+    _nameEntry.set_placeholder_text(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldNamePlaceholder));
     _nameChangedConnection = _nameEntry.signal_changed().connect(
       [this]
       {
@@ -334,14 +336,14 @@ namespace ao::gtk
         updatePlaylistTagFromName();
         updateDialogState();
       });
-    detailsList->addEntryRow(gtkText(_textCatalog, i18n::MessageId::ListFieldName), _nameEntry);
+    detailsList->addEntryRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldName), _nameEntry);
 
-    _descEntry.set_placeholder_text(gtkText(_textCatalog, i18n::MessageId::ListFieldDescriptionPlaceholder));
+    _descEntry.set_placeholder_text(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldDescriptionPlaceholder));
     _descriptionChangedConnection = _descEntry.signal_changed().connect([this] { dismissSubmissionError(); });
-    detailsList->addEntryRow(gtkText(_textCatalog, i18n::MessageId::ListFieldDescription), _descEntry);
+    detailsList->addEntryRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldDescription), _descEntry);
 
     _membershipTagEntry.set_placeholder_text(
-      gtkText(_textCatalog, i18n::MessageId::GtkSmartListMembershipTagPlaceholder));
+      gtkText(_textCatalog, i18n::SharedMessageId::SmartListMembershipTagPlaceholder));
     _membershipTagEntry.signal_changed().connect(
       [this]
       {
@@ -352,8 +354,8 @@ namespace ao::gtk
 
         updatePlaylistExpression();
       });
-    _membershipTagRow =
-      &detailsList->addEntryRow(gtkText(_textCatalog, i18n::MessageId::GtkSmartListMembershipTag), _membershipTagEntry);
+    _membershipTagRow = &detailsList->addEntryRow(
+      gtkText(_textCatalog, i18n::SharedMessageId::SmartListMembershipTag), _membershipTagEntry);
     _membershipTagRow->set_visible(false);
     _leftPanel.append(*detailsList);
 
@@ -361,9 +363,9 @@ namespace ao::gtk
 
     _inheritedExprLabel.set_halign(Gtk::Align::END);
     _inheritedExprLabel.set_ellipsize(Pango::EllipsizeMode::END);
-    filterList->addRow(gtkText(_textCatalog, i18n::MessageId::ListFieldInheritedFilter), _inheritedExprLabel);
+    filterList->addRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldInheritedFilter), _inheritedExprLabel);
 
-    _exprBox.entry().set_placeholder_text(gtkText(_textCatalog, i18n::MessageId::ListFieldFilterPlaceholder));
+    _exprBox.entry().set_placeholder_text(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldFilterPlaceholder));
     _expressionChangedConnection = _exprBox.entry().signal_changed().connect(
       [this]
       {
@@ -378,21 +380,21 @@ namespace ao::gtk
           },
           100);
       });
-    filterList->addRow(gtkText(_textCatalog, i18n::MessageId::ListFieldLocalFilter), _exprBox);
+    filterList->addRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldLocalFilter), _exprBox);
 
     _effectiveExprLabel.set_halign(Gtk::Align::END);
     _effectiveExprLabel.set_ellipsize(Pango::EllipsizeMode::END);
-    filterList->addRow(gtkText(_textCatalog, i18n::MessageId::ListFieldEffectiveFilter), _effectiveExprLabel);
+    filterList->addRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldEffectiveFilter), _effectiveExprLabel);
 
     _membershipEditingLabel.set_halign(Gtk::Align::END);
     _membershipEditingLabel.set_wrap(true);
-    filterList->addRow(gtkText(_textCatalog, i18n::MessageId::ListFieldMembership), _membershipEditingLabel);
+    filterList->addRow(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldMembership), _membershipEditingLabel);
 
     _leftPanel.append(*filterList);
 
     auto* const presList = Gtk::make_managed<FormBoxedList>();
     auto const stringListPtr = Gtk::StringList::create();
-    stringListPtr->append(gtkText(_textCatalog, i18n::MessageId::TrackPresentationAuto));
+    stringListPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::TrackPresentationAuto));
 
     for (auto const& preset : rt::builtinTrackPresentationPresets())
     {
@@ -493,7 +495,7 @@ namespace ao::gtk
     _presentationDropDown.set_list_factory(popupFactoryPtr);
     _presentationDropDown.set_valign(Gtk::Align::CENTER);
     _presentationDropDown.set_halign(Gtk::Align::END);
-    presList->addRow(gtkText(_textCatalog, i18n::MessageId::TrackPresentationPickerLabel), _presentationDropDown);
+    presList->addRow(gtkText(_textCatalog, i18n::SharedMessageId::TrackPresentationPickerLabel), _presentationDropDown);
     _leftPanel.append(*presList);
 
     _errorLabel.set_visible(false);
@@ -509,7 +511,8 @@ namespace ao::gtk
     _rightPanel.add_css_class("ao-dialog-preview-pane");
 
     auto* const previewHeaderBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, kBoxSpacing);
-    auto* const previewLabel = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, i18n::MessageId::ListFieldPreview));
+    auto* const previewLabel =
+      Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, i18n::SharedMessageId::ListFieldPreview));
     previewLabel->add_css_class("ao-section-header");
     previewLabel->set_halign(Gtk::Align::START);
     previewHeaderBox->append(*previewLabel);
@@ -543,7 +546,7 @@ namespace ao::gtk
     _optUnavailablePresentationId = unavailableId;
     auto const key = rt::trackPresetKey(unavailableId);
     _presentationOptionsPtr->append(
-      i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackPresentationUnavailable, {{"id", key}}));
+      i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackPresentationUnavailable, {{"id", key}}));
     _presentationDropDown.set_selected(unavailablePresentationRow());
   }
 
@@ -605,7 +608,7 @@ namespace ao::gtk
       });
 
     auto const columnPtr =
-      Gtk::ColumnViewColumn::create(gtkText(_textCatalog, i18n::MessageId::GtkSmartListTrack), factoryPtr);
+      Gtk::ColumnViewColumn::create(gtkText(_textCatalog, i18n::SharedMessageId::SmartListTrack), factoryPtr);
     columnPtr->set_expand(true);
     columnPtr->set_resizable(true);
     _previewColumnView.append_column(columnPtr);
@@ -625,8 +628,8 @@ namespace ao::gtk
       }
       else
       {
-        _inheritedExprLabel.set_text(gtkText(_textCatalog, i18n::MessageId::GtkSmartListInvalidSource));
-        _effectiveExprLabel.set_text(gtkText(_textCatalog, i18n::MessageId::GtkSmartListInvalidSource));
+        _inheritedExprLabel.set_text(gtkText(_textCatalog, i18n::SharedMessageId::SmartListInvalidSource));
+        _effectiveExprLabel.set_text(gtkText(_textCatalog, i18n::SharedMessageId::SmartListInvalidSource));
         return;
       }
     }
@@ -703,7 +706,7 @@ namespace ao::gtk
     _okButton->set_sensitive(state.canSubmit && playlistTagReady && !_submissionPending);
     _membershipEditingLabel.set_text(playlistTagReady
                                        ? state.membershipEditingText
-                                       : gtkText(_textCatalog, i18n::MessageId::GtkSmartListChooseMembershipTag));
+                                       : gtkText(_textCatalog, i18n::SharedMessageId::SmartListChooseMembershipTag));
   }
 
   void SmartListDialog::updateErrorLabel(uimodel::SmartListEditorViewState const& state)

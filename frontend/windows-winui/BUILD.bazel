@@ -178,7 +178,6 @@ cc_library(
     srcs = MODEL_SOURCES,
     hdrs = MODEL_HEADERS,
     implementation_deps = [
-        "//app/i18n",
         "//core/async:async_headers",
         "//core/utility:unicode_text",
         "//core/utility:yaml_headers",
@@ -188,7 +187,6 @@ cc_library(
     deps = [
         ":admission_headers",
         ":window_placement",
-        "//app/i18n/include:catalog_headers",
         "//app/runtime:runtime_headers",
         "//app/uimodel",
         "//app/uimodel:layout",
@@ -565,6 +563,7 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:shared_message_ids",
         "//core/utility:unicode_text",
     ],
     linkstatic = True,
@@ -588,6 +587,8 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:shared_message_ids",
+        "//app/i18n/include:winui_message_ids",
         "//core/utility:unicode_text",
     ],
     linkstatic = True,
@@ -614,6 +615,8 @@ cc_library(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:shared_message_ids",
+        "//app/i18n/include:winui_message_ids",
         "//core/utility:unicode_text",
     ],
     linkstatic = True,
@@ -698,7 +701,11 @@ winui_probe(
     name = "ao_winui_localization_probe",
     srcs = ["test/probe/WinUiLocalizationProbe.cpp"],
     console = True,
-    deps = ["//app/i18n"],
+    deps = [
+        "//app/i18n",
+        "//app/i18n/include:shared_message_ids",
+        "//app/i18n/include:winui_message_ids",
+    ],
 )
 
 winui_probe(
@@ -741,6 +748,7 @@ winui_probe(
     checkout_root = True,
     deps = [
         "//app/i18n",
+        "//app/i18n/include:shared_message_ids",
         "//app/runtime",
         "//app/uimodel",
         "//core/audio:null_backend_test_headers",
@@ -764,6 +772,7 @@ winui_probe(
         "//app/i18n",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:shared_message_ids",
         "//core/audio:null_backend_test_headers",
         "//core/utility:unicode_text",
     ] + [
@@ -790,6 +799,8 @@ winui_probe(
     srcs = ["test/probe/WinUiCreditsProbe.cpp"],
     deps = [
         "//app/i18n",
+        "//app/i18n/include:shared_message_ids",
+        "//app/i18n/include:winui_message_ids",
         "//core/utility:unicode_text",
     ],
 )
@@ -867,7 +878,6 @@ cc_test(
         "//app/i18n:message_catalog_test_support",
         "//app/runtime:runtime_test_support",
         "//testing:common_test_support",
-        "//app/i18n:catalog_pattern",
         ":model",
         ":window_placement",
         "//core/utility:unicode_text",
@@ -877,6 +887,9 @@ cc_test(
     ] + select({
         "@platforms//os:windows": [
             "//core/async:async_test_support",
+            "//app/i18n:catalog_pattern",
+            "//app/i18n/include:shared_message_ids",
+            "//app/i18n/include:winui_message_ids",
             "//app/runtime",
             "//app/uimodel",
             ":windows_platform",

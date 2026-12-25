@@ -8,10 +8,11 @@
 #include "tui/common/Style.h"
 #include "tui/common/TextCell.h"
 #include "tui/shell/ShellInteractionModel.h"
-#include "tui/shell/ShellText.h"
 #include "tui/track/PresentationRowHitRegion.h"
 #include "tui/track/TrackPresentationNavigation.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/TrackPresentation.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -61,8 +62,9 @@ namespace ao::tui
                                         KeymapPlan const& keymapPlan,
                                         std::int32_t const terminalColumns)
   {
-    auto contentColumns = std::max(cellWidth(chromeText(textCatalog, i18n::MessageId::TuiLibraryNoViewsAvailable)),
-                                   cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::PresentationPanel)));
+    auto contentColumns =
+      std::max(cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoViewsAvailable)),
+               cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::PresentationPanel)));
     contentColumns = std::max(contentColumns,
                               cellWidth(overlayLabel(textCatalog, Overlay::PresentationPanel)) + cellWidth(" · ") +
                                 cellWidth(trackPresentationDisplayLabel(textCatalog, activePreset, items)));
@@ -144,23 +146,21 @@ namespace ao::tui
       rows.push_back(style::panelBody(search->render(textCatalog)));
     }
 
+    auto const searching = (search != nullptr) && search->isActive();
     rows.push_back(style::scrollablePanelBody(selectableList(
       std::move(listRows),
       SelectableListOptions{
         .focusRow = focusRow,
         .height = kPresentationPanelListRows,
-        .emptyText =
-          chromeText(textCatalog,
-                     (search != nullptr) && search->isActive() ? i18n::MessageId::TuiListSearchEmpty
-                                                               : i18n::MessageId::TuiLibraryNoViewsAvailable),
+        .emptyText = searching ? i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchEmpty)
+                               : i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoViewsAvailable),
         .horizontalScroll = false,
         .viewportBox = viewportBox,
       })));
     rows.push_back(style::panelBody(separator()));
-    rows.push_back(style::panelBody(
-      style::panelFooterHint((search != nullptr) && search->isActive()
-                               ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)}
-                               : overlayHint(textCatalog, keymapPlan, Overlay::PresentationPanel))));
+    rows.push_back(style::panelBody(style::panelFooterHint(
+      searching ? std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchHint)}
+                : overlayHint(textCatalog, keymapPlan, Overlay::PresentationPanel))));
 
     auto const activePresentationLabel = trackPresentationDisplayLabel(textCatalog, activePreset, items);
     return style::titledPanel(overlayLabel(textCatalog, Overlay::PresentationPanel),

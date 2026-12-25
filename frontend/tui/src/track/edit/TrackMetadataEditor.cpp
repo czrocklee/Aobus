@@ -12,6 +12,7 @@
 #include "tui/common/TextField.h"
 #include "tui/track/edit/TrackCreditsEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
@@ -38,7 +39,7 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
     constexpr std::int32_t kMaximumLabelColumns = 18;
 
     bool isEditable(uimodel::TrackPropertiesFormRow const& row) noexcept
@@ -46,7 +47,7 @@ namespace ao::tui
       return row.editorKind != uimodel::TrackPropertiesFormEditorKind::ReadonlyText;
     }
 
-    std::string countedText(i18n::MessageCatalog const& textCatalog, MessageId const id, std::size_t const count)
+    std::string countedText(i18n::MessageCatalog const& textCatalog, SharedMessageId const id, std::size_t const count)
     {
       return i18n::requiredFormat(textCatalog, id, {{"count", count}});
     }
@@ -165,7 +166,7 @@ namespace ao::tui
 
     auto const& row = _metadataRows[_focusedMetadataRow].spec;
     return i18n::requiredFormat(
-      _textCatalog, MessageId::TrackClearFieldForTracks, {{"field", row.label}, {"count", targetCount()}});
+      _textCatalog, SharedMessageId::TrackClearFieldForTracks, {{"field", row.label}, {"count", targetCount()}});
   }
 
   void TrackMetadataEditor::closeCompletion()
@@ -581,7 +582,7 @@ namespace ao::tui
     if (row.intent == FieldIntent::ExplicitClear)
     {
       auto clearPtr =
-        text(countedText(_textCatalog, MessageId::TuiEditorClearForAll, targetCount())) | style::warning();
+        text(countedText(_textCatalog, SharedMessageId::EditorClearForAll, targetCount())) | style::warning();
       return focused ? hbox({emptyInputCaret(), std::move(clearPtr)}) : std::move(clearPtr);
     }
 
@@ -590,9 +591,10 @@ namespace ao::tui
     {
       // Tell the user what will be preserved without inserting the displayed
       // value into their empty input or making them erase it again.
-      auto markerPtr = text(row.mixed ? std::string{i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues)}
-                                      : row.baselineText) |
-                       dim;
+      auto markerPtr =
+        text(row.mixed ? std::string{i18n::requiredText(_textCatalog, SharedMessageId::TrackMultipleValues)}
+                       : row.baselineText) |
+        dim;
       return focused ? hbox({emptyInputCaret(), std::move(markerPtr)}) : std::move(markerPtr);
     }
 

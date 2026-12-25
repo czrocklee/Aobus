@@ -9,6 +9,7 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
@@ -146,7 +147,7 @@ namespace ao::winui
     if (!optNode)
     {
       reportFeedback(rt::NotificationSeverity::Error,
-                     std::string{i18n::requiredText(_textCatalog, i18n::MessageId::ListOrderListUnavailable)},
+                     std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListOrderListUnavailable)},
                      rt::NotificationLifetime::history());
       return;
     }
@@ -192,12 +193,14 @@ namespace ao::winui
     _dialog = ContentDialog{};
     _dialog.XamlRoot(_xamlRoot ? _xamlRoot() : XamlRoot{nullptr});
     _dialog.MinWidth(kEditorMinWidth);
-    _dialog.Title(winrt::box_value(winrt::to_hstring(i18n::requiredText(
-      _textCatalog,
-      _editListId == kInvalidListId ? i18n::MessageId::ListEditorNewTitle : i18n::MessageId::ListEditorEditTitle))));
+    _dialog.Title(winrt::box_value(winrt::to_hstring(
+      i18n::requiredText(_textCatalog,
+                         _editListId == kInvalidListId ? i18n::SharedMessageId::ListEditorNewTitle
+                                                       : i18n::SharedMessageId::ListEditorEditTitle))));
     _dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(
-      _textCatalog, _editListId == kInvalidListId ? i18n::MessageId::CommonCreate : i18n::MessageId::CommonSave)));
-    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonCancel)));
+      _textCatalog,
+      _editListId == kInvalidListId ? i18n::SharedMessageId::CommonCreate : i18n::SharedMessageId::CommonSave)));
+    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonCancel)));
     _dialog.DefaultButton(ContentDialogButton::Primary);
 
     auto const content = StackPanel{};
@@ -209,26 +212,26 @@ namespace ao::winui
 
     _nameInput = TextBox{};
     _nameInput.Header(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldName))));
+      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldName))));
     _nameInput.PlaceholderText(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldNamePlaceholder)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldNamePlaceholder)));
     content.Children().Append(_nameInput);
 
     _descriptionInput = TextBox{};
-    _descriptionInput.Header(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldDescription))));
+    _descriptionInput.Header(winrt::box_value(
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldDescription))));
     _descriptionInput.PlaceholderText(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldDescriptionPlaceholder)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldDescriptionPlaceholder)));
     content.Children().Append(_descriptionInput);
 
     _inheritedFilterText = makeWrappedText(kContextTextOpacity);
     content.Children().Append(_inheritedFilterText);
 
     _filterInput = TextBox{};
-    _filterInput.Header(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldLocalFilter))));
+    _filterInput.Header(winrt::box_value(
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldLocalFilter))));
     _filterInput.PlaceholderText(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldFilterPlaceholder)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldFilterPlaceholder)));
     content.Children().Append(_filterInput);
 
     _effectiveFilterText = makeWrappedText(kContextTextOpacity);
@@ -238,12 +241,12 @@ namespace ao::winui
 
     _presentationInput = ComboBox{};
     _presentationInput.Header(winrt::box_value(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::TrackPresentationPickerLabel))));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPresentationPickerLabel))));
     _presentationInput.HorizontalAlignment(HorizontalAlignment::Stretch);
     _presentationIds.clear();
     _presentationIds.emplace_back(std::nullopt);
-    _presentationInput.Items().Append(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::TrackPresentationAuto))));
+    _presentationInput.Items().Append(winrt::box_value(
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPresentationAuto))));
 
     for (auto const& item : _presentationCatalog.menuItems())
     {
@@ -257,7 +260,7 @@ namespace ao::winui
     content.Children().Append(_presentationInput);
 
     auto const previewHeading = TextBlock{};
-    previewHeading.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldPreview)));
+    previewHeading.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldPreview)));
     previewHeading.FontSize(kPreviewHeadingFontSize);
     content.Children().Append(previewHeading);
     _previewText = makeWrappedText(kSupportingTextOpacity);
@@ -391,7 +394,7 @@ namespace ao::winui
     auto const optParent = isRoot ? std::nullopt : _editing.library().snapshot().listNode(draft.parentId);
     auto const parentExpression = optParent ? std::string_view{optParent->expression} : std::string_view{};
     auto const missingParent = !isRoot && !optParent;
-    auto const unavailable = i18n::requiredText(_textCatalog, i18n::MessageId::ListOrderListUnavailable);
+    auto const unavailable = i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListOrderListUnavailable);
 
     if (missingParent && input.hasPreviewSource)
     {
@@ -408,11 +411,12 @@ namespace ao::winui
                     : uimodel::formatSmartListExpressionDisplayText(
                         _textCatalog, uimodel::combineSmartListEffectiveExpression(parentExpression, expression));
     _inheritedFilterText.Text(winrt::to_hstring(
-      labeled(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldInheritedFilter), inherited)));
+      labeled(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldInheritedFilter), inherited)));
     _effectiveFilterText.Text(winrt::to_hstring(
-      labeled(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldEffectiveFilter), effective)));
-    _membershipText.Text(winrt::to_hstring(labeled(
-      i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldMembership), editorState.membershipEditingText)));
+      labeled(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldEffectiveFilter), effective)));
+    _membershipText.Text(
+      winrt::to_hstring(labeled(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListFieldMembership),
+                                editorState.membershipEditingText)));
     _previewText.Text(winrt::to_hstring(editorState.previewStatusText));
 
     setDialogError(uimodel::formatSmartListEditorErrorText(_mutationError, editorState));
@@ -515,7 +519,7 @@ namespace ao::winui
     else if (_reportStatus)
     {
       _reportStatus(
-        i18n::requiredFormat(_textCatalog, i18n::MessageId::WinUiListStatus, {i18n::MessageArgument{"list", name}}));
+        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::ListStatus, {i18n::MessageArgument{"list", name}}));
     }
 
     if (token.accepts())
@@ -592,7 +596,7 @@ namespace ao::winui
     _dialog.XamlRoot(_xamlRoot ? _xamlRoot() : XamlRoot{nullptr});
     _dialog.Title(winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, description.labels.title))));
     _dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, description.labels.action)));
-    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonCancel)));
+    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonCancel)));
     _dialog.DefaultButton(ContentDialogButton::Close);
 
     auto const content = StackPanel{};
@@ -769,9 +773,10 @@ namespace ao::winui
 
   void ListAuthoringCoordinator::reportWorkflowError(Error const& error)
   {
-    reportFeedback(rt::NotificationSeverity::Error,
-                   i18n::requiredFormat(_textCatalog, i18n::MessageId::WinUiError, {{"detail", error.message}}),
-                   rt::NotificationLifetime::history());
+    reportFeedback(
+      rt::NotificationSeverity::Error,
+      i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::ErrorWithDetail, {{"detail", error.message}}),
+      rt::NotificationLifetime::history());
   }
 
   uimodel::ListOrderCapabilityState ListAuthoringCoordinator::orderCapabilities() const
@@ -781,7 +786,8 @@ namespace ao::winui
     if (!stateRes)
     {
       return uimodel::ListOrderCapabilityState{
-        .disabledReason = std::string{i18n::requiredText(_textCatalog, i18n::MessageId::ListOrderListUnavailable)},
+        .disabledReason =
+          std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListOrderListUnavailable)},
       };
     }
 

@@ -10,6 +10,7 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -129,21 +130,21 @@ namespace ao::winui
       dialog.XamlRoot(root);
       dialog.MinWidth(kDialogMinWidth);
       dialog.Title(winrt::box_value(
-        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::WinUiLibrarySelectImportMode))));
-      dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryNext)));
-      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::CommonCancel)));
+        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibrarySelectImportMode))));
+      dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNext)));
+      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::CommonCancel)));
       dialog.DefaultButton(ContentDialogButton::Primary);
 
       auto const content = StackPanel{};
       content.Spacing(kDialogSpacing);
       content.Children().Append(
-        wrappedText(i18n::requiredText(textCatalog, i18n::MessageId::WinUiLibraryChooseImportMode)));
+        wrappedText(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryChooseImportMode)));
       modeInput = ComboBox{};
       modeInput.HorizontalAlignment(HorizontalAlignment::Stretch);
       modeInput.Items().Append(winrt::box_value(
-        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::WinUiLibraryImportModeMerge))));
+        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryImportModeMerge))));
       modeInput.Items().Append(winrt::box_value(
-        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::WinUiLibraryImportModeRestore))));
+        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryImportModeRestore))));
       modeInput.SelectedIndex(0);
       content.Children().Append(modeInput);
       dialog.Content(content);
@@ -168,19 +169,19 @@ namespace ao::winui
       dialog = ContentDialog{};
       dialog.XamlRoot(root);
       dialog.MinWidth(kDialogMinWidth);
-      dialog.Title(
-        winrt::box_value(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibrarySelectExportMode))));
-      dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryNext)));
-      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::CommonCancel)));
+      dialog.Title(winrt::box_value(
+        winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibrarySelectExportMode))));
+      dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNext)));
+      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::CommonCancel)));
       dialog.DefaultButton(ContentDialogButton::Primary);
 
       auto const content = StackPanel{};
       content.Spacing(kDialogSpacing);
       content.Children().Append(
-        wrappedText(i18n::requiredText(textCatalog, i18n::MessageId::LibraryChooseBackupContents)));
+        wrappedText(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryChooseBackupContents)));
       modeInput = ComboBox{};
       modeInput.Header(
-        winrt::box_value(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryInclude))));
+        winrt::box_value(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryInclude))));
       modeInput.HorizontalAlignment(HorizontalAlignment::Stretch);
 
       for (auto const& option : uimodel::kLibraryExportOptions)
@@ -246,7 +247,7 @@ namespace ao::winui
         if (token.accepts())
         {
           reportNativeFailure(
-            i18n::requiredText(textCatalog, i18n::MessageId::LibraryImportYaml), hresultMessage(error));
+            i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryImportYaml), hresultMessage(error));
         }
       }
       catch (...)
@@ -297,7 +298,7 @@ namespace ao::winui
         if (token.accepts())
         {
           reportNativeFailure(
-            i18n::requiredText(textCatalog, i18n::MessageId::LibraryExportYaml), hresultMessage(error));
+            i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryExportYaml), hresultMessage(error));
         }
       }
       catch (...)
@@ -317,7 +318,8 @@ namespace ao::winui
       {
         auto const picker = FileOpenPicker{windowId};
         picker.SuggestedStartLocation(PickerLocationId::DocumentsLibrary);
-        picker.CommitButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryImportYaml)));
+        picker.CommitButtonText(
+          winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryImportYaml)));
         picker.FileTypeFilter().Append(L".yaml");
         picker.FileTypeFilter().Append(L".yml");
         auto const operation = picker.PickSingleFileAsync();
@@ -344,7 +346,7 @@ namespace ao::winui
         if (token.accepts())
         {
           reportNativeFailure(
-            i18n::requiredText(textCatalog, i18n::MessageId::LibraryCouldNotSelectBackup), hresultMessage(error));
+            i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectBackup), hresultMessage(error));
         }
       }
       catch (...)
@@ -364,12 +366,13 @@ namespace ao::winui
       {
         auto const picker = FileSavePicker{windowId};
         picker.SuggestedStartLocation(PickerLocationId::DocumentsLibrary);
-        picker.CommitButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryExportYaml)));
+        picker.CommitButtonText(
+          winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryExportYaml)));
         auto const extensions = winrt::single_threaded_vector<winrt::hstring>();
         extensions.Append(L".yaml");
         extensions.Append(L".yml");
         picker.FileTypeChoices().Insert(
-          winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryYamlFiles)), extensions);
+          winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryYamlFiles)), extensions);
         picker.DefaultFileExtension(L".yaml");
         picker.SuggestedFileName(L"aobus-library-backup");
         auto const operation = picker.PickSaveFileAsync();
@@ -395,8 +398,8 @@ namespace ao::winui
       {
         if (token.accepts())
         {
-          reportNativeFailure(
-            i18n::requiredText(textCatalog, i18n::MessageId::LibraryCouldNotSelectExportFile), hresultMessage(error));
+          reportNativeFailure(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectExportFile),
+                              hresultMessage(error));
         }
       }
       catch (...)
@@ -479,7 +482,7 @@ namespace ao::winui
       dialog.MinWidth(kDialogMinWidth);
       dialog.Title(winrt::box_value(winrt::to_hstring(presentation.title)));
       dialog.PrimaryButtonText(winrt::to_hstring(presentation.action));
-      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::CommonCancel)));
+      dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::SharedMessageId::CommonCancel)));
       dialog.DefaultButton(ContentDialogButton::Close);
       dialog.Content(wrappedText(presentation.message));
       showRestoreConfirmation();
@@ -518,7 +521,7 @@ namespace ao::winui
         if (token.accepts())
         {
           reportNativeFailure(
-            i18n::requiredText(textCatalog, i18n::MessageId::LibraryConfirmRestore), hresultMessage(error));
+            i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryConfirmRestore), hresultMessage(error));
         }
       }
       catch (...)
@@ -558,7 +561,7 @@ namespace ao::winui
         return;
       }
 
-      reportSuccess(i18n::MessageId::LibraryExported);
+      reportSuccess(i18n::SharedMessageId::LibraryExported);
       finishWorkflow();
     }
 
@@ -570,11 +573,11 @@ namespace ao::winui
         return;
       }
 
-      reportSuccess(i18n::MessageId::LibraryImported);
+      reportSuccess(i18n::SharedMessageId::LibraryImported);
       finishWorkflow();
     }
 
-    void reportSuccess(i18n::MessageId const id)
+    void reportSuccess(i18n::SharedMessageId const id)
     {
       auto message = std::string{i18n::requiredText(textCatalog, id)};
       notifications.post(rt::NotificationSeverity::Info, message, rt::NotificationLifetime::transient());
@@ -593,10 +596,10 @@ namespace ao::winui
                     error.message,
                     error.location.file_name(),
                     error.location.line());
-      auto const message =
-        i18n::requiredFormat(textCatalog,
-                             importing ? i18n::MessageId::LibraryImportFailed : i18n::MessageId::LibraryExportFailed,
-                             {{"error", error.message}});
+      auto const message = i18n::requiredFormat(
+        textCatalog,
+        importing ? i18n::SharedMessageId::LibraryImportFailed : i18n::SharedMessageId::LibraryExportFailed,
+        {{"error", error.message}});
       notifications.post(rt::NotificationSeverity::Error, message, rt::NotificationLifetime::history());
 
       if (reportStatus)
@@ -611,7 +614,7 @@ namespace ao::winui
     {
       APP_LOG_ERROR("Windows library file selection failed: {}: {}", operation, detail);
       auto const message = i18n::requiredFormat(
-        textCatalog, i18n::MessageId::LibraryFileSelectionError, {{"operation", operation}, {"message", detail}});
+        textCatalog, i18n::SharedMessageId::LibraryFileSelectionError, {{"operation", operation}, {"message", detail}});
       notifications.post(rt::NotificationSeverity::Error, message, rt::NotificationLifetime::history());
 
       if (reportStatus)

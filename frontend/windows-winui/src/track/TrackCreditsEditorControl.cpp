@@ -5,6 +5,7 @@
 
 #include "platform/ScopedBooleanFlag.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/MetadataValueCompleter.h>
@@ -37,7 +38,7 @@ namespace ao::winui
   {
     using namespace winrt::Microsoft::UI::Xaml;
     using namespace winrt::Microsoft::UI::Xaml::Controls;
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
     using winrt::Windows::Foundation::IInspectable;
     // Every kind in CreditKind order; a combo box index names its kind.
     constexpr auto kKinds = []
@@ -80,7 +81,7 @@ namespace ao::winui
 
     void populateKinds(ComboBox const& input, i18n::MessageCatalog const& catalog)
     {
-      input.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(catalog, MessageId::TrackCreditKind))));
+      input.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(catalog, SharedMessageId::TrackCreditKind))));
 
       for (auto const kind : kKinds)
       {
@@ -104,17 +105,17 @@ namespace ao::winui
     _rows.Spacing(kSpacing);
     _scope.TextWrapping(TextWrapping::Wrap);
     _root.Children().Append(_scope);
-    _mixed.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues)));
+    _mixed.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::TrackMultipleValues)));
     _mixed.TextWrapping(TextWrapping::Wrap);
     _root.Children().Append(_mixed);
-    _replace = makeButton(MessageId::TrackCreditsReplaceScope,
+    _replace = makeButton(SharedMessageId::TrackCreditsReplaceScope,
                           [this]
                           {
                             _model.beginReplacement();
                             refresh();
                           });
     _root.Children().Append(_replace);
-    _clear = makeButton(MessageId::TrackCreditsClear,
+    _clear = makeButton(SharedMessageId::TrackCreditsClear,
                         [this]
                         {
                           _model.clearScope();
@@ -126,7 +127,7 @@ namespace ao::winui
     // One control serves one begun session, so its scope fixes the shared default.
     _addKind.SelectedIndex(static_cast<std::int32_t>(_model.defaultAddKind()));
     _root.Children().Append(_addKind);
-    _add = makeButton(MessageId::TrackCreditsAdd,
+    _add = makeButton(SharedMessageId::TrackCreditsAdd,
                       [this]
                       {
                         if (!_model.canEdit())
@@ -154,7 +155,7 @@ namespace ao::winui
                         focusDraftRow();
                       });
     _root.Children().Append(_add);
-    _save = makeButton(MessageId::TrackCreditsCommit,
+    _save = makeButton(SharedMessageId::TrackCreditsCommit,
                        [this]
                        {
                          if (_model.canCommit())
@@ -174,7 +175,7 @@ namespace ao::winui
                          }
                        });
     _root.Children().Append(_save);
-    _cancelButton = makeButton(MessageId::CommonCancel, [this] { _cancel(); });
+    _cancelButton = makeButton(SharedMessageId::CommonCancel, [this] { _cancel(); });
     _root.Children().Append(_cancelButton);
     _keyRevoker =
       _root.KeyDown(winrt::auto_revoke,
@@ -203,8 +204,8 @@ namespace ao::winui
   {
     auto const scopeText = uimodel::trackCreditScopeLabel(_textCatalog, _model.scope());
 
-    _scope.Text(
-      winrt::to_hstring(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", scopeText}})));
+    _scope.Text(winrt::to_hstring(
+      i18n::requiredFormat(_textCatalog, SharedMessageId::TrackCreditsScope, {{"scope", scopeText}})));
     _replace.Visibility(_model.canEdit() ? Visibility::Collapsed : Visibility::Visible);
     _mixed.Visibility(_model.isMixedReplacement() && !_model.canEdit() ? Visibility::Visible : Visibility::Collapsed);
     _addKind.Visibility(_model.scope().all() ? Visibility::Visible : Visibility::Collapsed);
@@ -343,13 +344,15 @@ namespace ao::winui
     auto panel = StackPanel{};
     panel.Spacing(kSpacing);
     auto const name = AutoSuggestBox{};
-    name.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::TrackCreditName))));
+    name.Header(
+      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::TrackCreditName))));
     name.Text(winrt::to_hstring(entry.name));
     name.UpdateTextOnSelect(true);
     _names.push_back(name);
     panel.Children().Append(name);
     auto const role = AutoSuggestBox{};
-    role.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::TrackCreditRole))));
+    role.Header(
+      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::TrackCreditRole))));
     role.Text(winrt::to_hstring(entry.role));
     role.UpdateTextOnSelect(true);
     _roles.push_back(role);
@@ -457,7 +460,7 @@ namespace ao::winui
 
     // Vertical commands remain reachable at narrow dialog widths and by Tab/Space.
     // Repeated row commands keep short visible text but carry row-specific accessible names.
-    auto const appendCommand = [this, &panel, index](MessageId const id,
+    auto const appendCommand = [this, &panel, index](SharedMessageId const id,
                                                      uimodel::TrackCreditRowAction const rowAction,
                                                      std::function<void()> action)
     {
@@ -469,7 +472,7 @@ namespace ao::winui
       panel.Children().Append(button);
       return button;
     };
-    rowControls.moveUp = appendCommand(MessageId::TrackCreditMoveUp,
+    rowControls.moveUp = appendCommand(SharedMessageId::TrackCreditMoveUp,
                                        uimodel::TrackCreditRowAction::MoveUp,
                                        [this, index]
                                        {
@@ -477,7 +480,7 @@ namespace ao::winui
                                          refresh();
                                          focusDraftRow();
                                        });
-    rowControls.moveDown = appendCommand(MessageId::TrackCreditMoveDown,
+    rowControls.moveDown = appendCommand(SharedMessageId::TrackCreditMoveDown,
                                          uimodel::TrackCreditRowAction::MoveDown,
                                          [this, index]
                                          {
@@ -485,7 +488,7 @@ namespace ao::winui
                                            refresh();
                                            focusDraftRow();
                                          });
-    rowControls.remove = appendCommand(MessageId::TrackCreditDelete,
+    rowControls.remove = appendCommand(SharedMessageId::TrackCreditDelete,
                                        uimodel::TrackCreditRowAction::Delete,
                                        [this, index]
                                        {
@@ -552,7 +555,7 @@ namespace ao::winui
     input.IsSuggestionListOpen(items.Size() != 0);
   }
 
-  Button TrackCreditsEditorControl::makeButton(MessageId const id, std::function<void()> action)
+  Button TrackCreditsEditorControl::makeButton(SharedMessageId const id, std::function<void()> action)
   {
     auto button = Button{};
     auto const text = TextBlock{};

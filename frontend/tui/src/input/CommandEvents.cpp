@@ -20,6 +20,8 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
@@ -219,7 +221,7 @@ namespace ao::tui
           closeOverlay();
           postActivityNotification(
             rt::NotificationSeverity::Info,
-            std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiOverlayClosed)});
+            std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::OverlayClosed)});
         }
 
         break;
@@ -268,9 +270,9 @@ namespace ao::tui
       case CommandAction::Forward:
         if (!_library.navigateHistory(command.action == CommandAction::Forward))
         {
-          postActivityNotification(
-            rt::NotificationSeverity::Info,
-            std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiWorkspaceHistoryUnavailable)});
+          postActivityNotification(rt::NotificationSeverity::Info,
+                                   std::string{i18n::requiredText(
+                                     _library.textCatalog(), i18n::SharedMessageId::WorkspaceHistoryUnavailable)});
         }
         else
         {

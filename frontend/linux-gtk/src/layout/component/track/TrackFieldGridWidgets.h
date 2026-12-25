@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 
 #include <glibmm/ustring.h>
@@ -26,6 +25,11 @@
 namespace Gtk
 {
   class Grid;
+}
+
+namespace ao::i18n
+{
+  class MessageCatalog;
 }
 
 namespace ao::gtk

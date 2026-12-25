@@ -5,7 +5,6 @@
 
 #include "tui/list/ListChooserRowHitRegion.h"
 #include "tui/list/ListChooserRows.h"
-#include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
@@ -13,6 +12,11 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

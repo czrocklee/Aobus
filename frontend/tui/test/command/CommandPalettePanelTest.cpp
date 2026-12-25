@@ -15,6 +15,8 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionStatus.h>
 #include <ao/uimodel/input/KeymapModel.h>
@@ -194,7 +196,7 @@ namespace ao::tui::test
     auto const rendered = renderText(quickFilterCompletionPanel(shell, 56, "Filter error: expected value"));
 
     CHECK(rendered.contains(
-      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiShellQuickFilterExpressionTitle)));
+      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::ShellQuickFilterExpressionTitle)));
     CHECK(rendered.contains("Filter error: expected value"));
     CHECK(rendered.contains("Esc keep text"));
   }
@@ -203,7 +205,7 @@ namespace ao::tui::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const cleared = i18n::requiredFormat(
-      catalog, i18n::MessageId::TuiQuickFilterClearedFooter, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+      catalog, i18n::TuiMessageId::QuickFilterClearedFooter, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::QuickFilter);
     auto const* const draft = GENERATE("   ", "''", "\"\"", " '' \"\" ");
@@ -339,8 +341,8 @@ namespace ao::tui::test
   TEST_CASE("Render - command palette does not infer metadata for non-command items")
   {
     auto const catalog = ao::test::messageCatalog("de-AT");
-    auto const label = chromeText(catalog, i18n::MessageId::TuiShellDetailChooseList);
-    auto const category = chromeText(catalog, i18n::MessageId::TuiShellCategoryLibrary);
+    auto const label = chromeText(catalog, i18n::TuiMessageId::ShellDetailChooseList);
+    auto const category = chromeText(catalog, i18n::TuiMessageId::ShellCategoryLibrary);
     auto const genericDetail = std::string{"filter value"};
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"tui.shell.toggleListChooser", {"F2"}}});

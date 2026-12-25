@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
@@ -29,7 +30,7 @@ namespace ao::uimodel
       return {
         .enabled = false,
         .disabledReason = std::string{i18n::requiredText(
-          textCatalog, i18n::MessageId::TrackPresentationAllTracksManualOrderUnavailable)},
+          textCatalog, i18n::SharedMessageId::TrackPresentationAllTracksManualOrderUnavailable)},
       };
     }
 
@@ -82,7 +83,7 @@ namespace ao::uimodel
     auto result = TrackPresentationPickerState{
       .enabled = false,
       .activeViewId = rt::kInvalidViewId,
-      .label = std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TrackPresentationPickerLabel)},
+      .label = std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPresentationPickerLabel)},
       .menuItems = _catalog.menuItems(),
     };
     auto const activeViewId = _workspace.snapshot().activeViewId;

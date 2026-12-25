@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionItem.h>
 
 #include <cstddef>
@@ -12,6 +11,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

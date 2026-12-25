@@ -10,6 +10,7 @@
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 
 #include <CoreFoundation/CFRunLoop.h>
 
@@ -1514,7 +1515,7 @@ namespace ao::appkit::test
     }
 
     auto const stateRoot = launch.stateRoot;
-    auto* const pendingStatus = catalogText(catalog, i18n::MessageId::OutputDevicePendingStatus);
+    auto* const pendingStatus = catalogText(catalog, i18n::SharedMessageId::OutputDevicePendingStatus);
     auto* const driver = [[AobusDesktopScenarioDriver alloc] initWithLaunch:launch
                                                                   successor:static_cast<BOOL>(successor)
                                                         pendingOutputStatus:pendingStatus];

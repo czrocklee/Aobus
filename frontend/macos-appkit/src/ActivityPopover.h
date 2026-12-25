@@ -3,11 +3,15 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationIds.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #import <AppKit/AppKit.h>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 using AobusActivityDismissHandler = void (^)();
 using AobusActivityHideNotificationHandler = void (^)(ao::rt::NotificationId identifier);

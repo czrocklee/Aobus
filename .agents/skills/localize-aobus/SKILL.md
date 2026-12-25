@@ -1,13 +1,20 @@
 ---
 name: localize-aobus
-description: Translate, add, or review UI copy, i18n catalogs (zh_Hans, zh_Hant, root.txt, MessageInventory.def), and locales for GTK, TUI, WinUI, or AppKit. Skip CLI text and Unicode or collation work without copy changes.
+description: Translate, add, or review UI copy, i18n catalogs (zh_Hans, zh_Hant, root.txt, message inventories), and locales for GTK, TUI, WinUI, or AppKit. Skip CLI text and Unicode or collation work without copy changes.
 ---
 
 # What does the user see in this state, and which words are ours to translate?
 
-Trace the UI through any formatter and the [message ID](../../../app/i18n/include/ao/i18n/MessageInventory.def)
-to the [English pattern](../../../app/i18n/catalog/root.txt). Translate the meaning,
-not the key. Leave [external values and machine identities](../../../doc/system/presentation/text-catalog.md#text-ownership-boundary)
+Trace the UI through any formatter to the typed ID in the
+[shared](../../../app/i18n/include/ao/i18n/SharedMessageInventory.def),
+[GTK](../../../app/i18n/include/ao/i18n/GtkMessageInventory.def),
+[TUI](../../../app/i18n/include/ao/i18n/TuiMessageInventory.def),
+[AppKit](../../../app/i18n/include/ao/i18n/AppKitMessageInventory.def), or
+[WinUI](../../../app/i18n/include/ao/i18n/WinUiMessageInventory.def) inventory,
+then to the [English pattern](../../../app/i18n/catalog/root.txt). Choose the
+[inventory](../../../doc/development/localization.md#2-add-the-canonical-identity) by semantic ownership,
+not the key prefix or the number of current consumers.
+Translate the meaning, not the key. Leave [external values and machine identities](../../../doc/system/presentation/text-catalog.md#text-ownership-boundary)
 intact. Review without editing unless fixes are requested.
 
 Identical English labels can name different [music concepts](../../../doc/development/music-audio-terminology.md).

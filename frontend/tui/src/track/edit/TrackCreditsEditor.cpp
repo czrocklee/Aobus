@@ -8,6 +8,7 @@
 #include "tui/common/Style.h"
 #include "tui/common/TextField.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
@@ -341,8 +342,8 @@ namespace ao::tui
   ftxui::Element TrackCreditsEditor::render(uimodel::TrackCreditsEditorModel const& model) const
   {
     using namespace ftxui;
-    using i18n::MessageId;
-    auto const label = [&](MessageId const id) { return std::string{i18n::requiredText(_textCatalog, id)}; };
+    using i18n::SharedMessageId;
+    auto const label = [&](SharedMessageId const id) { return std::string{i18n::requiredText(_textCatalog, id)}; };
     auto const scope = uimodel::trackCreditScopeLabel(_textCatalog, model.scope());
     auto rows = Elements{};
     _candidateBoxes.assign(_optCompletion ? _optCompletion->items.size() : 0, kEmptyMouseBox);
@@ -372,31 +373,31 @@ namespace ao::tui
     bool const hasRow = model.canEdit() && rowIndex < model.entries().size();
     append(Control::Name,
            vbox({
-             paragraph(label(MessageId::TrackCreditName)),
+             paragraph(label(SharedMessageId::TrackCreditName)),
              textFieldValue(_name, nullptr, _control == Control::Name && hasRow),
            }) |
              (hasRow ? nothing : dim));
     append(Control::Role,
            vbox({
-             paragraph(label(MessageId::TrackCreditRole)),
+             paragraph(label(SharedMessageId::TrackCreditRole)),
              textFieldValue(_role, nullptr, _control == Control::Role && hasRow),
            }) |
              (hasRow ? nothing : dim));
     append(
       Control::Kind,
       paragraph(i18n::requiredFormat(_textCatalog,
-                                     MessageId::TrackCreditKindValue,
+                                     SharedMessageId::TrackCreditKindValue,
                                      {{"kind", uimodel::trackCreditKindLabel(_textCatalog, selectedKind(model))}})) |
         (model.scope().all() ? nothing : dim));
-    constexpr auto kActions = std::to_array<std::pair<Control, MessageId>>({
-      {Control::Add, MessageId::TrackCreditsAdd},
-      {Control::Delete, MessageId::TrackCreditDelete},
-      {Control::MoveUp, MessageId::TrackCreditMoveUp},
-      {Control::MoveDown, MessageId::TrackCreditMoveDown},
-      {Control::Replace, MessageId::TrackCreditsReplaceScope},
-      {Control::Clear, MessageId::TrackCreditsClear},
-      {Control::Commit, MessageId::TrackCreditsCommit},
-      {Control::Cancel, MessageId::CommonCancel},
+    constexpr auto kActions = std::to_array<std::pair<Control, SharedMessageId>>({
+      {Control::Add, SharedMessageId::TrackCreditsAdd},
+      {Control::Delete, SharedMessageId::TrackCreditDelete},
+      {Control::MoveUp, SharedMessageId::TrackCreditMoveUp},
+      {Control::MoveDown, SharedMessageId::TrackCreditMoveDown},
+      {Control::Replace, SharedMessageId::TrackCreditsReplaceScope},
+      {Control::Clear, SharedMessageId::TrackCreditsClear},
+      {Control::Commit, SharedMessageId::TrackCreditsCommit},
+      {Control::Cancel, SharedMessageId::CommonCancel},
     });
 
     for (auto const& [control, id] : kActions)
@@ -405,18 +406,20 @@ namespace ao::tui
     }
 
     auto bodyPtr = vbox(std::move(rows)) | vscroll_indicator | yframe | flex;
-    auto header =
-      Elements{paragraph(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", scope}})) | bold};
+    auto header = Elements{
+      paragraph(i18n::requiredFormat(_textCatalog, SharedMessageId::TrackCreditsScope, {{"scope", scope}})) | bold,
+    };
 
     if (!model.entries().empty())
     {
-      header.push_back(paragraph(i18n::requiredFormat(
-        _textCatalog, MessageId::TrackCreditRowPosition, {{"row", rowIndex + 1}, {"count", model.entries().size()}})));
+      header.push_back(paragraph(i18n::requiredFormat(_textCatalog,
+                                                      SharedMessageId::TrackCreditRowPosition,
+                                                      {{"row", rowIndex + 1}, {"count", model.entries().size()}})));
     }
 
     if (!model.canEdit())
     {
-      header.push_back(paragraph(label(MessageId::TrackMultipleValues)) | style::warning());
+      header.push_back(paragraph(label(SharedMessageId::TrackMultipleValues)) | style::warning());
     }
 
     for (auto const& error : model.validationErrors())

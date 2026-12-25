@@ -14,6 +14,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewService.h>
@@ -104,7 +105,7 @@ namespace ao::winui::layout
         _input.PlaceholderText(winrt::to_hstring(resourceString("library_filter_placeholder")));
         _root.Children().Append(_input);
 
-        auto const createLabel = i18n::requiredText(textCatalog, i18n::MessageId::ListCreateFromFilter);
+        auto const createLabel = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListCreateFromFilter);
         _createButton.Content(winrt::box_value(winrt::to_hstring(createLabel)));
         _createButton.Visibility(Visibility::Collapsed);
         ToolTipService::SetToolTip(_createButton, winrt::box_value(winrt::to_hstring(createLabel)));

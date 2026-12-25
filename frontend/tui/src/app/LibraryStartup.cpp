@@ -7,6 +7,7 @@
 #include "tui/preference/Preferences.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/library/LibraryPaths.h>
@@ -81,7 +82,7 @@ namespace ao::tui
       auto const unavailable = [&catalog]
       {
         return makeError(
-          Error::Code::IoError, std::string{i18n::requiredText(catalog, i18n::MessageId::TuiStartupTerminalRequired)});
+          Error::Code::IoError, std::string{i18n::requiredText(catalog, i18n::TuiMessageId::StartupTerminalRequired)});
       };
 
 #ifdef _WIN32
@@ -174,7 +175,7 @@ namespace ao::tui
 
     auto const question =
       i18n::requiredFormat(*catalogRes,
-                           i18n::MessageId::TuiStartupCreateLibrary,
+                           i18n::TuiMessageId::StartupCreateLibrary,
                            {
                              {"root", utility::quoteDiagnosticText(utility::pathToUtf8(root))},
                              {"database", utility::quoteDiagnosticText(utility::pathToUtf8(database))},
@@ -189,7 +190,7 @@ namespace ao::tui
     if (*answerRes == StartupAnswer::EndOfInput)
     {
       return makeError(Error::Code::IoError,
-                       std::string{i18n::requiredText(*catalogRes, i18n::MessageId::TuiStartupConfirmationIncomplete)});
+                       std::string{i18n::requiredText(*catalogRes, i18n::TuiMessageId::StartupConfirmationIncomplete)});
     }
 
     if (*answerRes != StartupAnswer::Yes)
@@ -208,7 +209,7 @@ namespace ao::tui
       return InitialScan::Skip;
     }
 
-    return ask(catalog, i18n::requiredText(catalog, i18n::MessageId::TuiStartupScanLibrary)).transform(initialScanFor);
+    return ask(catalog, i18n::requiredText(catalog, i18n::TuiMessageId::StartupScanLibrary)).transform(initialScanFor);
   }
 
   void dispatchInitialScan(InitialScan const decision, LibraryScanController& controller)
@@ -243,7 +244,7 @@ namespace ao::tui
     if (policy == library::LibrarySchemaPolicy::InitializeIfEmpty)
     {
       return custom ? i18n::requiredFormat(catalog,
-                                           i18n::MessageId::TuiStartupCustomCreationFailed,
+                                           i18n::TuiMessageId::StartupCustomCreationFailed,
                                            {{"database", displayPath}, {"detail", detail}})
                     : openFailed();
     }
@@ -255,7 +256,7 @@ namespace ao::tui
 
     if (custom)
     {
-      return i18n::requiredFormat(catalog, i18n::MessageId::TuiStartupMissingCustomSchema, {{"database", displayPath}});
+      return i18n::requiredFormat(catalog, i18n::TuiMessageId::StartupMissingCustomSchema, {{"database", displayPath}});
     }
 
 #ifdef _WIN32
@@ -272,7 +273,7 @@ namespace ao::tui
     auto const& cliRoot = root;
 #endif
     return i18n::requiredFormat(catalog,
-                                i18n::MessageId::TuiStartupMissingSchema,
+                                i18n::TuiMessageId::StartupMissingSchema,
                                 {
                                   {"database", displayPath},
                                   {"root", utility::quoteDiagnosticText(utility::pathToUtf8(cliRoot))},

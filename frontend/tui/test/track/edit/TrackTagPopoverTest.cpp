@@ -8,6 +8,9 @@
 #include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 
 #include <catch2/catch_message.hpp>
@@ -164,8 +167,8 @@ namespace ao::tui::test
     {
       CAPTURE(locale);
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const close = i18n::requiredText(catalog, i18n::MessageId::CommonClose);
-      auto const discard = i18n::requiredText(catalog, i18n::MessageId::TuiSettingsActionDiscard);
+      auto const close = i18n::requiredText(catalog, i18n::SharedMessageId::CommonClose);
+      auto const discard = i18n::requiredText(catalog, i18n::SharedMessageId::SettingsActionDiscard);
       REQUIRE(close != discard);
       auto editor =
         makeEditor({{.title = "First", .album = "Album"}}, {}, {{"Jazz", 1}}, {}, locale, TrackEditorMode::Tags);
@@ -227,8 +230,10 @@ namespace ao::tui::test
 
       for (bool const offersTag : {false, true})
       {
-        auto const applyLabel = offersTag ? i18n::MessageId::TuiTagPopoverAddApply : i18n::MessageId::CommonApply;
-        auto const exitLabel = offersTag ? i18n::MessageId::TuiSettingsActionDiscard : i18n::MessageId::CommonClose;
+        auto const applyLabel =
+          offersTag ? i18n::MessageRef{i18n::TuiMessageId::TagPopoverAddApply} : i18n::SharedMessageId::CommonApply;
+        auto const exitLabel = offersTag ? i18n::MessageRef{i18n::SharedMessageId::SettingsActionDiscard}
+                                         : i18n::SharedMessageId::CommonClose;
 
         for (std::int32_t const width : {24, 36, 48, 80})
         {
@@ -455,7 +460,7 @@ namespace ao::tui::test
       auto const rendered = renderElement(editor.renderModal(36, 12), 36, 12);
       CAPTURE(locale, rendered.text);
       auto const prefix =
-        i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorFocusedTrack, {{"title", "序曲 Op. 1"}});
+        i18n::requiredFormat(catalog, i18n::TuiMessageId::EditorFocusedTrack, {{"title", "序曲 Op. 1"}});
       CHECK(rendered.text.contains(prefix));
       CHECK(lineIndexContaining(rendered.text, prefix) == lineIndexContaining(rendered.text, "…"));
       CHECK(rendered.text.contains("Enter"));
@@ -468,8 +473,8 @@ namespace ao::tui::test
     for (auto const* locale : {"ja", "en", "zh-Hans", "zh-Hant", "de", "es", "fr"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const busy = i18n::requiredText(catalog, i18n::MessageId::TuiEditorBusy);
-      auto const warning = i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded);
+      auto const busy = i18n::requiredText(catalog, i18n::SharedMessageId::EditorBusy);
+      auto const warning = i18n::requiredText(catalog, i18n::TuiMessageId::EditorFocusExcluded);
       auto editor = offCursorBatch(catalog);
       editor.tryHandleEvent(ftxui::Event::Character(' '));
       REQUIRE(editor.canApply());
@@ -554,7 +559,7 @@ namespace ao::tui::test
       typeText(editor, "New");
       auto const rendered = renderElement(editor.renderModal(24, 10), 24, 10);
       CAPTURE(locale, rendered.text);
-      auto const warning = i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded);
+      auto const warning = i18n::requiredText(catalog, i18n::TuiMessageId::EditorFocusExcluded);
 
       for (auto const& line : wrapCellText(warning, 18))
       {

@@ -5,6 +5,7 @@
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/command/CommandCompletion.h"
+#include "tui/command/CommandCompletionResult.h"
 #include "tui/command/CommandPalettePanel.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
@@ -14,7 +15,6 @@
 #include "tui/playback/QualityPanel.h"
 #include "tui/shell/ShellInputDraft.h"
 #include "tui/shell/ShellInteractionModel.h"
-#include "tui/shell/ShellText.h"
 #include "tui/status/NotificationCenterPanel.h"
 #include "tui/status/StatusBar.h"
 #include "tui/test/support/KeymapTestSupport.h"
@@ -23,6 +23,8 @@
 #include "tui/track/PresentationRowHitRegion.h"
 #include "tui/track/TrackPresentationNavigation.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
@@ -81,27 +83,47 @@ namespace ao::tui::test
     }
   } // namespace
 
-  TEST_CASE("i18n::MessageCatalog - resolves German and pseudo shell copy")
+  TEST_CASE("Render - pseudo-localized overlays preserve keys and command input")
   {
-    auto const german = ao::test::messageCatalog("de-AT");
-    CHECK(chromeText(german, i18n::MessageId::TuiShellCommandPaletteTitle) == "Befehlspalette");
-    CHECK(chromeText(german, i18n::MessageId::TuiShellQuickFilterTitle) == "Schnellfilter");
-    CHECK(chromeText(german, i18n::MessageId::TuiShellQuickFilterFooter).contains("Enter übernehmen"));
-    CHECK(chromeText(german, i18n::MessageId::TuiShellOverlayViews) == "Ansichten");
-    CHECK(chromeText(german, i18n::MessageId::TuiLibraryNoSections) == "Keine Abschnitte in dieser Ansicht");
-
     auto const pseudo = ao::test::messageCatalog("qps-ploc");
-    CHECK(chromeText(pseudo, i18n::MessageId::TuiShellCommandPaletteTitle) != "Command Palette");
-    CHECK(chromeText(pseudo, i18n::MessageId::TuiShellQuickFilterTitle) != "Quick Filter");
-    CHECK(overlayHintText(pseudo, i18n::MessageId::TuiShellHintViews).contains("Enter"));
-    CHECK(chromeText(pseudo, i18n::MessageId::TuiLibraryNoTracksFound) !=
-          "This List has no tracks. Choose another List to browse.");
+    CHECK(overlayHint(pseudo, defaultKeymapPlan(), Overlay::PresentationPanel).contains("Enter"));
 
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view albums"});
+    auto const footer = i18n::requiredFormat(pseudo,
+                                             i18n::TuiMessageId::ShellCommandPaletteFooter,
+                                             {{"completeKey", "Tab"}, {"runKey", "Enter"}, {"cancelKey", "Esc"}});
+    CHECK(renderText(commandPalettePanel(pseudo, shell, defaultKeymapPlan(), 120)).contains(footer));
     auto const narrow = renderElement(commandPalettePanel(pseudo, shell, defaultKeymapPlan(), 32), 32, 8);
     CHECK(narrow.text.contains(":view albums"));
     CHECK_FALSE(narrow.text.empty());
+  }
+
+  TEST_CASE("Render - German Quick Filter offers completion only after navigating a prefilled draft")
+  {
+    auto const german = ao::test::messageCatalog("de-AT");
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{.text = "Ba"});
+    auto result = CommandCompletionResult{
+      .replaceEnd = 2,
+      .items =
+        {
+          {.completion = {.displayText = "Bach", .insertText = "Bach"}},
+          {.completion = {.displayText = "Bartók", .insertText = "Bartók"}},
+        },
+    };
+    shell.updateCommandCompletion({.optResult = std::move(result), .source = CommandCompletionSource::Quick});
+    auto const renderFilter = [&]
+    { return renderText(quickFilterCompletionPanel(german, shell, defaultKeymapPlan(), {.canSubmit = true})); };
+
+    auto const unchanged = i18n::requiredFormat(
+      german, i18n::TuiMessageId::QuickFilterUnchangedFooter, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+    CHECK(renderFilter().contains(unchanged));
+    REQUIRE(shell.tryMoveCommandCompletion(1));
+    auto const completion = i18n::requiredFormat(german,
+                                                 i18n::TuiMessageId::ShellQuickFilterFooter,
+                                                 {{"acceptKey", "Enter"}, {"completeKey", "Tab"}, {"keepKey", "Esc"}});
+    CHECK(renderFilter().contains(completion));
   }
 
   TEST_CASE("Render - help pane pairs effective shortcuts with actions and retains command-only entries")
@@ -160,6 +182,7 @@ namespace ao::tui::test
     for (auto const* locale : {"en", "de", "zh-Hans"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
+      auto const footer = i18n::requiredFormat(catalog, i18n::TuiMessageId::ShellHelpFooter, {{"closeKey", "Esc"}});
 
       for (auto const columns : {32, 48, 100})
       {
@@ -185,14 +208,14 @@ namespace ao::tui::test
         CHECK(std::abs(originalBox.x_min - (columns - 1 - originalBox.x_max)) <= 1);
         CHECK(originalBox.y_min == 19 - originalBox.y_max);
         CHECK(originalBox.y_min >= 1);
-        CHECK(top.text.contains(chromeText(catalog, i18n::MessageId::TuiShellHelpFooter)));
-        CHECK(top.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiShellOverlayHelp)));
+        CHECK(top.text.contains(footer));
+        CHECK(top.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellOverlayHelp)));
         CHECK(regions.navigationBox.y_min > originalBox.y_min);
         CHECK(regions.navigationBox.y_max < originalBox.y_max - 1);
         auto const bottom = renderHelp(1000);
-        CHECK(bottom.text.contains(chromeText(catalog, i18n::MessageId::TuiShellHelpFooter)));
-        CHECK(bottom.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiShellHelpQuit)));
-        CHECK(bottom.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiShellOverlayHelp)));
+        CHECK(bottom.text.contains(footer));
+        CHECK(bottom.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellHelpQuit)));
+        CHECK(bottom.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellOverlayHelp)));
         CHECK(regions.box == originalBox);
         CHECK(regions.contentBox.y_max - regions.contentBox.y_min >
               regions.navigationBox.y_max - regions.navigationBox.y_min);
@@ -445,10 +468,10 @@ namespace ao::tui::test
     CHECK(lineIndexContaining(help, "F3") == lineIndexContaining(help, "quick filter"));
     REQUIRE(help.contains("F10"));
     CHECK(lineIndexContaining(help, "F10") ==
-          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellDetailEditQuickFilter)));
+          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellDetailEditQuickFilter)));
     REQUIRE(help.contains("F9"));
     CHECK(lineIndexContaining(help, "F9") ==
-          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::PlaybackActionToggleMute)));
+          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackActionToggleMute)));
     CHECK_FALSE(help.contains("l  :lists"));
     CHECK_FALSE(help.contains("d  :detail"));
     CHECK_FALSE(help.contains("Enter run"));
@@ -477,12 +500,12 @@ namespace ao::tui::test
     model.applyOverrides({{"tui.library.openQuickFilter", {}}, {"tui.playback.toggleMute", {"Shift+F"}}});
     auto const plan = KeymapPlan{model};
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const checkCommands = [&](std::string_view rendered, i18n::MessageId quickFilter)
+    auto const checkCommands = [&](std::string_view rendered)
     {
-      auto const edit = i18n::requiredText(catalog, i18n::MessageId::TuiShellDetailEditQuickFilter);
+      auto const quickFilter = i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailQuickFilter);
+      auto const edit = i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailEditQuickFilter);
       REQUIRE(rendered.contains(":filter <text>"));
-      CHECK(lineIndexContaining(rendered, ":filter <text>") ==
-            lineIndexContaining(rendered, i18n::requiredText(catalog, quickFilter)));
+      CHECK(lineIndexContaining(rendered, ":filter <text>") == lineIndexContaining(rendered, quickFilter));
       CHECK(std::ranges::any_of(std::views::split(rendered, '\n'),
                                 [&](auto row)
                                 {
@@ -491,13 +514,13 @@ namespace ao::tui::test
                                 }));
     };
     auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
-    checkCommands(help, i18n::MessageId::TuiShellHelpQuickFilter);
+    checkCommands(help);
 
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "fil"});
     shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
     auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 12).text;
-    checkCommands(palette, i18n::MessageId::TuiShellDetailQuickFilter);
+    checkCommands(palette);
   }
 
   TEST_CASE("Render - Help and the palette show the mute command when another action owns Shift+M")
@@ -506,7 +529,7 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"track.orderMoveToBottom", {"Shift+M"}}});
     auto const plan = KeymapPlan{model};
-    auto const label = i18n::requiredText(catalog, i18n::MessageId::PlaybackActionToggleMute);
+    auto const label = i18n::requiredText(catalog, i18n::SharedMessageId::PlaybackActionToggleMute);
     auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
     REQUIRE(help.contains(":mute"));
     CHECK(lineIndexContaining(help, ":mute") == lineIndexContaining(help, label));
@@ -524,12 +547,16 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({
       {"tui.library.previousSection", {}},
+      {"tui.library.nextSection", {"F12"}},
       {"tui.library.playSelection", {}},
     });
     auto const plan = KeymapPlan{model};
+    REQUIRE(plan.shortcutFor(KeyAction::PreviousSection).empty());
+    REQUIRE(plan.shortcutFor(KeyAction::NextSection) == "F12");
     auto const rendered = renderElement(helpPane(ao::test::englishMessageCatalog(), plan, 120), 120, 80).text;
 
     CHECK(rendered.contains("previous / next group"));
+    CHECK_FALSE(rendered.contains("F12"));
     CHECK_FALSE(rendered.contains("{ / }"));
     CHECK(rendered.contains(":play :pause :stop"));
     CHECK(rendered.contains("playback"));

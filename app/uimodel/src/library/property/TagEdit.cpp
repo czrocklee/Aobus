@@ -7,6 +7,7 @@
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 #include <ao/utility/UnicodeText.h>
@@ -59,7 +60,7 @@ namespace ao::uimodel
             .status = replyRes->status,
             .notificationText = i18n::requiredFormat(
               textCatalog,
-              i18n::MessageId::TrackTagsChanged,
+              i18n::SharedMessageId::TrackTagsChanged,
               {
                 {"hasAdded", addedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
                 {"hasRemoved", removedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
@@ -72,13 +73,14 @@ namespace ao::uimodel
         case rt::AuthoringStatus::Busy:
           co_return TagEditResult{
             .status = replyRes->status,
-            .notificationText = std::string{i18n::requiredText(textCatalog, i18n::MessageId::LibraryBusyTryAgain)},
+            .notificationText =
+              std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain)},
           };
         case rt::AuthoringStatus::Stale:
         case rt::AuthoringStatus::Unavailable:
           co_return TagEditResult{
             .status = replyRes->status,
-            .notificationText = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackTagsStale)},
+            .notificationText = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackTagsStale)},
           };
       }
 

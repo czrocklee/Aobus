@@ -5,6 +5,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -91,7 +92,7 @@ namespace ao::uimodel::test
     auto const& catalog = ao::test::englishMessageCatalog();
     auto input = eligibleInput();
     input.presentation.optColumnSort = rt::TrackColumnSort{.column = rt::TrackField::Title, .ascending = true};
-    auto const expected = ao::i18n::requiredText(catalog, ao::i18n::MessageId::ListOrderChooseCurrentView);
+    auto const expected = ao::i18n::requiredText(catalog, ao::i18n::SharedMessageId::ListOrderChooseCurrentView);
 
     SECTION("custom flat preset")
     {
@@ -125,48 +126,48 @@ namespace ao::uimodel::test
     auto const& catalog = ao::test::englishMessageCatalog();
     auto input = eligibleInput();
     input.presentation.optColumnSort = rt::TrackColumnSort{.column = rt::TrackField::Artist, .ascending = false};
-    auto expected = ao::i18n::MessageId::ListOrderChooseCurrentView;
+    auto expected = ao::i18n::SharedMessageId::ListOrderChooseCurrentView;
 
     SECTION("virtual source")
     {
       input.listId = rt::kAllTracksListId;
-      expected = ao::i18n::MessageId::ListOrderSavedListsOnly;
+      expected = ao::i18n::SharedMessageId::ListOrderSavedListsOnly;
     }
 
     SECTION("maintenance")
     {
       input.authoring.state = rt::LibraryAuthoringState::Maintenance;
-      expected = ao::i18n::MessageId::ListOrderLibraryBusy;
+      expected = ao::i18n::SharedMessageId::ListOrderLibraryBusy;
     }
 
     SECTION("source unavailable")
     {
       input.sourceLive = false;
-      expected = ao::i18n::MessageId::ListOrderListUnavailable;
+      expected = ao::i18n::SharedMessageId::ListOrderListUnavailable;
     }
 
     SECTION("filter error")
     {
       input.sourceHasError = true;
-      expected = ao::i18n::MessageId::ListOrderFixFilter;
+      expected = ao::i18n::SharedMessageId::ListOrderFixFilter;
     }
 
     SECTION("grouped presentation")
     {
       input.presentation.groupBy = rt::TrackGroupKey::Album;
-      expected = ao::i18n::MessageId::ListOrderChooseFlatPresentation;
+      expected = ao::i18n::SharedMessageId::ListOrderChooseFlatPresentation;
     }
 
     SECTION("base sort")
     {
       input.presentation.sortBy = {{.field = rt::TrackSortField::Title, .ascending = true}};
-      expected = ao::i18n::MessageId::ListOrderChooseFlatPresentation;
+      expected = ao::i18n::SharedMessageId::ListOrderChooseFlatPresentation;
     }
 
     SECTION("quick filter does not replace the header-override recovery")
     {
       input.quickFilterExpression = "$year >= 2020";
-      expected = ao::i18n::MessageId::ListOrderChooseCurrentView;
+      expected = ao::i18n::SharedMessageId::ListOrderChooseCurrentView;
     }
 
     auto const state = describeListOrderCapabilities(catalog, input);

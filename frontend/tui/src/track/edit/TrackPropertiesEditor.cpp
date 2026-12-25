@@ -9,6 +9,7 @@
 #include "tui/track/edit/TrackCreditsEditor.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
@@ -51,7 +52,8 @@ namespace ao::tui
     {
       if (utility::trim(target.title).empty() || !utility::validateUtf8(target.title))
       {
-        target.title = i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackFallback, {{"id", target.id.raw()}});
+        target.title =
+          i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackFallback, {{"id", target.id.raw()}});
       }
     }
   }

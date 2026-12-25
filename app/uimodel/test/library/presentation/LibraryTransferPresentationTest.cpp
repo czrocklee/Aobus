@@ -4,7 +4,7 @@
 #include <ao/uimodel/library/presentation/LibraryTransferPresentation.h>
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/library/LibraryTransfer.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -21,16 +21,16 @@ namespace ao::uimodel::test
     REQUIRE(kLibraryExportOptions.size() == 4);
     CHECK(kLibraryExportOptions[0] ==
           LibraryExportOptionDescriptor{
-            .mode = rt::ExportMode::Delta, .messageId = i18n::MessageId::LibraryExportModeDelta});
+            .mode = rt::ExportMode::Delta, .messageId = i18n::SharedMessageId::LibraryExportModeDelta});
     CHECK(kLibraryExportOptions[1] ==
           LibraryExportOptionDescriptor{
-            .mode = rt::ExportMode::Metadata, .messageId = i18n::MessageId::LibraryExportModeMetadata});
-    CHECK(
-      kLibraryExportOptions[2] ==
-      LibraryExportOptionDescriptor{.mode = rt::ExportMode::Full, .messageId = i18n::MessageId::LibraryExportModeFull});
+            .mode = rt::ExportMode::Metadata, .messageId = i18n::SharedMessageId::LibraryExportModeMetadata});
+    CHECK(kLibraryExportOptions[2] ==
+          LibraryExportOptionDescriptor{
+            .mode = rt::ExportMode::Full, .messageId = i18n::SharedMessageId::LibraryExportModeFull});
     CHECK(kLibraryExportOptions[3] ==
           LibraryExportOptionDescriptor{
-            .mode = rt::ExportMode::ListOnly, .messageId = i18n::MessageId::LibraryExportModeListOnly});
+            .mode = rt::ExportMode::ListOnly, .messageId = i18n::SharedMessageId::LibraryExportModeListOnly});
   }
 
   TEST_CASE("Library export options - default selects Full")

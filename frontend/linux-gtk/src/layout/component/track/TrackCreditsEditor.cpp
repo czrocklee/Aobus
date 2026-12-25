@@ -13,7 +13,9 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -56,7 +58,8 @@
 
 namespace ao::gtk::layout
 {
-  using i18n::MessageId;
+  using i18n::GtkMessageId;
+  using i18n::SharedMessageId;
 
   struct TrackCreditsEditor::Row final
   {
@@ -204,7 +207,7 @@ namespace ao::gtk::layout
     set_size_request(0, -1);
     set_overflow(Gtk::Overflow::HIDDEN);
     set_hexpand(true);
-    _heading.set_text(gtkText(_textCatalog, MessageId::TrackCreditsHeading));
+    _heading.set_text(gtkText(_textCatalog, SharedMessageId::TrackCreditsHeading));
     _heading.set_xalign(0.0F);
     _heading.add_css_class("heading");
     _contentBox.append(_heading);
@@ -223,12 +226,12 @@ namespace ao::gtk::layout
     _scopeLabel.set_xalign(0.0F);
     _contentBox.append(_scopeLabel);
     _contentBox.append(_rowsBox);
-    _editButton.set_label(gtkText(_textCatalog, MessageId::GtkEditValue));
-    _replaceButton.set_label(gtkText(_textCatalog, MessageId::TrackCreditsReplaceScope));
-    _addButton.set_label(gtkText(_textCatalog, MessageId::TrackCreditsAdd));
-    _clearButton.set_label(gtkText(_textCatalog, MessageId::TrackCreditsClear));
-    _commitButton.set_label(gtkText(_textCatalog, MessageId::TrackCreditsCommit));
-    _cancelButton.set_label(gtkText(_textCatalog, MessageId::CommonCancel));
+    _editButton.set_label(gtkText(_textCatalog, SharedMessageId::EditValue));
+    _replaceButton.set_label(gtkText(_textCatalog, SharedMessageId::TrackCreditsReplaceScope));
+    _addButton.set_label(gtkText(_textCatalog, SharedMessageId::TrackCreditsAdd));
+    _clearButton.set_label(gtkText(_textCatalog, SharedMessageId::TrackCreditsClear));
+    _commitButton.set_label(gtkText(_textCatalog, SharedMessageId::TrackCreditsCommit));
+    _cancelButton.set_label(gtkText(_textCatalog, SharedMessageId::CommonCancel));
     _editButton.add_css_class("ao-credits-edit");
     _replaceButton.add_css_class("ao-credits-replace");
     _addButton.add_css_class("ao-credits-add");
@@ -365,7 +368,7 @@ namespace ao::gtk::layout
 
     if (!sessionRes->isCurrent())
     {
-      return makeError(Error::Code::InvalidState, gtkText(_textCatalog, MessageId::TrackEditStale));
+      return makeError(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
     }
 
     return PreparedEdit{.session = std::move(*sessionRes), .baseline = std::move(*baselineRes)};
@@ -563,7 +566,7 @@ namespace ao::gtk::layout
         {
           owner->setSession(std::move(session));
           notifications.post(rt::NotificationSeverity::Warning,
-                             gtkText(owner->_textCatalog, MessageId::LibraryBusyTryAgain),
+                             gtkText(owner->_textCatalog, SharedMessageId::LibraryBusyTryAgain),
                              rt::NotificationLifetime::transient());
           owner->refreshValidation();
           return;
@@ -572,11 +575,19 @@ namespace ao::gtk::layout
         if (!replyRes ||
             (replyRes->status != rt::AuthoringStatus::Applied && replyRes->status != rt::AuthoringStatus::NoOp))
         {
-          owner->reportError(!replyRes ? replyRes.error().message
-                                       : gtkText(owner->_textCatalog,
-                                                 replyRes->status == rt::AuthoringStatus::Stale
-                                                   ? MessageId::TrackEditStale
-                                                   : MessageId::TrackEditingUnavailable));
+          if (!replyRes)
+          {
+            owner->reportError(replyRes.error().message);
+          }
+          else if (replyRes->status == rt::AuthoringStatus::Stale)
+          {
+            owner->reportError(gtkText(owner->_textCatalog, GtkMessageId::TrackEditStale));
+          }
+          else
+          {
+            owner->reportError(gtkText(owner->_textCatalog, SharedMessageId::LibraryEditingUnavailable));
+          }
+
           owner->setSession(std::move(session));
           owner->refreshValidation();
           return;
@@ -656,7 +667,8 @@ namespace ao::gtk::layout
     auto const count = editing ? draft().entries().size() : displayRows.size();
     renderCategories(currentSections, editing);
     auto const scopeText = uimodel::trackCreditScopeLabel(_textCatalog, draft().scope());
-    _scopeLabel.set_text(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", scopeText}}));
+    _scopeLabel.set_text(
+      i18n::requiredFormat(_textCatalog, SharedMessageId::TrackCreditsScope, {{"scope", scopeText}}));
     _scopeLabel.set_visible(editing);
 
     for (std::size_t i = 0; i < count; ++i)
@@ -708,7 +720,7 @@ namespace ao::gtk::layout
       auto const kind = static_cast<library::CreditKind>(i);
       auto const text =
         i18n::requiredFormat(_textCatalog,
-                             MessageId::TrackCreditKindSummary,
+                             SharedMessageId::TrackCreditKindSummary,
                              {
                                {"kind", uimodel::trackCreditKindLabel(_textCatalog, kind)},
                                {"summary", uimodel::formatTrackCreditSectionSummary(_textCatalog, currentSections[i])},
@@ -736,11 +748,11 @@ namespace ao::gtk::layout
     auto const& entry = draft().entries()[index];
     row.name.set_text(entry.name);
     row.role.set_text(entry.role);
-    row.name.set_placeholder_text(gtkText(_textCatalog, MessageId::TrackCreditName));
-    row.role.set_placeholder_text(gtkText(_textCatalog, MessageId::TrackCreditRole));
-    setTooltipAndAccessibleLabel(row.name, gtkText(_textCatalog, MessageId::TrackCreditName));
-    setTooltipAndAccessibleLabel(row.role, gtkText(_textCatalog, MessageId::TrackCreditRole));
-    setTooltipAndAccessibleLabel(row.kind, gtkText(_textCatalog, MessageId::TrackCreditKind));
+    row.name.set_placeholder_text(gtkText(_textCatalog, SharedMessageId::TrackCreditName));
+    row.role.set_placeholder_text(gtkText(_textCatalog, SharedMessageId::TrackCreditRole));
+    setTooltipAndAccessibleLabel(row.name, gtkText(_textCatalog, SharedMessageId::TrackCreditName));
+    setTooltipAndAccessibleLabel(row.role, gtkText(_textCatalog, SharedMessageId::TrackCreditRole));
+    setTooltipAndAccessibleLabel(row.kind, gtkText(_textCatalog, SharedMessageId::TrackCreditKind));
 
     for (std::size_t i = 0; i < library::kCreditKindCount; ++i)
     {
@@ -911,7 +923,7 @@ namespace ao::gtk::layout
 
     if (!current && editing)
     {
-      _validation.set_text(gtkText(_textCatalog, MessageId::TrackEditStale));
+      _validation.set_text(gtkText(_textCatalog, GtkMessageId::TrackEditStale));
     }
     else if (!errors.empty())
     {

@@ -11,7 +11,9 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/completion/VocabularyRanking.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
@@ -49,7 +51,8 @@
 
 namespace ao::gtk
 {
-  using i18n::MessageId;
+  using i18n::GtkMessageId;
+  using i18n::SharedMessageId;
   namespace
   {
     constexpr int kChipSpacing = layout::kSpacingSmall;
@@ -184,7 +187,7 @@ namespace ao::gtk
         _removeBtn.set_margin_end(kRemoveBtnMarginEnd);
         _removeBtn.add_css_class("ao-tag-chip-remove");
         setTooltipAndAccessibleLabel(
-          _removeBtn, i18n::requiredFormat(textCatalog, MessageId::GtkTagRemove, {{"tag", label}}));
+          _removeBtn, i18n::requiredFormat(textCatalog, SharedMessageId::TagRemove, {{"tag", label}}));
         append(_removeBtn);
 
         add_css_class("ao-tag-chip");
@@ -262,13 +265,13 @@ namespace ao::gtk
 
       // A bare "Add…" label (no "+") keeps this reading as an action and avoids echoing the "+"
       // glyph the suggested chips use; the frameless ghost styling sets it apart from the pills.
-      _button.set_label(gtkText(textCatalog, MessageId::GtkTagAdd));
+      _button.set_label(gtkText(textCatalog, GtkMessageId::TagAdd));
       _button.set_has_frame(false);
       _button.add_css_class("ao-tag-add-trigger");
       _button.signal_clicked().connect(sigc::mem_fun(*this, &AddTagTrigger::openEntry));
       append(_button);
 
-      _entry.set_placeholder_text(gtkText(textCatalog, MessageId::GtkTagAddPlaceholder));
+      _entry.set_placeholder_text(gtkText(textCatalog, SharedMessageId::TagAddPlaceholder));
       _entry.add_css_class("ao-tags-entry");
       // A comfortable typing width; longer input scrolls within the entry. The flow layout sizes each child
       // independently, so a wider entry does not stretch neighbouring chips.

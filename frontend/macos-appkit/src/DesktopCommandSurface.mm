@@ -9,6 +9,8 @@
 #include "macos-appkit/LibrarySession.h"
 #include "macos-appkit/PlaybackBar.h"
 #include "macos-appkit/TrackInspector.h"
+#include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
@@ -30,7 +32,8 @@ namespace
   using ao::appkit::nativeAppearance;
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
-  using ao::i18n::MessageId;
+  using ao::i18n::AppKitMessageId;
+  using ao::i18n::SharedMessageId;
   constexpr CGFloat kToolbarSearchWidth = 240;
 
   NSButton* symbolButton(NSString* symbol, NSString* title, id target, SEL action)
@@ -79,93 +82,93 @@ namespace
     return item;
   };
   auto* const app = addMenu(@"Aobus");
-  addStandardItem(app, [self text:MessageId::AppKitAbout], @selector(orderFrontStandardAboutPanel:), @"");
+  addStandardItem(app, [self text:AppKitMessageId::About], @selector(orderFrontStandardAboutPanel:), @"");
   [app addItem:NSMenuItem.separatorItem];
-  auto* const servicesItem = [app addItemWithTitle:[self text:MessageId::AppKitServices] action:nil keyEquivalent:@""];
-  servicesItem.submenu = [[NSMenu alloc] initWithTitle:[self text:MessageId::AppKitServices]];
+  auto* const servicesItem = [app addItemWithTitle:[self text:AppKitMessageId::Services] action:nil keyEquivalent:@""];
+  servicesItem.submenu = [[NSMenu alloc] initWithTitle:[self text:AppKitMessageId::Services]];
   NSApp.servicesMenu = servicesItem.submenu;
   [app addItem:NSMenuItem.separatorItem];
-  addStandardItem(app, [self text:MessageId::AppKitHideApplication], @selector(hide:), @"h");
+  addStandardItem(app, [self text:AppKitMessageId::HideApplication], @selector(hide:), @"h");
   addStandardItem(app,
-                  [self text:MessageId::AppKitHideOthers],
+                  [self text:AppKitMessageId::HideOthers],
                   @selector(hideOtherApplications:),
                   @"h",
                   NSEventModifierFlagCommand | NSEventModifierFlagOption);
-  addStandardItem(app, [self text:MessageId::AppKitShowAll], @selector(unhideAllApplications:), @"");
+  addStandardItem(app, [self text:AppKitMessageId::ShowAll], @selector(unhideAllApplications:), @"");
   [app addItem:NSMenuItem.separatorItem];
-  addStandardItem(app, [self text:MessageId::AppKitQuit], @selector(terminate:), @"q");
-  auto* const file = addMenu([self text:MessageId::AppKitMenuFile]);
-  addItem(file, [self text:MessageId::ShellOpenLibrary], @selector(openLibrary:), @"o");
-  auto* const recent = [file addItemWithTitle:[self text:MessageId::AppKitOpenRecent] action:nil keyEquivalent:@""];
-  _recentLibrariesMenu = [[NSMenu alloc] initWithTitle:[self text:MessageId::AppKitOpenRecent]];
+  addStandardItem(app, [self text:AppKitMessageId::Quit], @selector(terminate:), @"q");
+  auto* const file = addMenu([self text:AppKitMessageId::MenuFile]);
+  addItem(file, [self text:SharedMessageId::ShellOpenLibrary], @selector(openLibrary:), @"o");
+  auto* const recent = [file addItemWithTitle:[self text:AppKitMessageId::OpenRecent] action:nil keyEquivalent:@""];
+  _recentLibrariesMenu = [[NSMenu alloc] initWithTitle:[self text:AppKitMessageId::OpenRecent]];
   _recentLibrariesMenu.delegate = self;
   recent.submenu = _recentLibrariesMenu;
-  addItem(file, [self text:MessageId::ShellScanLibrary], @selector(rescan:), @"r");
+  addItem(file, [self text:SharedMessageId::ShellScanLibrary], @selector(rescan:), @"r");
   [file addItem:NSMenuItem.separatorItem];
-  addStandardItem(file, [self text:MessageId::AppKitCloseWindow], @selector(performClose:), @"w");
-  auto* const edit = addMenu([self text:MessageId::AppKitMenuEdit]);
+  addStandardItem(file, [self text:AppKitMessageId::CloseWindow], @selector(performClose:), @"w");
+  auto* const edit = addMenu([self text:AppKitMessageId::MenuEdit]);
   // These dynamic responder-chain actions have no visible method declaration.
-  addStandardItem(edit, [self text:MessageId::AppKitUndo], ::NSSelectorFromString(@"undo:"), @"z");
+  addStandardItem(edit, [self text:AppKitMessageId::Undo], ::NSSelectorFromString(@"undo:"), @"z");
   addStandardItem(edit,
-                  [self text:MessageId::AppKitRedo],
+                  [self text:AppKitMessageId::Redo],
                   ::NSSelectorFromString(@"redo:"),
                   @"z",
                   NSEventModifierFlagCommand | NSEventModifierFlagShift);
   [edit addItem:NSMenuItem.separatorItem];
-  addStandardItem(edit, [self text:MessageId::AppKitCut], @selector(cut:), @"x");
-  addStandardItem(edit, [self text:MessageId::AppKitCopy], @selector(copy:), @"c");
-  addStandardItem(edit, [self text:MessageId::AppKitPaste], @selector(paste:), @"v");
+  addStandardItem(edit, [self text:AppKitMessageId::Cut], @selector(cut:), @"x");
+  addStandardItem(edit, [self text:AppKitMessageId::Copy], @selector(copy:), @"c");
+  addStandardItem(edit, [self text:AppKitMessageId::Paste], @selector(paste:), @"v");
   addStandardItem(edit,
-                  [self text:MessageId::AppKitPasteMatchStyle],
+                  [self text:AppKitMessageId::PasteMatchStyle],
                   @selector(pasteAsPlainText:),
                   @"v",
                   NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagShift);
-  addStandardItem(edit, [self text:MessageId::AppKitDelete], @selector(delete:), @"");
-  addStandardItem(edit, [self text:MessageId::AppKitSelectAll], @selector(selectAll:), @"a");
+  addStandardItem(edit, [self text:AppKitMessageId::Delete], @selector(delete:), @"");
+  addStandardItem(edit, [self text:AppKitMessageId::SelectAll], @selector(selectAll:), @"a");
   [edit addItem:NSMenuItem.separatorItem];
-  addItem(edit, [self text:MessageId::AppKitFilterTracks], @selector(focusSearch:), @"f");
-  addItem(edit, [self text:MessageId::AppKitPropertiesAction], @selector(showProperties:), @"i");
-  auto* const lists = addMenu([self text:MessageId::AppKitLists]);
-  addItem(lists, [self text:MessageId::AppKitNewListAction], @selector(newList:), @"n");
-  addItem(lists, [self text:MessageId::AppKitNewChildListAction], @selector(newChildList:), @"");
-  addItem(lists, [self text:MessageId::AppKitEditListAction], @selector(editList:), @"");
-  addItem(lists, [self text:MessageId::AppKitDeleteListAction], @selector(deleteList:), @"");
-  auto* const view = addMenu([self text:MessageId::AppKitMenuView]);
-  auto* const modern = addItem(view, [self text:MessageId::AppKitModern], @selector(selectMode:), @"1");
+  addItem(edit, [self text:SharedMessageId::FilterTracks], @selector(focusSearch:), @"f");
+  addItem(edit, [self text:SharedMessageId::TrackPropertiesCommand], @selector(showProperties:), @"i");
+  auto* const lists = addMenu([self text:SharedMessageId::ListsLabel]);
+  addItem(lists, [self text:SharedMessageId::NewListAction], @selector(newList:), @"n");
+  addItem(lists, [self text:SharedMessageId::NewChildListAction], @selector(newChildList:), @"");
+  addItem(lists, [self text:SharedMessageId::ListEdit], @selector(editList:), @"");
+  addItem(lists, [self text:SharedMessageId::DeleteListAction], @selector(deleteList:), @"");
+  auto* const view = addMenu([self text:AppKitMessageId::MenuView]);
+  auto* const modern = addItem(view, [self text:SharedMessageId::ShellModern], @selector(selectMode:), @"1");
   modern.tag = 1;
-  addItem(view, [self text:MessageId::AppKitClassic], @selector(selectMode:), @"2");
+  addItem(view, [self text:SharedMessageId::ShellClassic], @selector(selectMode:), @"2");
   [view addItem:NSMenuItem.separatorItem];
-  auto* const inspector = addItem(view, [self text:MessageId::AppKitShowInspector], @selector(toggleInspector:), @"i");
+  auto* const inspector = addItem(view, [self text:AppKitMessageId::ShowInspector], @selector(toggleInspector:), @"i");
   inspector.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
-  auto* const sidebar = addItem(view, [self text:MessageId::AppKitHideSidebar], @selector(toggleSidebar:), @"s");
+  auto* const sidebar = addItem(view, [self text:AppKitMessageId::HideSidebar], @selector(toggleSidebar:), @"s");
   sidebar.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
-  addItem(view, [self text:MessageId::AppKitShowActivity], @selector(showActivity:), @"");
+  addItem(view, [self text:AppKitMessageId::ShowActivity], @selector(showActivity:), @"");
   addStandardItem(view,
-                  [self text:MessageId::AppKitEnterFullScreen],
+                  [self text:AppKitMessageId::EnterFullScreen],
                   @selector(toggleFullScreen:),
                   @"f",
                   NSEventModifierFlagCommand | NSEventModifierFlagControl);
-  addItem(view, [self text:MessageId::AppKitCustomizeToolbar], @selector(customizeToolbar:), @"");
+  addItem(view, [self text:AppKitMessageId::CustomizeToolbar], @selector(customizeToolbar:), @"");
   [view addItem:NSMenuItem.separatorItem];
 
   for (auto const& title : std::array<NSString*, 3>{@"Follow System", @"Light", @"Dark"})
   {
-    auto message = MessageId::AppKitAppearanceSystem;
+    auto message = AppKitMessageId::AppearanceSystem;
 
     if ([title isEqual:@"Light"] != NO)
     {
-      message = MessageId::AppKitAppearanceLight;
+      message = AppKitMessageId::AppearanceLight;
     }
     else if ([title isEqual:@"Dark"] != NO)
     {
-      message = MessageId::AppKitAppearanceDark;
+      message = AppKitMessageId::AppearanceDark;
     }
 
     auto* const item = addItem(view, [self text:message], @selector(selectAppearance:), @"");
     item.representedObject = title;
   }
 
-  _playbackMenu = addMenu([self text:MessageId::ShellMenuPlayback]);
+  _playbackMenu = addMenu([self text:SharedMessageId::ShellMenuPlayback]);
 
   for (auto command : ao::uimodel::playbackCommands())
   {
@@ -176,16 +179,16 @@ namespace
     item.tag = static_cast<NSInteger>(command);
   }
 
-  addItem(_playbackMenu, [self text:MessageId::AppKitOutputDeviceAction], @selector(showOutput:), @"");
-  auto* const window = addMenu([self text:MessageId::AppKitMenuWindow]);
-  addStandardItem(window, [self text:MessageId::AppKitMinimize], @selector(performMiniaturize:), @"m");
-  addStandardItem(window, [self text:MessageId::AppKitZoom], @selector(performZoom:), @"");
+  addItem(_playbackMenu, [self text:SharedMessageId::OutputDeviceAction], @selector(showOutput:), @"");
+  auto* const window = addMenu([self text:AppKitMessageId::MenuWindow]);
+  addStandardItem(window, [self text:AppKitMessageId::Minimize], @selector(performMiniaturize:), @"m");
+  addStandardItem(window, [self text:AppKitMessageId::Zoom], @selector(performZoom:), @"");
   [window addItem:NSMenuItem.separatorItem];
-  addItem(window, [self text:MessageId::AppKitShowWindow], @selector(showMainWindow:), @"0");
-  addStandardItem(window, [self text:MessageId::AppKitBringAllToFront], @selector(arrangeInFront:), @"");
+  addItem(window, [self text:AppKitMessageId::ShowWindow], @selector(showMainWindow:), @"0");
+  addStandardItem(window, [self text:AppKitMessageId::BringAllToFront], @selector(arrangeInFront:), @"");
   NSApp.windowsMenu = window;
-  auto* const help = addMenu([self text:MessageId::AppKitMenuHelp]);
-  addItem(help, [self text:MessageId::AppKitHelp], @selector(openHelp:), @"");
+  auto* const help = addMenu([self text:AppKitMessageId::MenuHelp]);
+  addItem(help, [self text:AppKitMessageId::Help], @selector(openHelp:), @"");
   NSApp.helpMenu = help;
   NSApp.mainMenu = main;
 }
@@ -237,14 +240,14 @@ namespace
   if ([identifier isEqual:@"search"] != NO)
   {
     auto* const search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-    search.placeholderString = [self text:MessageId::LibraryFilterPlaceholder];
+    search.placeholderString = [self text:SharedMessageId::LibraryFilterPlaceholder];
     search.target = self;
     search.action = @selector(filterTracks:);
     search.delegate = self;
     search.sendsSearchStringImmediately = YES;
     auto* const item = [[NSSearchToolbarItem alloc] initWithItemIdentifier:identifier];
-    item.label = [self text:MessageId::AppKitFilter];
-    item.paletteLabel = [self text:MessageId::AppKitFilterThisView];
+    item.label = [self text:AppKitMessageId::Filter];
+    item.paletteLabel = [self text:AppKitMessageId::FilterThisView];
     item.searchField = search;
     item.preferredWidthForSearchField = kToolbarSearchWidth;
 
@@ -264,15 +267,15 @@ namespace
 
   if ([identifier isEqual:@"destination"] != NO)
   {
-    auto* const title = label([self text:MessageId::LibraryAllTracks], kBodyFontSize);
+    auto* const title = label([self text:SharedMessageId::LibraryAllTracks], kBodyFontSize);
     title.font = [NSFont systemFontOfSize:kBodyFontSize weight:NSFontWeightSemibold];
     auto* const count = label(@"", kCaptionFontSize, YES);
     auto* const stack = [NSStackView stackViewWithViews:@[title, count]];
     stack.orientation = NSUserInterfaceLayoutOrientationVertical;
     stack.alignment = NSLayoutAttributeLeading;
     stack.spacing = 0;
-    item.label = [self text:MessageId::AppKitCurrentView];
-    item.paletteLabel = [self text:MessageId::AppKitCurrentView];
+    item.label = [self text:AppKitMessageId::CurrentView];
+    item.paletteLabel = [self text:AppKitMessageId::CurrentView];
     item.view = stack;
 
     if (flag != NO)
@@ -284,9 +287,9 @@ namespace
   else if ([identifier isEqual:@"activity"] != NO)
   {
     auto* const activityButton =
-      symbolButton(@"checkmark.circle", [self text:MessageId::AppKitActivity], self, @selector(showActivity:));
-    item.label = [self text:MessageId::AppKitActivity];
-    item.paletteLabel = [self text:MessageId::AppKitActivity];
+      symbolButton(@"checkmark.circle", [self text:SharedMessageId::ActivityTitle], self, @selector(showActivity:));
+    item.label = [self text:SharedMessageId::ActivityTitle];
+    item.paletteLabel = [self text:SharedMessageId::ActivityTitle];
     item.view = activityButton;
 
     if (flag != NO)
@@ -297,8 +300,8 @@ namespace
   }
   else if ([identifier isEqual:@"open"] != NO)
   {
-    item.label = [self text:MessageId::AppKitOpenLibrary];
-    item.paletteLabel = [self text:MessageId::AppKitOpenLibrary];
+    item.label = [self text:SharedMessageId::OpenLibrary];
+    item.paletteLabel = [self text:SharedMessageId::OpenLibrary];
     item.image = [NSImage imageWithSystemSymbolName:@"folder.badge.plus" accessibilityDescription:item.label];
     item.action = @selector(openLibrary:);
   }
@@ -375,7 +378,7 @@ namespace
   nativeCallback(
     [&]
     {
-      auto* const menu = [[NSMenu alloc] initWithTitle:[self text:MessageId::AppKitOutputDevice]];
+      auto* const menu = [[NSMenu alloc] initWithTitle:[self text:SharedMessageId::OutputDeviceLabel]];
       auto const& rows = _sessionPtr->state().output.rows;
 
       for (auto const& row : rows)
@@ -418,7 +421,7 @@ namespace
 
   if ([saved isKindOfClass:NSArray.class] == NO || saved.count == 0)
   {
-    auto* const empty = [_recentLibrariesMenu addItemWithTitle:[self text:MessageId::AppKitNoRecentLibraries]
+    auto* const empty = [_recentLibrariesMenu addItemWithTitle:[self text:SharedMessageId::NoRecentLibraries]
                                                         action:nil
                                                  keyEquivalent:@""];
     empty.enabled = NO;
@@ -445,7 +448,7 @@ namespace
 
   if (_recentLibrariesMenu.numberOfItems == 0)
   {
-    auto* const empty = [_recentLibrariesMenu addItemWithTitle:[self text:MessageId::AppKitNoRecentLibraries]
+    auto* const empty = [_recentLibrariesMenu addItemWithTitle:[self text:SharedMessageId::NoRecentLibraries]
                                                         action:nil
                                                  keyEquivalent:@""];
     empty.enabled = NO;
@@ -453,7 +456,7 @@ namespace
   }
 
   [_recentLibrariesMenu addItem:NSMenuItem.separatorItem];
-  auto* const clear = [_recentLibrariesMenu addItemWithTitle:[self text:MessageId::AppKitClearRecentMenu]
+  auto* const clear = [_recentLibrariesMenu addItemWithTitle:[self text:AppKitMessageId::ClearRecentMenu]
                                                       action:@selector(clearRecentLibraries:)
                                                keyEquivalent:@""];
   clear.target = self;
@@ -533,15 +536,15 @@ namespace
 
       if (menu == _listMenu)
       {
-        add([self text:MessageId::AppKitNewListAction], @selector(newList:));
+        add([self text:SharedMessageId::NewListAction], @selector(newList:));
         auto const listId = [_libraryBrowser clickedListId];
         auto const authoringListId = ao::rt::isVirtualListId(listId) ? ao::kInvalidListId : listId;
         auto* const payload = @{@"list": ao::appkit::idKey(authoringListId)};
-        auto* const child = add([self text:MessageId::AppKitNewChildListAction], @selector(newChildList:));
+        auto* const child = add([self text:SharedMessageId::NewChildListAction], @selector(newChildList:));
         child.representedObject = payload;
-        auto* const edit = add([self text:MessageId::AppKitEditListAction], @selector(editList:));
+        auto* const edit = add([self text:SharedMessageId::ListEdit], @selector(editList:));
         edit.representedObject = payload;
-        auto* const remove = add([self text:MessageId::AppKitDeleteListAction], @selector(deleteList:));
+        auto* const remove = add([self text:SharedMessageId::DeleteListAction], @selector(deleteList:));
         remove.representedObject = payload;
         return;
       }
@@ -553,15 +556,15 @@ namespace
         [tracks addObject:ao::appkit::idKey(id)];
       }
 
-      add([self text:MessageId::PlaybackControlPlay], @selector(playSelection:));
-      auto* const properties = add([self text:MessageId::AppKitPropertiesAction], @selector(showProperties:));
+      add([self text:SharedMessageId::PlaybackControlPlay], @selector(playSelection:));
+      auto* const properties = add([self text:SharedMessageId::TrackPropertiesCommand], @selector(showProperties:));
       properties.representedObject = @{@"tracks": tracks};
-      auto* const reveal = add([self text:MessageId::AppKitRevealInFinder], @selector(revealSelection:));
+      auto* const reveal = add([self text:AppKitMessageId::RevealInFinder], @selector(revealSelection:));
       reveal.representedObject = @{@"tracks": tracks};
       auto const writable = ao::uimodel::writableTagListTargets(
         _sessionPtr->runtime().library().snapshot().lists(), _sessionPtr->runtime().textOrderingPolicy());
       auto const membership = ao::uimodel::listMembershipMenu(_sessionPtr->catalog(), writable, [self activeListId]);
-      auto* const title = [self text:MessageId::ListAddToPlaylist];
+      auto* const title = [self text:SharedMessageId::ListAddToPlaylist];
       auto* const submenu = [[NSMenu alloc] initWithTitle:title];
       add(title, nil).submenu = submenu;
 
@@ -576,7 +579,7 @@ namespace
 
       if (membership.addTargets.empty())
       {
-        auto* const empty = [submenu addItemWithTitle:[self text:MessageId::ListNoMembershipAddTargets]
+        auto* const empty = [submenu addItemWithTitle:[self text:SharedMessageId::ListNoMembershipAddTargets]
                                                action:nil
                                         keyEquivalent:@""];
         empty.enabled = NO;
@@ -664,21 +667,21 @@ namespace
   }
   else if (action == @selector(toggleSidebar:))
   {
-    item.title = _sidebarItem.collapsed != NO ? [self text:MessageId::AppKitShowSidebar]
-                                              : [self text:MessageId::AppKitHideSidebar];
+    item.title = _sidebarItem.collapsed != NO ? [self text:AppKitMessageId::ShowSidebar]
+                                              : [self text:AppKitMessageId::HideSidebar];
     *result = static_cast<BOOL>(_window.attachedSheet == nil);
   }
   else if (action == @selector(toggleInspector:))
   {
     auto const shown = _trackInspector.sheet != nil ||
                        (_inspectorVisible != NO && _root.bounds.size.width >= kDockedInspectorMinimumWidth);
-    item.title = shown ? [self text:MessageId::AppKitHideInspector] : [self text:MessageId::AppKitShowInspector];
+    item.title = shown ? [self text:AppKitMessageId::HideInspector] : [self text:AppKitMessageId::ShowInspector];
     *result = static_cast<BOOL>(_window.attachedSheet == nil || _trackInspector.sheet != nil);
   }
   else if (action == @selector(showActivity:))
   {
-    item.title = _activityPopover.shown != NO ? [self text:MessageId::AppKitHideActivity]
-                                              : [self text:MessageId::AppKitShowActivity];
+    item.title = _activityPopover.shown != NO ? [self text:AppKitMessageId::HideActivity]
+                                              : [self text:AppKitMessageId::ShowActivity];
     *result = static_cast<BOOL>(_window.attachedSheet == nil);
   }
   else if (action == @selector(showMainWindow:))
@@ -754,14 +757,14 @@ namespace
 
   if ([item.itemIdentifier isEqual:NSToolbarToggleSidebarItemIdentifier] != NO)
   {
-    item.label = _sidebarItem.collapsed != NO ? [self text:MessageId::AppKitShowSidebar]
-                                              : [self text:MessageId::AppKitHideSidebar];
+    item.label = _sidebarItem.collapsed != NO ? [self text:AppKitMessageId::ShowSidebar]
+                                              : [self text:AppKitMessageId::HideSidebar];
   }
   else if ([item.itemIdentifier isEqual:NSToolbarToggleInspectorItemIdentifier] != NO)
   {
     auto const shown = _trackInspector.sheet != nil ||
                        (_inspectorVisible != NO && _root.bounds.size.width >= kDockedInspectorMinimumWidth);
-    item.label = shown ? [self text:MessageId::AppKitHideInspector] : [self text:MessageId::AppKitShowInspector];
+    item.label = shown ? [self text:AppKitMessageId::HideInspector] : [self text:AppKitMessageId::ShowInspector];
   }
 
   return YES;

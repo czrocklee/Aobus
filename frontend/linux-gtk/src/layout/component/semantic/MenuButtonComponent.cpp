@@ -7,6 +7,7 @@
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
@@ -33,7 +34,7 @@ namespace ao::gtk::layout
       {
         // The vocabulary lets a document name the button; without one it is
         // still the application menu, and still has to describe itself.
-        auto const fallbackLabel = gtkText(textCatalog, i18n::MessageId::GtkShellApplicationMenu);
+        auto const fallbackLabel = gtkText(textCatalog, i18n::GtkMessageId::ShellApplicationMenu);
         setTooltipAndAccessibleLabel(_button, node.propertyOr<std::string>(kTextProp, fallbackLabel));
 
         if (auto const icon = node.propertyOr<std::string>("icon", ""); !icon.empty())

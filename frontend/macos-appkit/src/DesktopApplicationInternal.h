@@ -17,6 +17,7 @@
 #include "macos-appkit/PlaybackBar.h"
 #include "macos-appkit/TrackInspector.h"
 #include <ao/Contract.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/TrackPresentation.h>
 
 #import <AppKit/AppKit.h>
@@ -134,7 +135,7 @@ namespace ao::appkit
 }
 - (instancetype)initWithLaunch:(ao::appkit::DesktopLaunch)launch catalog:(ao::i18n::MessageCatalog)catalog;
 - (void)applicationDidFinishLaunching:(NSNotification*) [[maybe_unused]] notification;
-- (NSString*)text:(ao::i18n::MessageId)message;
+- (NSString*)text:(ao::i18n::MessageRef)message;
 - (void)windowDidMiniaturize:(NSNotification*) [[maybe_unused]] notification;
 - (void)windowDidDeminiaturize:(NSNotification*) [[maybe_unused]] notification;
 - (void)windowDidChangeOcclusionState:(NSNotification*) [[maybe_unused]] notification;

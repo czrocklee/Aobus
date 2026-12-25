@@ -3,8 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
-
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
 
@@ -12,6 +10,11 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

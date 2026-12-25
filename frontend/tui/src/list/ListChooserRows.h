@@ -4,11 +4,15 @@
 #pragma once
 
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 
 #include <string>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

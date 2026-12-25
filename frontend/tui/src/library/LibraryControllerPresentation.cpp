@@ -8,6 +8,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
@@ -61,14 +62,15 @@ namespace ao::tui
   {
     if (_activeViewId == rt::kInvalidViewId)
     {
-      return std::unexpected{
-        PresentationSelectionError{.message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoActiveTrackView)}};
+      return std::unexpected{PresentationSelectionError{
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView),
+      }};
     }
 
     if (_workspace.snapshot().activeViewId != _activeViewId)
     {
       return std::unexpected{PresentationSelectionError{
-        .message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryPresentationViewChanged),
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged),
         .severity = rt::NotificationSeverity::Warning,
       }};
     }
@@ -92,7 +94,7 @@ namespace ao::tui
 
       APP_LOG_WARN("TUI could not apply presentation '{}': {}", key, res.error().message);
       return std::unexpected{PresentationSelectionError{
-        .message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryPresentationApplyFailed),
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationApplyFailed),
         .severity = rt::NotificationSeverity::Warning,
       }};
     }
@@ -121,8 +123,9 @@ namespace ao::tui
   {
     if (_presentationEntries.empty())
     {
-      return std::unexpected{
-        PresentationSelectionError{.message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoViewsAvailable)}};
+      return std::unexpected{PresentationSelectionError{
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoViewsAvailable),
+      }};
     }
 
     auto const selectedIndex =
@@ -147,20 +150,21 @@ namespace ao::tui
 
   Result<> LibraryController::sortByColumn(std::string_view const columnId)
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     auto const viewId = _activeViewId;
     auto const* presentation = _views.findTrackListPresentation(viewId);
 
     if (presentation == nullptr)
     {
-      return makeError(Error::Code::InvalidState, chromeText(_textCatalog, MessageId::TuiLibraryNoActiveTrackView));
+      return makeError(
+        Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView));
     }
 
     if (_workspace.snapshot().activeViewId != viewId)
     {
       return makeError(
-        Error::Code::InvalidState, chromeText(_textCatalog, MessageId::TuiLibraryPresentationViewChanged));
+        Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged));
     }
 
     auto const optColumn = rt::trackFieldFromId(columnId);
@@ -169,7 +173,7 @@ namespace ao::tui
     {
       return makeError(
         Error::Code::InvalidInput,
-        i18n::requiredFormat(_textCatalog, MessageId::TrackSortColumnUnavailable, {{"column", columnId}}));
+        i18n::requiredFormat(_textCatalog, SharedMessageId::TrackSortColumnUnavailable, {{"column", columnId}}));
     }
 
     auto const previousTrackId = focusedTrackId();
@@ -178,7 +182,7 @@ namespace ao::tui
     {
       return makeError(
         res.error().code,
-        i18n::requiredFormat(_textCatalog, MessageId::TrackSortFailed, {{"detail", res.error().message}}));
+        i18n::requiredFormat(_textCatalog, SharedMessageId::TrackSortFailed, {{"detail", res.error().message}}));
     }
 
     if (auto const projectionRes = _views.findTrackListProjection(viewId);

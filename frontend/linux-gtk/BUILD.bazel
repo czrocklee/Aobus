@@ -225,6 +225,8 @@ cc_library(
     implementation_deps = [
         ":resources",
         "//app/i18n",
+        "//app/i18n/include:gtk_message_ids",
+        "//app/i18n/include:shared_message_ids",
         "//core:ao",
         "//core/audio",
         "//core/utility:unicode_text",
@@ -246,6 +248,7 @@ cc_library(
     }),
     strip_include_prefix = "src",
     target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//test/lint:__pkg__"],
     deps = [
         "//app/desktop:desktop_launch",
         "//app/i18n/include:catalog_headers",
@@ -283,6 +286,7 @@ cc_binary(
         "//app/runtime",
         "//app/uimodel",
         "//app/i18n/include:i18n_headers",
+        "//app/i18n/include:shared_message_ids",
         ":gtk",
         "//app/i18n",
         "//app/i18n:completion",
@@ -392,6 +396,8 @@ cc_test(
         "//app/runtime:succession_test_headers",
         ":gtk_session_bus_test_support",
         "//app/i18n:message_catalog_test_support",
+        "//app/i18n/include:gtk_message_ids",
+        "//app/i18n/include:shared_message_ids",
         "//app/runtime:app_runtime_test_support",
         "//core/async:async_test_support",
         "//core/audio:audio_backend_test_support",

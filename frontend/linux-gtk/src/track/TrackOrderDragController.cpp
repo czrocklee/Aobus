@@ -12,7 +12,9 @@
 #include <ao/CoreIds.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Subscription.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/uimodel/library/LibraryEditing.h>
@@ -233,7 +235,7 @@ namespace ao::gtk
           statePtr->clearIndicator();
           statePtr->showStatus(statePtr->optSession
                                  ? statePtr->optSession->capabilities().disabledReason
-                                 : gtkText(statePtr->textCatalog, i18n::MessageId::ListOrderChanged));
+                                 : gtkText(statePtr->textCatalog, i18n::SharedMessageId::ListOrderChanged));
         });
       clearStatus();
       return stringContentProvider(token);
@@ -426,8 +428,8 @@ namespace ao::gtk
         cell->set_hexpand(true);
         cell->add_css_class("ao-order-drag-handle");
         cell->set_cursor("grab");
-        cell->set_tooltip_text(gtkText(statePtr->textCatalog, i18n::MessageId::GtkManualOrderDrag));
-        setAccessibleLabel(*cell, gtkText(statePtr->textCatalog, i18n::MessageId::GtkManualOrderRearrange));
+        cell->set_tooltip_text(gtkText(statePtr->textCatalog, i18n::GtkMessageId::ManualOrderDrag));
+        setAccessibleLabel(*cell, gtkText(statePtr->textCatalog, i18n::SharedMessageId::ManualOrderRearrange));
 
         auto* const image = Gtk::make_managed<Gtk::Image>();
         image->set_from_icon_name("list-drag-handle-symbolic");

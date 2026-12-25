@@ -13,6 +13,7 @@
 #include "tui/track/edit/TrackEditController.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackRow.h>
@@ -122,7 +123,7 @@ namespace ao::tui
       postActivityNotification(
         rt::NotificationSeverity::Warning,
         i18n::requiredFormat(
-          _library.textCatalog(), i18n::MessageId::TuiNavigationOpenFailed, {{"detail", res.error().message}}));
+          _library.textCatalog(), i18n::SharedMessageId::NavigationOpenFailed, {{"detail", res.error().message}}));
       return;
     }
 

@@ -3,11 +3,14 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
-
 #include <giomm/menu.h>
 #include <giomm/menumodel.h>
 #include <glibmm/refptr.h>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::gtk
 {

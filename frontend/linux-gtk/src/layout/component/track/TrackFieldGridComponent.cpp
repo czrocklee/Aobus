@@ -24,7 +24,9 @@
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -71,7 +73,8 @@
 namespace ao::gtk::layout
 {
   using namespace uimodel;
-  using i18n::MessageId;
+  using i18n::GtkMessageId;
+  using i18n::SharedMessageId;
   namespace
   {
     constexpr float kLabelOpacity = 0.6F;
@@ -167,9 +170,9 @@ namespace ao::gtk::layout
                          _textCatalog,
                          ctx.detailScope,
                          ctx.detailUndo}
-        , _metadataHeader{gtkText(_textCatalog, MessageId::TrackMetadataHeading)}
-        , _technicalHeader{gtkText(_textCatalog, MessageId::TrackAudioPropertiesHeading)}
-        , _showAllFieldsButton{gtkText(_textCatalog, MessageId::TrackShowEmptyFields)}
+        , _metadataHeader{gtkText(_textCatalog, SharedMessageId::TrackMetadataHeading)}
+        , _technicalHeader{gtkText(_textCatalog, SharedMessageId::TrackAudioPropertiesHeading)}
+        , _showAllFieldsButton{gtkText(_textCatalog, SharedMessageId::TrackShowEmptyFields)}
         , _addMetadataButton{_textCatalog}
         , _compositePrimarySizeGroupPtr{Gtk::SizeGroup::create(Gtk::SizeGroup::Mode::HORIZONTAL)}
         , _compositeSecondarySizeGroupPtr{Gtk::SizeGroup::create(Gtk::SizeGroup::Mode::HORIZONTAL)}
@@ -284,7 +287,7 @@ namespace ao::gtk::layout
       void updateMetadataRowVisibility(BuiltInRow& row, rt::TrackDetailSnapshot const& snap) const
       {
         auto const text = uimodel::formatTrackFieldDisplayText(
-          _textCatalog, row.field, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true);
+          _textCatalog, row.field, snap, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues), true);
         auto const show = shouldShowTrackFieldGridMetadataFieldRow(TrackFieldGridMetadataFieldVisibility{
           .metadataExpanded = _metadataExpanded,
           .showEmptyMetadata = _showEmptyMetadata,
@@ -317,23 +320,31 @@ namespace ao::gtk::layout
       {
         if (_metadataExpanded)
         {
-          _metadataHeader.label.set_text(gtkText(_textCatalog, MessageId::TrackMetadataHeading));
+          _metadataHeader.label.set_text(gtkText(_textCatalog, SharedMessageId::TrackMetadataHeading));
         }
         else
         {
-          auto const titleText = validUtf8Text(uimodel::formatTrackFieldDisplayText(
-            _textCatalog, rt::TrackField::Title, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true));
-          auto const artistText = validUtf8Text(uimodel::formatTrackFieldDisplayText(
-            _textCatalog, rt::TrackField::Artist, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true));
+          auto const titleText = validUtf8Text(
+            uimodel::formatTrackFieldDisplayText(_textCatalog,
+                                                 rt::TrackField::Title,
+                                                 snap,
+                                                 gtkText(_textCatalog, SharedMessageId::TrackMultipleValues),
+                                                 true));
+          auto const artistText = validUtf8Text(
+            uimodel::formatTrackFieldDisplayText(_textCatalog,
+                                                 rt::TrackField::Artist,
+                                                 snap,
+                                                 gtkText(_textCatalog, SharedMessageId::TrackMultipleValues),
+                                                 true));
 
           _metadataHeader.label.set_text(titleText.empty() && artistText.empty()
-                                           ? gtkText(_textCatalog, MessageId::TrackMetadataHeading)
+                                           ? gtkText(_textCatalog, SharedMessageId::TrackMetadataHeading)
                                            : uimodel::formatMetadataHeader(titleText, artistText));
         }
 
         if (_technicalExpanded)
         {
-          _technicalHeader.label.set_text(gtkText(_textCatalog, MessageId::TrackAudioPropertiesHeading));
+          _technicalHeader.label.set_text(gtkText(_textCatalog, SharedMessageId::TrackAudioPropertiesHeading));
         }
         else
         {
@@ -345,7 +356,7 @@ namespace ao::gtk::layout
             uimodel::formatTrackFieldDisplayText(_textCatalog, rt::TrackField::BitDepth, snap, "", false));
 
           _technicalHeader.label.set_text(codec.empty() && sampleRate.empty() && bitDepth.empty()
-                                            ? gtkText(_textCatalog, MessageId::TrackAudioPropertiesHeading)
+                                            ? gtkText(_textCatalog, SharedMessageId::TrackAudioPropertiesHeading)
                                             : uimodel::formatTechnicalHeader(codec, sampleRate, bitDepth));
         }
       }
@@ -374,7 +385,7 @@ namespace ao::gtk::layout
           row.valueSlot.set_visible(_metadataExpanded);
         }
 
-        _metadataHeader.label.set_text(gtkText(_textCatalog, MessageId::TrackMetadataHeading));
+        _metadataHeader.label.set_text(gtkText(_textCatalog, SharedMessageId::TrackMetadataHeading));
       }
 
       void updateMetadataVisibility(rt::TrackDetailSnapshot const& snap)
@@ -404,8 +415,9 @@ namespace ao::gtk::layout
       void handleToggleShowEmptyMetadata()
       {
         _showEmptyMetadata = !_showEmptyMetadata;
-        _showAllFieldsButton.set_label(gtkText(
-          _textCatalog, _showEmptyMetadata ? MessageId::TrackHideEmptyFields : MessageId::TrackShowEmptyFields));
+        _showAllFieldsButton.set_label(
+          gtkText(_textCatalog,
+                  _showEmptyMetadata ? SharedMessageId::TrackHideEmptyFields : SharedMessageId::TrackShowEmptyFields));
 
         if (_scope != nullptr)
         {
@@ -636,7 +648,7 @@ namespace ao::gtk::layout
         }
 
         auto const displayText = validUtf8Text(uimodel::formatTrackFieldDisplayText(
-          _textCatalog, row.field, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true));
+          _textCatalog, row.field, snap, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues), true));
         row.valueEditor.setText(displayText);
         row.valueEditor.set_tooltip_text(displayText);
       }
@@ -691,7 +703,7 @@ namespace ao::gtk::layout
           APP_LOG_ERROR("Failed to parse edit value for {}: {}", rt::trackFieldId(field), editValueRes.error().message);
           _notifications.post(rt::NotificationSeverity::Error,
                               field == rt::TrackField::RecordingDate
-                                ? gtkText(_textCatalog, MessageId::TrackRecordingDateInvalid)
+                                ? gtkText(_textCatalog, SharedMessageId::TrackRecordingDateInvalid)
                                 : editValueRes.error().message,
                               rt::NotificationLifetime::history());
           return false;
@@ -751,12 +763,13 @@ namespace ao::gtk::layout
         auto const newValue = row->valueEditor.text().raw();
 
         if (isProtectedFieldEditValue(
-              field, snap, newValue, gtkText(_textCatalog, MessageId::TrackMultipleValues), false))
+              field, snap, newValue, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues), false))
         {
           return;
         }
 
-        if (!tryApplyFieldEdit(field, newValue, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true))
+        if (!tryApplyFieldEdit(
+              field, newValue, snap, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues), true))
         {
           updateBuiltInRow(*row, snap);
         }
@@ -873,12 +886,12 @@ namespace ao::gtk::layout
         row.deleteButton.set_has_frame(false);
         row.deleteButton.add_css_class("ao-icon-button");
         row.deleteButton.add_css_class("ao-detail-field-delete");
-        setTooltipAndAccessibleLabel(row.deleteButton, gtkText(_textCatalog, MessageId::GtkCustomMetadataDelete));
+        setTooltipAndAccessibleLabel(row.deleteButton, gtkText(_textCatalog, SharedMessageId::CustomMetadataDelete));
         row.deleteButton.signal_clicked().connect([this, key = row.key] { handleCustomDeleted(key); });
 
         row.partialIcon.set_from_icon_name("dialog-warning-symbolic");
         row.partialIcon.set_opacity(kLabelOpacity);
-        row.partialIcon.set_tooltip_text(gtkText(_textCatalog, MessageId::TrackMissingOnSome));
+        row.partialIcon.set_tooltip_text(gtkText(_textCatalog, SharedMessageId::TrackMissingOnSome));
       }
 
       void restoreCustomEditor(std::string const& key)
@@ -896,8 +909,8 @@ namespace ao::gtk::layout
 
       void updateCustomRow(CustomRow& row, rt::CustomMetadataItem const& item)
       {
-        auto const displayText = validUtf8Text(
-          uimodel::formatTrackCustomMetadataDisplayText(item, gtkText(_textCatalog, MessageId::TrackMultipleValues)));
+        auto const displayText = validUtf8Text(uimodel::formatTrackCustomMetadataDisplayText(
+          item, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues)));
         auto const show = shouldShowTrackFieldGridMetadataFieldRow(TrackFieldGridMetadataFieldVisibility{
           .metadataExpanded = _metadataExpanded,
           .showEmptyMetadata = _showEmptyMetadata,
@@ -965,7 +978,7 @@ namespace ao::gtk::layout
         auto const newValue = row->editor.text().raw();
 
         if (uimodel::isProtectedTrackCustomMetadataEditText(
-              newValue, gtkText(_textCatalog, MessageId::TrackMultipleValues)))
+              newValue, gtkText(_textCatalog, SharedMessageId::TrackMultipleValues)))
         {
           return;
         }
@@ -1015,7 +1028,7 @@ namespace ao::gtk::layout
 
           if (!sessionRes->isCurrent())
           {
-            return makeError(Error::Code::InvalidState, gtkText(_textCatalog, MessageId::TrackEditStale));
+            return makeError(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
           }
 
           return std::pair{std::move(*sessionRes), eligible ? std::move(optCommonValue) : std::nullopt};
@@ -1103,12 +1116,12 @@ namespace ao::gtk::layout
             case rt::AuthoringStatus::NoOp: return false;
             case rt::AuthoringStatus::Busy:
               _notifications.post(rt::NotificationSeverity::Warning,
-                                  gtkText(_textCatalog, MessageId::LibraryBusyTryAgain),
+                                  gtkText(_textCatalog, SharedMessageId::LibraryBusyTryAgain),
                                   rt::NotificationLifetime::transient());
               return true;
-            case rt::AuthoringStatus::Stale: message = gtkText(_textCatalog, MessageId::TrackEditStale); break;
+            case rt::AuthoringStatus::Stale: message = gtkText(_textCatalog, GtkMessageId::TrackEditStale); break;
             case rt::AuthoringStatus::Unavailable:
-              message = gtkText(_textCatalog, MessageId::TrackEditingUnavailable);
+              message = gtkText(_textCatalog, SharedMessageId::LibraryEditingUnavailable);
               break;
           }
         }
@@ -1317,7 +1330,7 @@ namespace ao::gtk::layout
 
       void configureValueEditor(DetailFieldEditor& editor)
       {
-        editor.setEditActionText(gtkText(_textCatalog, MessageId::GtkEditValue));
+        editor.setEditActionText(gtkText(_textCatalog, SharedMessageId::EditValue));
         editor.set_halign(Gtk::Align::FILL);
         editor.set_hexpand(true);
         editor.set_overflow(Gtk::Overflow::HIDDEN);

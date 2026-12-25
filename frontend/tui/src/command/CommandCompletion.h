@@ -4,7 +4,6 @@
 #pragma once
 
 #include "tui/command/CommandCompletionResult.h"
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/completion/CompletionResult.h>
@@ -14,6 +13,11 @@
 #include <functional>
 #include <span>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

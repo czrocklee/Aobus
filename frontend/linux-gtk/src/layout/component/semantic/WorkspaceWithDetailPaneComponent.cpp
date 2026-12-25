@@ -9,6 +9,7 @@
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/track/TrackPageHost.h"
 #include <ao/Contract.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
@@ -114,7 +115,7 @@ namespace ao::gtk::layout
       void updateHandlePresentation(bool const active)
       {
         _handle.set_icon_name(active ? "pan-end-symbolic" : "pan-start-symbolic");
-        auto const id = active ? i18n::MessageId::GtkHideDetails : i18n::MessageId::GtkShowDetails;
+        auto const id = active ? i18n::GtkMessageId::HideDetails : i18n::GtkMessageId::ShowDetails;
         setTooltipAndAccessibleLabel(_handle, gtkText(_textCatalog, id));
       }
 

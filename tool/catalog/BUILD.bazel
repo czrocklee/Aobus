@@ -12,7 +12,7 @@ cc_binary(
     visibility = ["//app/i18n:__pkg__"],
     deps = [
         "//app/i18n:catalog_compiler_pattern",
-        "//app/i18n/include:catalog_headers",
+        "//app/i18n:message_ids",
         "//core/utility:path",
         "//core/utility:utility_headers",
     ],

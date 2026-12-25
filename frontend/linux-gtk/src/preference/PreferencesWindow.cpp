@@ -10,7 +10,9 @@
 #include "linux-gtk/playback/OutputDevicePopover.h"
 #include "linux-gtk/preference/ShortcutEditorWidget.h"
 #include <ao/audio/OutputDeviceSelection.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/input/KeymapModel.h>
@@ -52,7 +54,8 @@ namespace ao::gtk
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::GtkMessageId;
+    using i18n::SharedMessageId;
 
     constexpr int kDefaultWindowWidth = 760;
     constexpr int kDefaultWindowHeight = 560;
@@ -92,7 +95,7 @@ namespace ao::gtk
   PreferencesWindow::PreferencesWindow(i18n::MessageCatalog textCatalog, Callbacks callbacks)
     : _callbacks{std::move(callbacks)}, _textCatalog{std::move(textCatalog)}
   {
-    set_title(gtkText(_textCatalog, MessageId::SettingsTitle));
+    set_title(gtkText(_textCatalog, SharedMessageId::SettingsTitle));
     set_default_size(kDefaultWindowWidth, kDefaultWindowHeight);
 
     _sidebar.set_stack(_stack);
@@ -105,12 +108,12 @@ namespace ao::gtk
 
     set_child(_root);
 
-    auto const general = gtkText(_textCatalog, MessageId::SettingsPageGeneral);
+    auto const general = gtkText(_textCatalog, SharedMessageId::SettingsPageGeneral);
     addPage("general", general).append(placeholderLabel(general));
-    addPage("appearance", gtkText(_textCatalog, MessageId::SettingsPageAppearance));
-    addPage("playback", gtkText(_textCatalog, MessageId::GtkPreferencesPagePlaybackOutput));
-    addPage("layout", gtkText(_textCatalog, MessageId::GtkPreferencesPageLayout));
-    addPage("keyboard", gtkText(_textCatalog, MessageId::SettingsPageKeyboard));
+    addPage("appearance", gtkText(_textCatalog, SharedMessageId::SettingsPageAppearance));
+    addPage("playback", gtkText(_textCatalog, SharedMessageId::PreferencesPagePlaybackOutput));
+    addPage("layout", gtkText(_textCatalog, SharedMessageId::PreferencesPageLayout));
+    addPage("keyboard", gtkText(_textCatalog, SharedMessageId::SettingsPageKeyboard));
 
     buildAppearancePage();
     buildPlaybackPage();
@@ -199,23 +202,23 @@ namespace ao::gtk
   void PreferencesWindow::buildAppearancePage()
   {
     _themeCombo.append(std::string{uimodel::themePresetId(uimodel::ThemePreset::Classic)},
-                       gtkText(_textCatalog, MessageId::GtkPreferencesThemeClassic));
+                       gtkText(_textCatalog, SharedMessageId::PreferencesThemeClassic));
     _themeCombo.append(std::string{uimodel::themePresetId(uimodel::ThemePreset::Modern)},
-                       gtkText(_textCatalog, MessageId::GtkPreferencesThemeModern));
+                       gtkText(_textCatalog, SharedMessageId::PreferencesThemeModern));
     _themeComboConn = _themeCombo.signal_changed().connect([this] { handleThemeChanged(); });
 
     auto* const list = Gtk::make_managed<FormBoxedList>();
-    list->addRow(gtkText(_textCatalog, MessageId::GtkPreferencesTheme), _themeCombo);
+    list->addRow(gtkText(_textCatalog, SharedMessageId::PreferencesTheme), _themeCombo);
     _appearancePage.append(*list);
   }
 
   void PreferencesWindow::buildPlaybackPage()
   {
-    _outputDeviceLabel.set_text(gtkText(_textCatalog, MessageId::GtkPreferencesChooseOutputDevice));
+    _outputDeviceLabel.set_text(gtkText(_textCatalog, SharedMessageId::PreferencesChooseOutputDevice));
     _outputDeviceButton.set_child(_outputDeviceLabel);
 
     auto* const list = Gtk::make_managed<FormBoxedList>();
-    list->addRow(gtkText(_textCatalog, MessageId::PlaybackOutputDevice), _outputDeviceButton);
+    list->addRow(gtkText(_textCatalog, SharedMessageId::PlaybackOutputDevice), _outputDeviceButton);
     _playbackPage.append(*list);
   }
 
@@ -224,15 +227,15 @@ namespace ao::gtk
     auto* const list = Gtk::make_managed<FormBoxedList>();
 
     _layoutPresetCombo.append(std::string{uimodel::LayoutSession::kDefaultPresetId},
-                              gtkText(_textCatalog, MessageId::GtkPreferencesLayoutPresetClassic));
+                              gtkText(_textCatalog, SharedMessageId::PreferencesLayoutPresetClassic));
     _layoutPresetCombo.append(std::string{layout::presetIdToString(layout::LayoutPresetId::Modern)},
-                              gtkText(_textCatalog, MessageId::GtkPreferencesLayoutPresetModern));
+                              gtkText(_textCatalog, SharedMessageId::PreferencesLayoutPresetModern));
     _layoutPresetComboConn = _layoutPresetCombo.signal_changed().connect([this] { handleLayoutPresetChanged(); });
-    list->addRow(gtkText(_textCatalog, MessageId::GtkPreferencesDefaultLayoutPreset), _layoutPresetCombo);
+    list->addRow(gtkText(_textCatalog, SharedMessageId::PreferencesDefaultLayoutPreset), _layoutPresetCombo);
 
     _layoutPage.append(*list);
 
-    auto* const actionsLabel = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkPreferencesActions));
+    auto* const actionsLabel = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, GtkMessageId::PreferencesActions));
     actionsLabel->set_xalign(0.0F);
     actionsLabel->add_css_class("title-4");
     actionsLabel->set_margin_top(16);
@@ -240,7 +243,7 @@ namespace ao::gtk
 
     auto* const actionsBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 8);
 
-    auto* const editLayoutButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShellEditLayout));
+    auto* const editLayoutButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, GtkMessageId::ShellEditLayout));
     editLayoutButton->set_halign(Gtk::Align::START);
     editLayoutButton->signal_clicked().connect(
       [this]
@@ -253,7 +256,7 @@ namespace ao::gtk
     actionsBox->append(*editLayoutButton);
 
     auto* const savePanelsButton =
-      Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShellSavePanelSizesAsLayoutDefaults));
+      Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, GtkMessageId::ShellSavePanelSizesAsLayoutDefaults));
     savePanelsButton->set_halign(Gtk::Align::START);
     savePanelsButton->signal_clicked().connect(
       [this]
@@ -266,7 +269,7 @@ namespace ao::gtk
     actionsBox->append(*savePanelsButton);
 
     auto* const resetRuntimeButton =
-      Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShellResetRuntimeLayoutState));
+      Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, GtkMessageId::ShellResetRuntimeLayoutState));
     resetRuntimeButton->set_halign(Gtk::Align::START);
     resetRuntimeButton->signal_clicked().connect(
       [this]
@@ -358,21 +361,21 @@ namespace ao::gtk
     auto const promptGeneration = ++_pendingClosePromptGeneration;
     _pendingClosePrompt = AppDialog::presentMessage(
       *this,
-      gtkText(_textCatalog, MessageId::GtkShortcutPendingCloseTitle),
-      gtkText(_textCatalog, MessageId::GtkShortcutPendingCloseMessage),
+      gtkText(_textCatalog, SharedMessageId::ShortcutPendingCloseTitle),
+      gtkText(_textCatalog, GtkMessageId::ShortcutPendingCloseMessage),
       {
         AppDialogAction{
-          .label = gtkText(_textCatalog, MessageId::CommonCancel),
+          .label = gtkText(_textCatalog, SharedMessageId::CommonCancel),
           .responseId = Gtk::ResponseType::CANCEL,
           .role = AppDialogActionRole::Cancel,
         },
         AppDialogAction{
-          .label = gtkText(_textCatalog, MessageId::GtkShortcutDiscard),
+          .label = gtkText(_textCatalog, SharedMessageId::ShortcutDiscard),
           .responseId = Gtk::ResponseType::REJECT,
           .role = AppDialogActionRole::Cancel,
         },
         AppDialogAction{
-          .label = gtkText(_textCatalog, MessageId::GtkShortcutRetry),
+          .label = gtkText(_textCatalog, SharedMessageId::ShortcutRetry),
           .responseId = Gtk::ResponseType::OK,
           .role = AppDialogActionRole::Primary,
         },
@@ -434,7 +437,7 @@ namespace ao::gtk
       }
     }
 
-    _outputDeviceLabel.set_text(gtkText(_textCatalog, MessageId::GtkPreferencesOutputUnavailable));
+    _outputDeviceLabel.set_text(gtkText(_textCatalog, GtkMessageId::PreferencesOutputUnavailable));
     _outputDeviceButton.set_tooltip_text({});
   }
 
@@ -511,7 +514,7 @@ namespace ao::gtk
       [this](uimodel::OutputDeviceViewState const& view)
       {
         _outputDeviceLabel.set_text(view.outputBackendSummary.empty()
-                                      ? gtkText(_textCatalog, MessageId::GtkPreferencesChooseOutputDevice)
+                                      ? gtkText(_textCatalog, SharedMessageId::PreferencesChooseOutputDevice)
                                       : view.outputBackendSummary);
         _outputDeviceButton.set_tooltip_text(view.outputDeviceStatus);
       },

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "linux-gtk/layout/LayoutConstants.h"
-#include <ao/i18n/MessageCatalog.h>
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
@@ -15,6 +14,11 @@
 #include <sigc++/signal.h>
 
 #include <string>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::gtk::layout::track_field_grid
 {

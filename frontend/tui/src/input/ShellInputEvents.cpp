@@ -15,6 +15,8 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
@@ -121,7 +123,7 @@ namespace ao::tui
         postActivityNotification(
           rt::NotificationSeverity::Error,
           i18n::requiredFormat(
-            _library.textCatalog(), i18n::MessageId::TuiFilterFailed, {{"detail", res.error().message}}));
+            _library.textCatalog(), i18n::SharedMessageId::FilterFailed, {{"detail", res.error().message}}));
       }
 
       return;
@@ -356,7 +358,7 @@ namespace ao::tui
         postActivityNotification(
           rt::NotificationSeverity::Warning,
           i18n::requiredFormat(
-            _library.textCatalog(), i18n::MessageId::TuiUnknownCommand, {{"command", _shell.inputDraft()}}));
+            _library.textCatalog(), i18n::TuiMessageId::UnknownCommand, {{"command", _shell.inputDraft()}}));
       }
 
       return;

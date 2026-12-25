@@ -7,6 +7,8 @@
 #include "macos-appkit/AppKitText.h"
 #include "macos-appkit/DesktopControls.h"
 #include <ao/Contract.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationState.h>
 
 #include <algorithm>
@@ -27,7 +29,7 @@ namespace
   using ao::appkit::symbolButton;
   using ao::appkit::utf8;
   using ao::appkit::viewController;
-  using ao::i18n::MessageId;
+  using ao::i18n::SharedMessageId;
 
   bool hasSameItems(std::vector<ao::uimodel::ActivityDetailItem> const& lhs,
                     std::vector<ao::uimodel::ActivityDetailItem> const& rhs)
@@ -144,7 +146,7 @@ namespace
 
     AO_INVARIANT(_compactText != nil);
     _compactText.stringValue = state.compact.text.empty()
-                                 ? ao::appkit::catalogText(*_optCatalog, MessageId::AppKitNoActivity)
+                                 ? ao::appkit::catalogText(*_optCatalog, SharedMessageId::NoActivity)
                                  : nativeText(state.compact.text);
 
     if (state.detail.optLibraryTask)
@@ -186,7 +188,7 @@ namespace
   compactRow.spacing = 8;
   _compactText =
     [NSTextField wrappingLabelWithString:state.compact.text.empty()
-                                           ? ao::appkit::catalogText(*_optCatalog, MessageId::AppKitNoActivity)
+                                           ? ao::appkit::catalogText(*_optCatalog, SharedMessageId::NoActivity)
                                            : nativeText(state.compact.text)];
   _compactText.identifier = @"activity-compact";
   _compactText.font = [NSFont systemFontOfSize:kBodyFontSize weight:NSFontWeightSemibold];
@@ -198,7 +200,7 @@ namespace
   if (state.compact.dismissible)
   {
     auto* const dismiss = symbolButton(@"xmark.circle",
-                                       ao::appkit::catalogText(*_optCatalog, MessageId::AppKitDismissActivity),
+                                       ao::appkit::catalogText(*_optCatalog, SharedMessageId::DismissActivity),
                                        self,
                                        @selector(dismissActivity:));
     dismiss.identifier = @"activity-dismiss";
@@ -227,19 +229,19 @@ namespace
   for (auto const& detail : state.detail.items)
   {
     auto* color = NSColor.secondaryLabelColor;
-    NSString* severityTitle = ao::appkit::catalogText(*_optCatalog, MessageId::AppKitSeverityInfo);
+    NSString* severityTitle = ao::appkit::catalogText(*_optCatalog, SharedMessageId::SeverityInfo);
     NSString* severitySymbol = @"info.circle";
 
     if (detail.severity == ao::rt::NotificationSeverity::Error)
     {
       color = NSColor.systemRedColor;
-      severityTitle = ao::appkit::catalogText(*_optCatalog, MessageId::AppKitSeverityError);
+      severityTitle = ao::appkit::catalogText(*_optCatalog, SharedMessageId::SeverityError);
       severitySymbol = @"xmark.octagon";
     }
     else if (detail.severity == ao::rt::NotificationSeverity::Warning)
     {
       color = NSColor.systemOrangeColor;
-      severityTitle = ao::appkit::catalogText(*_optCatalog, MessageId::AppKitSeverityWarning);
+      severityTitle = ao::appkit::catalogText(*_optCatalog, SharedMessageId::SeverityWarning);
       severitySymbol = @"exclamationmark.triangle";
     }
 
@@ -261,7 +263,7 @@ namespace
     text.textColor = color;
     text.accessibilityLabel =
       ao::appkit::catalogFormat(*_optCatalog,
-                                MessageId::AppKitActivityDetailLabel,
+                                SharedMessageId::ActivityDetailLabel,
                                 {{"severity", utf8(severityTitle)}, {"message", detail.message}});
     [text.widthAnchor constraintEqualToConstant:kActivityTextWidth - kContentInset - 8 -
                                                 (detail.dismissible ? kSmallButtonWidth + 8 : 0)]
@@ -271,7 +273,7 @@ namespace
     if (detail.dismissible)
     {
       auto* const dismiss = symbolButton(@"xmark.circle",
-                                         ao::appkit::catalogText(*_optCatalog, MessageId::AppKitHideNotification),
+                                         ao::appkit::catalogText(*_optCatalog, SharedMessageId::HideNotification),
                                          self,
                                          @selector(hideNotification:));
       auto* const dismissIdentifier = [identifier stringByAppendingString:@"-dismiss"];

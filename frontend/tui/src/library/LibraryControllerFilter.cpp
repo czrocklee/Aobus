@@ -6,6 +6,7 @@
 #include "tui/shell/ShellText.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
@@ -53,8 +54,9 @@ namespace ao::tui
 
     if (!projectionRes || workspace.activeViewId != _activeViewId)
     {
-      auto const message = workspace.activeViewId == rt::kInvalidViewId ? i18n::MessageId::TuiLibraryNoActiveTrackView
-                                                                        : i18n::MessageId::TuiEditorOpenUnavailable;
+      auto const message = workspace.activeViewId == rt::kInvalidViewId
+                             ? i18n::SharedMessageId::LibraryNoActiveTrackView
+                             : i18n::SharedMessageId::EditorOpenUnavailable;
       return makeError(Error::Code::InvalidState, chromeText(_textCatalog, message));
     }
 
@@ -73,7 +75,7 @@ namespace ao::tui
           *currentProjectionRes != *projectionRes)
       {
         return makeError(
-          Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiEditorOpenUnavailable));
+          Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::EditorOpenUnavailable));
       }
     }
     else if (_filterDraftPending)
@@ -97,7 +99,7 @@ namespace ao::tui
     if (_activeViewId == rt::kInvalidViewId)
     {
       return makeError(
-        Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoActiveTrackView));
+        Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView));
     }
 
     auto const previousProjectionRes = _views.findTrackListProjection(_activeViewId);
@@ -108,7 +110,7 @@ namespace ao::tui
     if (!filterRes)
     {
       _filterError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", filterRes.error().message}});
+        _textCatalog, i18n::SharedMessageId::TrackFilterError, {{"diagnostic", filterRes.error().message}});
       return std::unexpected{filterRes.error()};
     }
 
@@ -161,7 +163,7 @@ namespace ao::tui
     if (state.optFilterError)
     {
       _filterError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", state.optFilterError->message}});
+        _textCatalog, i18n::SharedMessageId::TrackFilterError, {{"diagnostic", state.optFilterError->message}});
     }
 
     if (auto const it = _filterInputs.find(state.id); it != _filterInputs.end())

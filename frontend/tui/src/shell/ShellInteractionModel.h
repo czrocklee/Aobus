@@ -11,7 +11,6 @@
 #include "tui/shell/DetailSectionState.h"
 #include "tui/shell/PanelWidths.h"
 #include "tui/shell/ShellInputDraft.h"
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <ftxui/component/event.hpp>
@@ -22,6 +21,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

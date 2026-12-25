@@ -19,6 +19,8 @@
 #include <ao/desktop/LibraryStartupPlanner.h>
 #include <ao/desktop/LibrarySwitch.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/WinUiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/ListNode.h>
@@ -370,9 +372,9 @@ namespace ao::winui
       uimodel::reportNewerConfig(runtime.notifications(),
                                  storage.textCatalog,
                                  kDesktopSettingsConfigGroup,
-                                 i18n::MessageId::WinUiConfigNewerSettings);
+                                 i18n::WinUiMessageId::ConfigNewerSettings);
       reportStartupWarning(
-        std::string{i18n::requiredText(storage.textCatalog, i18n::MessageId::WinUiConfigNewerSettings)});
+        std::string{i18n::requiredText(storage.textCatalog, i18n::WinUiMessageId::ConfigNewerSettings)});
     }
 
     if (storage.settingsStorePtr->hasNewerGroup(uimodel::kKeymapConfigGroup))
@@ -380,8 +382,9 @@ namespace ao::winui
       uimodel::reportNewerConfig(runtime.notifications(),
                                  storage.textCatalog,
                                  uimodel::kKeymapConfigGroup,
-                                 i18n::MessageId::ConfigNewerShortcuts);
-      reportStartupWarning(std::string{i18n::requiredText(storage.textCatalog, i18n::MessageId::ConfigNewerShortcuts)});
+                                 i18n::SharedMessageId::ConfigNewerShortcuts);
+      reportStartupWarning(
+        std::string{i18n::requiredText(storage.textCatalog, i18n::SharedMessageId::ConfigNewerShortcuts)});
     }
 
     for (auto& providerPtr : audio::createPlatformBackendProviders())

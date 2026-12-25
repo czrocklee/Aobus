@@ -22,6 +22,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/Transport.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/VirtualListIds.h>
@@ -308,7 +309,7 @@ namespace ao::gtk::test
 
     // Compare through the catalog id, not the English copy, so the oracle
     // follows the message the widget actually renders.
-    auto const expectedLabel = std::string{i18n::requiredText(textCatalog, i18n::MessageId::PlaybackPosition)};
+    auto const expectedLabel = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackPosition)};
     CHECK(scale->get_tooltip_text() == Glib::ustring{expectedLabel});
     CHECK(hasAccessibleLabel(*scale, expectedLabel));
   }

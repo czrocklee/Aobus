@@ -36,7 +36,9 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/AppState.h>
@@ -802,11 +804,11 @@ namespace ao::gtk::test
     REQUIRE(tryPumpGtkEventsUntil(modernBarPresent));
     auto* const handle = findWidgetByClass<Gtk::Button>(window, "ao-detail-handle");
     REQUIRE(handle != nullptr);
-    CHECK(handle->get_tooltip_text() == gtkText(catalog, i18n::MessageId::GtkExpandPanel));
+    CHECK(handle->get_tooltip_text() == gtkText(catalog, i18n::GtkMessageId::ExpandPanel));
     checkNoWrites();
 
     window.openLayoutEditor();
-    auto* const editor = findAppDialogByTitle(gtkText(catalog, i18n::MessageId::GtkLayoutEditorTitle));
+    auto* const editor = findAppDialogByTitle(gtkText(catalog, i18n::GtkMessageId::LayoutEditorTitle));
     REQUIRE(editor != nullptr);
     checkNoWrites();
     editor->response(Gtk::ResponseType::CANCEL);
@@ -814,7 +816,7 @@ namespace ao::gtk::test
     CHECK(modernBarPresent());
     auto* const restoredHandle = findWidgetByClass<Gtk::Button>(window, "ao-detail-handle");
     REQUIRE(restoredHandle != nullptr);
-    CHECK(restoredHandle->get_tooltip_text() == gtkText(catalog, i18n::MessageId::GtkExpandPanel));
+    CHECK(restoredHandle->get_tooltip_text() == gtkText(catalog, i18n::GtkMessageId::ExpandPanel));
     checkNoWrites();
   }
 
@@ -844,7 +846,7 @@ namespace ao::gtk::test
     // The modern preset's application menu is one of several Gtk::MenuButton widgets in the tree,
     // so it is identified by the tooltip the component gives it.
     auto const applicationMenuLabel =
-      gtkText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkShellApplicationMenu);
+      gtkText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::ShellApplicationMenu);
     auto const findApplicationMenu = [shell, &applicationMenuLabel] -> Gtk::Widget*
     {
       if (auto* const menuBar = findWidget<Gtk::PopoverMenuBar>(*shell); menuBar != nullptr)
@@ -995,8 +997,8 @@ namespace ao::gtk::test
     }
 
     auto expected = std::vector{
-      std::string{i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts)},
-      std::string{i18n::requiredText(catalog, i18n::MessageId::GtkConfigNewerPreferences)},
+      std::string{i18n::requiredText(catalog, i18n::SharedMessageId::ConfigNewerShortcuts)},
+      std::string{i18n::requiredText(catalog, i18n::GtkMessageId::ConfigNewerPreferences)},
     };
     std::ranges::sort(messages);
     std::ranges::sort(expected);

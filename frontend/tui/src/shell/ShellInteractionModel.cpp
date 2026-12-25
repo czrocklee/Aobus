@@ -6,8 +6,8 @@
 #include "tui/command/CommandCompletionResult.h"
 #include "tui/input/Keymap.h"
 #include "tui/shell/ShellInputDraft.h"
-#include "tui/shell/ShellText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 #include <ao/utility/String.h>
 
@@ -124,18 +124,18 @@ namespace ao::tui
   {
     switch (overlay)
     {
-      case Overlay::None: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayTracks);
-      case Overlay::QualityPanel: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayPipeline);
-      case Overlay::OutputDevices: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayOutput);
-      case Overlay::PresentationPanel: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayViews);
+      case Overlay::None: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayTracks);
+      case Overlay::QualityPanel: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayPipeline);
+      case Overlay::OutputDevices: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayOutput);
+      case Overlay::PresentationPanel: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayViews);
       case Overlay::Notifications:
-        return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayNotifications);
-      case Overlay::Help: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayHelp);
-      case Overlay::ListChooser: return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayLists);
-      case Overlay::GoTo: return i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToTitle);
+        return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayNotifications);
+      case Overlay::Help: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayHelp);
+      case Overlay::ListChooser: return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayLists);
+      case Overlay::GoTo: return i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToTitle);
     }
 
-    return i18n::requiredText(textCatalog, i18n::MessageId::TuiShellOverlayTracks);
+    return i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellOverlayTracks);
   }
 
   std::string overlayHint(i18n::MessageCatalog const& textCatalog, KeymapPlan const& keymapPlan, Overlay const overlay)
@@ -155,7 +155,7 @@ namespace ao::tui
         });
         auto const pinKey = keymapPlan.shortcutFor(KeyAction::TogglePinnedLists, unavailable);
         return i18n::requiredFormat(textCatalog,
-                                    i18n::MessageId::TuiShellHintLists,
+                                    i18n::TuiMessageId::ShellHintLists,
                                     {
                                       {"toggleState", "unbound"},
                                       {"toggleKey", ""},
@@ -165,10 +165,21 @@ namespace ao::tui
                                       {"closeKey", "Esc"},
                                     });
       }
-      case Overlay::QualityPanel: return overlayHintText(textCatalog, i18n::MessageId::TuiShellHintPipeline);
-      case Overlay::OutputDevices: return overlayHintText(textCatalog, i18n::MessageId::TuiShellHintOutput);
-      case Overlay::PresentationPanel: return overlayHintText(textCatalog, i18n::MessageId::TuiShellHintViews);
-      case Overlay::GoTo: return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToHint)};
+      case Overlay::QualityPanel:
+        return i18n::requiredFormat(textCatalog,
+                                    i18n::TuiMessageId::ShellHintPipeline,
+                                    {{"toggleState", "unbound"}, {"toggleKey", ""}, {"closeKey", "Esc"}});
+      case Overlay::OutputDevices:
+      case Overlay::PresentationPanel:
+      {
+        auto const id =
+          overlay == Overlay::OutputDevices ? i18n::TuiMessageId::ShellHintOutput : i18n::TuiMessageId::ShellHintViews;
+        return i18n::requiredFormat(
+          textCatalog,
+          id,
+          {{"toggleState", "unbound"}, {"toggleKey", ""}, {"selectKey", "Enter"}, {"closeKey", "Esc"}});
+      }
+      case Overlay::GoTo: return std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToHint)};
     }
 
     return {};

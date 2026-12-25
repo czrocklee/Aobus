@@ -5,6 +5,9 @@
 #include "platform/StringResourceFormat.h"
 #include "platform/StringResources.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/WinUiMessageId.h>
 
 #include <unknwn.h>
 #include <winrt/base.h>
@@ -21,7 +24,7 @@ namespace
   struct ProbeCase final
   {
     std::string_view requestedLocale;
-    ao::i18n::MessageId messageId;
+    ao::i18n::MessageRef messageId;
     std::string_view resourceId;
     std::string_view argumentName{};
     std::string_view argumentValue{};
@@ -48,235 +51,239 @@ namespace
     constexpr auto kCases = std::to_array<ProbeCase>({
       {
         .requestedLocale = "en-GB",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::PilotRegionalFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotRegionalFallback,
         .resourceId = "pilot_regional_fallback",
       },
       {
         .requestedLocale = "de-AT",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
       {
         .requestedLocale = "sv-SE",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "de-AT",
-        .messageId = ao::i18n::MessageId::TrackPresentationLibrary,
+        .messageId = ao::i18n::SharedMessageId::TrackPresentationLibrary,
         .resourceId = "track_presentation_library",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::TrackPresentationPickerLabel,
+        .messageId = ao::i18n::SharedMessageId::TrackPresentationPickerLabel,
         .resourceId = "track_presentation_picker_label",
       },
       {
         .requestedLocale = "en-GB",
-        .messageId = ao::i18n::MessageId::TrackFieldChannels,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldChannels,
         .resourceId = "track_field_channels",
       },
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::TrackPresentationTechnical,
+        .messageId = ao::i18n::SharedMessageId::TrackPresentationTechnical,
         .resourceId = "track_presentation_technical",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
-      {.requestedLocale = "de-AT", .messageId = ao::i18n::MessageId::PlaybackVolume, .resourceId = "playback_volume"},
+      {
+        .requestedLocale = "de-AT",
+        .messageId = ao::i18n::SharedMessageId::PlaybackVolume,
+        .resourceId = "playback_volume",
+      },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::PlaybackOutputDevice,
+        .messageId = ao::i18n::SharedMessageId::PlaybackOutputDevice,
         .resourceId = "playback_output_device",
       },
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::WinUiPlaybackNoOutputDevices,
+        .messageId = ao::i18n::SharedMessageId::PlaybackNoOutputDevices,
         .resourceId = "winui_playback_no_output_devices",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::WinUiLibraryNavigationPaneTitle,
+        .messageId = ao::i18n::SharedMessageId::LibraryNavigationPaneTitle,
         .resourceId = "winui_library_navigation_pane_title",
       },
       {
         .requestedLocale = "de-AT",
-        .messageId = ao::i18n::MessageId::LibraryFilterPlaceholder,
+        .messageId = ao::i18n::SharedMessageId::LibraryFilterPlaceholder,
         .resourceId = "library_filter_placeholder",
       },
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::WinUiLibraryNavigationPaneResize,
+        .messageId = ao::i18n::WinUiMessageId::LibraryNavigationPaneResize,
         .resourceId = "winui_library_navigation_pane_resize",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::WinUiTrackMoveColumnLeft,
+        .messageId = ao::i18n::SharedMessageId::TrackMoveColumnLeft,
         .resourceId = "winui_track_move_column_left_button/Text",
       },
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::WinUiTrackMoveColumnRight,
+        .messageId = ao::i18n::SharedMessageId::TrackMoveColumnRight,
         .resourceId = "winui_track_move_column_right_button/Text",
       },
-      {.requestedLocale = "de-DE", .messageId = ao::i18n::MessageId::WinUiMoreMenu, .resourceId = "winui_more_menu"},
+      {.requestedLocale = "de-DE", .messageId = ao::i18n::WinUiMessageId::MoreMenu, .resourceId = "winui_more_menu"},
       {
         .requestedLocale = "qps-ploc",
-        .messageId = ao::i18n::MessageId::WinUiUnavailableTrack,
+        .messageId = ao::i18n::SharedMessageId::UnavailableTrack,
         .resourceId = "winui_unavailable_track",
       },
       {
         .requestedLocale = "de-DE",
-        .messageId = ao::i18n::MessageId::WinUiError,
+        .messageId = ao::i18n::SharedMessageId::ErrorWithDetail,
         .resourceId = "winui_error",
         .argumentName = "detail",
         .argumentValue = "Datei fehlt",
       },
       {
         .requestedLocale = "de-AT",
-        .messageId = ao::i18n::MessageId::TrackSortColumnUnavailable,
+        .messageId = ao::i18n::SharedMessageId::TrackSortColumnUnavailable,
         .resourceId = "track_sort_column_unavailable",
         .argumentName = "column",
         .argumentValue = "Album",
       },
       {
         .requestedLocale = "zh-CN",
-        .messageId = ao::i18n::MessageId::TrackSortFailed,
+        .messageId = ao::i18n::SharedMessageId::TrackSortFailed,
         .resourceId = "track_sort_failed",
         .argumentName = "detail",
         .argumentValue = "视图已关闭",
       },
       {
         .requestedLocale = "zh-CN",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "zh-CN",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "zh-CN",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
       {
         .requestedLocale = "zh-Hans",
-        .messageId = ao::i18n::MessageId::TrackPresentationLibrary,
+        .messageId = ao::i18n::SharedMessageId::TrackPresentationLibrary,
         .resourceId = "track_presentation_library",
       },
       {
         .requestedLocale = "zh-Hans",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
       {
         .requestedLocale = "zh-TW",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "zh-TW",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "zh-TW",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
       {
         .requestedLocale = "zh-Hant",
-        .messageId = ao::i18n::MessageId::TrackPresentationLibrary,
+        .messageId = ao::i18n::SharedMessageId::TrackPresentationLibrary,
         .resourceId = "track_presentation_library",
       },
       {
         .requestedLocale = "zh-Hant",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
       {
         .requestedLocale = "zh-Hant",
-        .messageId = ao::i18n::MessageId::PilotSimplifiedOnlyProbe,
+        .messageId = ao::i18n::SharedMessageId::PilotSimplifiedOnlyProbe,
         .resourceId = "pilot_simplified_only_probe",
       },
       {
         .requestedLocale = "ja-JP",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "ja-JP",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "ja-JP",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
       {
         .requestedLocale = "ja-JP",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
       {
         .requestedLocale = "es-ES",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "es-ES",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "es-ES",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
       {
         .requestedLocale = "es-ES",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
       {
         .requestedLocale = "fr-FR",
-        .messageId = ao::i18n::MessageId::PilotLibraryTitle,
+        .messageId = ao::i18n::SharedMessageId::PilotLibraryTitle,
         .resourceId = "pilot_library_title",
       },
       {
         .requestedLocale = "fr-FR",
-        .messageId = ao::i18n::MessageId::TrackFieldTitle,
+        .messageId = ao::i18n::SharedMessageId::TrackFieldTitle,
         .resourceId = "track_field_title",
       },
       {
         .requestedLocale = "fr-FR",
-        .messageId = ao::i18n::MessageId::ShellOpenLibrary,
+        .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
       {
         .requestedLocale = "fr-FR",
-        .messageId = ao::i18n::MessageId::PilotEnglishFallback,
+        .messageId = ao::i18n::SharedMessageId::PilotEnglishFallback,
         .resourceId = "pilot_english_fallback",
       },
     });

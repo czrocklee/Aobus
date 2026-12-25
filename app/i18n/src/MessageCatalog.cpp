@@ -10,6 +10,7 @@
 #include "i18n/SystemLocale.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/utility/ByteView.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
@@ -498,7 +499,7 @@ namespace ao::i18n
     return _implPtr->requestedLocale;
   }
 
-  Result<std::string_view> MessageCatalog::text(MessageId const id) const
+  Result<std::string_view> MessageCatalog::text(MessageRef const id) const
   {
     auto const index = detail::messageIndex(id);
 
@@ -517,7 +518,7 @@ namespace ao::i18n
     return std::string_view{*message.optText};
   }
 
-  Result<ResolvedMessage> MessageCatalog::format(MessageId const id,
+  Result<ResolvedMessage> MessageCatalog::format(MessageRef const id,
                                                  std::span<MessageArgument const> const arguments) const
   {
     auto const index = detail::messageIndex(id);
@@ -632,7 +633,7 @@ namespace ao::i18n
     return ResolvedMessage{.text = std::move(text), .locale = message.locale};
   }
 
-  Result<ResolvedMessage> MessageCatalog::format(MessageId const id,
+  Result<ResolvedMessage> MessageCatalog::format(MessageRef const id,
                                                  std::initializer_list<MessageArgument> const arguments) const
   {
     return format(id, std::span{arguments.begin(), arguments.size()});
@@ -667,7 +668,7 @@ namespace ao::i18n
     return kLocales;
   }
 
-  std::string_view requiredText(MessageCatalog const& catalog, MessageId const id)
+  std::string_view requiredText(MessageCatalog const& catalog, MessageRef const id)
   {
     auto res = catalog.text(id);
 
@@ -680,7 +681,7 @@ namespace ao::i18n
   }
 
   std::string requiredFormat(MessageCatalog const& catalog,
-                             MessageId const id,
+                             MessageRef const id,
                              std::span<MessageArgument const> const arguments)
   {
     auto res = catalog.format(id, arguments);
@@ -694,7 +695,7 @@ namespace ao::i18n
   }
 
   std::string requiredFormat(MessageCatalog const& catalog,
-                             MessageId const id,
+                             MessageRef const id,
                              std::initializer_list<MessageArgument> const arguments)
   {
     return requiredFormat(catalog, id, std::span{arguments.begin(), arguments.size()});

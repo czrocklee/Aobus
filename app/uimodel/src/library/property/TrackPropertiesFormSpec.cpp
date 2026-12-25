@@ -5,6 +5,7 @@
 
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
@@ -83,12 +84,12 @@ namespace ao::uimodel
   {
     if (kind == TrackPropertiesFormEditorKind::Number)
     {
-      return i18n::requiredText(textCatalog, i18n::MessageId::TrackNumberInvalid);
+      return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackNumberInvalid);
     }
 
     if (kind == TrackPropertiesFormEditorKind::Date)
     {
-      return i18n::requiredText(textCatalog, i18n::MessageId::TrackRecordingDateInvalid);
+      return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackRecordingDateInvalid);
     }
 
     return {};
@@ -99,7 +100,7 @@ namespace ao::uimodel
     auto spec = TrackPropertiesFormSpec{
       .metadataRows = {},
       .propertyRows = {},
-      .creditsLabel = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)},
+      .creditsLabel = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditsHeading)},
     };
 
     for (auto const& def : rt::trackFieldDefinitions())

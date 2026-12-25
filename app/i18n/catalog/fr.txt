@@ -332,7 +332,6 @@ fr:table {
     track_technical_unknown { "Inconnu" }
     playback_not_playing { "Aucune lecture" }
     playback_connecting_audio_engine { "Connexion au moteur audio…" }
-    playback_unknown_artist { "Artiste inconnu" }
     playback_audio_pipeline { "Chaîne audio" }
     audio_node_source { "[Source]" }
     audio_node_decoder { "[Décodeur]" }
@@ -588,8 +587,6 @@ fr:table {
     tui_shell_status_lists { "listes" }
     tui_shell_status_view { "vue" }
     tui_shell_status_detail { "détail" }
-    tui_shell_status_clear_filter { "effacer le filtre" }
-    tui_shell_status_help { "aide" }
     tui_shell_filter_label { "Filtre" }
     tui_shell_category_library { "bibliothèque" }
     tui_shell_category_view { "vue" }
@@ -631,8 +628,6 @@ fr:table {
     tui_playback_no_output_device_selected { "Aucun périphérique de sortie sélectionné" }
     tui_playback_no_output_devices_found { "Aucun périphérique de sortie trouvé" }
     tui_playback_no_audio_pipeline { "Pas encore de chaîne audio" }
-    tui_shell_help_quick_filter { "filtre rapide" }
-    tui_shell_help_choose_list { "choisir la liste" }
     tui_shell_help_track_detail { "afficher le détail du morceau sélectionné" }
     tui_shell_help_audio_pipeline { "afficher la chaîne audio" }
     tui_shell_help_output_device { "choisir le périphérique de sortie" }
@@ -641,7 +636,6 @@ fr:table {
     tui_shell_help_current_track { "afficher le morceau en cours" }
     tui_shell_help_switch_presentation { "changer de vue" }
     tui_shell_help_previous_next_group { "groupe précédent / suivant" }
-    tui_shell_help_clear_filter { "effacer le filtre" }
     tui_shell_help_reload_list { "recharger la liste active" }
     tui_shell_help_scan { "analyser la bibliothèque" }
     tui_shell_help_select { "marquer des morceaux" }
@@ -747,7 +741,6 @@ fr:table {
     track_properties_text_normalization_failed { "Impossible de normaliser le texte. Vérifiez le tag ou le nom du champ personnalisé, puis réessayez." }
     winui_track_properties_invalid_value { "Valeur non valide : {detail}" }
     winui_track_properties_reload { "Recharger" }
-    winui_track_properties_discard_question { "Abandonner ces modifications ?" }
     common_discard_changes { "Abandonner les modifications" }
     common_keep_editing { "Continuer à modifier" }
     track_details_title { "Détails du morceau" }
@@ -816,7 +809,6 @@ fr:table {
     track_tags_changed { "{hasAdded, select, yes {Tags ajoutés {addedCount}{hasRemoved, select, yes { et supprimés {removedCount}} other {}}} other {Tags supprimés {removedCount}}} pour {trackCount, plural, one {# morceau} other {# morceaux}}" }
     track_tags_stale { "La bibliothèque a changé pendant que l''éditeur de tags était ouvert. Rechargez et réessayez." }
     track_edit_stale { "La bibliothèque a changé pendant que cette modification était ouverte. Rechargez la valeur et réessayez." }
-    track_editing_unavailable { "L''édition de la bibliothèque est actuellement indisponible." }
     track_clear_field_for_tracks { "Effacer « {field} » sur {count, plural, one {# morceau} other {# morceaux}}" }
     track_properties_title { "Propriétés" }
     track_properties_selected_title { "Propriétés — {count, plural, one {# morceau sélectionné} other {# morceaux sélectionnés}}" }
@@ -1124,11 +1116,9 @@ fr:table {
     appkit_delete { "Supprimer" }
     appkit_select_all { "Tout sélectionner" }
     appkit_filter_tracks { "Filtrer les morceaux" }
-    appkit_properties_action { "Propriétés…" }
     appkit_lists { "Listes" }
     appkit_new_list_action { "Nouvelle liste…" }
     appkit_new_child_list_action { "Nouvelle liste enfant…" }
-    appkit_edit_list_action { "Modifier la liste…" }
     appkit_delete_list_action { "Supprimer la liste…" }
     appkit_menu_view { "Présentation" }
     appkit_modern { "Moderne" }

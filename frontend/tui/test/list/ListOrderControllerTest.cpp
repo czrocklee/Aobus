@@ -11,6 +11,7 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationService.h>
@@ -167,7 +168,7 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
     auto const& catalog = ao::test::englishMessageCatalog();
     auto viewId = rt::kInvalidViewId;
-    auto expected = ao::i18n::MessageId::ListOrderChooseFlatPresentation;
+    auto expected = ao::i18n::SharedMessageId::ListOrderChooseFlatPresentation;
 
     SECTION("grouped presentation")
     {
@@ -180,7 +181,7 @@ namespace ao::tui::test
       REQUIRE(fixture.runtime.views().setColumnSort(
         viewId, rt::TrackColumnSort{.column = rt::TrackField::Title, .ascending = true}));
       fixture.executor->drain();
-      expected = ao::i18n::MessageId::ListOrderChooseCurrentView;
+      expected = ao::i18n::SharedMessageId::ListOrderChooseCurrentView;
     }
 
     controller.apply(ListOrderCommand::MoveDown, viewId, {fixture.first});

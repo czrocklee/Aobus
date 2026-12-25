@@ -6,6 +6,7 @@
 #include "tui/shell/ShellText.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 
@@ -37,7 +38,7 @@ namespace ao::tui
         items.push_back(ListChooserEntry{
           .id = row.id,
           .label = row.name,
-          .detail = chromeText(textCatalog, i18n::MessageId::TuiLibraryDetail),
+          .detail = chromeText(textCatalog, i18n::TuiMessageId::LibraryDetail),
         });
         return;
       }

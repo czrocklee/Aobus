@@ -21,6 +21,10 @@
 #include <ao/desktop/DetachedProcessLauncher.h>
 #include <ao/desktop/LibraryStartupPlanner.h>
 #include <ao/desktop/LibrarySuccessorProtocol.h>
+#include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/TrackPresentation.h>
@@ -67,7 +71,9 @@ namespace
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
   using ao::appkit::utf8;
-  using ao::i18n::MessageId;
+  using ao::i18n::AppKitMessageId;
+  using ao::i18n::MessageRef;
+  using ao::i18n::SharedMessageId;
   constexpr ::mode_t kPrivateStateFileMode = 0600;
   constexpr std::size_t kMaximumRecentLibraries = 8;
   constexpr double kFrameRefreshIntervalSeconds = 0.05;
@@ -224,7 +230,7 @@ namespace ao::appkit
     {
       if (auto directoryRes = createDesktopDirectory(_launch.stateRoot); !directoryRes)
       {
-        showError(nil, [self text:MessageId::AppKitOperationFailed], nativeText(directoryRes.error().message));
+        showError(nil, [self text:SharedMessageId::OperationFailed], nativeText(directoryRes.error().message));
         _exitCode = 1;
         [self finishClosing];
         return;
@@ -234,7 +240,7 @@ namespace ao::appkit
 
       if (!_leasePtr->isLocked())
       {
-        showError(nil, [self text:MessageId::AppKitOperationFailed], [self text:MessageId::AppKitSettingsAlreadyOpen]);
+        showError(nil, [self text:SharedMessageId::OperationFailed], [self text:AppKitMessageId::SettingsAlreadyOpen]);
         _exitCode = 1;
         [self finishClosing];
         return;
@@ -265,7 +271,7 @@ namespace ao::appkit
 
       if (!planRes)
       {
-        showError(nil, [self text:MessageId::AppKitOperationFailed], nativeText(planRes.error().message));
+        showError(nil, [self text:SharedMessageId::OperationFailed], nativeText(planRes.error().message));
         _exitCode = 1;
         [self finishClosing];
         return;
@@ -275,7 +281,7 @@ namespace ao::appkit
       {
         if (auto directoryRes = createDesktopDirectory(planRes->libraryRoot); !directoryRes)
         {
-          showError(nil, [self text:MessageId::AppKitOperationFailed], nativeText(directoryRes.error().message));
+          showError(nil, [self text:SharedMessageId::OperationFailed], nativeText(directoryRes.error().message));
           _exitCode = 1;
           [self finishClosing];
           return;
@@ -300,7 +306,7 @@ namespace ao::appkit
 
       if (!sessionRes)
       {
-        showError(nil, [self text:MessageId::AppKitOperationFailed], nativeText(sessionRes.error().message));
+        showError(nil, [self text:SharedMessageId::OperationFailed], nativeText(sessionRes.error().message));
         _exitCode = 1;
         [self finishClosing];
         return;
@@ -391,7 +397,7 @@ namespace ao::appkit
     });
 }
 
-- (NSString*)text:(MessageId)message
+- (NSString*)text:(MessageRef)message
 {
   return ao::appkit::catalogText(*_optCatalog, message);
 }
@@ -817,18 +823,18 @@ namespace ao::appkit
   _empty.hidden = static_cast<BOOL>(_sessionPtr->displayIndex().rowCount() > 0);
   _emptyHint.hidden = _empty.hidden;
   _emptyAction.hidden = _empty.hidden;
-  _empty.stringValue = filter.entryText.empty() ? [self text:MessageId::AppKitLibraryEmpty]
-                                                : [self text:MessageId::AppKitNoMatchingTracks];
-  _emptyHint.stringValue = filter.entryText.empty() ? [self text:MessageId::AppKitEmptyLibraryHint]
-                                                    : [self text:MessageId::AppKitNoMatchingTracksHint];
+  _empty.stringValue = filter.entryText.empty() ? [self text:SharedMessageId::LibraryEmpty]
+                                                : [self text:SharedMessageId::NoMatchingTracks];
+  _emptyHint.stringValue = filter.entryText.empty() ? [self text:SharedMessageId::EmptyLibraryHint]
+                                                    : [self text:SharedMessageId::NoMatchingTracksHint];
   auto* emptyActionTitle =
-    filter.entryText.empty() ? [self text:MessageId::ShellOpenLibrary] : [self text:MessageId::AppKitClearFilter];
+    filter.entryText.empty() ? [self text:SharedMessageId::ShellOpenLibrary] : [self text:SharedMessageId::ClearFilter];
 
   if (filter.entryText.empty() && activeListId != ao::rt::kAllTracksListId)
   {
-    _empty.stringValue = [self text:MessageId::AppKitListEmpty];
-    _emptyHint.stringValue = [self text:MessageId::AppKitEmptyListHint];
-    emptyActionTitle = [self text:MessageId::AppKitShowAllTracks];
+    _empty.stringValue = [self text:SharedMessageId::ListEmpty];
+    _emptyHint.stringValue = [self text:SharedMessageId::EmptyListHint];
+    emptyActionTitle = [self text:SharedMessageId::ShowAllTracks];
   }
 
   // The empty-state action is sized to its title.
@@ -848,9 +854,9 @@ namespace ao::appkit
   }
 
   _count.textColor = filter.hasError ? NSColor.systemRedColor : NSColor.secondaryLabelColor;
-  _count.stringValue = filter.hasError ? [self text:MessageId::SmartListInvalidFilter]
+  _count.stringValue = filter.hasError ? [self text:SharedMessageId::SmartListInvalidFilter]
                                        : ao::appkit::catalogFormat(_sessionPtr->catalog(),
-                                                                   MessageId::TrackCount,
+                                                                   SharedMessageId::TrackCount,
                                                                    {{"count", _sessionPtr->displayIndex().rowCount()}});
   _count.toolTip = nativeText(filter.tooltip);
   _toolbarSearch.textColor = filter.hasError ? NSColor.systemRedColor : NSColor.controlTextColor;
@@ -881,7 +887,7 @@ namespace ao::appkit
     Entry{.kind = Entry::Kind::Current, .title = picker.label, .enabled = false},
     Entry{
       .kind = Entry::Kind::Automatic,
-      .title = utf8([self text:MessageId::TrackPresentationAuto]),
+      .title = utf8([self text:SharedMessageId::TrackPresentationAuto]),
       .checked = !optPreference,
     },
     Entry{.kind = Entry::Kind::Separator},
@@ -924,8 +930,8 @@ namespace ao::appkit
   {
     auto const key = ao::rt::trackPresetKey(*optPreference);
     entries.push_back(Entry{
-      .title =
-        utf8(ao::appkit::catalogFormat(_sessionPtr->catalog(), MessageId::TrackPresentationUnavailable, {{"id", key}})),
+      .title = utf8(ao::appkit::catalogFormat(
+        _sessionPtr->catalog(), SharedMessageId::TrackPresentationUnavailable, {{"id", key}})),
       .enabled = false,
       .checked = true,
     });
@@ -989,7 +995,7 @@ namespace ao::appkit
            state.nowPlaying.combinedStatus,
            status,
            ao::i18n::requiredFormat(_sessionPtr->catalog(),
-                                    MessageId::AppKitSelectionTotal,
+                                    SharedMessageId::SelectionTotal,
                                     {
                                       {"selected", _inspectorSelection.size()},
                                       {"total", _sessionPtr->displayIndex().rowCount()},
@@ -1009,7 +1015,7 @@ namespace ao::appkit
   }
 
   _status.stringValue = nativeText(statusText);
-  _activityButton.toolTip = status.empty() ? [self text:MessageId::AppKitNoActivity] : nativeText(status);
+  _activityButton.toolTip = status.empty() ? [self text:SharedMessageId::NoActivity] : nativeText(status);
   NSString* activitySymbol = @"checkmark.circle";
 
   switch (state.activity.compact.kind)
@@ -1022,7 +1028,7 @@ namespace ao::appkit
   }
 
   _activityButton.image = [NSImage imageWithSystemSymbolName:activitySymbol
-                                    accessibilityDescription:[self text:MessageId::AppKitActivity]];
+                                    accessibilityDescription:[self text:SharedMessageId::ActivityTitle]];
 
   if (_activityPopover.shown != NO)
   {
@@ -1240,7 +1246,7 @@ namespace ao::appkit
 {
   if (NSError* error = nil; [self writeSettings:&error] == NO)
   {
-    showError(_window, [self text:MessageId::AppKitOperationFailed], error.localizedDescription);
+    showError(_window, [self text:SharedMessageId::OperationFailed], error.localizedDescription);
     return NO;
   }
 
@@ -1258,7 +1264,7 @@ namespace ao::appkit
   panel.canChooseDirectories = YES;
   panel.canChooseFiles = NO;
   panel.allowsMultipleSelection = NO;
-  panel.message = [self text:MessageId::AppKitChooseLibraryFolder];
+  panel.message = [self text:SharedMessageId::ChooseLibraryFolder];
   __weak AobusDesktopDelegate* weakSelf = self;
   [panel beginSheetModalForWindow:_window
                 completionHandler:^(NSModalResponse response) {
@@ -1332,14 +1338,14 @@ namespace ao::appkit
     [self saveSettings];
     [self refreshRecentLibrariesMenu];
     showError(_window,
-              [self text:MessageId::AppKitOperationFailed],
+              [self text:SharedMessageId::OperationFailed],
               ao::appkit::catalogFormat(
                 _sessionPtr->catalog(),
-                MessageId::AppKitRecentUnavailable,
+                SharedMessageId::RecentUnavailable,
                 {
                   {
                     "path",
-                    utf8([path isKindOfClass:NSString.class] != NO ? path : [self text:MessageId::AppKitUnknownFolder]),
+                    utf8([path isKindOfClass:NSString.class] != NO ? path : [self text:SharedMessageId::UnknownFolder]),
                   },
                 }));
     return;
@@ -1417,7 +1423,7 @@ namespace ao::appkit
 
       if (!planRes)
       {
-        showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(planRes.error().message));
+        showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(planRes.error().message));
         return;
       }
 
@@ -1442,7 +1448,7 @@ namespace ao::appkit
   if (auto retiredRes = _sessionPtr->runtime().retirePlaybackSessionForLibrarySwitch(); !retiredRes)
   {
     _optPendingSuccessor.reset();
-    showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(retiredRes.error().message));
+    showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(retiredRes.error().message));
     return;
   }
 
@@ -1575,7 +1581,7 @@ namespace ao::appkit
 
     if (!res)
     {
-      showError(nil, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+      showError(nil, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
       _exitCode = 1;
     }
   }
@@ -1637,7 +1643,7 @@ namespace ao::appkit
 
   if (auto res = _sessionPtr->editor().beginMembership(trackIds, listId, false); !res)
   {
-    showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+    showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
     return NO;
   }
 
@@ -1697,7 +1703,7 @@ namespace ao::appkit
 
       if (auto res = _sessionPtr->editor().beginProperties([self capturedTracks:sender]); !res)
       {
-        showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+        showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
         return;
       }
 
@@ -1714,7 +1720,7 @@ namespace ao::appkit
       {
         if (auto res = _sessionPtr->editor().beginList(); !res)
         {
-          showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+          showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
           return;
         }
 
@@ -1732,7 +1738,7 @@ namespace ao::appkit
       {
         if (auto res = _sessionPtr->editor().beginList(ao::kInvalidListId, [self capturedList:sender]); !res)
         {
-          showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+          showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
           return;
         }
 
@@ -1750,7 +1756,7 @@ namespace ao::appkit
       {
         if (auto res = _sessionPtr->editor().beginList([self capturedList:sender]); !res)
         {
-          showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+          showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
           return;
         }
 
@@ -1768,7 +1774,7 @@ namespace ao::appkit
       {
         if (auto res = _sessionPtr->editor().beginDeletion([self capturedList:sender]); !res)
         {
-          showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+          showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
           return;
         }
 
@@ -1792,7 +1798,7 @@ namespace ao::appkit
 
       if (auto res = _sessionPtr->editor().beginMembership([self capturedTracks:sender], listId, sender.tag != 0); !res)
       {
-        showError(_window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+        showError(_window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
         return;
       }
 

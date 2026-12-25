@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ViewIds.h>
 
 #include <glibmm/refptr.h>
@@ -17,6 +16,11 @@ namespace Gtk
   class ColumnView;
   class ColumnViewColumn;
   class ScrolledWindow;
+}
+
+namespace ao::i18n
+{
+  class MessageCatalog;
 }
 
 namespace ao::rt

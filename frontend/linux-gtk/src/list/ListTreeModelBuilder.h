@@ -5,13 +5,17 @@
 
 #include "linux-gtk/list/ListNavigationSectionModel.h"
 #include "linux-gtk/list/ListTreeItem.h"
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 
 #include <giomm/liststore.h>
 #include <glibmm/refptr.h>
 #include <gtkmm/singleselection.h>
 #include <gtkmm/treelistmodel.h>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

@@ -9,6 +9,9 @@
 #include "macos-appkit/DesktopViewState.h"
 #include "macos-appkit/PlaybackSeekIntent.h"
 #include "macos-appkit/SoulButton.h"
+#include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/playback/command/PlaybackCommandText.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 #include <ao/uimodel/playback/seek/SeekStep.h>
@@ -50,7 +53,8 @@ namespace
   using ao::appkit::nativeText;
   using ao::appkit::symbolButton;
   using ao::appkit::viewController;
-  using ao::i18n::MessageId;
+  using ao::i18n::AppKitMessageId;
+  using ao::i18n::SharedMessageId;
 
   NSTextField* label(NSString* text, CGFloat size, BOOL secondary = NO)
   {
@@ -305,13 +309,13 @@ namespace
     _cover.identifier = @"playback.cover";
     _cover.imageScaling = NSImageScaleProportionallyUpOrDown;
     _cover.accessibilityElement = YES;
-    _cover.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, MessageId::AppKitPlayingArtwork);
-    _cover.accessibilityValue = ao::appkit::catalogText(*_optCatalog, MessageId::CoverArtNone);
+    _cover.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlayingArtwork);
+    _cover.accessibilityValue = ao::appkit::catalogText(*_optCatalog, SharedMessageId::CoverArtNone);
     _cover.image = nil;
     _title = label(@"Aobus", kBodyFontSize);
     _title.identifier = @"playback.title";
     _title.font = [NSFont systemFontOfSize:kBodyFontSize weight:NSFontWeightSemibold];
-    _artist = label(ao::appkit::catalogText(*_optCatalog, MessageId::AppKitChooseMusic), kSecondaryFontSize, YES);
+    _artist = label(ao::appkit::catalogText(*_optCatalog, SharedMessageId::ChooseMusic), kSecondaryFontSize, YES);
     _artist.identifier = @"playback.artist";
     _elapsed = label(@"0:00", kCaptionFontSize, YES);
     _elapsed.identifier = @"playback.elapsed";
@@ -340,17 +344,17 @@ namespace
     [_shuffle setButtonType:NSButtonTypeToggle];
     _repeat = transportButton(@"repeat", @"playback.repeat", ao::uimodel::PlaybackCommand::CycleRepeat);
     _output = symbolButton(@"hifispeaker",
-                           ao::appkit::catalogText(*_optCatalog, MessageId::AppKitOutputDevice),
+                           ao::appkit::catalogText(*_optCatalog, SharedMessageId::OutputDeviceLabel),
                            actionTarget,
                            showOutputAction);
     _output.identifier = @"playback.output";
     _volumeButton = symbolButton(@"speaker.wave.2.fill",
-                                 ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackVolume),
+                                 ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackVolume),
                                  actionTarget,
                                  showVolumeAction);
     _volumeButton.identifier = @"playback.volume-button";
     _playbackOptions = symbolButton(@"ellipsis",
-                                    ao::appkit::catalogText(*_optCatalog, MessageId::AppKitPlaybackOptions),
+                                    ao::appkit::catalogText(*_optCatalog, AppKitMessageId::PlaybackOptions),
                                     actionTarget,
                                     showOptionsAction);
     _playbackOptions.identifier = @"playback.options";
@@ -358,16 +362,16 @@ namespace
     _seek.identifier = @"playback.seek";
     _seek.controlSize = NSControlSizeSmall;
     _seek.continuous = YES;
-    _seek.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackPosition);
+    _seek.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackPosition);
     _volume = [AobusSlider sliderWithValue:1 minValue:0 maxValue:1 target:actionTarget action:volumeAction];
     _volume.identifier = @"playback.volume";
     _volume.controlSize = NSControlSizeSmall;
-    _volume.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackVolume);
-    _volume.toolTip = ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackVolume);
+    _volume.accessibilityLabel = ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackVolume);
+    _volume.toolTip = ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackVolume);
     _volumeIcon = [[NSImageView alloc] initWithFrame:NSZeroRect];
     _volumeIcon.image =
       [NSImage imageWithSystemSymbolName:@"speaker.wave.2.fill"
-                accessibilityDescription:ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackVolume)];
+                accessibilityDescription:ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackVolume)];
     _volumeIcon.contentTintColor = NSColor.secondaryLabelColor;
     _volumePopoverContent =
       [[AobusFlippedView alloc] initWithFrame:NSMakeRect(0, 0, kVolumePopoverWidth, kVolumePopoverHeight)];
@@ -594,7 +598,7 @@ namespace
 
   if (modern == NO)
   {
-    auto* const outputDescription = ao::appkit::catalogText(*_optCatalog, MessageId::AppKitOutputDevice);
+    auto* const outputDescription = ao::appkit::catalogText(*_optCatalog, SharedMessageId::OutputDeviceLabel);
 
     if ([_soul.accessibilityLabel isEqualToString:outputDescription] == NO)
     {
@@ -634,8 +638,9 @@ namespace
   _artist.stringValue = nativeText(state.nowPlaying.artist);
   _title.toolTip = _title.stringValue;
   _soul.enabled = static_cast<BOOL>((modern == NO) || play.enabled);
-  auto* const soulDescription =
-    (modern != NO) ? nativeText(play.tooltip) : ao::appkit::catalogText(*_optCatalog, MessageId::AppKitOutputDevice);
+  auto* const soulDescription = (modern != NO)
+                                  ? nativeText(play.tooltip)
+                                  : ao::appkit::catalogText(*_optCatalog, SharedMessageId::OutputDeviceLabel);
   auto const& qualityFallback = state.nowPlaying.audioPipeline.plainTextFallback;
   _soul.toolTip = (modern != NO || qualityFallback.empty()) ? soulDescription : nativeText(qualityFallback);
 
@@ -667,15 +672,15 @@ namespace
   }
 
   auto const& repeat = state.transport[static_cast<std::size_t>(ao::uimodel::PlaybackCommand::CycleRepeat)];
-  auto repeatMessage = MessageId::AppKitRepeatOff;
+  auto repeatMessage = SharedMessageId::RepeatOff;
 
   if (repeat.icon == ao::uimodel::TransportIcon::RepeatOne)
   {
-    repeatMessage = MessageId::AppKitRepeatOne;
+    repeatMessage = SharedMessageId::RepeatOne;
   }
   else if (repeat.engaged)
   {
-    repeatMessage = MessageId::AppKitRepeatAll;
+    repeatMessage = SharedMessageId::RepeatAll;
   }
 
   auto* const repeatDescription = ao::appkit::catalogText(*_optCatalog, repeatMessage);
@@ -710,7 +715,7 @@ namespace
   _volumeButton.image =
     [NSImage imageWithSystemSymbolName:!state.volume.muted && state.volume.volume > 0 ? @"speaker.wave.2.fill"
                                                                                       : @"speaker.slash.fill"
-              accessibilityDescription:ao::appkit::catalogText(*_optCatalog, MessageId::PlaybackVolume)];
+              accessibilityDescription:ao::appkit::catalogText(*_optCatalog, SharedMessageId::PlaybackVolume)];
 
   if ([_volume isTrackingGesture] == NO)
   {
@@ -727,8 +732,8 @@ namespace
     _cover.image =
       span.empty() ? nil : [[NSImage alloc] initWithData:[NSData dataWithBytes:span.data() length:span.size()]];
     _cover.accessibilityValue = _cover.image == nil
-                                  ? ao::appkit::catalogText(*_optCatalog, MessageId::CoverArtNone)
-                                  : ao::appkit::catalogText(*_optCatalog, MessageId::AppKitArtworkAvailable);
+                                  ? ao::appkit::catalogText(*_optCatalog, SharedMessageId::CoverArtNone)
+                                  : ao::appkit::catalogText(*_optCatalog, SharedMessageId::ArtworkAvailable);
   }
 
   _playingArtworkMirror.image = _cover.image;
@@ -754,13 +759,13 @@ namespace
   if (state.position.hasTrack && duration <= std::chrono::milliseconds::zero())
   {
     _seek.accessibilityValueDescription = ao::appkit::catalogFormat(
-      *_optCatalog, MessageId::AppKitPlaybackPositionUnknownDurationValue, {{"elapsed", elapsedText}});
+      *_optCatalog, SharedMessageId::PlaybackPositionUnknownDurationValue, {{"elapsed", elapsedText}});
   }
   else
   {
     _seek.accessibilityValueDescription = ao::appkit::catalogFormat(
       *_optCatalog,
-      MessageId::AppKitPlaybackPositionValue,
+      SharedMessageId::PlaybackPositionValue,
       {
         {"elapsed", elapsedText},
         {"duration", playbackBarTime(ao::uimodel::PlaybackTimeMode::Duration, state.position, elapsed)},

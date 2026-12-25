@@ -18,6 +18,8 @@
 #include "tui/track/TrackTable.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackPresentation.h>
@@ -64,8 +66,8 @@ namespace ao::tui::test
                                           1);
       CHECK(rendered.text.contains("F Alpha"));
       CHECK(std::ranges::contains(actions, KeyAction::EditQuickFilter, &StatusActionHitRegion::action));
-      CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiStatusClear)));
-      CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::SettingsTitle)));
+      CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::StatusClear)));
+      CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::SharedMessageId::SettingsTitle)));
       CHECK(activityBox.IsEmpty());
 
       for (auto const& action : actions)
@@ -101,7 +103,7 @@ namespace ao::tui::test
                                                     defaultKeymapPlan()),
                                           80,
                                           1);
-      auto const clearLabel = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiStatusClear);
+      auto const clearLabel = i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::StatusClear);
       auto const optBox =
         findTextCells(rendered.screen, edit ? "F " + library.filterDraft() : "C " + std::string{clearLabel});
       REQUIRE(optBox);

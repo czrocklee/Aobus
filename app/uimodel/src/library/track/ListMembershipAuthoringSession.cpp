@@ -7,6 +7,7 @@
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationState.h>
@@ -51,49 +52,51 @@ namespace ao::uimodel
                                             std::size_t const changedTrackCount,
                                             std::size_t const forgottenPositionCount)
     {
-      using i18n::MessageId;
       using i18n::requiredFormat;
       using i18n::requiredText;
+      using i18n::SharedMessageId;
 
       if (operation == ListMembershipOperation::Add)
       {
         switch (status)
         {
-          case rt::AuthoringStatus::Busy: return std::string{requiredText(catalog, MessageId::LibraryBusyTryAgain)};
-          case rt::AuthoringStatus::Stale: return std::string{requiredText(catalog, MessageId::ListMembershipAddStale)};
+          case rt::AuthoringStatus::Busy:
+            return std::string{requiredText(catalog, SharedMessageId::LibraryBusyTryAgain)};
+          case rt::AuthoringStatus::Stale:
+            return std::string{requiredText(catalog, SharedMessageId::ListMembershipAddStale)};
           case rt::AuthoringStatus::Unavailable:
-            return std::string{requiredText(catalog, MessageId::ListMembershipAddUnavailable)};
+            return std::string{requiredText(catalog, SharedMessageId::ListMembershipAddUnavailable)};
           case rt::AuthoringStatus::NoOp:
             return requiredFormat(
-              catalog, MessageId::ListMembershipAddNoOp, {{"list", listName}, {"tag", tagExpression}});
+              catalog, SharedMessageId::ListMembershipAddNoOp, {{"list", listName}, {"tag", tagExpression}});
           case rt::AuthoringStatus::Applied:
             return requiredFormat(catalog,
-                                  MessageId::ListMembershipAdded,
+                                  SharedMessageId::ListMembershipAdded,
                                   {{"tag", tagExpression}, {"count", changedTrackCount}, {"list", listName}});
         }
       }
 
       switch (status)
       {
-        case rt::AuthoringStatus::Busy: return std::string{requiredText(catalog, MessageId::LibraryBusyTryAgain)};
+        case rt::AuthoringStatus::Busy: return std::string{requiredText(catalog, SharedMessageId::LibraryBusyTryAgain)};
         case rt::AuthoringStatus::Stale:
-          return std::string{requiredText(catalog, MessageId::ListMembershipRemoveStale)};
+          return std::string{requiredText(catalog, SharedMessageId::ListMembershipRemoveStale)};
         case rt::AuthoringStatus::Unavailable:
-          return std::string{requiredText(catalog, MessageId::ListMembershipRemoveUnavailable)};
+          return std::string{requiredText(catalog, SharedMessageId::ListMembershipRemoveUnavailable)};
         case rt::AuthoringStatus::NoOp:
           return requiredFormat(
-            catalog, MessageId::ListMembershipRemoveNoOp, {{"tag", tagExpression}, {"list", listName}});
+            catalog, SharedMessageId::ListMembershipRemoveNoOp, {{"tag", tagExpression}, {"list", listName}});
         case rt::AuthoringStatus::Applied:
         {
           if (forgottenPositionCount == 0)
           {
             return requiredFormat(catalog,
-                                  MessageId::ListMembershipRemovedWithoutPosition,
+                                  SharedMessageId::ListMembershipRemovedWithoutPosition,
                                   {{"tag", tagExpression}, {"count", changedTrackCount}, {"list", listName}});
           }
 
           return requiredFormat(catalog,
-                                MessageId::ListMembershipRemovedWithPositions,
+                                SharedMessageId::ListMembershipRemovedWithPositions,
                                 {
                                   {"tag", tagExpression},
                                   {"trackCount", changedTrackCount},
@@ -190,7 +193,7 @@ namespace ao::uimodel
       auto const expression = rt::serializeTagExpression(target.tag);
       auto label = i18n::requiredFormat(
         textCatalog,
-        current ? i18n::MessageId::ListRemoveFromCurrent : i18n::MessageId::ListMembershipAddTarget,
+        current ? i18n::SharedMessageId::ListRemoveFromCurrent : i18n::SharedMessageId::ListMembershipAddTarget,
         {{"name", target.name}, {"tag", expression}});
       auto item = ListMembershipMenuItem{.listId = target.listId, .label = std::move(label)};
 

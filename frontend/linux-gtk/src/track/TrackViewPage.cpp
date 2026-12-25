@@ -22,7 +22,9 @@
 #include "linux-gtk/track/TrackRowPathDemand.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
@@ -159,7 +161,7 @@ namespace ao::gtk
         set_spacing(layout::kSpacingXLarge);
         add_css_class("ao-track-section-box");
 
-        _coverArt.setAlternativeText(gtkText(_textCatalog, i18n::MessageId::CoverArtTitle));
+        _coverArt.setAlternativeText(gtkText(_textCatalog, i18n::SharedMessageId::CoverArtTitle));
         _coverArtController.enableThumbnailMode(layout::kSectionCoverLogicalSize);
         _coverArtSlot.add_css_class("ao-track-section-cover");
         _coverArtSlot.set_valign(Gtk::Align::CENTER);
@@ -208,7 +210,7 @@ namespace ao::gtk
         _tertiaryLabel.set_text(heading.tertiaryText);
 
         if (auto const countText =
-              "(" + i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackCount, {{"count", count}}) + ")";
+              "(" + i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackCount, {{"count", count}}) + ")";
             heading.secondaryText.empty() && heading.tertiaryText.empty())
         {
           _countLabel.set_text(countText);
@@ -656,8 +658,8 @@ namespace ao::gtk
       if (auto const res = _views.setColumnSort(_viewId, sort); !res)
       {
         APP_LOG_ERROR("Failed to sort track view: {}", res.error().message);
-        setStatusMessage(
-          i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackSortFailed, {{"detail", res.error().message}}));
+        setStatusMessage(i18n::requiredFormat(
+          _textCatalog, i18n::SharedMessageId::TrackSortFailed, {{"detail", res.error().message}}));
       }
     };
     _viewHostPtr->columnController().configureSorting(_renderedPresentation.optColumnSort, std::move(onSort));
@@ -723,7 +725,7 @@ namespace ao::gtk
     if (!stateRes)
     {
       return uimodel::ListOrderCapabilityState{
-        .disabledReason = gtkText(_textCatalog, i18n::MessageId::ListOrderListUnavailable),
+        .disabledReason = gtkText(_textCatalog, i18n::SharedMessageId::ListOrderListUnavailable),
       };
     }
 
@@ -842,38 +844,39 @@ namespace ao::gtk
       return;
     }
 
-    spawnUiTask(_asyncRuntime,
-                _tasks,
-                *this,
-                "inline metadata edit",
-                session.submitMetadataAsync(std::move(patch)),
-                [](TrackViewPage* owner, Result<uimodel::TrackMetadataSubmitResult> replyRes)
-                {
-                  if (!replyRes)
-                  {
-                    APP_LOG_ERROR("Metadata update failed: {}", replyRes.error().message);
-                    owner->setStatusMessage(replyRes.error().message);
-                    return;
-                  }
+    spawnUiTask(
+      _asyncRuntime,
+      _tasks,
+      *this,
+      "inline metadata edit",
+      session.submitMetadataAsync(std::move(patch)),
+      [](TrackViewPage* owner, Result<uimodel::TrackMetadataSubmitResult> replyRes)
+      {
+        if (!replyRes)
+        {
+          APP_LOG_ERROR("Metadata update failed: {}", replyRes.error().message);
+          owner->setStatusMessage(replyRes.error().message);
+          return;
+        }
 
-                  switch (replyRes->status)
-                  {
-                    case rt::AuthoringStatus::NoOp: return;
-                    case rt::AuthoringStatus::Busy:
-                      owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::MessageId::LibraryBusyTryAgain));
-                      return;
-                    case rt::AuthoringStatus::Stale:
-                      owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::MessageId::TrackEditStale));
-                      return;
-                    case rt::AuthoringStatus::Unavailable:
-                      owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::MessageId::TrackEditingUnavailable));
-                      return;
-                    case rt::AuthoringStatus::Applied: break;
-                  }
+        switch (replyRes->status)
+        {
+          case rt::AuthoringStatus::NoOp: return;
+          case rt::AuthoringStatus::Busy:
+            owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain));
+            return;
+          case rt::AuthoringStatus::Stale:
+            owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::GtkMessageId::TrackEditStale));
+            return;
+          case rt::AuthoringStatus::Unavailable:
+            owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::SharedMessageId::LibraryEditingUnavailable));
+            return;
+          case rt::AuthoringStatus::Applied: break;
+        }
 
-                  // The row follows LibraryChanges and may already reflect a newer edit.
-                  owner->clearStatusMessage();
-                });
+        // The row follows LibraryChanges and may already reflect a newer edit.
+        owner->clearStatusMessage();
+      });
   }
 
   void TrackViewPage::applyColumnViewStyles(Gtk::ColumnView& view)

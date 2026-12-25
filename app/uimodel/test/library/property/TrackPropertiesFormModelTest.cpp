@@ -5,6 +5,7 @@
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackFieldValue.h>
@@ -200,7 +201,7 @@ namespace ao::uimodel::test
 
     auto const view = model.rowView(rt::TrackField::Title);
     CHECK(view.mixed);
-    CHECK(view.text == i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues));
+    CHECK(view.text == i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackMultipleValues));
     CHECK_FALSE(model.canSave());
     CHECK_FALSE(model.buildPatch().optTitle);
 

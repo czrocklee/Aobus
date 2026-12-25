@@ -8,7 +8,9 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
+#include <ao/i18n/AppKitMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationService.h>
@@ -129,7 +131,7 @@ namespace ao::appkit
 
         _state.stale = true;
         _state.optInvalidField.reset();
-        _state.error = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitPropertiesStale)};
+        _state.error = std::string{i18n::requiredText(_catalog, i18n::AppKitMessageId::PropertiesStale)};
         publishChange();
       });
 
@@ -141,7 +143,7 @@ namespace ao::appkit
     auto state = LibraryEditorState{
       .kind = LibraryEditorKind::Properties,
       .title =
-        i18n::requiredFormat(_catalog, i18n::MessageId::AppKitPropertiesSelection, {{"count", baseline.targetCount()}}),
+        i18n::requiredFormat(_catalog, i18n::SharedMessageId::PropertiesSelection, {{"count", baseline.targetCount()}}),
       .fields = std::move(fields),
       .tags = tags,
     };
@@ -185,8 +187,8 @@ namespace ao::appkit
     _state = {
       .kind = LibraryEditorKind::List,
       .title = listId == kInvalidListId
-                 ? std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorNewTitle)}
-                 : std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorEditTitle)},
+                 ? std::string{i18n::requiredText(_catalog, i18n::SharedMessageId::ListEditorNewTitle)}
+                 : std::string{i18n::requiredText(_catalog, i18n::SharedMessageId::ListEditorEditTitle)},
       .list = std::move(draft),
     };
     publishChange();
@@ -202,7 +204,7 @@ namespace ao::appkit
 
     _state = {
       .kind = LibraryEditorKind::DeleteList,
-      .title = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitDeleteList)},
+      .title = std::string{i18n::requiredText(_catalog, i18n::SharedMessageId::DeleteList)},
       .busy = true,
     };
     publishChange();
@@ -227,7 +229,7 @@ namespace ao::appkit
     _state = {
       .kind = LibraryEditorKind::Membership,
       .title = std::string{i18n::requiredText(
-        _catalog, remove ? i18n::MessageId::AppKitRemoveFromList : i18n::MessageId::ListAddToPlaylist)},
+        _catalog, remove ? i18n::SharedMessageId::RemoveFromList : i18n::SharedMessageId::ListAddToPlaylist)},
       .membershipTargetCount = sessionRes->targetIds().size(),
       .busy = true,
     };
@@ -378,9 +380,9 @@ namespace ao::appkit
       }
     }
 
-    setTagInputError(
-      accepted ? std::string{}
-               : std::string{i18n::requiredText(_catalog, i18n::MessageId::TrackPropertiesTextNormalizationFailed)});
+    setTagInputError(accepted ? std::string{}
+                              : std::string{i18n::requiredText(
+                                  _catalog, i18n::SharedMessageId::TrackPropertiesTextNormalizationFailed)});
     _state.tags = accepted ? std::move(canonical) : std::move(tags);
     updatePropertiesDirty();
     publishChange();
@@ -596,7 +598,7 @@ namespace ao::appkit
 
     if (retryable)
     {
-      _state.error = i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorBusy);
+      _state.error = i18n::requiredText(_catalog, i18n::SharedMessageId::EditorBusyInputPreserved);
     }
 
     publishChange();
@@ -607,7 +609,7 @@ namespace ao::appkit
     _state.busy = false;
     _state.stale = true;
     _state.optInvalidField.reset();
-    _state.error = i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorStale);
+    _state.error = i18n::requiredText(_catalog, i18n::AppKitMessageId::EditorStale);
     publishChange();
   }
 

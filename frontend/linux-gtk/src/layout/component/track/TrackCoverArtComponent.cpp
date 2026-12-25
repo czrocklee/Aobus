@@ -13,6 +13,7 @@
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
@@ -159,7 +160,7 @@ namespace ao::gtk::layout
         _imageWidget.set_hexpand(true);
         _imageWidget.set_vexpand(true);
         _imageWidget.set_overflow(Gtk::Overflow::HIDDEN);
-        _imageWidget.setAlternativeText(gtkText(_textCatalog, i18n::MessageId::CoverArtTitle));
+        _imageWidget.setAlternativeText(gtkText(_textCatalog, i18n::SharedMessageId::CoverArtTitle));
 
         auto targetSize =
           static_cast<std::int32_t>(node.propertyOr<std::int64_t>("targetSize", kDefaultCoverArtTargetSize));

@@ -15,6 +15,7 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/AppRuntime.h>
@@ -501,12 +502,13 @@ namespace
 
     auto const utf8Of = [](NSString* value) { return std::string{value != nil ? value.UTF8String : ""}; };
     auto const dateLabelText =
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackFieldRecordingDate));
-    auto const yearLabelText = utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackFieldYear));
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackFieldRecordingDate));
+    auto const yearLabelText =
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackFieldYear));
     auto const creditsHeadingText =
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackCreditsHeading));
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackCreditsHeading));
     auto const performerText =
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackCreditPerformer));
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackCreditPerformer));
     auto const renderedRows = [inspector, &utf8Of] { return utf8Of(inspectorDetailString(inspector.view)); };
 
     auto const detailSnapshot = [&](std::vector<ao::TrackId> ids)
@@ -656,12 +658,12 @@ namespace
         "a cleared Credits list must not leave ordered or duplicate rows");
     }
     auto const emptySelection =
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackDetailsTitle)) + "\n" +
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::AppKitSelectionDetailsHint)) + "\n";
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackDetailsTitle)) + "\n" +
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::SelectionDetailsHint)) + "\n";
     auto const multipleSelection =
       utf8Of(ao::appkit::catalogFormat(
-        session.catalog(), ao::i18n::MessageId::AppKitTracksSelected, {{"count", std::size_t{2}}})) +
-      "\n" + utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::AppKitSharedDetailsHint)) + "\n";
+        session.catalog(), ao::i18n::SharedMessageId::TracksSelected, {{"count", std::size_t{2}}})) +
+      "\n" + utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::SharedDetailsHint)) + "\n";
     [inspector renderSelectionCount:0 row:optClearedRow credits:clearedSections canReveal:YES];
     AO_INVARIANT(inspectorDetailTextView(inspector.view) == owningDetail && renderedRows() == emptySelection,
                  "an empty selection must replace the populated inspector text in the owning detail view");
@@ -743,7 +745,7 @@ namespace
     auto const mixedDetail = detailSnapshot({trackId, otherId, missingId});
     [inspector renderSelectionCount:3 row:std::nullopt credits:mixedDetail.credits canReveal:NO];
     auto const multipleValuesText =
-      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::MessageId::TrackMultipleValues));
+      utf8Of(ao::appkit::catalogText(session.catalog(), ao::i18n::SharedMessageId::TrackMultipleValues));
     AO_INVARIANT(renderedRows().contains("Shared leader\ndirection\n") &&
                    renderedRows().contains(performerText + "\n" + multipleValuesText + "\n") &&
                    !renderedRows().contains("\nAda\n") && !renderedRows().contains("\nDifferent performer\n"),
@@ -1544,7 +1546,7 @@ namespace
       AO_INVARIANT(restoredRes && restoredRes->presentation == exactWorkspaceSpec,
                    "Workspace restore must retain its exact spec instead of applying a different saved default");
       session.navigate(firstId);
-      auto const taggingLabel = i18n::requiredText(session.catalog(), i18n::MessageId::TrackPresentationTagging);
+      auto const taggingLabel = i18n::requiredText(session.catalog(), i18n::SharedMessageId::TrackPresentationTagging);
       appkit::test::requireWaitUntil(
         [&]
         {

@@ -26,6 +26,8 @@
 #include <ao/async/Task.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/WinUiMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
@@ -97,7 +99,8 @@ namespace
 {
   using namespace winrt::Microsoft::UI::Xaml;
   using namespace winrt::Microsoft::UI::Xaml::Controls;
-  using ao::i18n::MessageId;
+  using ao::i18n::SharedMessageId;
+  using ao::i18n::WinUiMessageId;
   using ao::library::Credit;
   using ao::library::CreditKind;
   using winrt::Windows::Foundation::IInspectable;
@@ -797,7 +800,7 @@ namespace
       return found;
     }
 
-    std::vector<AutoSuggestBox> inputs(MessageId const id) const
+    std::vector<AutoSuggestBox> inputs(SharedMessageId const id) const
     {
       auto found = std::vector<AutoSuggestBox>{};
       auto const label = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, id));
@@ -813,7 +816,7 @@ namespace
       return found;
     }
 
-    Button button(MessageId const id, std::size_t const occurrence = 0)
+    Button button(SharedMessageId const id, std::size_t const occurrence = 0)
     {
       auto const label = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, id));
       std::size_t index = 0;
@@ -830,7 +833,7 @@ namespace
       probeFail(L"Required semantic Credits button is not present");
     }
 
-    void invoke(MessageId const id, std::size_t const occurrence = 0)
+    void invoke(SharedMessageId const id, std::size_t const occurrence = 0)
     {
       auto const target = button(id, occurrence);
 
@@ -861,9 +864,9 @@ namespace
     {
       using ao::uimodel::TrackCreditRowAction;
       auto const actions = std::array{
-        std::pair{MessageId::TrackCreditMoveUp, TrackCreditRowAction::MoveUp},
-        std::pair{MessageId::TrackCreditMoveDown, TrackCreditRowAction::MoveDown},
-        std::pair{MessageId::TrackCreditDelete, TrackCreditRowAction::Delete},
+        std::pair{SharedMessageId::TrackCreditMoveUp, TrackCreditRowAction::MoveUp},
+        std::pair{SharedMessageId::TrackCreditMoveDown, TrackCreditRowAction::MoveDown},
+        std::pair{SharedMessageId::TrackCreditDelete, TrackCreditRowAction::Delete},
       };
 
       for (auto const& [id, action] : actions)
@@ -1070,7 +1073,7 @@ namespace
     {
       auto const label =
         winrt::to_hstring(ao::i18n::requiredFormat(*_optCatalog,
-                                                   MessageId::TrackCreditsScope,
+                                                   SharedMessageId::TrackCreditsScope,
                                                    {{"scope", ao::uimodel::trackCreditKindLabel(*_optCatalog, kind)}}));
 
       for (auto const& candidate : controls<Button>())
@@ -1078,7 +1081,7 @@ namespace
         if (auto const text = candidate.Content().try_as<TextBlock>(); text && text.Text() == label)
         {
           invokeButton(candidate);
-          _ready = [this] { return inputs(MessageId::TrackCreditName).size() == 1; };
+          _ready = [this] { return inputs(SharedMessageId::TrackCreditName).size() == 1; };
           return;
         }
       }
@@ -1099,7 +1102,7 @@ namespace
             _ready = [this]
             {
               auto const label =
-                winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::CommonDiscardChanges));
+                winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::CommonDiscardChanges));
 
               return std::ranges::any_of(controls<Button>(),
                                          [&label](Button const& command)
@@ -1119,7 +1122,7 @@ namespace
 
     AutoSuggestBox singleCreditName()
     {
-      auto names = inputs(MessageId::TrackCreditName);
+      auto names = inputs(SharedMessageId::TrackCreditName);
 
       if (names.size() != 1)
       {
@@ -1361,10 +1364,10 @@ namespace
           continue;
         }
 
-        auto const allLabel = winrt::to_hstring(
-          ao::i18n::requiredFormat(*_optCatalog,
-                                   MessageId::TrackCreditsScope,
-                                   {{"scope", ao::i18n::requiredText(*_optCatalog, MessageId::TrackCreditsAllKinds)}}));
+        auto const allLabel = winrt::to_hstring(ao::i18n::requiredFormat(
+          *_optCatalog,
+          SharedMessageId::TrackCreditsScope,
+          {{"scope", ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackCreditsAllKinds)}}));
         bool isCreditAction = text.Text() == allLabel;
 
         for (std::size_t kindIndex = 0; kindIndex < ao::library::kCreditKindCount; ++kindIndex)
@@ -1372,7 +1375,7 @@ namespace
           auto const kind = static_cast<CreditKind>(kindIndex);
           auto const label = winrt::to_hstring(
             ao::i18n::requiredFormat(*_optCatalog,
-                                     MessageId::TrackCreditsScope,
+                                     SharedMessageId::TrackCreditsScope,
                                      {{"scope", ao::uimodel::trackCreditKindLabel(*_optCatalog, kind)}}));
           isCreditAction = isCreditAction || text.Text() == label;
         }
@@ -1391,7 +1394,7 @@ namespace
     {
       auto const label = winrt::to_hstring(
         ao::i18n::requiredFormat(*_optCatalog,
-                                 MessageId::TrackCreditsScope,
+                                 SharedMessageId::TrackCreditsScope,
                                  {{"scope", ao::uimodel::trackCreditScopeLabel(*_optCatalog, scope)}}));
 
       for (auto const& command : controls<Button>())
@@ -1410,7 +1413,8 @@ namespace
 
     void requireNativeRows(std::size_t const count)
     {
-      if (inputs(MessageId::TrackCreditName).size() != count || inputs(MessageId::TrackCreditRole).size() != count)
+      if (inputs(SharedMessageId::TrackCreditName).size() != count ||
+          inputs(SharedMessageId::TrackCreditRole).size() != count)
       {
         probeFail(L"Feedback scenario must retain the expected complete native rows");
       }
@@ -1456,7 +1460,7 @@ namespace
     void editNativeName(winrt::hstring const& text)
     {
       requireNativeRows(3);
-      auto const input = inputs(MessageId::TrackCreditName).back();
+      auto const input = inputs(SharedMessageId::TrackCreditName).back();
       auto const textBox = nativeTextBox(input);
       check(!_typingBox || _typingBox == textBox, "consecutive value edits retain the native typing control");
       _typingBox = textBox;
@@ -1574,8 +1578,8 @@ namespace
     void observeUnchangedHydration()
     {
       requireNativeRows(3);
-      auto const names = inputs(MessageId::TrackCreditName);
-      auto const roles = inputs(MessageId::TrackCreditRole);
+      auto const names = inputs(SharedMessageId::TrackCreditName);
+      auto const roles = inputs(SharedMessageId::TrackCreditRole);
       auto const name = names[0].Text();
       auto const role = roles[0].Text();
       check(_model.focusedRow() == 2 && isFocusedWithin(names[2]),
@@ -1610,12 +1614,12 @@ namespace
         [this]
         {
           requireNativeRows(3);
-          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "observed unchanged hydration preserves logical and actual last-row focus");
-          _retiredName = inputs(MessageId::TrackCreditName)[0];
-          _retiredRole = inputs(MessageId::TrackCreditRole)[0];
+          _retiredName = inputs(SharedMessageId::TrackCreditName)[0];
+          _retiredRole = inputs(SharedMessageId::TrackCreditRole)[0];
           _retiredKind = controls<ComboBox>()[0];
-          _retiredDelete = button(MessageId::TrackCreditDelete, 0);
+          _retiredDelete = button(SharedMessageId::TrackCreditDelete, 0);
           _retiredKind.SelectedIndex(2);
         });
       _steps.emplace_back(
@@ -1629,10 +1633,10 @@ namespace
                     {.name = "Atlas", .kind = CreditKind::Soloist, .role = "baton"},
                   },
                 "multirow reclassification retains values and appends to the destination segment");
-          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "reclassification hydration keeps logical and native focus on the moved row");
-          check(
-            _retiredName != inputs(MessageId::TrackCreditName)[0], "structural refresh retires the old native source");
+          check(_retiredName != inputs(SharedMessageId::TrackCreditName)[0],
+                "structural refresh retires the old native source");
           // Detached revoked controls need not deliver TextChanged; never wait for those events.
           _retiredName.Text(L"Retired name");
           _retiredRole.Text(L"Retired role");
@@ -1650,7 +1654,7 @@ namespace
           check(_model.entries().size() == 3 && _model.entries()[0].name == "Beta" &&
                   _model.entries()[2] == Credit{.name = "Atlas", .kind = CreditKind::Soloist, .role = "baton"},
                 "retained retired text/kind/delete sources cannot edit replacement rows");
-          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "retired callbacks cannot claim logical or actual focus");
           _controlPtr->refresh();
         });
@@ -1659,7 +1663,7 @@ namespace
         [this]
         {
           requireNativeRows(3);
-          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+          check(_model.focusedRow() == 2 && isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "explicit multirow refresh cannot claim focus through unchanged deferred text");
           editNativeName(L"An");
         });
@@ -1668,7 +1672,7 @@ namespace
         {
           check(_userInputObserved && _model.entries()[2].name == "An" && _model.entries()[2].role == "baton",
                 "native TextBox input updates only the focused name");
-          auto const input = inputs(MessageId::TrackCreditName)[2];
+          auto const input = inputs(SharedMessageId::TrackCreditName)[2];
           check(input.IsSuggestionListOpen() && input.ItemsSource(), "UserInput retains category completion");
           bool hasAnne = false;
           std::size_t candidates = 0;
@@ -1695,9 +1699,9 @@ namespace
         {
           check(_userInputObserved && _model.focusedRow() == 2 && _model.entries()[2].name == "Ann" &&
                   _typingBox.SelectionStart() == 3 && _typingBox.SelectionLength() == 0 &&
-                  isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+                  isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "consecutive native edits preserve logical focus, actual focus, value and caret");
-          auto const input = inputs(MessageId::TrackCreditName)[2];
+          auto const input = inputs(SharedMessageId::TrackCreditName)[2];
           _dropDownPoll.Start();
           _ready = [this, input] { return nativeSuggestion(input, L"Anne").has_value(); };
         });
@@ -1705,17 +1709,17 @@ namespace
         [this]
         {
           _dropDownPoll.Stop();
-          chooseNativeSuggestion(inputs(MessageId::TrackCreditName)[2], L"Anne");
+          chooseNativeSuggestion(inputs(SharedMessageId::TrackCreditName)[2], L"Anne");
         });
       _steps.emplace_back(
         [this]
         {
           check(_suggestionChosenObserved && _model.focusedRow() == 2 &&
                   _model.entries()[2] == Credit{.name = "Anne", .kind = CreditKind::Soloist, .role = "baton"} &&
-                  isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
+                  isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[2]),
                 "real SuggestionChosen updates the value without losing role, logical or actual focus");
-          setText(inputs(MessageId::TrackCreditName)[2], L"Anne edited");
-          setText(inputs(MessageId::TrackCreditRole)[2], L"chosen role");
+          setText(inputs(SharedMessageId::TrackCreditName)[2], L"Anne edited");
+          setText(inputs(SharedMessageId::TrackCreditRole)[2], L"chosen role");
         });
       _steps.emplace_back(
         [this]
@@ -1723,17 +1727,17 @@ namespace
           check(
             _model.entries()[2] == Credit{.name = "Anne edited", .kind = CreditKind::Soloist, .role = "chosen role"},
             "genuine programmatic value edits still mutate names and roles");
-          invoke(MessageId::TrackCreditDelete, 2);
+          invoke(SharedMessageId::TrackCreditDelete, 2);
         });
       _steps.emplace_back(
         [this]
         {
           requireNativeRows(2);
           check(_model.entries().size() == 2 && _model.focusedRow() == 1 &&
-                  isFocusedWithin(inputs(MessageId::TrackCreditName)[1]) &&
-                  inputs(MessageId::TrackCreditRole)[1].Text() == L"cello",
+                  isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[1]) &&
+                  inputs(SharedMessageId::TrackCreditRole)[1].Text() == L"cello",
                 "Delete rehydrates remaining rows with correct logical and native successor focus");
-          invoke(MessageId::CommonCancel);
+          invoke(SharedMessageId::CommonCancel);
           _typingBox = nullptr;
           _retiredName = nullptr;
           _retiredRole = nullptr;
@@ -1801,7 +1805,7 @@ namespace
           for (auto const& text : controls<TextBlock>())
           {
             hasMixed = hasMixed || text.Text() == winrt::to_hstring(ao::i18n::requiredText(
-                                                    *_optCatalog, MessageId::TrackMultipleValues));
+                                                    *_optCatalog, SharedMessageId::TrackMultipleValues));
           }
 
           check(
@@ -1821,7 +1825,7 @@ namespace
     void planWorkflowScenarios()
     {
       auto const reloadQuestion =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { showDetail(); });
       _steps.emplace_back([this] { invokeScope(CreditKind::Soloist); });
       _steps.emplace_back(
@@ -1836,7 +1840,7 @@ namespace
         [this]
         {
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "ordinary edits cannot bypass active child guard");
-          invoke(MessageId::TrackCreditsCommit);
+          invoke(SharedMessageId::TrackCreditsCommit);
         });
       _steps.emplace_back(
         [this]
@@ -1848,13 +1852,13 @@ namespace
           invokeScope(CreditKind::Conductor);
         });
       _steps.emplace_back([this] { setText(singleCreditName(), L"Staged conductor"); });
-      _steps.emplace_back([this] { invoke(MessageId::TrackCreditsCommit); });
+      _steps.emplace_back([this] { invoke(SharedMessageId::TrackCreditsCommit); });
       _steps.emplace_back([this] { invokeScope(CreditKind::Soloist); });
       _steps.emplace_back(
         [this]
         {
           check(singleCreditName().Text() == L"Staged soloist", "sequential scope reopening uses pending overlay");
-          invoke(MessageId::CommonCancel);
+          invoke(SharedMessageId::CommonCancel);
         });
       _steps.emplace_back(
         [this]
@@ -1873,14 +1877,14 @@ namespace
         });
       _steps.emplace_back([this] { invokeScope(CreditKind::Soloist); });
       _steps.emplace_back([this] { setText(singleCreditName(), L"Discarded soloist"); });
-      _steps.emplace_back([this] { invoke(MessageId::TrackCreditsCommit); });
+      _steps.emplace_back([this] { invoke(SharedMessageId::TrackCreditsCommit); });
       _steps.emplace_back([this] { invokeDialogButton(L"CloseButton"); });
       _steps.emplace_back(
         [this]
         {
           check(_coordinatorPtr->isActive() && !_dialogClosed, "dirty native Close is cancelled for confirmation");
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "discard decision blocks Save");
-          invoke(MessageId::CommonKeepEditing);
+          invoke(SharedMessageId::CommonKeepEditing);
         });
       _steps.emplace_back([this] { invokeScope(CreditKind::Soloist); });
       _steps.emplace_back(
@@ -1893,7 +1897,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this] { return _dialogClosed; };
         });
       _steps.emplace_back(
@@ -1927,11 +1931,11 @@ namespace
         [this, reloadQuestion]
         {
           auto const stale =
-            winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesStale));
+            winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, WinUiMessageId::TrackPropertiesStale));
           check(std::ranges::any_of(
                   controls<TextBlock>(), [&stale](TextBlock const& label) { return label.Text() == stale; }),
                 "discard detection preserves the stale diagnostic even with invalid scalar input");
-          invoke(MessageId::CommonKeepEditing);
+          invoke(SharedMessageId::CommonKeepEditing);
           _ready = [this, reloadQuestion] { return _dialogClosed || !isTextVisible(reloadQuestion); };
         });
       _steps.emplace_back(
@@ -1943,7 +1947,7 @@ namespace
             return;
           }
 
-          invoke(MessageId::WinUiTrackPropertiesReload);
+          invoke(SharedMessageId::TrackPropertiesReload);
           _ready = [this, reloadQuestion] { return isTextVisible(reloadQuestion); };
         });
       _steps.emplace_back(
@@ -1967,13 +1971,13 @@ namespace
                   textField(ao::rt::TrackField::Year).Text() == L"invalid stale year",
                 "cancelling reload preserves child and ordinary drafts");
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "cancelling reload does not silently rebind");
-          invoke(MessageId::WinUiTrackPropertiesReload);
+          invoke(SharedMessageId::TrackPropertiesReload);
           _ready = [this, reloadQuestion] { return isTextVisible(reloadQuestion); };
         });
       _steps.emplace_back(
         [this, reloadQuestion]
         {
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this, reloadQuestion] { return _dialogClosed || !isTextVisible(reloadQuestion); };
         });
       _steps.emplace_back(
@@ -1985,7 +1989,7 @@ namespace
             return;
           }
 
-          check(inputs(MessageId::TrackCreditName).empty(), "confirmed reload discards active child");
+          check(inputs(SharedMessageId::TrackCreditName).empty(), "confirmed reload discards active child");
           check(titleInput().Text() == L"External title" && titleInput().IsEnabled(),
                 "confirmed reload replaces ordinary draft from committed revision");
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "reloaded unchanged form cannot submit");
@@ -1997,7 +2001,7 @@ namespace
           check(singleCreditName().Text() == L"Staged soloist", "reload discards stale scoped draft");
           setText(singleCreditName(), L"Reloaded soloist");
         });
-      _steps.emplace_back([this] { invoke(MessageId::TrackCreditsCommit); });
+      _steps.emplace_back([this] { invoke(SharedMessageId::TrackCreditsCommit); });
       _steps.emplace_back(
         [this]
         {
@@ -2078,7 +2082,7 @@ namespace
 
     AutoSuggestBox albumInput() const { return suggestedField(ao::rt::TrackField::Album); }
 
-    AutoSuggestBox auxiliaryInput(MessageId id) const
+    AutoSuggestBox auxiliaryInput(SharedMessageId id) const
     {
       auto const label = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, id));
 
@@ -2095,7 +2099,7 @@ namespace
 
     TextBox pendingCustomValue() const
     {
-      auto const key = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+      auto const key = auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey);
 
       for (auto const& child : key.Parent().as<Grid>().Children())
       {
@@ -2117,13 +2121,13 @@ namespace
     winrt::hstring customKeyRejection(std::string_view key) const
     {
       return winrt::to_hstring(
-        ao::i18n::requiredFormat(*_optCatalog, MessageId::WinUiTrackPropertiesInvalidValue, {{"detail", key}}));
+        ao::i18n::requiredFormat(*_optCatalog, SharedMessageId::TrackPropertiesInvalidValue, {{"detail", key}}));
     }
 
     bool isUnstagedInputHintVisible() const
     {
       return isTextVisible(
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::TrackPropertiesUnstagedInputHint)));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, WinUiMessageId::TrackPropertiesUnstagedInputHint)));
     }
 
     static Button auxiliaryAddButton(AutoSuggestBox const& input)
@@ -2139,7 +2143,7 @@ namespace
       probeFail(L"Missing Add action for the input");
     }
 
-    void stageAuxiliaryInput(MessageId id, std::string_view rejectedKey = {})
+    void stageAuxiliaryInput(SharedMessageId id, std::string_view rejectedKey = {})
     {
       auto const input = auxiliaryInput(id);
       check(!_workflowDialog.IsPrimaryButtonEnabled(), "Save cannot drop an unadded input");
@@ -2160,7 +2164,7 @@ namespace
     {
       auto const field = ao::uimodel::trackFieldLabel(*_optCatalog, selectedField);
       return winrt::to_hstring(ao::i18n::requiredFormat(
-        *_optCatalog, MessageId::TrackClearFieldForTracks, {{"field", field}, {"count", count}}));
+        *_optCatalog, SharedMessageId::TrackClearFieldForTracks, {{"field", field}, {"count", count}}));
     }
 
     void toggleFieldClear(ao::rt::TrackField selectedField, bool checked, std::size_t count = 2)
@@ -2224,7 +2228,7 @@ namespace
           auto const album = albumInput();
           check(album.IsEnabled() && album.Text().empty() &&
                   album.PlaceholderText() ==
-                    winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::TrackMultipleValues)),
+                    winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackMultipleValues)),
                 "mixed album is a writable placeholder, not text");
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "native Save is disabled for a no-op");
           invokeDialogButton(L"CloseButton");
@@ -2285,7 +2289,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this] { return _dialogClosed; };
         });
       _steps.emplace_back(
@@ -2363,7 +2367,7 @@ namespace
           openProperties(_runtime->views().trackListState(*viewRes).selection);
         });
       _steps.emplace_back([this] { setText(albumInput(), L"Together"); });
-      _steps.emplace_back([this] { setText(auxiliaryInput(MessageId::TrackFieldTags), L"The\u0301"); });
+      _steps.emplace_back([this] { setText(auxiliaryInput(SharedMessageId::TrackFieldTags), L"The\u0301"); });
       _steps.emplace_back(
         [this]
         {
@@ -2371,7 +2375,7 @@ namespace
                 "pending tag text explains why a staged album cannot be saved yet");
           setText(pendingCustomValue(), L"Unadded value");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackFieldTags); });
       _steps.emplace_back(
         [this]
         {
@@ -2384,9 +2388,9 @@ namespace
         {
           check(!isUnstagedInputHintVisible() && _workflowDialog.IsPrimaryButtonEnabled(),
                 "erasing the last pending input hides the hint and restores Save for other edits");
-          setText(auxiliaryInput(MessageId::TrackFieldTags), L"Thé");
+          setText(auxiliaryInput(SharedMessageId::TrackFieldTags), L"Thé");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackFieldTags); });
       _steps.emplace_back(
         [this]
         {
@@ -2394,45 +2398,45 @@ namespace
           check(std::ranges::count_if(labels, [](TextBlock const& text) { return text.Text() == L"Thé"; }) == 1 &&
                   std::ranges::none_of(labels, [](TextBlock const& text) { return text.Text() == L"The\u0301"; }),
                 "equivalent tag spellings stage exactly one canonical native row before Save");
-          setText(auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey), L"Edition");
+          setText(auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey), L"Edition");
         });
       _steps.emplace_back(
         [this]
         {
           check(isUnstagedInputHintVisible(), "pending custom key alone explains disabled Save");
-          stageAuxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+          stageAuxiliaryInput(SharedMessageId::TrackPropertiesCustomKey);
         });
       _steps.emplace_back(
         [this]
         {
           check(!isUnstagedInputHintVisible() && _workflowDialog.IsPrimaryButtonEnabled(),
                 "adding the last pending input dismisses the hint");
-          setText(auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey), L" Cafe\u0301 ");
+          setText(auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey), L" Cafe\u0301 ");
           setText(pendingCustomValue(), L"Corrected value");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey, "Café"); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackPropertiesCustomKey, "Café"); });
       _steps.emplace_back(
         [this]
         {
-          auto const input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+          auto const input = auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey);
           check(input.Text() == L" Cafe\u0301 " && pendingCustomValue().Text() == L"Corrected value" &&
                   !_workflowDialog.IsPrimaryButtonEnabled(),
                 "equivalent partial key is rejected without losing either input");
           check(!isUnstagedInputHintVisible(), "the Add rejection takes precedence over the pending-input hint");
           setText(input, L"Re\u0301sume\u0301");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackPropertiesCustomKey); });
       _steps.emplace_back(
         [this]
         {
-          setText(auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey), L"Résumé");
+          setText(auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey), L"Résumé");
           setText(pendingCustomValue(), L"Another value");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey, "Résumé"); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackPropertiesCustomKey, "Résumé"); });
       _steps.emplace_back(
         [this]
         {
-          auto const input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+          auto const input = auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey);
           check(input.Text() == L"Résumé" && pendingCustomValue().Text() == L"Another value" &&
                   !_workflowDialog.IsPrimaryButtonEnabled(),
                 "equivalent staged key is also rejected and correctable");
@@ -2448,9 +2452,9 @@ namespace
         [this]
         {
           check(isTextVisible(customKeyRejection("Résumé")), "correcting the scalar does not dismiss Add rejection");
-          setText(auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey), L"Another key");
+          setText(auxiliaryInput(SharedMessageId::TrackPropertiesCustomKey), L"Another key");
         });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackPropertiesCustomKey); });
       _steps.emplace_back(
         [this]
         {
@@ -2540,11 +2544,11 @@ namespace
         [this]
         {
           auto const stale =
-            winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesStale));
+            winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, WinUiMessageId::TrackPropertiesStale));
           check(std::ranges::any_of(
                   controls<TextBlock>(), [&stale](TextBlock const& text) { return text.Text() == stale; }),
                 "a discard check on the sole invalid field must not overwrite the stale diagnostic");
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this] { return _dialogClosed; };
         });
       _steps.emplace_back(
@@ -2573,9 +2577,8 @@ namespace
       // A three-byte UTF-8 character reaches the storage limit while keeping the native text short enough.
       auto const oversizedTitle = winrt::hstring{std::wstring(21'846, L'\u2014')};
       auto const reloadLabel =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesReload));
-      auto const question =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesReload));
+      auto const question = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { openProperties({_trackId}); });
       _steps.emplace_back([this, oversizedTitle] { setTitle(oversizedTitle); });
       _steps.emplace_back(
@@ -2620,7 +2623,7 @@ namespace
 
           check(hasPropertiesErrorDetail("Hot title length 65538"),
                 "discard validation cannot replace the failed-write diagnostic");
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this] { return _dialogClosed; };
         });
       _steps.emplace_back(
@@ -2637,8 +2640,7 @@ namespace
     {
       // Delete a seeded fixture after the scenarios that still need this captured track.
       auto const draft = winrt::hstring{L"Discard this draft before reload"};
-      auto const question =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
+      auto const question = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { openProperties({_trackId, _emptyTrackId}); });
       _steps.emplace_back([this, draft] { setTitle(draft); });
       _steps.emplace_back(
@@ -2653,13 +2655,13 @@ namespace
         {
           check(_externalAccepted && !_runtime->library().snapshot().containsTrack(_emptyTrackId),
                 "the external command removed one captured target");
-          invoke(MessageId::WinUiTrackPropertiesReload);
+          invoke(SharedMessageId::TrackPropertiesReload);
           _ready = [this, question] { return isTextVisible(question); };
         });
       _steps.emplace_back(
         [this, question]
         {
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this, question] { return _dialogClosed || !isTextVisible(question); };
         });
       _steps.emplace_back(
@@ -2686,7 +2688,7 @@ namespace
           check(
             std::ranges::none_of(controls<TextBox>(), [&draft](TextBox const& input) { return input.Text() == draft; }),
             "failed reload does not retain the confirmed discarded draft");
-          check(!_workflowDialog.IsPrimaryButtonEnabled() && button(MessageId::WinUiTrackPropertiesReload).IsEnabled(),
+          check(!_workflowDialog.IsPrimaryButtonEnabled() && button(SharedMessageId::TrackPropertiesReload).IsEnabled(),
                 "failed reload disables Save but keeps Reload available");
           invokeDialogButton(L"CloseButton");
           _ready = [this, question] { return _dialogClosed || isTextVisible(question); };
@@ -2699,7 +2701,7 @@ namespace
         });
     }
 
-    AutoSuggestBox tagInput() const { return auxiliaryInput(MessageId::TrackFieldTags); }
+    AutoSuggestBox tagInput() const { return auxiliaryInput(SharedMessageId::TrackFieldTags); }
 
     void typeTagText(winrt::hstring const& text, winrt::hstring const& suggestionLabel = {})
     {
@@ -2761,7 +2763,7 @@ namespace
     {
       // A staged label shares its authored row with Delete; a suggestion TextBlock does not.
       auto const removeLabel =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDelete));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesDelete));
       auto buttons = std::vector<Button>{};
       collect(_workflowDialog.Content().as<DependencyObject>(), buttons);
 
@@ -2808,7 +2810,7 @@ namespace
       auto const padded = winrt::hstring{L"  Live  "};
       auto const fallback = winrt::hstring{L"Retired Add fallback"};
       auto const reloadQuestion =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back(
         [this] { addStoredTags({_outsideTrackId}, {"", R"(#"")", "  Live  "}, "Credits probe tag vocabulary seed"); });
       _steps.emplace_back(
@@ -2842,13 +2844,13 @@ namespace
         {
           check(_externalAccepted && !_retiredTagInput.IsEnabled() && _retiredTagInput.Text() == literal,
                 "the stale form freezes its existing raw preview");
-          invoke(MessageId::WinUiTrackPropertiesReload);
+          invoke(SharedMessageId::TrackPropertiesReload);
           _ready = [this, reloadQuestion] { return isTextVisible(reloadQuestion); };
         });
       _steps.emplace_back(
         [this, reloadQuestion]
         {
-          invoke(MessageId::CommonDiscardChanges);
+          invoke(SharedMessageId::CommonDiscardChanges);
           _ready = [this, reloadQuestion]
           {
             return _dialogClosed ||
@@ -2897,7 +2899,7 @@ namespace
       _steps.emplace_back([this] { typeTagText(L"  Live x  "); });
       // Returning to the same spelling by editing must not revive the chosen identity.
       _steps.emplace_back([this, padded] { typeTagText(padded); });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackFieldTags); });
       _steps.emplace_back(
         [this, literalLabel, padded]
         {
@@ -2932,7 +2934,7 @@ namespace
           typeTagText(L"  L", padded);
         });
       _steps.emplace_back([this, padded] { chooseNativeSuggestion(tagInput(), padded, padded); });
-      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(SharedMessageId::TrackFieldTags); });
       _steps.emplace_back(
         [this, padded]
         {
@@ -2964,7 +2966,7 @@ namespace
         });
     }
 
-    Button emptyTagAction(MessageId const action) const
+    Button emptyTagAction(SharedMessageId const action) const
     {
       auto buttons = controls<Button>();
       std::erase_if(buttons,
@@ -3005,7 +3007,7 @@ namespace
         [this]
         {
           check(!_workflowDialog.IsPrimaryButtonEnabled(), "opening the stored empty tag is not an edit");
-          invokeButton(emptyTagAction(MessageId::WinUiTrackPropertiesDelete));
+          invokeButton(emptyTagAction(SharedMessageId::TrackPropertiesDelete));
           _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
         });
       _steps.emplace_back(
@@ -3017,23 +3019,24 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          check(!emptyTagAction(MessageId::CommonAdd).IsEnabled(), "discard decision disables empty-tag restoration");
+          check(
+            !emptyTagAction(SharedMessageId::CommonAdd).IsEnabled(), "discard decision disables empty-tag restoration");
           check(std::ranges::is_permutation(_runtime->library().snapshot().selectionTags(std::array{_outsideTrackId}),
                                             std::to_array<std::string_view>({"", R"(#"")", "  Live  "})),
                 "staged Delete does not change stored tags");
-          invoke(MessageId::CommonKeepEditing);
+          invoke(SharedMessageId::CommonKeepEditing);
           _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
         });
       _steps.emplace_back(
         [this]
         {
-          invokeButton(emptyTagAction(MessageId::CommonAdd));
+          invokeButton(emptyTagAction(SharedMessageId::CommonAdd));
           _ready = [this] { return !_workflowDialog.IsPrimaryButtonEnabled(); };
         });
       _steps.emplace_back(
         [this]
         {
-          auto const remove = emptyTagAction(MessageId::WinUiTrackPropertiesDelete);
+          auto const remove = emptyTagAction(SharedMessageId::TrackPropertiesDelete);
           check(remove.IsEnabled(), "restoring the empty tag returns to one current row and a clean draft");
           invokeButton(remove);
           _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
@@ -3081,7 +3084,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          invokeButton(emptyTagAction(MessageId::WinUiTrackPropertiesDelete));
+          invokeButton(emptyTagAction(SharedMessageId::TrackPropertiesDelete));
           _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
         });
       _steps.emplace_back(
@@ -3120,16 +3123,16 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          check(inputs(MessageId::TrackCreditName).empty(), "zero-entry category renders no invented row");
-          check(button(MessageId::TrackCreditsAdd).IsTabStop(), "Add is keyboard reachable");
-          invoke(MessageId::TrackCreditsAdd);
+          check(inputs(SharedMessageId::TrackCreditName).empty(), "zero-entry category renders no invented row");
+          check(button(SharedMessageId::TrackCreditsAdd).IsTabStop(), "Add is keyboard reachable");
+          invoke(SharedMessageId::TrackCreditsAdd);
         });
       _steps.emplace_back(
         [this]
         {
-          auto names = inputs(MessageId::TrackCreditName);
+          auto names = inputs(SharedMessageId::TrackCreditName);
           check(names.size() == 1, "one-entry category uses the list editor");
-          check(!button(MessageId::TrackCreditsCommit).IsEnabled(), "blank row disables Save");
+          check(!button(SharedMessageId::TrackCreditsCommit).IsEnabled(), "blank row disables Save");
           check(!_model.validationErrors().empty(), "invalid row retains shared validation errors");
           bool visibleError = false;
 
@@ -3155,7 +3158,7 @@ namespace
           focusOptions.SearchRoot(_scroll);
           check(Input::FocusManager::TryMoveFocus(Input::FocusNavigationDirection::Next, focusOptions),
                 "native forward focus navigation succeeds");
-          auto roles = inputs(MessageId::TrackCreditRole);
+          auto roles = inputs(SharedMessageId::TrackCreditRole);
 
           if (roles.size() != 1)
           {
@@ -3169,7 +3172,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          auto const roles = inputs(MessageId::TrackCreditRole);
+          auto const roles = inputs(SharedMessageId::TrackCreditRole);
 
           if (roles.size() != 1)
           {
@@ -3181,22 +3184,22 @@ namespace
           check(
             _model.entries() == std::vector<Credit>{{.name = "Anne", .kind = CreditKind::Soloist, .role = "violin"}},
             "native name and role changes preserve locked kind");
-          check(button(MessageId::TrackCreditsCommit).IsEnabled(), "valid row enables child Save");
+          check(button(SharedMessageId::TrackCreditsCommit).IsEnabled(), "valid row enables child Save");
 
           for (auto const& kind : controls<ComboBox>())
           {
             check(kind.Visibility() == Visibility::Collapsed, "category editor hides kind controls");
           }
 
-          invoke(MessageId::TrackCreditsAdd);
+          invoke(SharedMessageId::TrackCreditsAdd);
         });
       _steps.emplace_back(
         [this]
         {
-          auto names = inputs(MessageId::TrackCreditName);
+          auto names = inputs(SharedMessageId::TrackCreditName);
           check(names.size() == 2, "many-entry category keeps separate duplicate rows");
 
-          auto roles = inputs(MessageId::TrackCreditRole);
+          auto roles = inputs(SharedMessageId::TrackCreditRole);
 
           if (names.size() != 2 || roles.size() != 2)
           {
@@ -3207,7 +3210,7 @@ namespace
           setText(names[1], L"Anne");
           setText(roles[1], L"piano");
         });
-      _steps.emplace_back([this] { invoke(MessageId::TrackCreditMoveUp, 1); });
+      _steps.emplace_back([this] { invoke(SharedMessageId::TrackCreditMoveUp, 1); });
       _steps.emplace_back(
         [this]
         {
@@ -3217,12 +3220,13 @@ namespace
                     {.name = "Anne", .kind = CreditKind::Soloist, .role = "violin"},
                   },
                 "reorder preserves duplicate names and distinct roles");
-          check(!button(MessageId::TrackCreditMoveUp, 0).IsEnabled(), "first entry cannot cross its kind boundary");
+          check(
+            !button(SharedMessageId::TrackCreditMoveUp, 0).IsEnabled(), "first entry cannot cross its kind boundary");
           checkRowCommandNames(2);
-          check(automationName(button(MessageId::TrackCreditMoveUp, 1)) == L"Move credit 2 up" &&
-                  automationName(button(MessageId::TrackCreditDelete, 0)) == L"Delete credit 1",
+          check(automationName(button(SharedMessageId::TrackCreditMoveUp, 1)) == L"Move credit 2 up" &&
+                  automationName(button(SharedMessageId::TrackCreditDelete, 0)) == L"Delete credit 1",
                 "English row command names identify their one-based row");
-          auto const names = inputs(MessageId::TrackCreditName);
+          auto const names = inputs(SharedMessageId::TrackCreditName);
 
           if (names.size() != 2)
           {
@@ -3239,7 +3243,7 @@ namespace
             check(command.ActualWidth() <= 320.5, "commands fit constrained content width");
           }
 
-          invoke(MessageId::TrackCreditsCommit);
+          invoke(SharedMessageId::TrackCreditsCommit);
         });
       _steps.emplace_back(
         [this]
@@ -3279,8 +3283,8 @@ namespace
             check(!input.IsEnabled(), "disabled owner freezes every native descendant control");
           }
 
-          auto names = inputs(MessageId::TrackCreditName);
-          auto roles = inputs(MessageId::TrackCreditRole);
+          auto names = inputs(SharedMessageId::TrackCreditName);
+          auto roles = inputs(SharedMessageId::TrackCreditRole);
 
           if (names.size() != 2 || roles.size() != 2)
           {
@@ -3306,12 +3310,12 @@ namespace
           }
 
           _controlPtr->setEnabled(true);
-          check(button(MessageId::TrackCreditsAdd).IsEnabled(), "retry restores editable Add");
-          check(!button(MessageId::TrackCreditMoveUp, 0).IsEnabled() &&
-                  !button(MessageId::TrackCreditMoveDown, 0).IsEnabled(),
+          check(button(SharedMessageId::TrackCreditsAdd).IsEnabled(), "retry restores editable Add");
+          check(!button(SharedMessageId::TrackCreditMoveUp, 0).IsEnabled() &&
+                  !button(SharedMessageId::TrackCreditMoveDown, 0).IsEnabled(),
                 "retry retains the first row's cross-kind movement constraints");
-          check(inputs(MessageId::TrackCreditName)[0].Text() == L"Conductor" &&
-                  inputs(MessageId::TrackCreditRole)[0].Text() == L"lead",
+          check(inputs(SharedMessageId::TrackCreditName)[0].Text() == L"Conductor" &&
+                  inputs(SharedMessageId::TrackCreditRole)[0].Text() == L"lead",
                 "retry presents the retained name and role rather than rejected callbacks");
           // refresh() rebuilt the rows; a selector opens only after its native load.
           _ready = [this] { return controls<ComboBox>().front().IsLoaded(); };
@@ -3374,10 +3378,10 @@ namespace
                 "native kind dropdown choice appends to destination and retains role");
           check(Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(_scroll.XamlRoot()).Size() == 0,
                 "kind dropdown closes after its choice is applied");
-          check(isFocusedWithin(inputs(MessageId::TrackCreditName)[1]), "reclassified row regains focus");
+          check(isFocusedWithin(inputs(SharedMessageId::TrackCreditName)[1]), "reclassified row regains focus");
           _dropDownPoll.Stop();
           _kindSelector = nullptr;
-          invoke(MessageId::TrackCreditDelete, 0);
+          invoke(SharedMessageId::TrackCreditDelete, 0);
         });
       _steps.emplace_back(
         [this]
@@ -3387,7 +3391,7 @@ namespace
                 "native Delete preserves remaining attributes");
           check(controls<ComboBox>().back().SelectedIndex() == static_cast<std::int32_t>(CreditKind::Performer),
                 "rebuilt full-scope Add selector keeps the shared default");
-          invoke(MessageId::TrackCreditsAdd);
+          invoke(SharedMessageId::TrackCreditsAdd);
         });
       _steps.emplace_back(
         [this]
@@ -3395,7 +3399,7 @@ namespace
           check(_model.entries().size() == 2 && _model.entries()[1].kind == CreditKind::Performer &&
                   _model.entries()[1].name.empty(),
                 "full-scope Add without a kind choice appends a Performer row");
-          invoke(MessageId::CommonCancel);
+          invoke(SharedMessageId::CommonCancel);
         });
       _steps.emplace_back(
         [this]
@@ -3409,22 +3413,24 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          check(inputs(MessageId::TrackCreditName).empty(), "mixed scope never seeds target or union rows");
-          check(!button(MessageId::TrackCreditsAdd).IsEnabled(), "mixed scope requires explicit intent before Add");
-          check(!button(MessageId::TrackCreditsCommit).IsEnabled(), "untouched mixed scope cannot clear");
-          invoke(MessageId::TrackCreditsReplaceScope);
+          check(inputs(SharedMessageId::TrackCreditName).empty(), "mixed scope never seeds target or union rows");
+          check(
+            !button(SharedMessageId::TrackCreditsAdd).IsEnabled(), "mixed scope requires explicit intent before Add");
+          check(!button(SharedMessageId::TrackCreditsCommit).IsEnabled(), "untouched mixed scope cannot clear");
+          invoke(SharedMessageId::TrackCreditsReplaceScope);
         });
       _steps.emplace_back(
         [this]
         {
-          check(button(MessageId::TrackCreditsAdd).IsEnabled(), "explicit replacement unlocks Add");
-          check(!button(MessageId::TrackCreditsCommit).IsEnabled(), "empty mixed replacement is not an implicit clear");
-          invoke(MessageId::TrackCreditsClear);
+          check(button(SharedMessageId::TrackCreditsAdd).IsEnabled(), "explicit replacement unlocks Add");
+          check(!button(SharedMessageId::TrackCreditsCommit).IsEnabled(),
+                "empty mixed replacement is not an implicit clear");
+          invoke(SharedMessageId::TrackCreditsClear);
         });
       _steps.emplace_back(
         [this]
         {
-          check(button(MessageId::TrackCreditsCommit).IsEnabled(), "explicit scoped Clear is committable");
+          check(button(SharedMessageId::TrackCreditsCommit).IsEnabled(), "explicit scoped Clear is committable");
           _controlPtr->setEnabled(false);
 
           for (auto const& input : controls<Control>())
@@ -3434,7 +3440,7 @@ namespace
 
           check(_model.isEditing() && _model.canCommit(), "disabled presentation retains explicit clear draft");
           _controlPtr->setEnabled(true);
-          invoke(MessageId::TrackCreditsCommit);
+          invoke(SharedMessageId::TrackCreditsCommit);
         });
       _steps.emplace_back(
         [this]

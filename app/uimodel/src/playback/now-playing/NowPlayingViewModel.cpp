@@ -8,6 +8,7 @@
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/playback/PlaybackService.h>
@@ -94,17 +95,18 @@ namespace ao::uimodel
 
     if (state.nowPlaying.trackId == kInvalidTrackId && state.nowPlaying.title.empty())
     {
-      view.title = i18n::requiredText(_textCatalog, i18n::MessageId::PlaybackNotPlaying);
+      view.title = i18n::requiredText(_textCatalog, i18n::SharedMessageId::PlaybackNotPlaying);
       view.streamInfo =
-        state.ready ? ""
-                    : std::string{i18n::requiredText(_textCatalog, i18n::MessageId::PlaybackConnectingAudioEngine)};
+        state.ready
+          ? ""
+          : std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::PlaybackConnectingAudioEngine)};
       view.isActive = false;
     }
     else
     {
       view.title = state.nowPlaying.title;
       view.artist = state.nowPlaying.artist.empty()
-                      ? std::string{i18n::requiredText(_textCatalog, i18n::MessageId::PlaybackUnknownArtist)}
+                      ? std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::MissingTrackArtist)}
                       : state.nowPlaying.artist;
 
       if (!state.nowPlaying.artist.empty())
@@ -120,7 +122,8 @@ namespace ao::uimodel
       auto const presentation = qualityFormatter.presentation(state.quality);
       view.streamInfo = sourceStreamInfo(qualityFormatter, state.quality);
 
-      auto plainTextFallback = std::string{i18n::requiredText(_textCatalog, i18n::MessageId::PlaybackAudioPipeline)};
+      auto plainTextFallback =
+        std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::PlaybackAudioPipeline)};
       plainTextFallback.append(":\n");
 
       if (!presentation.headline.empty())

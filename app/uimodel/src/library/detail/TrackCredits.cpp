@@ -7,6 +7,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
@@ -194,15 +195,22 @@ namespace ao::uimodel
       case library::CreditKind::Ensemble: return trackFieldLabel(textCatalog, rt::TrackField::Ensemble);
       case library::CreditKind::Soloist: return trackFieldLabel(textCatalog, rt::TrackField::Soloist);
       case library::CreditKind::Performer:
-        return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditPerformer);
-      case library::CreditKind::Lyricist: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditLyricist);
-      case library::CreditKind::Arranger: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditArranger);
-      case library::CreditKind::Writer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditWriter);
-      case library::CreditKind::Producer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditProducer);
-      case library::CreditKind::Engineer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditEngineer);
-      case library::CreditKind::Mixer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditMixer);
-      case library::CreditKind::DjMixer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditDjMixer);
-      case library::CreditKind::Remixer: return i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditRemixer);
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditPerformer);
+      case library::CreditKind::Lyricist:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditLyricist);
+      case library::CreditKind::Arranger:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditArranger);
+      case library::CreditKind::Writer:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditWriter);
+      case library::CreditKind::Producer:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditProducer);
+      case library::CreditKind::Engineer:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditEngineer);
+      case library::CreditKind::Mixer: return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditMixer);
+      case library::CreditKind::DjMixer:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditDjMixer);
+      case library::CreditKind::Remixer:
+        return i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditRemixer);
     }
 
     return {};
@@ -215,7 +223,7 @@ namespace ao::uimodel
 
     if (kinds.all())
     {
-      return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsAllKinds)};
+      return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditsAllKinds)};
     }
 
     for (std::size_t i = 0; i < library::kCreditKindCount; ++i)
@@ -234,7 +242,7 @@ namespace ao::uimodel
   {
     if (section.mixed)
     {
-      return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues)};
+      return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackMultipleValues)};
     }
 
     if (!section.optValue || section.optValue->empty())
@@ -260,7 +268,7 @@ namespace ao::uimodel
     }
 
     return i18n::requiredFormat(
-      textCatalog, i18n::MessageId::TrackCreditsSummary, {{"first", firstName}, {"count", count - 1}});
+      textCatalog, i18n::SharedMessageId::TrackCreditsSummary, {{"first", firstName}, {"count", count - 1}});
   }
 
   std::string formatTrackCreditNameRole(i18n::MessageCatalog const& textCatalog,
@@ -272,7 +280,8 @@ namespace ao::uimodel
       return std::string{name};
     }
 
-    return i18n::requiredFormat(textCatalog, i18n::MessageId::TrackCreditNameRole, {{"name", name}, {"role", role}});
+    return i18n::requiredFormat(
+      textCatalog, i18n::SharedMessageId::TrackCreditNameRole, {{"name", name}, {"role", role}});
   }
 
   std::vector<TrackCreditDisplayRow> formatTrackCreditDisplayRows(i18n::MessageCatalog const& textCatalog,
@@ -290,7 +299,7 @@ namespace ao::uimodel
         rows.push_back({
           .kind = kind,
           .kindLabel = std::string{label},
-          .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues)},
+          .name = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackMultipleValues)},
           .role = {},
           .mixed = true,
         });
@@ -351,14 +360,14 @@ namespace ao::uimodel
   std::string formatTrackCreditValidationError(i18n::MessageCatalog const& textCatalog,
                                                TrackCreditValidationError const& error)
   {
-    auto id = i18n::MessageId{};
+    auto id = i18n::SharedMessageId{};
 
     switch (error.reason)
     {
-      case TrackCreditValidationReason::BlankName: id = i18n::MessageId::TrackCreditBlankName; break;
-      case TrackCreditValidationReason::InvalidNameText: id = i18n::MessageId::TrackCreditInvalidNameText; break;
-      case TrackCreditValidationReason::InvalidRoleText: id = i18n::MessageId::TrackCreditInvalidRoleText; break;
-      case TrackCreditValidationReason::InvalidKind: id = i18n::MessageId::TrackCreditInvalidKind; break;
+      case TrackCreditValidationReason::BlankName: id = i18n::SharedMessageId::TrackCreditBlankName; break;
+      case TrackCreditValidationReason::InvalidNameText: id = i18n::SharedMessageId::TrackCreditInvalidNameText; break;
+      case TrackCreditValidationReason::InvalidRoleText: id = i18n::SharedMessageId::TrackCreditInvalidRoleText; break;
+      case TrackCreditValidationReason::InvalidKind: id = i18n::SharedMessageId::TrackCreditInvalidKind; break;
       default: return {};
     }
 
@@ -369,13 +378,13 @@ namespace ao::uimodel
                                               TrackCreditRowAction const action,
                                               std::size_t const rowIndex)
   {
-    auto id = i18n::MessageId{};
+    auto id = i18n::SharedMessageId{};
 
     switch (action)
     {
-      case TrackCreditRowAction::MoveUp: id = i18n::MessageId::TrackCreditRowMoveUp; break;
-      case TrackCreditRowAction::MoveDown: id = i18n::MessageId::TrackCreditRowMoveDown; break;
-      case TrackCreditRowAction::Delete: id = i18n::MessageId::TrackCreditRowDelete; break;
+      case TrackCreditRowAction::MoveUp: id = i18n::SharedMessageId::TrackCreditRowMoveUp; break;
+      case TrackCreditRowAction::MoveDown: id = i18n::SharedMessageId::TrackCreditRowMoveDown; break;
+      case TrackCreditRowAction::Delete: id = i18n::SharedMessageId::TrackCreditRowDelete; break;
       default: return {};
     }
 

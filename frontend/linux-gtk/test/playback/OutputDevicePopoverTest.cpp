@@ -16,6 +16,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/PlaybackState.h>
@@ -288,10 +289,10 @@ namespace ao::gtk::test
     REQUIRE(row != nullptr);
     CHECK_FALSE(row->get_activatable());
     CHECK_FALSE(row->get_selectable());
-    auto const title = std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRoutingPolicyToggle)};
+    auto const title = std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceRoutingPolicyToggle)};
     CHECK(hasAccessibleLabel(off, title));
     auto const fixedDescription =
-      std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRoutingPolicyFixed)};
+      std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceRoutingPolicyFixed)};
     CHECK(findLabelByText(*row, fixedDescription) != nullptr);
 
     emitRowActivated(*list, *row);
@@ -313,7 +314,7 @@ namespace ao::gtk::test
     auto* const allowedRow = rowFor(on);
     REQUIRE(allowedRow != nullptr);
     auto const allowedDescription =
-      std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRoutingPolicyAllowed)};
+      std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceRoutingPolicyAllowed)};
     auto* const description = findLabelByText(*allowedRow, allowedDescription);
     REQUIRE(description != nullptr);
 
@@ -529,9 +530,10 @@ namespace ao::gtk::test
 
     if (playback.snapshot().transport.output.selectedDevice.deviceId.empty())
     {
-      auto* const name = findLabelByText(
-        selector,
-        std::string{i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::SystemDefaultOutputDevice)});
+      auto* const name =
+        findLabelByText(selector,
+                        std::string{i18n::requiredText(
+                          ao::test::englishMessageCatalog(), i18n::SharedMessageId::SystemDefaultOutputDevice)});
       REQUIRE(name != nullptr);
       CHECK(name->get_wrap());
       CHECK(name->get_ellipsize() == Pango::EllipsizeMode::NONE);

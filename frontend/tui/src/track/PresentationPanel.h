@@ -5,7 +5,6 @@
 
 #include "tui/track/PresentationRowHitRegion.h"
 #include "tui/track/TrackPresentationNavigation.h"
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackPresentation.h>
 
 #include <ftxui/screen/box.hpp>
@@ -19,6 +18,11 @@ namespace ftxui
   class Node;
   using Element = std::shared_ptr<Node>;
 } // namespace ftxui
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

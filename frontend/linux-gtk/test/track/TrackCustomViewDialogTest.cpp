@@ -7,6 +7,7 @@
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 
@@ -163,8 +164,8 @@ namespace ao::gtk::test
 
   TEST_CASE("TrackCustomViewDialog - keeps the sort choice in sync after duplicate rejection and rebuild")
   {
-    using i18n::MessageId;
     using i18n::requiredText;
+    using i18n::SharedMessageId;
     using rt::TrackSortField;
 
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
@@ -179,7 +180,7 @@ namespace ao::gtk::test
     };
     auto const recordingYearIndex = sortIndex(TrackSortField::RecordingYear);
     auto const workIndex = sortIndex(TrackSortField::Work);
-    auto const recordingYearLabel = requiredText(catalog, MessageId::TrackSortRecordingYear);
+    auto const recordingYearLabel = requiredText(catalog, SharedMessageId::TrackSortRecordingYear);
     auto const dropdownCount = 1U + spec.sortBy.size() + spec.visibleFields.size();
     auto dialog = TrackCustomViewDialog{window, catalog, spec, "Classical view"};
 
@@ -189,7 +190,7 @@ namespace ao::gtk::test
       auto& recordingYear = *dropdowns[1U + recordingYearIndex]; // Skip the group selector.
       auto& work = *dropdowns[1U + workIndex];
       CHECK(selectedSortLabel(recordingYear) == recordingYearLabel);
-      REQUIRE(selectedSortLabel(work) == requiredText(catalog, MessageId::TrackFieldWork));
+      REQUIRE(selectedSortLabel(work) == requiredText(catalog, SharedMessageId::TrackFieldWork));
       CHECK(dialog.collectState().spec.sortBy == spec.sortBy);
 
       recordingYear.set_selected(work.get_selected());
@@ -199,7 +200,7 @@ namespace ao::gtk::test
 
     {
       auto const buttons = collectAll<Gtk::Button>(dialog);
-      auto const addLabel = requiredText(catalog, MessageId::GtkCustomViewAddSortField);
+      auto const addLabel = requiredText(catalog, SharedMessageId::CustomViewAddSortField);
       auto const addButton = std::ranges::find_if(
         buttons, [addLabel](auto const* button) { return button->get_tooltip_text().raw() == addLabel; });
       REQUIRE(addButton != buttons.end());
@@ -216,7 +217,7 @@ namespace ao::gtk::test
 
     auto const optionsPtr = std::dynamic_pointer_cast<Gtk::StringList>(recordingYear.get_model());
     REQUIRE(optionsPtr != nullptr);
-    auto const recordingDateLabel = requiredText(catalog, MessageId::TrackFieldRecordingDate);
+    auto const recordingDateLabel = requiredText(catalog, SharedMessageId::TrackFieldRecordingDate);
     guint index = 0;
 
     while (index < optionsPtr->get_n_items() && optionsPtr->get_string(index).raw() != recordingDateLabel)

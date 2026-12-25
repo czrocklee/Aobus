@@ -18,6 +18,7 @@
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/library/LibraryChanges.h>
@@ -245,7 +246,7 @@ namespace ao::winui::layout
       {
         auto const count = _trackList.rowCount();
         _text.Text(
-          winrt::to_hstring(i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackCount, {{"count", count}})));
+          winrt::to_hstring(i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackCount, {{"count", count}})));
       }
 
       TextBlock _text{};

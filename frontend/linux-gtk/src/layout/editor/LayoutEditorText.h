@@ -3,10 +3,13 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
-
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::gtk::layout::editor
 {

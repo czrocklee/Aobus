@@ -8,7 +8,9 @@
 #include "linux-gtk/common/AccessibleLabel.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
@@ -42,7 +44,8 @@ namespace ao::gtk
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::GtkMessageId;
+    using i18n::SharedMessageId;
     using uimodel::ActionCapability;
 
     constexpr int kContentMargin = 12;
@@ -83,17 +86,17 @@ namespace ao::gtk
     {
       AppDialog::presentMessage(
         _hostForDialogs,
-        gtkText(_textCatalog, MessageId::GtkShortcutConflictTitle),
+        gtkText(_textCatalog, GtkMessageId::ShortcutConflictTitle),
         i18n::requiredFormat(
-          _textCatalog, MessageId::GtkShortcutConflictMessage, {{"chord", chordText}, {"owner", ownerLabel}}),
+          _textCatalog, GtkMessageId::ShortcutConflictMessage, {{"chord", chordText}, {"owner", ownerLabel}}),
         {
           AppDialogAction{
-            .label = gtkText(_textCatalog, MessageId::CommonCancel),
+            .label = gtkText(_textCatalog, SharedMessageId::CommonCancel),
             .responseId = Gtk::ResponseType::CANCEL,
             .role = AppDialogActionRole::Cancel,
           },
           AppDialogAction{
-            .label = gtkText(_textCatalog, MessageId::GtkShortcutReassign),
+            .label = gtkText(_textCatalog, GtkMessageId::ShortcutReassign),
             .responseId = Gtk::ResponseType::OK,
             .role = AppDialogActionRole::Primary,
           },
@@ -113,7 +116,7 @@ namespace ao::gtk
       _actions.push_back({
         .id = actionSchema.id,
         .label = actionSchema.label.empty() ? actionSchema.id : actionSchema.label,
-        .category = actionSchema.category.empty() ? gtkText(_textCatalog, MessageId::GtkShortcutOtherCategory)
+        .category = actionSchema.category.empty() ? gtkText(_textCatalog, SharedMessageId::ShortcutOtherCategory)
                                                   : actionSchema.category,
       });
       _editableActionIds.push_back(actionSchema.id);
@@ -123,14 +126,15 @@ namespace ao::gtk
     _unmapConn = signal_unmap().connect([this] { closeCapture(); });
 
     auto* const header = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
-    auto* const title = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkShortcutTitle));
+    auto* const title = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, SharedMessageId::ShortcutTitle));
     title->set_xalign(0.0F);
     title->set_hexpand(true);
     title->add_css_class("title-4");
     header->append(*title);
 
-    auto* const resetAllButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShortcutResetAll));
-    resetAllButton->set_tooltip_text(gtkText(_textCatalog, MessageId::GtkShortcutResetAllTooltip));
+    auto* const resetAllButton =
+      Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, SharedMessageId::ShortcutResetAll));
+    resetAllButton->set_tooltip_text(gtkText(_textCatalog, SharedMessageId::ShortcutResetAllTooltip));
     resetAllButton->signal_clicked().connect([this] { resetAll(); });
     header->append(*resetAllButton);
     append(*header);
@@ -144,11 +148,11 @@ namespace ao::gtk
     _failureLabel = failureLabel;
     _failureBanner->append(*failureLabel);
 
-    auto* const retryButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShortcutRetry));
+    auto* const retryButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, SharedMessageId::ShortcutRetry));
     retryButton->signal_clicked().connect([this] { std::ignore = retryPending(); });
     _failureBanner->append(*retryButton);
 
-    auto* const discardButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShortcutDiscard));
+    auto* const discardButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, SharedMessageId::ShortcutDiscard));
     discardButton->signal_clicked().connect([this] { discardPending(); });
     _failureBanner->append(*discardButton);
     _failureBanner->set_visible(false);
@@ -351,7 +355,7 @@ namespace ao::gtk
     }
 
     _failureLabel->set_text(i18n::requiredFormat(
-      _textCatalog, MessageId::GtkShortcutSaveFailed, {{"diagnostic", _optPendingError->message}}));
+      _textCatalog, SharedMessageId::ShortcutSaveFailed, {{"diagnostic", _optPendingError->message}}));
     _failureBanner->set_visible(true);
   }
 
@@ -396,7 +400,7 @@ namespace ao::gtk
         chords += conflicts[i].chord.toString();
       }
 
-      auto const text = i18n::requiredFormat(_textCatalog, MessageId::GtkShortcutConflicts, {{"chords", chords}});
+      auto const text = i18n::requiredFormat(_textCatalog, SharedMessageId::ShortcutConflicts, {{"chords", chords}});
       auto* const warning = Gtk::make_managed<Gtk::Label>(text);
       warning->set_xalign(0.0F);
       warning->set_wrap(true);
@@ -440,7 +444,8 @@ namespace ao::gtk
 
     if (auto const chords = _keymap.chordsFor(action.id); chords.empty())
     {
-      auto* const unassigned = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkShortcutUnassigned));
+      auto* const unassigned =
+        Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, SharedMessageId::ShortcutUnassigned));
       unassigned->add_css_class("dim-label");
       row->append(*unassigned);
     }
@@ -459,7 +464,7 @@ namespace ao::gtk
         removeButton->add_css_class("flat");
         auto const chordText = chord.toString();
         setTooltipAndAccessibleLabel(
-          *removeButton, i18n::requiredFormat(_textCatalog, MessageId::GtkShortcutRemove, {{"chord", chordText}}));
+          *removeButton, i18n::requiredFormat(_textCatalog, SharedMessageId::ShortcutRemove, {{"chord", chordText}}));
         removeButton->signal_clicked().connect([this, id = action.id, chord] { tryUnbindChord(id, chord); });
         chip->append(*removeButton);
 
@@ -467,13 +472,13 @@ namespace ao::gtk
       }
     }
 
-    auto* const addButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::GtkShortcutAdd));
-    addButton->set_tooltip_text(gtkText(_textCatalog, MessageId::GtkShortcutAddTooltip));
+    auto* const addButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, GtkMessageId::ShortcutAdd));
+    addButton->set_tooltip_text(gtkText(_textCatalog, GtkMessageId::ShortcutAddTooltip));
     addButton->signal_clicked().connect([this, id = action.id] { beginCapture(id); });
     row->append(*addButton);
 
-    auto* const resetButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, MessageId::CommonReset));
-    resetButton->set_tooltip_text(gtkText(_textCatalog, MessageId::GtkShortcutResetTooltip));
+    auto* const resetButton = Gtk::make_managed<Gtk::Button>(gtkText(_textCatalog, SharedMessageId::CommonReset));
+    resetButton->set_tooltip_text(gtkText(_textCatalog, SharedMessageId::ShortcutResetTooltip));
     resetButton->signal_clicked().connect([this, id = action.id] { resetAction(id); });
     row->append(*resetButton);
 
@@ -485,7 +490,7 @@ namespace ao::gtk
     closeCapture();
 
     auto capturePtr = std::make_unique<Gtk::Window>();
-    capturePtr->set_title(gtkText(_textCatalog, MessageId::GtkShortcutCaptureTitle));
+    capturePtr->set_title(gtkText(_textCatalog, GtkMessageId::ShortcutCaptureTitle));
     capturePtr->set_transient_for(_hostForDialogs);
     capturePtr->set_modal(true);
     capturePtr->set_resizable(false);
@@ -493,11 +498,11 @@ namespace ao::gtk
     auto* const box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 8);
     box->set_margin(24);
 
-    auto* const prompt = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkShortcutCapturePrompt));
+    auto* const prompt = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, GtkMessageId::ShortcutCapturePrompt));
     box->append(*prompt);
 
     auto* const hint = Gtk::make_managed<Gtk::Label>(
-      i18n::requiredFormat(_textCatalog, MessageId::GtkShortcutCaptureCancelHint, {{"key", "Esc"}}));
+      i18n::requiredFormat(_textCatalog, GtkMessageId::ShortcutCaptureCancelHint, {{"key", "Esc"}}));
     hint->add_css_class("dim-label");
     box->append(*hint);
 

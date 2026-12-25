@@ -6,6 +6,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
@@ -165,15 +166,15 @@ namespace ao::uimodel
 
     return {
       {
-        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCueNumber)},
+        .label = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCueNumber)},
         .text = std::to_string(ordinal),
       },
       {
-        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentStart)},
+        .label = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackSegmentStart)},
         .text = segmentPosition(startFrame, sampleRate),
       },
       {
-        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentEnd)},
+        .label = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackSegmentEnd)},
         .text = segmentPosition(startFrame + frameCount, sampleRate),
       },
     };
@@ -399,7 +400,7 @@ namespace ao::uimodel
     {
       return TrackPropertiesFormRowView{
         .field = state->field,
-        .text = state->mixed ? std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TrackMultipleValues)}
+        .text = state->mixed ? std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackMultipleValues)}
                              : formatTrackFieldRawValue(_textCatalog, state->field, state->originalRawValue),
         .mixed = state->mixed,
         .editable = state->editable,

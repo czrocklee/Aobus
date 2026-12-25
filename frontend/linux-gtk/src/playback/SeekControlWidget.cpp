@@ -6,6 +6,7 @@
 #include "linux-gtk/common/AccessibleLabel.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
@@ -51,7 +52,7 @@ namespace ao::gtk
 
     // The scale has no visible label of its own; give assistive technology a name
     // and a hover tooltip consistent with the volume control.
-    setTooltipAndAccessibleLabel(_scale, gtkText(textCatalog, i18n::MessageId::PlaybackPosition));
+    setTooltipAndAccessibleLabel(_scale, gtkText(textCatalog, i18n::SharedMessageId::PlaybackPosition));
 
     // GtkRange still tracks the physical drag after its occurrence is replaced. Veto its
     // native changes before they move the thumb; live position updates can still set it.

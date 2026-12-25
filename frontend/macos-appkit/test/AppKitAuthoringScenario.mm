@@ -16,7 +16,9 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/audio/BackendProvider.h>
+#include <ao/i18n/AppKitMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/AppRuntime.h>
@@ -218,7 +220,7 @@ namespace ao::appkit::test
     NSInteger restoreItemIndex(NSMenu* menu, i18n::MessageCatalog const& catalog, bool enabled)
     {
       [menu update]; // Run the native menu's target validation, not just the model predicate.
-      auto const index = [menu indexOfItemWithTitle:catalogText(catalog, i18n::MessageId::AppKitRestoreFieldValue)];
+      auto const index = [menu indexOfItemWithTitle:catalogText(catalog, i18n::SharedMessageId::RestoreFieldValue)];
       AO_INVARIANT(index >= 0 && ([menu itemAtIndex:index].enabled != NO) == enabled,
                    "Restore must be available only when this batch row has a draft");
       return index;
@@ -720,7 +722,7 @@ namespace ao::appkit::test
                        "A real write failure must retire the binding before retry");
       [fixture.editor() refresh];
       auto* const status = requireTextField(fixture, @"editor-status");
-      auto* const reopen = catalogText(fixture.session().catalog(), i18n::MessageId::AppKitPropertiesStale);
+      auto* const reopen = catalogText(fixture.session().catalog(), i18n::AppKitMessageId::PropertiesStale);
       AO_INVARIANT([status.stringValue containsString:@"Hot title length 65536"] &&
                      [status.stringValue containsString:reopen] && !title.editable && model.state().dirty &&
                      !model.state().completed,
@@ -874,11 +876,11 @@ namespace ao::appkit::test
       AO_INVARIANT(performance != nil && fileInformation != nil,
                    "The property editor must expose its performance and file sections");
       AO_INVARIANT([performance.title
-                     isEqualToString:catalogText(session.catalog(), ao::i18n::MessageId::AppKitWorkPerformance)] != 0 &&
+                     isEqualToString:catalogText(session.catalog(), ao::i18n::AppKitMessageId::WorkPerformance)] != 0 &&
                      performance.action == @selector(toggleSection:),
                    "Section 3 must be the Work & Performance disclosure");
       AO_INVARIANT([fileInformation.title
-                     isEqualToString:catalogText(session.catalog(), ao::i18n::MessageId::AppKitFileInformation)] != 0,
+                     isEqualToString:catalogText(session.catalog(), ao::i18n::AppKitMessageId::FileInformation)] != 0,
                    "Section 4 must remain technical File Information");
       AO_INVARIANT(isControlInSection(dateField, performance) && !isControlInSection(dateField, fileInformation),
                    "The recording-date control must be placed in Work & Performance, not File Information");
@@ -974,7 +976,7 @@ namespace ao::appkit::test
                      model.state().fields.at(static_cast<std::size_t>(populatedDate.tag)).text.empty() &&
                      populatedDate.stringValue.length == 0 &&
                      [populatedDate.placeholderString
-                       isEqualToString:catalogText(session.catalog(), ao::i18n::MessageId::AppKitWillClear)] != 0,
+                       isEqualToString:catalogText(session.catalog(), ao::i18n::SharedMessageId::WillClear)] != 0,
                    "The native clear action must route an explicit empty recording date");
       auto* const clearSave = requireSaveButton();
       AO_INVARIANT(clearSave.enabled != 0, "The native recording-date clear must enable Save");
@@ -1638,7 +1640,7 @@ namespace ao::appkit::test
       AO_INVARIANT(original[0] != original[1] && !original[1].empty() && !original[2].empty(),
                    "The fixture must distinguish both source albums and a later selection from clear");
       auto before = revision();
-      auto* const mixed = catalogText(session.catalog(), i18n::MessageId::TrackMultipleValues);
+      auto* const mixed = catalogText(session.catalog(), i18n::SharedMessageId::TrackMultipleValues);
       auto* const clean = open();
       AO_INVARIANT(clean.editable && clean.stringValue.length == 0 && !model.state().dirty &&
                      [clean.placeholderString isEqual:mixed],
@@ -1694,8 +1696,8 @@ namespace ao::appkit::test
 
       before = revision();
       auto* const discardMenu = fieldMenu(open());
-      auto* const clearTitle =
-        catalogFormat(session.catalog(), i18n::MessageId::TrackClearFieldForTracks, {{"field", "Album"}, {"count", 2}});
+      auto* const clearTitle = catalogFormat(
+        session.catalog(), i18n::SharedMessageId::TrackClearFieldForTracks, {{"field", "Album"}, {"count", 2}});
       AO_INVARIANT([[discardMenu itemAtIndex:0].title isEqual:clearTitle],
                    "The clear action must name the specific field and bound track count");
       [discardMenu performActionForItemAtIndex:0];
@@ -1780,7 +1782,7 @@ namespace ao::appkit::test
       auto const accepted = model.tryEditTags({invalid});
       [fixture.editor() save:nil];
       auto const normalizationError =
-        i18n::requiredText(session.catalog(), i18n::MessageId::TrackPropertiesTextNormalizationFailed);
+        i18n::requiredText(session.catalog(), i18n::SharedMessageId::TrackPropertiesTextNormalizationFailed);
       AO_INVARIANT(!accepted && model.state().dirty && !model.state().busy &&
                      model.state().error == normalizationError && model.state().tags == std::vector{invalid} &&
                      revision() == before,
@@ -1834,7 +1836,7 @@ namespace ao::appkit::test
       auto* const year = requireTextField(fixture, @"year");
       auto* const menu = fieldMenu(year);
       auto* const clearTitle =
-        catalogFormat(catalog, i18n::MessageId::TrackClearFieldForTracks, {{"field", "Year"}, {"count", 2}});
+        catalogFormat(catalog, i18n::SharedMessageId::TrackClearFieldForTracks, {{"field", "Year"}, {"count", 2}});
       AO_INVARIANT([[menu itemAtIndex:0].title isEqualToString:clearTitle],
                    "Two occurrences of the same track must still present the two-track Clear label");
       editText(fixture.editor().window, @"year", @"2004");
@@ -2859,7 +2861,7 @@ namespace ao::appkit::test
                                                    "The blank-title clear preview must complete");
         AO_INVARIANT(preview.changes == expected, "{}", obligation);
       };
-      auto* const willClear = catalogText(fixture.session().catalog(), i18n::MessageId::AppKitWillClear);
+      auto* const willClear = catalogText(fixture.session().catalog(), i18n::SharedMessageId::WillClear);
       auto const open = [&](std::vector<TrackId> ids)
       {
         requireAdmission(model.beginProperties(std::move(ids)), "The blank-title draft must begin");

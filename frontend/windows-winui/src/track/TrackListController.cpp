@@ -11,6 +11,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
@@ -141,7 +142,7 @@ namespace ao::winui
             static_cast<std::uint32_t>(displayIndex),
             static_cast<std::uint32_t>(optItem->sourceIndex),
             group.imageId.raw(),
-            i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackCount, {{"count", group.rows.count}}),
+            i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackCount, {{"count", group.rows.count}}),
             std::move(heading.primaryText),
             std::move(heading.secondaryText),
             std::move(heading.tertiaryText),
@@ -438,7 +439,7 @@ namespace ao::winui
       auto label = trackHeaderLabel(_textCatalog, field);
       // The gripper names the column it widens, without the header's sort mark.
       auto const resizeName =
-        i18n::requiredFormat(_textCatalog, i18n::MessageId::WinUiTrackResizeColumn, {{"column", label}});
+        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackResizeColumn, {{"column", label}});
 
       if (auto const& optSort = state.presentation.optColumnSort; optSort && optSort->column == field)
       {

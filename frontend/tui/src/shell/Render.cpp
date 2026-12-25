@@ -11,6 +11,7 @@
 #include "tui/track/TrackDetailLines.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>
@@ -137,8 +138,8 @@ namespace ao::tui
     {
       // The filename fallback and the credit lines are detail labels outside the TrackField schema.
       std::int32_t labelColumns =
-        std::max(cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailFileName)),
-                 cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)));
+        std::max(cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackFileName)),
+                 cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditsHeading)));
 
       for (auto const field : trackDetailFields())
       {
@@ -271,7 +272,7 @@ namespace ao::tui
 
       header(0,
              options.sections.expanded[0]
-               ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMetadataHeading)}
+               ? std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackMetadataHeading)}
                : metadataSummary);
 
       if (options.sections.expanded[0])
@@ -289,8 +290,8 @@ namespace ao::tui
 
         if (options.focused)
         {
-          elements.push_back(
-            text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)} + " [Ctrl-K]"));
+          elements.push_back(text(
+            std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditsHeading)} + " [Ctrl-K]"));
         }
 
         for (std::size_t index = firstCreditLine; index < creditLines.size(); ++index)
@@ -307,7 +308,7 @@ namespace ao::tui
       elements.push_back(text(""));
       header(1,
              options.sections.expanded[1] || technicalSummary.empty()
-               ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackAudioPropertiesHeading)}
+               ? std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackAudioPropertiesHeading)}
                : technicalSummary);
 
       if (options.sections.expanded[1])
@@ -376,7 +377,7 @@ namespace ao::tui
 
     if (artworkPtr == nullptr)
     {
-      return text(i18n::requiredText(textCatalog, i18n::MessageId::CoverArtNone));
+      return text(i18n::requiredText(textCatalog, i18n::SharedMessageId::CoverArtNone));
     }
 
     if (optArtworkBox != nullptr)
@@ -478,7 +479,7 @@ namespace ao::tui
     auto const labelColumns = detailLabelContentColumns(textCatalog);
     auto contentColumns = std::max(coverColumns, labelColumns + kDetailValueColumns);
     contentColumns =
-      std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TrackNoSelection)));
+      std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackNoSelection)));
 
     return style::popupPanelColumnsForContent(contentColumns, terminalColumns);
   }
@@ -536,7 +537,7 @@ namespace ao::tui
     auto const bodyColumns = style::popupPanelBodyColumns(columns);
     auto metadataPtr =
       selectedTrack == nullptr
-        ? wrappedDetailText(i18n::requiredText(textCatalog, i18n::MessageId::TrackNoSelection), bodyColumns)
+        ? wrappedDetailText(i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackNoSelection), bodyColumns)
         : detailMetadata(textCatalog, *selectedTrack, bodyColumns, options);
 
     if (regions != nullptr)

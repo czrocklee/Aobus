@@ -7,6 +7,7 @@
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 
 #include <gtkmm/enums.h>
@@ -28,7 +29,7 @@ namespace ao::gtk::layout
       {
         _label.set_ellipsize(Pango::EllipsizeMode::END);
         _label.set_halign(Gtk::Align::START);
-        _label.set_text(gtkText(textCatalog, i18n::MessageId::CommonReady));
+        _label.set_text(gtkText(textCatalog, i18n::SharedMessageId::CommonReady));
       }
 
       Gtk::Widget& widget() override { return _label; }

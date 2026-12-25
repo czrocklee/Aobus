@@ -178,6 +178,7 @@ cc_library(
         ":implementation_headers",
         ":private_headers",
         "//app/i18n",
+        "//app/i18n/include:shared_message_ids",
         "//core/query",
         "//core/utility:unicode_text",
     ] + select({
@@ -192,6 +193,7 @@ cc_library(
         "//frontend/tui:__pkg__",
         "//frontend/windows-winui:__pkg__",
         "//test:__pkg__",
+        "//test/lint:__pkg__",
     ],
     deps = [
         ":uimodel_headers",
@@ -276,6 +278,7 @@ cc_test(
         "//app/runtime:runtime_test_support",
         "//app/i18n:completion",
         "//app/i18n:ordering",
+        "//app/i18n/include:shared_message_ids",
         ":private_headers",
         ":uimodel",
         ":layout",

@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/WritableTagList.h>
@@ -51,7 +52,7 @@ namespace ao::uimodel
       if (state.errorVisible)
       {
         state.errorText = i18n::requiredFormat(
-          textCatalog, i18n::MessageId::SmartListPreviewUnavailable, {{"diagnostic", input.errorMessage}});
+          textCatalog, i18n::SharedMessageId::SmartListPreviewUnavailable, {{"diagnostic", input.errorMessage}});
       }
 
       return state;
@@ -72,8 +73,8 @@ namespace ao::uimodel
 
     if (state.errorVisible)
     {
-      state.errorText =
-        i18n::requiredFormat(textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", input.errorMessage}});
+      state.errorText = i18n::requiredFormat(
+        textCatalog, i18n::SharedMessageId::TrackFilterError, {{"diagnostic", input.errorMessage}});
     }
 
     return state;
@@ -98,8 +99,9 @@ namespace ao::uimodel
 
   std::string formatSmartListExpressionDisplayText(i18n::MessageCatalog const& textCatalog, std::string_view expression)
   {
-    return expression.empty() ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::SmartListExpressionNone)}
-                              : std::string{expression};
+    return expression.empty()
+             ? std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::SmartListExpressionNone)}
+             : std::string{expression};
   }
 
   std::string combineSmartListEffectiveExpression(std::string_view parent, std::string_view local)
@@ -124,7 +126,7 @@ namespace ao::uimodel
   {
     if (title.empty() && artist.empty())
     {
-      return std::string{i18n::requiredText(textCatalog, i18n::MessageId::SmartListUntitledTrack)};
+      return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::SmartListUntitledTrack)};
     }
 
     auto const primary = title.empty() ? artist : title;
