@@ -810,7 +810,6 @@ zh_Hant:table {
     track_tags_changed { "{hasAdded, select, yes {已為 {trackCount, plural, one {# 首曲目} other {# 首曲目}} 新增 {addedCount} 個標籤{hasRemoved, select, yes {並移除了 {removedCount} 個標籤} other {}}} other {已為 {trackCount, plural, one {# 首曲目} other {# 首曲目}} 移除 {removedCount} 個標籤}}" }
     track_tags_stale { "標籤編輯器開啟期間，音樂庫已變更。請重新載入後再試一次。" }
     track_edit_stale { "編輯此項目期間，音樂庫已變更。請重新載入值後再試一次。" }
-    track_editing_unavailable { "目前無法編輯音樂庫。" }
     track_clear_field_for_tracks { "清除 {count, plural, other {# 首曲目}}的「{field}」" }
     track_properties_title { "屬性" }
     track_properties_selected_title { "屬性 — 已選取 {count, plural, one {# 首曲目} other {# 首曲目}}" }

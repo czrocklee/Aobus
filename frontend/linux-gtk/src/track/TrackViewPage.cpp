@@ -869,7 +869,7 @@ namespace ao::gtk
             owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::GtkMessageId::TrackEditStale));
             return;
           case rt::AuthoringStatus::Unavailable:
-            owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::SharedMessageId::TrackEditingUnavailable));
+            owner->setStatusMessage(gtkText(owner->_textCatalog, i18n::SharedMessageId::LibraryEditingUnavailable));
             return;
           case rt::AuthoringStatus::Applied: break;
         }

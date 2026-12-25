@@ -585,7 +585,7 @@ namespace ao::gtk::layout
           }
           else
           {
-            owner->reportError(gtkText(owner->_textCatalog, SharedMessageId::TrackEditingUnavailable));
+            owner->reportError(gtkText(owner->_textCatalog, SharedMessageId::LibraryEditingUnavailable));
           }
 
           owner->setSession(std::move(session));

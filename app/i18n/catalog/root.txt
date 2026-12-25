@@ -812,7 +812,6 @@ root:table {
     track_tags_changed { "{hasAdded, select, yes {Tags added {addedCount}{hasRemoved, select, yes { and removed {removedCount}} other {}}} other {Tags removed {removedCount}}} for {trackCount, plural, one {# track} other {# tracks}}" }
     track_tags_stale { "Library changed while the tag editor was open. Reload and try again." }
     track_edit_stale { "Library changed while this edit was open. Reload the value and try again." }
-    track_editing_unavailable { "Library editing is currently unavailable." }
     track_clear_field_for_tracks { "Clear {field} for {count, plural, one {# track} other {# tracks}}" }
     track_properties_title { "Properties" }
     track_properties_selected_title { "Properties — {count, plural, one {# track selected} other {# tracks selected}}" }

@@ -476,7 +476,7 @@ namespace ao::gtk
                   {
                     owner->setInteractionState(InteractionState::Editing);
                     auto const message = state == uimodel::TrackPropertiesCommitState::Unavailable
-                                           ? i18n::MessageRef{SharedMessageId::TrackEditingUnavailable}
+                                           ? i18n::MessageRef{SharedMessageId::LibraryEditingUnavailable}
                                            : i18n::MessageRef{GtkMessageId::TrackSaveStale};
                     AppDialog::presentMessage(*owner,
                                               gtkText(owner->_textCatalog, SharedMessageId::TrackSaveStaleTitle),

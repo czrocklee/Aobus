@@ -809,7 +809,6 @@ ja:table {
     track_tags_changed { "{hasAdded, select, yes {{trackCount, plural, one {# 曲} other {# 曲}}のタグを {addedCount} 件追加{hasRemoved, select, yes {し、{removedCount} 件削除しました} other {しました}}} other {{trackCount, plural, one {# 曲} other {# 曲}}のタグを {removedCount} 件削除しました}}" }
     track_tags_stale { "タグエディターが開いている間にライブラリが変更されました。再読み込みして再試行してください。" }
     track_edit_stale { "この編集が開いている間にライブラリが変更されました。値を再読み込みして再試行してください。" }
-    track_editing_unavailable { "現在ライブラリを編集できません。" }
     track_clear_field_for_tracks { "{count, plural, other {# 曲}}の「{field}」をクリア" }
     track_properties_title { "プロパティ" }
     track_properties_selected_title { "プロパティ — {count, plural, one {# 曲} other {# 曲}}を選択中" }

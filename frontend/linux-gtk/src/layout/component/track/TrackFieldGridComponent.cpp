@@ -1121,7 +1121,7 @@ namespace ao::gtk::layout
               return true;
             case rt::AuthoringStatus::Stale: message = gtkText(_textCatalog, GtkMessageId::TrackEditStale); break;
             case rt::AuthoringStatus::Unavailable:
-              message = gtkText(_textCatalog, SharedMessageId::TrackEditingUnavailable);
+              message = gtkText(_textCatalog, SharedMessageId::LibraryEditingUnavailable);
               break;
           }
         }

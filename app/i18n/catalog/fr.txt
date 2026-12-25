@@ -809,7 +809,6 @@ fr:table {
     track_tags_changed { "{hasAdded, select, yes {Tags ajoutés {addedCount}{hasRemoved, select, yes { et supprimés {removedCount}} other {}}} other {Tags supprimés {removedCount}}} pour {trackCount, plural, one {# morceau} other {# morceaux}}" }
     track_tags_stale { "La bibliothèque a changé pendant que l''éditeur de tags était ouvert. Rechargez et réessayez." }
     track_edit_stale { "La bibliothèque a changé pendant que cette modification était ouverte. Rechargez la valeur et réessayez." }
-    track_editing_unavailable { "L''édition de la bibliothèque est actuellement indisponible." }
     track_clear_field_for_tracks { "Effacer « {field} » sur {count, plural, one {# morceau} other {# morceaux}}" }
     track_properties_title { "Propriétés" }
     track_properties_selected_title { "Propriétés — {count, plural, one {# morceau sélectionné} other {# morceaux sélectionnés}}" }

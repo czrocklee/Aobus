@@ -32,7 +32,7 @@ namespace ao::uimodel
         case rt::AuthoringStatus::Stale:
           return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderChanged)};
         case rt::AuthoringStatus::Unavailable:
-          return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderEditingUnavailable)};
+          return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryEditingUnavailable)};
       }
 
       AO_FATAL("List order command returned an unknown authoring status");

@@ -882,6 +882,8 @@ namespace ao::i18n::test
     CHECK(requiredText(german, SharedMessageId::LibraryQuickFilterPlaceholder) ==
           "Titel, Interpreten, Alben und Tags filtern…");
     CHECK(requiredText(german, SharedMessageId::ListFieldPreview) == "Vorschau");
+    CHECK(requiredText(german, SharedMessageId::LibraryEditingUnavailable) ==
+          "Die Bibliothek kann derzeit nicht bearbeitet werden.");
     CHECK(requiredText(german, SharedMessageId::ListManualOrder) == "Manuelle Reihenfolge");
     CHECK(requiredText(german, SharedMessageId::ListMoveToTopAction) ==
           "An den Anfang der manuellen Reihenfolge verschieben");

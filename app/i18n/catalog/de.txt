@@ -809,7 +809,6 @@ de:table {
     track_tags_changed { "{hasAdded, select, yes {Tags hinzugefügt: {addedCount}{hasRemoved, select, yes {; entfernt: {removedCount}} other {}}} other {Tags entfernt: {removedCount}}} für {trackCount, plural, one {# Titel} other {# Titel}}" }
     track_tags_stale { "Die Bibliothek wurde geändert, während der Tag-Editor geöffnet war. Laden Sie neu und versuchen Sie es erneut." }
     track_edit_stale { "Die Bibliothek wurde während dieser Bearbeitung geändert. Laden Sie den Wert neu und versuchen Sie es erneut." }
-    track_editing_unavailable { "Die Bearbeitung der Bibliothek ist derzeit nicht verfügbar." }
     track_clear_field_for_tracks { "„{field}“ für {count, plural, one {# Titel} other {# Titel}} leeren" }
     track_properties_title { "Eigenschaften" }
     track_properties_selected_title { "Eigenschaften — {count, plural, one {# Titel ausgewählt} other {# Titel ausgewählt}}" }

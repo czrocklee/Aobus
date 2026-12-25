@@ -809,7 +809,6 @@ es:table {
     track_tags_changed { "{hasAdded, select, yes {Etiquetas añadidas {addedCount}{hasRemoved, select, yes { y eliminadas {removedCount}} other {}}} other {Etiquetas eliminadas {removedCount}}} para {trackCount, plural, one {# pista} other {# pistas}}" }
     track_tags_stale { "La biblioteca cambió mientras el editor de etiquetas estaba abierto. Recarga e inténtalo de nuevo." }
     track_edit_stale { "La biblioteca cambió mientras esta edición estaba abierta. Recarga el valor e inténtalo de nuevo." }
-    track_editing_unavailable { "La edición de la biblioteca no está disponible actualmente." }
     track_clear_field_for_tracks { "Borrar «{field}» en {count, plural, one {# pista} other {# pistas}}" }
     track_properties_title { "Propiedades" }
     track_properties_selected_title { "Propiedades — {count, plural, one {# pista seleccionada} other {# pistas seleccionadas}}" }

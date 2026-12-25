@@ -351,7 +351,7 @@ namespace ao::gtk::test
     SECTION("unavailable authoring is not a revision conflict")
     {
       fixture.beginClosing();
-      expected = i18n::SharedMessageId::TrackEditingUnavailable;
+      expected = i18n::SharedMessageId::LibraryEditingUnavailable;
     }
 
     auto const message = std::string{i18n::requiredText(catalog, expected)};

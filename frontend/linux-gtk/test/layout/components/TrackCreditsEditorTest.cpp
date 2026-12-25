@@ -19,6 +19,8 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/AppRuntime.h>
@@ -810,8 +812,8 @@ namespace ao::gtk::layout::test
       ao::test::requireValue(uimodel::loadTrackCreditsEditorBaseline(editing.library().snapshot(), std::array{id}));
     auto scope = FakeTrackDetailScope{{.trackIds = {id}, .credits = std::move(sections)}};
     auto windowFixture = CreditsEditorWindowFixture{};
-    auto editor = TrackCreditsEditor{
-      asyncRuntime, editing, completion, notifications, ao::test::englishMessageCatalog(), &scope, nullptr};
+    auto const catalog = ao::test::messageCatalog("de");
+    auto editor = TrackCreditsEditor{asyncRuntime, editing, completion, notifications, catalog, &scope, nullptr};
     windowFixture.mount(editor);
     windowFixture.present();
     click(editor, "ao-credits-edit");
@@ -822,14 +824,15 @@ namespace ao::gtk::layout::test
     emitClicked(button(editor, "ao-credits-commit"));
     REQUIRE(executor.tryWaitUntilQueued());
     commands.beginClosing();
-    auto const hasUnavailable = [&notifications]
+    auto const expected = i18n::requiredText(catalog, i18n::SharedMessageId::LibraryEditingUnavailable);
+    auto const hasUnavailable = [&notifications, expected]
     {
       return std::ranges::any_of(notifications.feed().entries,
-                                 [](auto const& notification)
+                                 [expected](auto const& notification)
                                  {
                                    auto const* text = std::get_if<std::string>(&notification.message);
                                    return notification.severity == rt::NotificationSeverity::Error && text != nullptr &&
-                                          *text == "Library editing is currently unavailable.";
+                                          *text == expected;
                                  });
     };
     REQUIRE(executor.tryDrainUntil(hasUnavailable));
