@@ -41,7 +41,7 @@ namespace ao::tui
   /// FTXUI node allocation for rows that merely re-enter the window instead of
   /// rebuilding them every frame.
   ///
-  /// Only the row body (column cells and separators) is cached; the playing
+  /// The cached body includes the file status and data columns. The playing
   /// marker, selection/mark styles, and the hit-region reflector depend on
   /// per-frame state and are wrapped around the cached body on every frame.
   ///

@@ -1054,6 +1054,8 @@ zh_Hant:table {
     tui_panel_resize_keys_compact { "Tab · ←/→ · Enter · Esc" }
     tui_panel_resize { "移動目前側欄的分隔線" }
     tui_detail_file_name { "檔案名稱" }
+    tui_detail_file_missing { "檔案遺失" }
+    tui_detail_file_error { "檔案錯誤" }
     tui_detail_focus { "進入曲目詳情" }
     tui_detail_keys { "Shift+←/→ 調整寬度 · j/k 分節 · Enter 展開/收合 · ←/→ 收合/展開 · PgUp/PgDn 捲動 · Esc 曲目" }
     tui_detail_keys_compact { "Shift+←/→ 調整寬度 · Enter 展開/收合 · Esc 曲目" }

@@ -202,9 +202,11 @@ Pickers and read-only modal pages accept `Up`/`Down`, `j`/`k`, `PageUp`/`PageDow
 
 Lists docks as a sidebar when pinned (`L` / `:sidebar`) and its width (26 columns in automatic mode) leaves at least 72 track-content columns after Detail; at narrower widths the pin preference is preserved and the chooser popup remains available. Clicking the already active List preserves its filter and marks.
 
+Track rows show the library's recorded file status before the data columns: `?` for missing, `!` for error, and no symbol for available. The playback caret `>` can appear alongside either symbol.
+
 Overlay-specific controls:
 
-- **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures. When Detail has focus and a track is selected, the status line shows the active Properties and quick-tag shortcuts as space permits. Click either shortcut to open its editor.
+- **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures. Detail explains the focused track's `?` or `!` above **Metadata**, even when the section is collapsed. When Detail has focus and a track is selected, the status line shows the active Properties and quick-tag shortcuts as space permits. Click either shortcut to open its editor.
 - **Output (`o`):** Opens on the confirmed device/profile when listed, leaving focus clear during a pending request or missing named PipeWire route (`Enter` is a no-op until a row is focused). `Enter` on a device/profile selects it and closes; `Enter` on `Let system use other outputs` toggles route permission and keeps the popover open.
 - **Notifications (`n`):** Focus starts on the dismissible compact status or the first clearable detail. `Up`/`Down` or `k`/`j` move between dismissible rows, skipping pinned details and running tasks. At either end they scroll one line instead. `PageUp`/`PageDown`, `Home`/`End`, and the wheel scroll without moving focus. `x` hides the focused row only while it is visible. Clicking a dismissible row hides it directly. Hiding the compact status leaves the details available. `Escape` closes the panel.
 - **Views (`p`), Pipeline (`a`), Help (`?` / `F1`):** `Escape` closes; `Enter` activates in Views; navigation keys scroll Help.
