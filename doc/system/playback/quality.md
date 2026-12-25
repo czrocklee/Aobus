@@ -142,8 +142,11 @@ rate, channels, and representation independently ([decoding and PCM](decoding-an
     `LosslessPadding` (`LosslessPadded`).
   - Float-to-float widening emits `LosslessFloat`; float narrowing emits `Truncation`
     (`LinearIntervention`).
-  - Integer-to-`Float32Le` emits `LosslessFloat` through `24` proven source bits and
-    `Truncation` above `24` bits.
+  - An observed conversion from signed integer to 32-bit float (`Float32Le` or a 32-bit
+    floating-point `SignalFormat`) emits `LosslessFloat` if either the incoming integer
+    precision or the proven source precision is at most 25 bits including the sign bit;
+    otherwise it emits `Truncation`. With 24 bits of significand precision, binary32
+    represents every integer in `[-2^24, 2^24 - 1]` exactly, but not every 26-bit integer.
   - Integer narrowing or `Float32Le`-to-integer conversion emits `LosslessRoundTrip`
     (`LosslessPadded` or `LosslessFloat`) **only** when round-trip proof remains valid and
     the destination encoding's nominal bits `>=` proven source `precisionBits` (for example,

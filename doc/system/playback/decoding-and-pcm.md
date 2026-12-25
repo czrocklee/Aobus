@@ -63,9 +63,11 @@ preference order:
 | Integer, `25–32` bits   | `Signed32Le`                                                                  |
 | 32-bit float            | `Float32Le`                                                                   |
 
-Integer-to-`Float32Le` conversion is bit-transparent only up to 24 bits. Float-to-integer
-conversions, precision reductions, zero precision, `> 32`-bit integers, and non-32-bit
-floats produce no candidates.
+The decoder adapter offers `Float32Le` for integer sources only up to 24 bits. This
+selection policy differs from the
+[exactness limit for observed conversions](quality.md#format-transitions-and-integer-round-trip-proof).
+Float-to-integer conversions, precision reductions, zero precision, `> 32`-bit integers,
+and non-32-bit floats produce no candidates.
 
 ## DecoderSession lifecycle, inspection, and seeking
 

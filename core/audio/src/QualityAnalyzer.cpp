@@ -18,6 +18,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <set>
 #include <span>
@@ -55,11 +56,10 @@ namespace ao::audio
       return std::get<SignalFormat>(format).precisionBits;
     }
 
-    bool isLosslessBitDepthChange(NodeFormat const& sourceFormat, NodeFormat const& destinationFormat) noexcept
+    bool isLosslessBitDepthChange(SignalFormat const& sourceSignal,
+                                  SignalFormat const& destinationSignal,
+                                  std::optional<std::uint8_t> const optProvenPrecision) noexcept
     {
-      auto const sourceSignal = signalFormat(sourceFormat);
-      auto const destinationSignal = signalFormat(destinationFormat);
-
       if (sourceSignal.sampleKind == destinationSignal.sampleKind)
       {
         return sourceSignal.precisionBits <= destinationSignal.precisionBits;
@@ -67,19 +67,13 @@ namespace ao::audio
 
       if (sourceSignal.sampleKind == SampleKind::Integer && destinationSignal.sampleKind == SampleKind::FloatingPoint)
       {
-        return representationBits(destinationFormat) == 32U && sourceSignal.precisionBits <= 24U;
+        constexpr std::uint8_t kFloat32ExactSignedBits = std::numeric_limits<float>::digits + 1;
+        auto const provenBits = optProvenPrecision.value_or(0U);
+        return destinationSignal.precisionBits == 32U && (sourceSignal.precisionBits <= kFloat32ExactSignedBits ||
+                                                          (provenBits != 0U && provenBits <= kFloat32ExactSignedBits));
       }
 
       return false;
-    }
-
-    bool hasFormatPrecisionChange(NodeFormat const& sourceFormat, NodeFormat const& destinationFormat) noexcept
-    {
-      auto const sourceSignal = signalFormat(sourceFormat);
-      auto const destinationSignal = signalFormat(destinationFormat);
-      return sourceSignal.precisionBits != destinationSignal.precisionBits ||
-             sourceSignal.sampleKind != destinationSignal.sampleKind ||
-             representationBits(sourceFormat) != representationBits(destinationFormat);
     }
 
     void addFinding(NodeQualityAssessment& assessment, QualityFinding finding)
@@ -523,7 +517,8 @@ namespace ao::audio
         optProvenPrecision.reset();
       }
 
-      if (hasFormatPrecisionChange(f1, f2))
+      if (s1.precisionBits != s2.precisionBits || s1.sampleKind != s2.sampleKind ||
+          representationBits(f1) != representationBits(f2))
       {
         if (s1.sampleKind == SampleKind::FloatingPoint && s2.sampleKind == SampleKind::Integer &&
             optProvenPrecision.value_or(UINT8_MAX) <= s2.precisionBits)
@@ -536,7 +531,7 @@ namespace ao::audio
                        .optToFormat = f2,
                      });
         }
-        else if (isLosslessBitDepthChange(f1, f2))
+        else if (isLosslessBitDepthChange(s1, s2, optProvenPrecision))
         {
           addFinding(
             targetAssessment,
