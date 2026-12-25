@@ -17,7 +17,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/pixel.hpp>
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/screen/string.hpp>
@@ -83,10 +82,10 @@ namespace ao::tui::test
         auto const selectedRow = regions.front().box;
         CHECK(selectedRow.x_min == 2);
         CHECK(selectedRow.x_max == columns - 3);
-        CHECK(rendered.screen.PixelAt(1, selectedRow.y_min).background_color == Color::Default);
-        CHECK(rendered.screen.PixelAt(2, selectedRow.y_min).background_color == Color::Yellow);
-        CHECK(rendered.screen.PixelAt(columns - 3, selectedRow.y_min).background_color == Color::Yellow);
-        CHECK(rendered.screen.PixelAt(columns - 2, selectedRow.y_min).background_color == Color::Default);
+        checkDefaultSurface(rendered.screen.PixelAt(1, selectedRow.y_min));
+        checkInteractiveSurface(rendered.screen.PixelAt(2, selectedRow.y_min));
+        checkInteractiveSurface(rendered.screen.PixelAt(columns - 3, selectedRow.y_min));
+        checkDefaultSurface(rendered.screen.PixelAt(columns - 2, selectedRow.y_min));
         auto const& scrollbar = rendered.screen.PixelAt(columns - 2, selectedRow.y_min).character;
         CHECK((!scrollbar.empty() && scrollbar != " ") == (count == 40));
       }
@@ -280,6 +279,10 @@ namespace ao::tui::test
     REQUIRE(selectedTrackLine >= 0);
     CHECK(albumALine < firstTrackLine);
     CHECK(albumBLine < selectedTrackLine);
+    auto const optArtist = findTextCells(rendered.screen, "Artist");
+    REQUIRE(optArtist);
+    CHECK(optArtist->y_min == albumALine);
+    checkSecondaryText(rendered.screen.PixelAt(optArtist->x_min, albumALine));
     CHECK_FALSE(rendered.screen.PixelAt(2, albumBLine).inverted);
     CHECK_FALSE(rendered.screen.PixelAt(2, selectedTrackLine).inverted);
     checkInteractiveSurface(rendered.screen.PixelAt(2, selectedTrackLine));

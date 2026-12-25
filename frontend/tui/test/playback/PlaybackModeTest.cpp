@@ -22,7 +22,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 
 #include <array>
 #include <chrono>
@@ -85,7 +84,7 @@ namespace ao::tui::test
           {
             buttonText += hovered.screen.PixelAt(column, box.y_min).character;
             checkInteractiveSurface(hovered.screen.PixelAt(column, box.y_min));
-            CHECK(normal.screen.PixelAt(column, box.y_min).background_color == ftxui::Color::Default);
+            checkDefaultSurface(normal.screen.PixelAt(column, box.y_min));
           }
 
           std::erase(buttonText, ' ');
@@ -94,13 +93,13 @@ namespace ao::tui::test
           CHECK(box.x_max + 1 == outputBox.x_min);
           CHECK(outputBox.x_max < width);
           CHECK(hovered.text.contains(std::string{code} + "  PW"));
-          CHECK(hovered.screen.PixelAt(outputBox.x_min, outputBox.y_min).background_color == ftxui::Color::Default);
+          checkDefaultSurface(hovered.screen.PixelAt(outputBox.x_min, outputBox.y_min));
           view.playbackModeHovered = false;
           view.outputDeviceHovered = true;
           auto const outputHovered = renderElement(playbackBar(catalog, view), width, 1);
           CHECK(outputHovered.text == normal.text);
           checkInteractiveSurface(outputHovered.screen.PixelAt(outputBox.x_min, outputBox.y_min));
-          CHECK(outputHovered.screen.PixelAt(box.x_max, box.y_min).background_color == ftxui::Color::Default);
+          checkDefaultSurface(outputHovered.screen.PixelAt(box.x_max, box.y_min));
 
           if (firstBox.IsEmpty())
           {
@@ -550,7 +549,7 @@ namespace ao::tui::test
 
       for (auto column = previousBox.x_min; column <= previousBox.x_max; ++column)
       {
-        CHECK(playback.screen.PixelAt(column, previousBox.y_min).background_color == ftxui::Color::Default);
+        checkDefaultSurface(playback.screen.PixelAt(column, previousBox.y_min));
       }
 
       auto const rendered = renderElement(

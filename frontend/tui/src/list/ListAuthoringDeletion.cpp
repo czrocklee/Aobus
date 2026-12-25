@@ -458,7 +458,7 @@ namespace ao::tui
     {
       // The runtime is still answering, and the question has nothing
       // truthful to say about the scope yet.
-      rows.push_back(text(kCellEllipsis) | style::muted());
+      rows.push_back(text(kCellEllipsis));
       return rows;
     }
 
@@ -546,8 +546,6 @@ namespace ao::tui
     {
       if (confirmation.previewReady)
       {
-        // The destructive answer carries the danger color, and Escape is named
-        // for what it does: nothing is deleted.
         footer.push_back(state.confirmationMouseBindings.bind(
           style::shortcutChip("Enter",
                               i18n::requiredText(state.textCatalog,

@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
 namespace ftxui
 {
@@ -29,7 +30,13 @@ namespace ao::tui
 {
   class KeymapPlan;
 
-  uimodel::AobusSoulRgb qualityIndicatorColor(uimodel::AudioQualityCategory category);
+  struct QualityIndicatorStyle final
+  {
+    std::string_view symbol;
+    uimodel::AobusSoulRgb color;
+  };
+
+  QualityIndicatorStyle qualityIndicatorStyle(uimodel::AudioQualityCategory category);
 
   struct QualityPanelView final
   {

@@ -15,7 +15,6 @@
 #include <ftxui/component/mouse.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 
 #include <cstdint>
 #include <utility>
@@ -72,8 +71,7 @@ namespace ao::tui::test
           {
             CHECK(box.x_min == box.x_max);
             CHECK(box.y_min == box.y_max);
-            CHECK(rendered.screen.PixelAt(box.x_min, box.y_min).background_color ==
-                  (hovered ? Color{Color::Yellow} : Color{Color::Default}));
+            checkInteractiveSurface(rendered.screen.PixelAt(box.x_min, box.y_min), hovered);
           }
 
           for (auto const& box : {hits.navigationDividerBox, hits.detailDividerBox})
@@ -87,7 +85,8 @@ namespace ao::tui::test
             CHECK(rendered.screen.PixelAt(box.x_max, 2).character == "│");
             checkDefaultSurface(rendered.screen.PixelAt(box.x_min - 1, 2));
             checkDefaultSurface(rendered.screen.PixelAt(box.x_max + 1, 2));
-            CHECK((rendered.screen.PixelAt(box.x_min, 2).foreground_color != Color{Color::Default}) == hovered);
+            CHECK(rendered.screen.PixelAt(box.x_min, 2).bold == hovered);
+            CHECK(rendered.screen.PixelAt(box.x_max, 2).bold == hovered);
           }
 
           CHECK(hits.hitTestButton(hits.navigationDividerBox.x_max, 2).hoveredButton ==

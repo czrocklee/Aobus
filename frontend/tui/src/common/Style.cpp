@@ -11,6 +11,7 @@
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -53,8 +54,7 @@ namespace ao::tui::style
 
       if (!button.label.empty())
       {
-        auto labelPtr = ftxui::text(button.label);
-        parts.push_back(button.hovered ? std::move(labelPtr) : std::move(labelPtr) | muted());
+        parts.push_back(ftxui::text(button.label));
       }
 
       if (!button.label.empty() && !button.value.empty())
@@ -65,7 +65,7 @@ namespace ao::tui::style
       if (!button.value.empty())
       {
         auto valuePtr = ftxui::text(button.value);
-        parts.push_back(button.hovered ? std::move(valuePtr) : std::move(valuePtr) | accent() | ftxui::bold);
+        parts.push_back(button.hovered ? std::move(valuePtr) : std::move(valuePtr) | accent());
       }
 
       auto elementPtr = ftxui::hbox(std::move(parts));
@@ -103,7 +103,7 @@ namespace ao::tui::style
     {
       return ftxui::clear_under(ftxui::hbox({
         frameEdge("─ "),
-        ftxui::text(label) | accent() | ftxui::bold,
+        ftxui::text(label) | accent(),
         frameEdge(" "),
       }));
     }
@@ -123,11 +123,8 @@ namespace ao::tui::style
       });
     }
 
-    // FTXUI paints a color decorator before its children, so an inner color
-    // wins over an outer one. The interactive surface paints after its
-    // content instead: a selected or hovered cell that carries its own
-    // accent still renders the one readable pair rather than, say, cyan on
-    // yellow. Attributes such as dim and inversion stay with the content.
+    // Paint the pair after the children: FTXUI's inner color decorators
+    // otherwise win, while attributes such as mark inversion must survive.
     class InteractiveSurfaceNode final : public ftxui::Node
     {
     public:
@@ -177,34 +174,40 @@ namespace ao::tui::style
     return std::move(popoverPtr) | ftxui::borderEmpty | ftxui::clear_under;
   }
 
-  ftxui::Decorator muted()
+  bool isMonochrome()
   {
-    return [](ftxui::Element elementPtr) { return std::move(elementPtr) | ftxui::dim; };
+    return ftxui::Terminal::ColorSupport() == ftxui::Terminal::Color::Palette1;
   }
 
   ftxui::Decorator accent()
   {
-    return ftxui::color(ftxui::Color::Cyan);
+    return ftxui::bold;
   }
 
   ftxui::Decorator success()
   {
-    return ftxui::color(ftxui::Color::Green);
+    return ftxui::bold;
   }
 
   ftxui::Decorator warning()
   {
-    return ftxui::color(ftxui::Color::Yellow);
+    return ftxui::bold;
   }
 
   ftxui::Decorator danger()
   {
-    return ftxui::color(ftxui::Color::Red);
+    return ftxui::bold;
   }
 
   ftxui::Decorator interactiveSurface()
   {
-    return [](ftxui::Element elementPtr) { return warmInteractiveSurface(std::move(elementPtr)); };
+    // Selection has to coexist with reverse video on a marked row or a text caret.
+    if (isMonochrome())
+    {
+      return [](ftxui::Element elementPtr) { return std::move(elementPtr) | ftxui::bold | ftxui::underlined; };
+    }
+
+    return warmInteractiveSurface;
   }
 
   ftxui::Decorator selected()
@@ -228,8 +231,8 @@ namespace ao::tui::style
   ftxui::Element shortcutChip(std::string_view const key, std::string_view const label)
   {
     return ftxui::hbox({
-      ftxui::text(key) | accent() | ftxui::bold,
-      ftxui::text(" " + std::string{label}) | ftxui::dim,
+      ftxui::text(key) | accent(),
+      ftxui::text(" " + std::string{label}),
     });
   }
 
@@ -240,7 +243,7 @@ namespace ao::tui::style
 
   ftxui::Element panelFooterHint(std::string_view const hint)
   {
-    return ftxui::text(hint) | ftxui::dim;
+    return ftxui::text(hint);
   }
 
   ftxui::Element statusSlot(ftxui::Element bodyPtr, std::int32_t const minColumns)
@@ -262,12 +265,7 @@ namespace ao::tui::style
     auto const concealed = onHoverOnly && !hovered;
     auto indicatorPtr = text(concealed ? "│" : std::string{arrow}) | reflect(box);
 
-    if (concealed)
-    {
-      return indicatorPtr;
-    }
-
-    return std::move(indicatorPtr) | (hovered ? buttonHover() : dim);
+    return hovered ? std::move(indicatorPtr) | buttonHover() : indicatorPtr;
   }
 
   ftxui::Element panelDivider(std::string_view const arrow,
@@ -351,7 +349,7 @@ namespace ao::tui::style
   {
     auto const titlePart = [](std::string_view const label, ftxui::Box* const box)
     {
-      auto elementPtr = ftxui::text(label) | accent() | ftxui::bold;
+      auto elementPtr = ftxui::text(label) | accent();
 
       if (box != nullptr)
       {
@@ -367,16 +365,16 @@ namespace ao::tui::style
     {
       auto titleElements = ftxui::Elements{};
       titleElements.reserve(options.rightTitle.empty() ? 3 : kPanelTitleRightPartReserve);
-      titleElements.push_back(ftxui::text("─ ") | accent() | ftxui::bold);
+      titleElements.push_back(ftxui::text("─ ") | accent());
       titleElements.push_back(titlePart(title, options.titleBox));
 
       if (!options.rightTitle.empty())
       {
-        titleElements.push_back(ftxui::text(" ─ ") | accent() | ftxui::bold);
+        titleElements.push_back(ftxui::text(" ─ ") | accent());
         titleElements.push_back(titlePart(options.rightTitle, options.rightTitleBox));
       }
 
-      titleElements.push_back(ftxui::text(" ") | accent() | ftxui::bold);
+      titleElements.push_back(ftxui::text(" ") | accent());
       titleElementPtr = ftxui::hbox(std::move(titleElements));
     }
 

@@ -407,9 +407,9 @@ namespace ao::tui
 
       rows.push_back(SelectableListRow{
         .elementPtr = hbox({
-          text(fitCellText(specRow.label, labelColumns)) | style::muted(),
+          text(fitCellText(specRow.label, labelColumns)),
           text("  "),
-          view.mixed ? std::move(valuePtr) | style::muted() : std::move(valuePtr),
+          view.mixed ? std::move(valuePtr) | dim : std::move(valuePtr),
         }),
       });
     }
@@ -417,7 +417,7 @@ namespace ao::tui
     for (auto const& row : _form.segmentRows())
     {
       rows.push_back(SelectableListRow{
-        .elementPtr = hbox({text(fitCellText(row.label, labelColumns)) | style::muted(), text("  "), text(row.text)}),
+        .elementPtr = hbox({text(fitCellText(row.label, labelColumns)), text("  "), text(row.text)}),
       });
     }
 
@@ -575,7 +575,7 @@ namespace ao::tui
       auto const sections = _form.creditSections();
       auto const& section = sections[static_cast<std::size_t>(*optKind)];
       auto const value = uimodel::formatTrackCreditSectionSummary(_textCatalog, section);
-      return hbox({text(value) | flex, text(" [Enter]") | dim});
+      return hbox({text(value) | flex, text(" [Enter]")});
     }
 
     if (row.intent == FieldIntent::ExplicitClear)
@@ -592,7 +592,7 @@ namespace ao::tui
       // value into their empty input or making them erase it again.
       auto markerPtr = text(row.mixed ? std::string{i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues)}
                                       : row.baselineText) |
-                       style::muted();
+                       dim;
       return focused ? hbox({emptyInputCaret(), std::move(markerPtr)}) : std::move(markerPtr);
     }
 
@@ -615,7 +615,7 @@ namespace ao::tui
       auto const& row = _metadataRows[index];
       auto const rowFocused = _focusedMetadataRow == index;
 
-      auto activePtr = text(rowFocused ? "> " : "  ") | (rowFocused ? bold : style::muted());
+      auto activePtr = text(rowFocused ? "> " : "  ") | bold;
       auto changedPtr = text(row.intent != FieldIntent::Unchanged ? "* " : "  ") | style::warning();
 
       auto cells = Elements{
@@ -658,7 +658,7 @@ namespace ao::tui
       .elementPtr = hbox({
                       text(_focusedMetadataRow == _metadataRows.size() ? "> " : "  "),
                       text(_spec.creditsLabel),
-                      text(" [Enter / Ctrl-O]") | dim,
+                      text(" [Enter / Ctrl-O]"),
                     }) |
                     ftxui::reflect(_rowBoxes.back()),
     });

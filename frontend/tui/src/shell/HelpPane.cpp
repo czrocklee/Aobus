@@ -307,8 +307,7 @@ namespace ao::tui
           rows.push_back(separator());
         }
 
-        rows.push_back(text(ellipsizeToCellWidth(row.group, style::popupPanelBodyColumns(columns))) | bold |
-                       style::accent());
+        rows.push_back(text(ellipsizeToCellWidth(row.group, style::popupPanelBodyColumns(columns))) | style::accent());
       }
 
       rows.push_back(helpPaneRow(row, widths));
@@ -328,7 +327,7 @@ namespace ao::tui
         vbox({
           (mouseRegions != nullptr ? style::scrollablePanelBody : style::panelBody)(std::move(bodyPtr)),
           style::panelBody(separator()),
-          style::panelBody(text(ellipsizeToCellWidth(help.footer, style::popupPanelBodyColumns(columns))) | dim),
+          style::panelBody(text(ellipsizeToCellWidth(help.footer, style::popupPanelBodyColumns(columns)))),
         })) |
       size(WIDTH, EQUAL, columns);
     return mouseRegions != nullptr ? mousePanel(std::move(panelPtr), *mouseRegions) : std::move(panelPtr);

@@ -38,8 +38,6 @@ namespace ao::tui
              (item.detail.empty() ? 0 : cellWidth(kPresentationDetailSeparator) + cellWidth(item.detail));
     }
 
-    // The name carries the row; its description recedes so a scan down the
-    // list reads names first.
     ftxui::Element presentationPanelRowLabel(TrackPresentationNavEntry const& item)
     {
       using namespace ftxui;
@@ -50,8 +48,10 @@ namespace ao::tui
       }
 
       // Spend constrained row width on the name before shortening its description.
-      return hbox(
-        {text(item.label) | notflex, text(std::string{kPresentationDetailSeparator} + item.detail) | dim | xflex});
+      return hbox({
+        text(item.label) | notflex,
+        text(std::string{kPresentationDetailSeparator} + item.detail) | xflex,
+      });
     }
   } // namespace
 

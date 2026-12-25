@@ -258,7 +258,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      rows.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)) | dim);
+      rows.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)));
     }
 
     auto warningPtr = emptyElement();
@@ -275,7 +275,7 @@ namespace ao::tui
     }
 
     return vbox({
-             style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)) | dim),
+             style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope))),
              _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
              style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
                                         reflect(_keyboardViewport)),

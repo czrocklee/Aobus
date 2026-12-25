@@ -76,7 +76,9 @@ namespace
     app.add_option("--config", options.configPath, "TUI workspace config path");
     app
       .add_option(
-        "--cover-art-mode", options.coverArtMode, "Cover art renderer (default: saved preference, otherwise auto)")
+        "--cover-art-mode",
+        options.coverArtMode,
+        "Cover art renderer (default: saved preference, otherwise auto; monochrome when NO_COLOR is nonempty)")
       ->check(CLI::IsMember{ao::tui::kCoverArtModes | std::views::transform(&ao::tui::CoverArtModeDescriptor::name) |
                             std::ranges::to<std::vector<std::string_view>>()});
     app.add_option("--system-media", systemMedia, "System media controls (auto or off)")

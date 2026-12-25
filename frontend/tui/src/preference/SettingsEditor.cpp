@@ -707,14 +707,13 @@ namespace ao::tui
 
         if (_page == SettingsPage::General)
         {
-          rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsLanguageHint)) | dim);
+          rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsLanguageHint)));
         }
         else if (_page == SettingsPage::Appearance &&
                  kAppearanceRows[index].preference == AppearancePreference::CoverArt)
         {
           rows.push_back(paragraph(i18n::requiredFormat(
-                           _textCatalog, MessageId::TuiSettingsEffectiveCover, {{"mode", _outputs.coverMode()}})) |
-                         dim);
+            _textCatalog, MessageId::TuiSettingsEffectiveCover, {{"mode", _outputs.coverMode()}})));
         }
       }
     }

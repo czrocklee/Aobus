@@ -27,27 +27,35 @@
 
 namespace ao::tui
 {
-  uimodel::AobusSoulRgb qualityIndicatorColor(uimodel::AudioQualityCategory const category)
+  QualityIndicatorStyle qualityIndicatorStyle(uimodel::AudioQualityCategory const category)
   {
+    using uimodel::AudioQualityCategory;
+
     switch (category)
     {
-      case uimodel::AudioQualityCategory::Medal: return uimodel::kAobusSoulRadiant;
-      case uimodel::AudioQualityCategory::Positive: return uimodel::kAobusSoulFlowing;
-      case uimodel::AudioQualityCategory::Diagnostic:
-      case uimodel::AudioQualityCategory::Warning: return uimodel::kAobusSoulTurbulent;
-      case uimodel::AudioQualityCategory::Clipped: return uimodel::kAobusSoulBurning;
-      case uimodel::AudioQualityCategory::Informational:
-      case uimodel::AudioQualityCategory::Unknown: return uimodel::kAobusSoulVeiled;
+      case AudioQualityCategory::Medal: return {.symbol = "*", .color = uimodel::kAobusSoulRadiant};
+      case AudioQualityCategory::Positive: return {.symbol = "+", .color = uimodel::kAobusSoulFlowing};
+      case AudioQualityCategory::Diagnostic: return {.symbol = "~", .color = uimodel::kAobusSoulTurbulent};
+      case AudioQualityCategory::Warning: return {.symbol = "!", .color = uimodel::kAobusSoulTurbulent};
+      case AudioQualityCategory::Clipped: return {.symbol = "X", .color = uimodel::kAobusSoulBurning};
+      case AudioQualityCategory::Informational: return {.symbol = "i", .color = uimodel::kAobusSoulVeiled};
+      case AudioQualityCategory::Unknown: break;
     }
 
-    return uimodel::kAobusSoulVeiled;
+    return {.symbol = "?", .color = uimodel::kAobusSoulVeiled};
   }
 
   namespace
   {
-    ftxui::Element qualityDot(uimodel::AudioQualityCategory const category)
+    ftxui::Element qualityIndicator(uimodel::AudioQualityCategory const category)
     {
-      auto const color = qualityIndicatorColor(category);
+      auto const [symbol, color] = qualityIndicatorStyle(category);
+
+      if (style::isMonochrome())
+      {
+        return ftxui::text(symbol);
+      }
+
       return ftxui::text("●") | ftxui::color(ftxui::Color::RGB(color.red, color.green, color.blue));
     }
 
@@ -91,7 +99,7 @@ namespace ao::tui
     {
       auto const empty = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline);
       contentColumns = std::max(contentColumns, cellWidth(empty));
-      rows.push_back(text(empty) | dim);
+      rows.push_back(text(empty));
     }
 
     auto const formatter = uimodel::AudioQualityFormatter{textCatalog};
@@ -114,8 +122,8 @@ namespace ao::tui
         contentColumns = std::max(contentColumns, cellWidth("  ● ") + cellWidth(findingText));
         rows.push_back(hbox({
           text("  "),
-          qualityDot(uimodel::audioFindingCategory(finding)),
-          text(" " + findingText) | dim,
+          qualityIndicator(uimodel::audioFindingCategory(finding)),
+          text(" " + findingText),
         }));
       }
     }
@@ -127,7 +135,7 @@ namespace ao::tui
       contentColumns = std::max(contentColumns, cellWidth("● ") + cellWidth(presentation.headline));
       rows.push_back(separator());
       rows.push_back(hbox({
-        qualityDot(presentation.category),
+        qualityIndicator(presentation.category),
         paragraph(" " + presentation.headline),
       }));
     }
@@ -135,7 +143,7 @@ namespace ao::tui
     if (!presentation.channelNote.empty())
     {
       contentColumns = std::max(contentColumns, cellWidth(presentation.channelNote));
-      rows.push_back(paragraph(presentation.channelNote) | dim);
+      rows.push_back(paragraph(presentation.channelNote));
     }
 
     rows.push_back(separator());

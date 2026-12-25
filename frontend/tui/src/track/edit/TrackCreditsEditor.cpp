@@ -428,7 +428,7 @@ namespace ao::tui
     }
 
     header.push_back(std::move(bodyPtr));
-    header.push_back(paragraph("Tab / Shift-Tab · ↑ / ↓ · Enter · Ctrl-N · Ctrl-S · Esc") | dim);
+    header.push_back(paragraph("Tab / Shift-Tab · ↑ / ↓ · Enter · Ctrl-N · Ctrl-S · Esc"));
     return vbox(std::move(header)) | flex;
   }
 } // namespace ao::tui

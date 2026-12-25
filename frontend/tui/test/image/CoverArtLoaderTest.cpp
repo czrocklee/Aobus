@@ -7,6 +7,7 @@
 #include "async/testing/ExecutorTestSupport.h"
 #include "tui/image/CoverArt.h"
 #include "tui/test/support/CoverArtTestSupport.h"
+#include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>
@@ -17,6 +18,8 @@
 #include <ao/utility/Sha256.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -195,8 +198,10 @@ namespace ao::tui::test
     CHECK(loader.columns() == 0);
   }
 
-  TEST_CASE("CoverArtLoader - Kitty delivery publishes bounded PNG output")
+  TEST_CASE("CoverArtLoader - Kitty delivery publishes a bounded PNG in the terminal palette")
   {
+    auto const palette = GENERATE(ftxui::Terminal::Color::TrueColor, ftxui::Terminal::Color::Palette1);
+    auto const restore = usePalette(palette);
     auto fixture = CoverArtLoaderFixture{};
     auto const resourceId = fixture.addResource(support::onePixelRedPng());
     std::size_t refreshCount = 0;
@@ -214,6 +219,22 @@ namespace ao::tui::test
     REQUIRE(loader.kittyPng()->size() >= 24);
     CHECK(loader.kittyPng()->size() <= kMaximumGeneratedCoverArtBytes);
     CHECK(loader.kittyPng()->front() == std::byte{0x89});
+
+    auto const optPreview = decodeCoverArtPreview(*loader.kittyPng(), 1, 1);
+    REQUIRE(optPreview);
+
+    if (auto const& cell = optPreview->front().front(); palette == ftxui::Terminal::Color::Palette1)
+    {
+      CHECK(cell.topRed == 76);
+      CHECK(cell.topGreen == cell.topRed);
+      CHECK(cell.topBlue == cell.topRed);
+    }
+    else
+    {
+      CHECK(cell.topRed == 255);
+      CHECK(cell.topGreen == 0);
+      CHECK(cell.topBlue == 0);
+    }
   }
 
   TEST_CASE("CoverArtLoader - disabled delivery opens no window and reads nothing")

@@ -146,8 +146,7 @@ namespace ao::tui
 
         if (categoryColumns > 0)
         {
-          auto categoryPtr = fixedText(descriptor.category, categoryColumns);
-          cells.push_back(selected ? std::move(categoryPtr) : std::move(categoryPtr) | style::accent() | dim);
+          cells.push_back(fixedText(descriptor.category, categoryColumns));
           cells.push_back(text("  "));
         }
 
@@ -204,8 +203,7 @@ namespace ao::tui
       if (shell.inputMode() == ShellInputMode::QuickFilter)
       {
         return style::panelBody(
-          ftxui::paragraph(chromeText(textCatalog, i18n::MessageId::TuiQuickFilterNoSuggestions)) | ftxui::dim |
-          ftxui::flex);
+          ftxui::paragraph(chromeText(textCatalog, i18n::MessageId::TuiQuickFilterNoSuggestions)) | ftxui::flex);
       }
 
       return style::scrollablePanelBody(
@@ -279,8 +277,8 @@ namespace ao::tui
 
     auto rows = Elements{};
     rows.push_back(style::panelBody(hbox({
-      text("> ") | style::accent() | bold,
-      text(":") | style::accent() | bold,
+      text("> ") | style::accent(),
+      text(":") | style::accent(),
       textFieldValue(shell.inputField(), hitRegions == nullptr ? nullptr : &hitRegions->inputOrigin) | bold | flex |
         (hitRegions == nullptr ? nothing : reflect(hitRegions->inputBox)),
     })));
@@ -345,7 +343,7 @@ namespace ao::tui
         footer = i18n::MessageId::TuiShellQuickFilterFooter;
       }
 
-      rows.push_back(style::panelBody(paragraph(chromeText(textCatalog, footer)) | dim));
+      rows.push_back(style::panelBody(paragraph(chromeText(textCatalog, footer))));
     }
 
     constexpr std::int32_t kHistoryHintColumns = 80;

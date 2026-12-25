@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import errno
 import os
+import re
 import select
 import shutil
 import signal
@@ -33,7 +35,7 @@ def runfile(label: str) -> Path:
 class LibraryStartupTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=os.environ["TEST_TMPDIR"]))).resolve()
-        self.tui = [str(runfile(sys.argv[1])), "--system-media", "off", "--cover-art-mode", "off"]
+        self.tui = [str(runfile(sys.argv[1])), "--system-media", "off"]
         self.env = dict(os.environ, TERM="xterm-256color", LC_ALL="C", AOBUS_ROOT=str(self.root / "ignored"))
         for key in ("HOME", "LOCALAPPDATA", "APPDATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
             self.env[key] = str(self.root / key)
@@ -68,7 +70,12 @@ class LibraryStartupTest(unittest.TestCase):
     if os.name == "posix":
 
         def launch(
-            self, *args: str, piped: bytes | None = None, controlling: bool = True, limit_data: bool = False
+            self,
+            *args: str,
+            piped: bytes | None = None,
+            controlling: bool = True,
+            limit_data: bool = False,
+            cover_mode: str = "off",
         ) -> None:
             self.master, slave = os.openpty()
             self.addCleanup(os.close, self.master)
@@ -86,7 +93,7 @@ class LibraryStartupTest(unittest.TestCase):
             with os.fdopen(slave, "rb+", buffering=0) as terminal:
                 self.child = self.enterContext(
                     subprocess.Popen(
-                        [*self.tui, *args],
+                        [*self.tui, "--cover-art-mode", cover_mode, *args],
                         cwd=self.root,
                         env=self.env,
                         start_new_session=True,
@@ -226,14 +233,45 @@ class LibraryStartupTest(unittest.TestCase):
             # In canonical mode the first Ctrl+D delivers the pending bytes; the second signals EOF.
             self.assert_incomplete_creation_answer(b"yes\x04\x04")
 
-        def add_song(self) -> None:
-            fixture = runfile(next(label for label in sys.argv if label.endswith("basic_metadata.flac")))
+        def add_song(self, name: str = "basic_metadata.flac") -> None:
+            fixture = runfile(next(label for label in sys.argv if label.endswith(name)))
             shutil.copyfile(fixture, self.root / "song.flac")
 
         def cli_scan(self, music: Path) -> None:
             if music != self.root and (self.root / "tsan.supp").exists():
                 shutil.copyfile(self.root / "tsan.supp", music / "tsan.supp")
             subprocess.run([runfile(sys.argv[2]), "-C", ".", "scan"], cwd=music, env=self.env, timeout=15, check=True)
+
+        def test_nonempty_no_color_keeps_kitty_artwork_without_terminal_colors(self) -> None:
+            self.save_language("en")
+            self.add_song("with_cover.flac")
+            self.cli_scan(self.root)
+            color = rb"\x1b\[(?:\d+;)*(?:3[0-8]|4[0-8]|9[0-7]|10[0-7])(?:[;:][0-9:]*)*m"
+            for value in ("", "0"):
+                with self.subTest(no_color=value):
+                    self.env["NO_COLOR"] = value
+                    self.launch(cover_mode="kitty")
+                    output = self.receive(b"Test Title")
+                    os.write(self.master, b",\t")
+                    output += self.receive(b"kitty (--cover-art-mode)")
+                    os.write(self.master, b"\x1b")
+                    output += self.receive(b"Test Title")
+                    os.write(self.master, b"d")
+                    output += self.receive(b"\x1b_Ga=T")
+                    os.write(self.master, b"Q")
+                    output += self.finish(0)
+                    # The first Kitty packet contains the PNG header even for multi-packet images.
+                    packet = re.search(rb"\x1b_Ga=T,[^;]+;([^\x1b]+)\x1b\\", output)
+                    if packet is None:
+                        self.fail("Missing first Kitty image packet")
+                    png = base64.b64decode(packet[1], validate=True)
+                    self.assertEqual(png[12:16], b"IHDR")
+                    self.assertEqual(png[25], 4 if value else 6)  # Grayscale with alpha or RGBA.
+                    if value:
+                        self.assertNotRegex(output, color)
+                        self.assertRegex(output, rb"\x1b\[(?:\d+;)*4(?:;\d+)*m")
+                    else:
+                        self.assertRegex(output, color)
 
         def test_cli_initializes_library_while_creation_prompt_is_open(self) -> None:
             self.add_song()

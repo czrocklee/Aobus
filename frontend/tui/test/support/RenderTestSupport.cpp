@@ -16,6 +16,7 @@
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/pixel.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -174,22 +175,48 @@ namespace ao::tui::test
     return std::nullopt;
   }
 
-  void checkInteractiveSurface(ftxui::Pixel const& pixel)
+  void checkSecondaryText(ftxui::Pixel const& pixel)
   {
-    CHECK(pixel.foreground_color == ftxui::Color::Black);
-    CHECK(pixel.background_color == ftxui::Color::Yellow);
+    checkDefaultSurface(pixel);
+    CHECK_FALSE(pixel.dim);
+    CHECK_FALSE(pixel.inverted);
+  }
+
+  void checkInteractiveSurface(ftxui::Pixel const& pixel, bool const active)
+  {
+    if (!active)
+    {
+      checkDefaultSurface(pixel);
+      return;
+    }
+
     CHECK(pixel.bold);
+    CHECK_FALSE(pixel.italic);
+
+    if (ftxui::Terminal::ColorSupport() == ftxui::Terminal::Color::Palette1)
+    {
+      CHECK(pixel.foreground_color == ftxui::Color::Default);
+      CHECK(pixel.background_color == ftxui::Color::Default);
+      CHECK(pixel.underlined);
+    }
+    else
+    {
+      CHECK(pixel.foreground_color == ftxui::Color::Black);
+      CHECK(pixel.background_color == ftxui::Color::Yellow);
+      CHECK_FALSE(pixel.underlined);
+    }
   }
 
   void checkMarkedSurface(ftxui::Pixel const& pixel)
   {
     CHECK(pixel.inverted);
-    CHECK(pixel.foreground_color == ftxui::Color::Default);
-    CHECK(pixel.background_color == ftxui::Color::Default);
+    checkDefaultSurface(pixel);
   }
 
   void checkDefaultSurface(ftxui::Pixel const& pixel)
   {
+    CHECK_FALSE(pixel.italic);
+    CHECK_FALSE(pixel.underlined);
     CHECK(pixel.foreground_color == ftxui::Color::Default);
     CHECK(pixel.background_color == ftxui::Color::Default);
   }

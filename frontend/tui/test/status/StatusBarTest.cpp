@@ -21,8 +21,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <array>
 #include <cstdint>
@@ -63,8 +63,12 @@ namespace ao::tui::test
     CHECK_FALSE(rendered.text.contains("│"));
 
     auto const shortcutPixel = rendered.screen.PixelAt(optShortcutBox->x_min, optShortcutBox->y_min);
-    CHECK(shortcutPixel.foreground_color == ftxui::Color::Cyan);
+    checkDefaultSurface(shortcutPixel);
     CHECK(shortcutPixel.bold);
+    auto const& label = rendered.screen.PixelAt(optShortcutBox->x_max, optShortcutBox->y_min);
+    checkDefaultSurface(label);
+    CHECK_FALSE(label.dim);
+    CHECK_FALSE(label.bold);
   }
 
   TEST_CASE("Render - compact status bar keeps input, Settings, and help entry points")
@@ -81,6 +85,48 @@ namespace ao::tui::test
     CHECK_FALSE(rendered.text.contains("v view"));
     CHECK_FALSE(rendered.text.contains("d detail"));
     CHECK_FALSE(rendered.text.contains("Q quit"));
+  }
+
+  TEST_CASE("Render - narrow status distinguishes processing and urgency with or without a filter")
+  {
+    auto const restore = usePalette(ftxui::Terminal::Color::Palette1);
+    auto const check =
+      [](uimodel::ActivityStatusKind const kind, std::string_view const marker, std::string_view const label)
+    {
+      CAPTURE(kind);
+      auto box = ftxui::Box{};
+      auto const activity = uimodel::ActivityStatusViewState{.compact = {.kind = kind, .text = std::string(120, 'a')}};
+      auto const render = [&](std::int32_t const columns, std::string const& filter)
+      {
+        return renderElement(statusBar(StatusBarViewState{
+                               .activityStatus = &activity,
+                               .terminalColumns = columns,
+                               .filterDraft = filter,
+                               .activityStatusBox = &box,
+                             }),
+                             columns,
+                             1);
+      };
+      auto const filtered = render(80, "Bach");
+      CHECK(filtered.text.contains("Bach"));
+      REQUIRE(boxColumns(box) == 3);
+      auto const& pixel = filtered.screen.PixelAt(box.x_min + 1, 0);
+      CHECK(pixel.character == marker);
+      CHECK(pixel.bold);
+      checkDefaultSurface(pixel);
+
+      auto const narrow = render(38, "");
+      INFO(narrow.text);
+      REQUIRE(boxColumns(box) == 5);
+      CHECK(narrow.screen.PixelAt(box.x_min + 2, 0).character == marker);
+      CHECK(narrow.text.contains("Settings"));
+      auto const normal = render(80, "");
+      INFO(normal.text);
+      CHECK(normal.text.contains(label));
+    };
+    check(uimodel::ActivityStatusKind::Processing, "…", "work");
+    check(uimodel::ActivityStatusKind::Warning, "!", "warn");
+    check(uimodel::ActivityStatusKind::Error, "X", "error");
   }
 
   TEST_CASE("Render - Settings and help survive long workspace text in narrow terminals")

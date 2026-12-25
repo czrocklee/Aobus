@@ -211,7 +211,7 @@ namespace ao::tui::detail
     using namespace ftxui;
     hitRegions.statusFilterProjectionPtr = library.filterProjectionPtr();
     return exitController.isWaitingForSubmittedWrite()
-             ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | bold | style::warning()
+             ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | style::warning()
              : statusBar(textCatalog,
                          StatusBarViewState{
                            .activityStatus = &activityStatusViewModel.viewState(),

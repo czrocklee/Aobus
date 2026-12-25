@@ -59,10 +59,9 @@ namespace ao::tui
   };
 
   std::string_view activityKindLabel(uimodel::ActivityStatusKind kind);
-  ftxui::Decorator activityKindColor(uimodel::ActivityStatusKind kind);
   uimodel::ActivityStatusKind activityKindForSeverity(rt::NotificationSeverity severity);
   std::string activityProgressRail(double fraction, std::int32_t columns);
-  ftxui::Element activityCompactLine(uimodel::ActivityCompactState const& compact, bool plain = false);
+  ftxui::Element activityCompactLine(uimodel::ActivityCompactState const& compact);
   bool hasVisibleActivity(uimodel::ActivityStatusViewState const* state) noexcept;
   ftxui::Element statusBar(i18n::MessageCatalog const& textCatalog,
                            StatusBarViewState const& state,

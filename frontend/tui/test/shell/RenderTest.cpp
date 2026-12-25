@@ -36,6 +36,7 @@
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <algorithm>
 #include <array>
@@ -218,8 +219,8 @@ namespace ao::tui::test
         CHECK(box.x_min == box.x_max);
         CHECK(box.y_min == box.y_max);
         auto const& pixel = rendered.screen.PixelAt(box.x_min, box.y_min);
-        CHECK(pixel.background_color == (hovered ? Color{Color::Yellow} : Color{Color::Default}));
-        CHECK(pixel.dim == !hovered);
+        checkInteractiveSurface(pixel, hovered);
+        CHECK_FALSE(pixel.dim);
       }
 
       CHECK(left.x_min == 25);
@@ -229,10 +230,8 @@ namespace ao::tui::test
       auto const hidden = renderElement(std::move(collapsedPtr), 140, 16);
       CHECK(left.x_min == 0);
       CHECK(right.x_min == 139);
-      CHECK(hidden.screen.PixelAt(left.x_min, left.y_min).background_color ==
-            (hovered ? Color{Color::Yellow} : Color{Color::Default}));
-      CHECK(hidden.screen.PixelAt(right.x_min, right.y_min).background_color ==
-            (hovered ? Color{Color::Yellow} : Color{Color::Default}));
+      checkInteractiveSurface(hidden.screen.PixelAt(left.x_min, left.y_min), hovered);
+      checkInteractiveSurface(hidden.screen.PixelAt(right.x_min, right.y_min), hovered);
     }
   }
 
@@ -326,10 +325,16 @@ namespace ao::tui::test
     checkFrameEdgePixel(optListValueBox->x_max + 1);
     checkFrameEdgePixel(optListValueBox->x_max + 2);
     checkFrameEdgePixel(optListValueBox->x_max + 3);
-    CHECK(rendered.screen.PixelAt(optListLabelBox->x_min, 4).dim);
-    CHECK(rendered.screen.PixelAt(optViewLabelBox->x_min, 4).dim);
-    CHECK(rendered.screen.PixelAt(optListValueBox->x_min, 4).foreground_color == ftxui::Color::Cyan);
-    CHECK(rendered.screen.PixelAt(optViewValueBox->x_min, 4).foreground_color == ftxui::Color::Cyan);
+    checkSecondaryText(rendered.screen.PixelAt(optListLabelBox->x_min, 4));
+    checkSecondaryText(rendered.screen.PixelAt(optViewLabelBox->x_min, 4));
+
+    for (auto const column : {optListValueBox->x_min, optViewValueBox->x_min})
+    {
+      auto const& value = rendered.screen.PixelAt(column, 4);
+      checkDefaultSurface(value);
+      CHECK(value.bold);
+    }
+
     CHECK(optFooterBox->y_min == 4);
     CHECK(rendered.screen.PixelAt(optFooterBox->x_min - 2, 4).character == "─");
     checkFrameEdgePixel(optFooterBox->x_min - 2);
@@ -360,16 +365,11 @@ namespace ao::tui::test
 
     auto const hoveredPixel = rendered.screen.PixelAt(optListLabelBox->x_min, optListLabelBox->y_min);
     checkInteractiveSurface(hoveredPixel);
-    CHECK(rendered.screen.PixelAt(optListValueBox->x_min, optListValueBox->y_min).background_color ==
-          ftxui::Color::Yellow);
-    CHECK(rendered.screen.PixelAt(optListValueBox->x_max + 2, optListValueBox->y_min).foreground_color ==
-          ftxui::Color::Default);
-    CHECK(rendered.screen.PixelAt(optListValueBox->x_max + 2, optListValueBox->y_min).background_color ==
-          ftxui::Color::Default);
-    CHECK(rendered.screen.PixelAt(optViewValueBox->x_min, optViewValueBox->y_min).foreground_color ==
-          ftxui::Color::Cyan);
-    CHECK(rendered.screen.PixelAt(optViewValueBox->x_min, optViewValueBox->y_min).background_color ==
-          ftxui::Color::Default);
+    checkInteractiveSurface(rendered.screen.PixelAt(optListValueBox->x_min, optListValueBox->y_min));
+    checkDefaultSurface(rendered.screen.PixelAt(optListValueBox->x_max + 2, optListValueBox->y_min));
+    auto const& view = rendered.screen.PixelAt(optViewValueBox->x_min, optViewValueBox->y_min);
+    checkDefaultSurface(view);
+    CHECK(view.bold);
   }
 
   TEST_CASE("Render - titled panel body padding is opt-in for popovers")
@@ -537,6 +537,19 @@ namespace ao::tui::test
     CHECK(textColumn(rendered, "previous / next group") == textColumn(rendered, "playback"));
   }
 
+  TEST_CASE("Render - a color selection overrides nested colors without losing the mark")
+  {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
+    auto const rendered =
+      renderElement(ftxui::text("A") | ftxui::color(ftxui::Color::Cyan) | ftxui::bgcolor(ftxui::Color::Blue) |
+                      style::markedSurface() | style::selected(),
+                    1,
+                    1);
+    auto const& pixel = rendered.screen.PixelAt(0, 0);
+    checkInteractiveSurface(pixel);
+    CHECK(pixel.inverted);
+  }
+
   TEST_CASE("Render - presentation panel renders selected and active views")
   {
     auto const items = std::vector<TrackPresentationNavEntry>{
@@ -556,10 +569,7 @@ namespace ao::tui::test
     REQUIRE(rowHitRegions.size() == 2);
     CHECK(rowHitRegions[1].rowIndex == 1);
     CHECK_FALSE(rendered.screen.PixelAt(rowHitRegions[1].box.x_min, rowHitRegions[1].box.y_min).inverted);
-    CHECK(rendered.screen.PixelAt(rowHitRegions[1].box.x_min, rowHitRegions[1].box.y_min).foreground_color ==
-          ftxui::Color::Black);
-    CHECK(rendered.screen.PixelAt(rowHitRegions[1].box.x_min, rowHitRegions[1].box.y_min).background_color ==
-          ftxui::Color::Yellow);
+    checkInteractiveSurface(rendered.screen.PixelAt(rowHitRegions[1].box.x_min, rowHitRegions[1].box.y_min));
   }
 
   TEST_CASE("Render - presentation panel displays the active custom label and carries its ID for selection")
@@ -610,7 +620,7 @@ namespace ao::tui::test
       REQUIRE(rows.size() == 1);
       CHECK(rows.front().box.x_min == 2);
       CHECK(rows.front().box.x_max == columns - 3);
-      CHECK(narrow.screen.PixelAt(columns - 2, rows.front().box.y_min).background_color == ftxui::Color::Default);
+      checkDefaultSurface(narrow.screen.PixelAt(columns - 2, rows.front().box.y_min));
 
       // A long description must not squeeze a name that fits the row in full.
       auto const optName = findTextCells(narrow.screen, "* Wide View");
@@ -620,7 +630,10 @@ namespace ao::tui::test
       CHECK(optName->y_min == rows.front().box.y_min);
       CHECK(optDetail->x_min == optName->x_max + 1);
       CHECK_FALSE(narrow.screen.PixelAt(optName->x_max, optName->y_min).dim);
-      CHECK(narrow.screen.PixelAt(optDetail->x_min, optDetail->y_min).dim);
+      auto const& detail = narrow.screen.PixelAt(optDetail->x_min, optDetail->y_min);
+      checkInteractiveSurface(detail);
+      CHECK_FALSE(detail.dim);
+      CHECK_FALSE(detail.inverted);
     }
   }
 

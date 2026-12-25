@@ -15,6 +15,8 @@ Command aliases and fixed modal keys are unversioned; modal workflows and render
 | `--log-level <level>`     | `trace`, `debug`, `info`, `warn`, `error`, `critical`, or `off` (case-insensitive)                                                                         |
 | `--version`               | Prints `Aobus TUI <version>` and exits                                                                                                                     |
 
+A nonempty `NO_COLOR` environment variable (including `0`) selects monochrome mode without changing the cover renderer. `kitty` displays a grayscale image, `blocks` uses shaded characters in the terminal's default colors, and `off` still hides covers. In `blocks` mode, brighter pixels use denser characters, so the image looks inverted on a light background. The saved preference and system media artwork are unaffected. Unset `NO_COLOR` or leave it empty for normal color output.
+
 The TUI normalizes all three paths to absolute paths. Relative overrides resolve against the working directory, not the music folder. `--database` and `--config` are independent.
 
 If the database or `data.mdb` is missing, or `data.mdb` is empty, the TUI shows the music folder and database paths and asks before creating a library, even with explicit paths. Only `y` or `yes` (ASCII case-insensitive) followed by `Enter` confirms. Any other complete answer exits without writing.
@@ -170,6 +172,8 @@ They differ on confirmation and cancellation:
 
 Properties, including Credits, and quick tags capture the marked tracks when opened, or the focused track when none are marked. Reload keeps those targets. For a single track, check its title, filename, or track ID. If a different track has focus, a warning follows the name when space permits. For a batch, the editor shows the count and warns when the focused track is excluded.
 
+Tag rows show `[x]` for all targets, `[ ]` for none, or `[~]` for some. Both editors give the tag name priority over the count and action label. In compact rows, `[+]` means add to all targets and `[-]` means remove from all targets. An ellipsis marks a shortened name.
+
 `t` / `:tags` opens the quick tag popover:
 
 - Type to filter tags or propose a new tag (spaces remain query text); `Tab` / `Shift+Tab` switches between query and results; `Up`/`Down` and `PageUp`/`PageDown` navigate results.
@@ -207,8 +211,8 @@ Track rows show the library's recorded file status before the data columns: `?` 
 Overlay-specific controls:
 
 - **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures. Detail explains the focused track's `?` or `!` above **Metadata**, even when the section is collapsed. When Detail has focus and a track is selected, the status line shows the active Properties and quick-tag shortcuts as space permits. Click either shortcut to open its editor.
-- **Output (`o`):** Opens on the confirmed device/profile when listed, leaving focus clear during a pending request or missing named PipeWire route (`Enter` is a no-op until a row is focused). `Enter` on a device/profile selects it and closes; `Enter` on `Let system use other outputs` toggles route permission and keeps the popover open.
-- **Notifications (`n`):** Focus starts on the dismissible compact status or the first clearable detail. `Up`/`Down` or `k`/`j` move between dismissible rows, skipping pinned details and running tasks. At either end they scroll one line instead. `PageUp`/`PageDown`, `Home`/`End`, and the wheel scroll without moving focus. `x` hides the focused row only while it is visible. Clicking a dismissible row hides it directly. Hiding the compact status leaves the details available. `Escape` closes the panel.
+- **Output (`o`):** `*` marks the active device/profile and `•` marks other choices. The picker opens on the confirmed device/profile when listed, leaving focus clear during a pending request or missing named PipeWire route (`Enter` is a no-op until a row is focused). `Enter` on a device/profile selects it and closes; `Enter` on `Let system use other outputs` toggles route permission and keeps the popover open.
+- **Notifications (`n`):** The workspace status bar can shorten activity labels to `…` for work in progress, `!` for a warning, and `X` for an error. In very narrow terminals, labels can still be clipped when Detail has focus or while you resize a panel. Focus in the panel starts on the dismissible compact status or the first clearable detail. `Up`/`Down` or `k`/`j` move between dismissible rows, skipping pinned details and running tasks. At either end they scroll one line instead. `PageUp`/`PageDown`, `Home`/`End`, and the wheel scroll without moving focus. `x` hides the focused row only while it is visible. Clicking a dismissible row hides it directly. Hiding the compact status leaves the details available. `Escape` closes the panel.
 - **Views (`p`), Pipeline (`a`), Help (`?` / `F1`):** `Escape` closes; `Enter` activates in Views; navigation keys scroll Help.
 
 ### Playback mode codes
@@ -227,6 +231,8 @@ The playback bar displays a locale-neutral four-character ASCII code (`SEQ`/`SHF
 ## Mouse targets
 
 Left-clicking outside a floating menu or centered Help dismisses it and consumes the click; outside left-clicks during Command Palette or Quick Filter apply their `Escape` rules (counting the Quick Filter status-bar field as inside). Modal editors block workspace mouse gestures; Detail does not.
+
+In the playback bar, `·` introduces an artist link and `/` introduces an album link, even when only one of the two fields is present. Click the name, not the separator.
 
 | Target / gesture                      | Action                                                                                                      |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

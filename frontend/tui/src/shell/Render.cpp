@@ -202,11 +202,11 @@ namespace ao::tui
 
       if (line.kind == Kind::Title)
       {
-        valuePtr = std::move(valuePtr) | bold | style::accent();
+        valuePtr = std::move(valuePtr) | style::accent();
       }
 
       return hbox({
-        text(fitCellText(detailLabelText(line.label, split.labelColumns), split.labelColumns)) | dim,
+        text(fitCellText(detailLabelText(line.label, split.labelColumns), split.labelColumns)),
         std::move(valuePtr) | xflex,
       });
     }
@@ -371,12 +371,12 @@ namespace ao::tui
     }
     else
     {
-      artworkPtr = renderCoverArtPreview(optPreview);
+      artworkPtr = renderCoverArtPreview(optPreview, style::isMonochrome());
     }
 
     if (artworkPtr == nullptr)
     {
-      return text(i18n::requiredText(textCatalog, i18n::MessageId::CoverArtNone)) | dim;
+      return text(i18n::requiredText(textCatalog, i18n::MessageId::CoverArtNone));
     }
 
     if (optArtworkBox != nullptr)
@@ -538,7 +538,7 @@ namespace ao::tui
     auto const bodyColumns = style::popupPanelBodyColumns(columns);
     auto metadataPtr =
       selectedTrack == nullptr
-        ? wrappedDetailText(i18n::requiredText(textCatalog, i18n::MessageId::TrackNoSelection), bodyColumns) | dim
+        ? wrappedDetailText(i18n::requiredText(textCatalog, i18n::MessageId::TrackNoSelection), bodyColumns)
         : detailMetadata(textCatalog, *selectedTrack, bodyColumns, options);
 
     if (regions != nullptr)

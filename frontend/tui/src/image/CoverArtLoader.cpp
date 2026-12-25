@@ -3,6 +3,7 @@
 
 #include "tui/image/CoverArtLoader.h"
 
+#include "tui/common/Style.h"
 #include "tui/image/CoverArt.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Task.h>
@@ -129,21 +130,26 @@ namespace ao::tui
 
   void CoverArtLoader::startByteRequest(ResourceId const resourceId)
   {
-    _byteRequest =
-      _byteCache.request(resourceId,
-                         [this, mode = _mode, columns = _columns](rt::ResourceBytes bytes)
-                         {
-                           _task = _runtime.spawnCancellable(
-                             [loader = this, runtime = &_runtime, mode, columns, bytes = std::move(bytes)](
-                               std::stop_token const stopToken) mutable
-                             { return loadAsync(loader, runtime, mode, columns, std::move(bytes), stopToken); },
-                             "TUI cover-art decode workflow");
-                         });
+    _byteRequest = _byteCache.request(
+      resourceId,
+      [this, mode = _mode, columns = _columns](rt::ResourceBytes bytes)
+      {
+        _task = _runtime.spawnCancellable(
+          [loader = this,
+           runtime = &_runtime,
+           mode,
+           monochrome = style::isMonochrome(),
+           columns,
+           bytes = std::move(bytes)](std::stop_token const stopToken) mutable
+          { return loadAsync(loader, runtime, mode, monochrome, columns, std::move(bytes), stopToken); },
+          "TUI cover-art decode workflow");
+      });
   }
 
   async::Task<void> CoverArtLoader::loadAsync(CoverArtLoader* const loader,
                                               async::Runtime* const runtime,
                                               CoverArtDeliveryMode const mode,
+                                              bool const monochrome,
                                               std::int32_t const columns,
                                               rt::ResourceBytes bytes,
                                               std::stop_token const stopToken)
@@ -160,7 +166,7 @@ namespace ao::tui
     }
     else if (mode == CoverArtDeliveryMode::Kitty)
     {
-      optKittyPng = decodeCoverArtPng(bytes.view(), kKittyCoverArtDimension, kKittyCoverArtDimension);
+      optKittyPng = decodeCoverArtPng(bytes.view(), kKittyCoverArtDimension, kKittyCoverArtDimension, monochrome);
     }
 
     co_await runtime->resumeOnCallbackExecutorAsync(stopToken);

@@ -20,6 +20,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -86,6 +87,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - playback bar renders idle fallback state")
   {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
     auto const state = rt::PlaybackTransportSnapshot{.duration = std::chrono::seconds{125}};
 
     auto seekRailBox = ftxui::Box{.x_min = 30, .x_max = 53, .y_min = 0, .y_max = 0};
@@ -152,6 +154,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - playback bar renders current track timing and volume")
   {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
     auto const state = rt::PlaybackTransportSnapshot{
       .transport = audio::Transport::Playing,
       .occurrenceId = rt::PlaybackOccurrenceId{7},
@@ -257,6 +260,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - paused soul draws the supplied visual frame at any animation time")
   {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
     auto const state = rt::PlaybackTransportSnapshot{.transport = audio::Transport::Paused, .ready = true};
     auto const motion = uimodel::aobusSoulMotionAt(std::chrono::milliseconds{2080});
     auto const renderAt =
@@ -294,17 +298,31 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - playback bar anchors the soul button at the far left")
   {
+    using ftxui::Terminal::Color;
     auto const state = rt::PlaybackTransportSnapshot{};
-    auto soulButtonBox = ftxui::Box{};
 
-    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(96), ftxui::Dimension::Fixed(1));
-    ftxui::Render(
-      screen, englishPlaybackBar(PlaybackBarViewState{.playbackState = &state, .soulButtonBox = &soulButtonBox}));
+    for (auto const palette : {Color::Palette1, Color::Palette16, Color::Palette256, Color::TrueColor})
+    {
+      CAPTURE(palette);
+      auto const restore = usePalette(palette);
+      auto soulButtonBox = ftxui::Box{};
+      auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(96), ftxui::Dimension::Fixed(1));
+      ftxui::Render(
+        screen, englishPlaybackBar(PlaybackBarViewState{.playbackState = &state, .soulButtonBox = &soulButtonBox}));
 
-    CHECK(isBrailleGlyph(screen.PixelAt(1, 0).character));
-    CHECK(soulButtonBox.x_min == 0);
-    CHECK(soulButtonBox.x_max == 2);
-    CHECK(soulButtonBox.y_min == 0);
+      if (palette == Color::Palette1)
+      {
+        CHECK(cellIndexOf(screen, "[ ]") == 0);
+      }
+      else
+      {
+        CHECK(isBrailleGlyph(screen.PixelAt(1, 0).character));
+      }
+
+      CHECK(soulButtonBox.x_min == 0);
+      CHECK(soulButtonBox.x_max == 2);
+      CHECK(soulButtonBox.y_min == 0);
+    }
   }
 
   TEST_CASE("PlaybackPanel - playback bar previews seek position without percent text")

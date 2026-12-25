@@ -14,10 +14,10 @@
 #include <ao/rt/TrackRow.h>
 
 #include <catch2/catch_test_macros.hpp>
-#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/pixel.hpp>
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/screen/string.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <algorithm>
 #include <array>
@@ -146,6 +146,37 @@ namespace ao::tui::test
     CHECK(textColumn(rendered.text, "Three") == 15);
   }
 
+  TEST_CASE("TrackTable - monochrome focus and marks stay independent on a playing row with a file issue")
+  {
+    auto const restore = usePalette(ftxui::Terminal::Color::Palette1);
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .status = library::FileStatus::Error},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta", .status = library::FileStatus::Missing},
+    };
+    auto const markedIds = std::unordered_set{TrackId{1}};
+    auto const presentation = rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title}};
+    auto const options = TrackTableViewOptions{.availableColumns = 24, .markedTrackIds = &markedIds};
+
+    for (auto const selected : {0, 1})
+    {
+      auto const rendered = renderElement(trackTableView(tracks, selected, TrackId{1}, presentation, options), 24);
+      auto const playing = lineIndexContaining(rendered.text, "> ! Alpha");
+      auto const other = lineIndexContaining(rendered.text, "? Beta");
+      REQUIRE(playing >= 0);
+      REQUIRE(other >= 0);
+
+      for (auto const column : {0, 2, 4, 22})
+      {
+        auto const& marked = rendered.screen.PixelAt(column, playing);
+        auto const& unmarked = rendered.screen.PixelAt(column, other);
+        checkInteractiveSurface(marked, selected == 0);
+        checkInteractiveSurface(unmarked, selected == 1);
+        CHECK(marked.inverted);
+        CHECK_FALSE(unmarked.inverted);
+      }
+    }
+  }
+
   TEST_CASE("TrackTable - a status-only revision updates the cached file marker")
   {
     auto tracks = std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha"}};
@@ -227,21 +258,18 @@ namespace ao::tui::test
                                                        TrackTableViewOptions{.markedTrackIds = &markedIds}),
                                         96);
     auto const row = lineIndexContaining(rendered.text, "Alpha");
-
     auto const plainRow = lineIndexContaining(rendered.text, "Beta");
 
     REQUIRE(row >= 0);
     REQUIRE(plainRow >= 0);
 
-    // The interactive surface still owns the pair, and the reversal flips it, so
-    // the focused row reports its own mark state without a dedicated cell.
     checkInteractiveSurface(rendered.screen.PixelAt(2, row));
     CHECK(rendered.screen.PixelAt(2, row).inverted);
     checkDefaultSurface(rendered.screen.PixelAt(2, plainRow));
     CHECK_FALSE(rendered.screen.PixelAt(2, plainRow).inverted);
   }
 
-  TEST_CASE("TrackTable - the focused surface overrides the playing caret accent")
+  TEST_CASE("TrackTable - the playing caret stays emphasized outside the focused row")
   {
     auto const tracks = std::array{
       rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
@@ -260,7 +288,9 @@ namespace ao::tui::test
 
     REQUIRE(unfocusedRow >= 0);
     CHECK(unfocused.screen.PixelAt(0, unfocusedRow).character == ">");
-    CHECK(unfocused.screen.PixelAt(0, unfocusedRow).foreground_color == ftxui::Color::Green);
+    auto const& caret = unfocused.screen.PixelAt(0, unfocusedRow);
+    checkDefaultSurface(caret);
+    CHECK(caret.bold);
   }
 
   TEST_CASE("TrackTable - a playing marked focused row keeps one readable pair")
@@ -280,9 +310,6 @@ namespace ao::tui::test
     REQUIRE(row >= 0);
     CHECK(rendered.screen.PixelAt(0, row).character == ">");
 
-    // All three states land on the same cell: the interactive pair overrides
-    // the caret's own accent, and the mark reverses that pair rather than adding a
-    // third color.
     checkInteractiveSurface(rendered.screen.PixelAt(0, row));
     CHECK(rendered.screen.PixelAt(0, row).inverted);
     checkInteractiveSurface(rendered.screen.PixelAt(2, row));

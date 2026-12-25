@@ -3,6 +3,7 @@
 
 #include "tui/playback/SoulButton.h"
 
+#include "tui/common/Style.h"
 #include <ao/audio/Transport.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/FrameClock.h>
@@ -20,6 +21,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace ao::tui
@@ -273,6 +275,23 @@ namespace ao::tui
       return dormantSoulCanvas();
     }
 
+    std::string_view monochromeSoulGlyph(audio::Transport const transport)
+    {
+      switch (transport)
+      {
+        case audio::Transport::Idle: return "[ ]";
+        case audio::Transport::Opening: return "->|";
+        case audio::Transport::Buffering: return "...";
+        case audio::Transport::Playing: return " > ";
+        case audio::Transport::Paused: return "|| ";
+        case audio::Transport::Seeking: return "<->";
+        case audio::Transport::Stopping: return "[#]";
+        case audio::Transport::Error: return "[!]";
+      }
+
+      return "[?]";
+    }
+
     double soulEdgeLuminance(double const coverage)
     {
       auto const fadeProgress = (coverage - kSoulDotDrawnCoverage) / (1.0 - kSoulDotDrawnCoverage);
@@ -336,6 +355,12 @@ namespace ao::tui
                                    uimodel::AobusSoulVisualFrame const& visual,
                                    std::chrono::milliseconds const transientElapsed)
   {
+    if (style::isMonochrome())
+    {
+      return ftxui::text(monochromeSoulGlyph(transport)) | ftxui::bold |
+             ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kSoulGlyphColumns);
+    }
+
     auto cells = ftxui::Elements{};
     cells.reserve(static_cast<std::size_t>(kSoulGlyphColumns));
 

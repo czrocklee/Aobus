@@ -4,13 +4,18 @@
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/TrackPropertiesEditorTestSupport.h"
+#include "tui/test/support/TrackTableTestSupport.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include "tui/track/edit/TrackTagEditor.h"
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
+#include <ftxui/screen/terminal.hpp>
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <string>
 #include <utility>
@@ -18,14 +23,83 @@
 
 namespace ao::tui::test
 {
+  TEST_CASE("TrackPropertiesEditor - narrow Tags rows distinguish pending edits from original membership")
+  {
+    for (auto const palette : {ftxui::Terminal::Color::Palette1, ftxui::Terminal::Color::TrueColor})
+    {
+      CAPTURE(palette == ftxui::Terminal::Color::Palette1);
+      auto const restore = usePalette(palette);
+      auto editor =
+        makeEditor({TrackFixture{.title = "First", .album = "Blue"}, TrackFixture{.title = "Second", .album = "Blue"}},
+                   {},
+                   {{"Modal", 1}, {"Jazz", 2}},
+                   {"Swing"});
+      selectTab(editor, TrackEditorTab::Tags);
+      auto const compact = [&editor] { return renderElement(editor.renderModal(32, 24), 32, 24).text; };
+      auto const initial = compact();
+      INFO(initial);
+      CHECK(initial.contains("> [~] Modal"));
+      CHECK(initial.contains("[x] Jazz"));
+      CHECK(initial.contains("[ ] Swing"));
+
+      editor.tryHandleEvent(ftxui::Event::Return);
+      CHECK(compact().contains("> [+] Modal"));
+      editor.tryHandleEvent(ftxui::Event::Return);
+      CHECK(compact().contains("> [-] Modal"));
+      editor.tryHandleEvent(ftxui::Event::ArrowDown);
+      auto const moved = compact();
+      INFO(moved);
+      CHECK(moved.contains("> [x] Jazz"));
+      CHECK(moved.contains("[-] Modal"));
+    }
+  }
+
+  TEST_CASE("TrackPropertiesEditor - wider Tags rows never trade a readable name for an action label")
+  {
+    auto editor = makeEditor(
+      {TrackFixture{.title = "First", .album = "Blue"}}, {}, {{"Progressive Rock", 1}, {"Progressive Roots", 1}});
+    selectTab(editor, TrackEditorTab::Tags);
+    auto const render = [&](std::int32_t const columns)
+    { return renderElement(editor.renderModal(columns, 24), columns, 24).text; };
+    CHECK(render(24).contains("[x] Progressive R…"));
+
+    constexpr auto kWidths = std::to_array<std::int32_t>({33, 34, 40, 41, 42, 80});
+
+    for (auto const columns : kWidths)
+    {
+      CAPTURE(columns);
+      auto const initial = render(columns);
+      INFO(initial);
+      CHECK(initial.contains("[x] Progressive Rock"));
+      CHECK(initial.contains("[x] Progressive Roots"));
+    }
+
+    editor.tryHandleEvent(ftxui::Event::Return);
+    editor.tryHandleEvent(ftxui::Event::ArrowDown);
+    editor.tryHandleEvent(ftxui::Event::Return);
+
+    for (auto const columns : kWidths)
+    {
+      CAPTURE(columns);
+      auto const pending = render(columns);
+      INFO(pending);
+      auto const rock = lineContaining(pending, "Progressive Rock");
+      auto const roots = lineContaining(pending, "Progressive Roots");
+      CHECK(rock.contains(columns < 41 ? "[-] Progressive Rock" : "[ ] Progressive Rock"));
+      CHECK(rock.contains("Remove") == (columns >= 41));
+      CHECK(roots.contains(columns < 42 ? "[-] Progressive Roots" : "[ ] Progressive Roots"));
+      CHECK(roots.contains("Remove") == (columns >= 42));
+    }
+  }
+
   TEST_CASE("TrackTagEditor - pending changes retain the full large-selection fraction")
   {
     auto editor = TrackTagEditor{ao::test::englishMessageCatalog(), 2000, {{"Jazz", 1500}}, {}};
     editor.handleEvent(ftxui::Event::Return);
-    auto rendered = renderElement(editor.render(), 80, 24);
+    auto rendered = renderElement(editor.render(true, 80), 80, 24);
     CHECK(rendered.text.contains("1500/2000 Add"));
     editor.handleEvent(ftxui::Event::Return);
-    rendered = renderElement(editor.render(), 80, 24);
+    rendered = renderElement(editor.render(true, 80), 80, 24);
     CHECK(rendered.text.contains("1500/2000 Remove"));
   }
 

@@ -493,7 +493,7 @@ namespace ao::tui::test
             }
           }
 
-          CHECK(rendered.text.contains("> [ ] Jazz"));
+          CHECK(rendered.text.contains("> [-] Jazz"));
           CHECK(rendered.text.contains("Enter"));
           CHECK(rendered.text.contains("Esc"));
           auto const optKey = findTextCells(rendered.screen, retry ? "Enter" : "Esc");
@@ -550,7 +550,7 @@ namespace ao::tui::test
       }
 
       editor.tryHandleEvent(ftxui::Event::Character(' '));
-      CHECK(renderElement(editor.renderModal(24, 15), 24, 15).text.contains("> [x] Modal"));
+      CHECK(renderElement(editor.renderModal(24, 15), 24, 15).text.contains("> [+] Modal"));
       typeText(editor, "New");
       auto const rendered = renderElement(editor.renderModal(24, 10), 24, 10);
       CAPTURE(locale, rendered.text);
@@ -644,12 +644,10 @@ namespace ao::tui::test
         {{.title = "First", .album = "Album"}}, {}, {{"Progressive Rock", 1}}, {}, "en", TrackEditorMode::Tags);
       auto const initial = renderElement(editor.renderModal(width, 20), width, 20);
       CAPTURE(width, initial.text);
-      CHECK(initial.text.contains("Progress"));
-      CHECK(initial.text.contains("[x]"));
+      CHECK(initial.text.contains("> [x] Progress"));
       editor.tryHandleEvent(ftxui::Event::Character(' '));
       auto const pending = renderElement(editor.renderModal(width, 20), width, 20);
-      CHECK(pending.text.contains("Progress"));
-      CHECK(pending.text.contains("[ ]"));
+      CHECK(pending.text.contains("> [-] Progress"));
       CHECK(editor.buildPatch().tagsToRemove == std::vector<std::string>{"Progressive Rock"});
     }
   }

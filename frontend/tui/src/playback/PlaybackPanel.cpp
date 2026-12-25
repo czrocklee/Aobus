@@ -81,10 +81,10 @@ namespace ao::tui
 
       if (index == 0)
       {
-        return std::move(valuePtr) | style::accent() | bold;
+        return std::move(valuePtr) | style::accent();
       }
 
-      return std::move(valuePtr) | (index == 2 ? dim : nothing);
+      return valuePtr;
     }
 
     ftxui::Element playbackMetadata(i18n::MessageCatalog const& textCatalog,
@@ -145,7 +145,7 @@ namespace ao::tui
 
         if (!elements.empty())
         {
-          elements.push_back(text(index == 2 && widths[1] > 0 ? " / " : " · ") | dim);
+          elements.push_back(text(index == 2 ? " / " : " · "));
         }
 
         auto valuePtr = playbackMetadataLabel(ellipsizeToCellWidth(values[index], widths[index]),
@@ -205,7 +205,7 @@ namespace ao::tui
 
       return hbox({
                text(repeatGlyph("━", thumbColumn)) | style::success(),
-               text("●") | style::accent() | bold,
+               text("●") | style::accent(),
                text(repeatGlyph("─", inactiveColumns)) | dim,
              }) |
              size(WIDTH, EQUAL, columns);
@@ -276,8 +276,8 @@ namespace ao::tui
     // One padded target stays stable across modes and languages.
     constexpr std::int32_t kModeButtonColumns = 6;
     auto const optPreset = playbackModePreset(succession.shuffle, succession.repeat);
-    auto modePtr = text(optPreset ? std::string{optPreset->code} : std::string{}) | bold | center |
-                   size(WIDTH, EQUAL, kModeButtonColumns);
+    auto modePtr =
+      text(optPreset ? std::string{optPreset->code} : std::string{}) | center | size(WIDTH, EQUAL, kModeButtonColumns);
     modePtr = std::move(modePtr) | (optPreset && view.playbackModeHovered ? style::buttonHover() : style::accent());
 
     if (view.playbackModeBox != nullptr)
