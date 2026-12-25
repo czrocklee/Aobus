@@ -631,6 +631,66 @@ namespace ao::audio::test
     }
   }
 
+  TEST_CASE("Player - output selection reads fresh profiles once and uses the first matching device")
+  {
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
+    auto mock = Mock<BackendProvider>{};
+    auto profile = kProfileShared;
+    std::size_t statusReads = 0;
+    When(Method(mock, status))
+      .AlwaysDo(
+        [&]
+        {
+          ++statusReads;
+          return BackendProvider::Status{
+            .descriptor = {.id = kBackendPipeWire, .supportedProfiles = {{.id = profile}}},
+          };
+        });
+    When(Method(mock, subscribeDevices))
+      .AlwaysDo(
+        [](auto const& callback)
+        {
+          callback({pipeWireDevice("Later match")});
+          return utility::ScopedRegistration{};
+        });
+    auto selected = Device{};
+    When(Method(mock, createBackend))
+      .AlwaysDo(
+        [&](Device const& device, ProfileId const& requestedProfile)
+        {
+          selected = device;
+          return std::make_unique<FakeBackend>(device.backendId, requestedProfile);
+        });
+
+    auto executor = rt::test::InlineExecutor{};
+    auto player = Player{executor};
+    player.addProvider(std::make_unique<BarrierProvider>(probePtr));
+    player.addProvider(std::make_unique<MockProviderProxy>(mock.get()));
+    auto const first = pipeWireDevice("First match");
+    probePtr->emitDevices({
+      Device{.id = first.id, .backendId = kBarrierBackend},
+      Device{.id = DeviceId{"other"}, .backendId = kBackendPipeWire},
+      first,
+    });
+
+    statusReads = 0;
+    profile = kProfileExclusive;
+    auto const request =
+      OutputDeviceSelection{.backendId = kBackendPipeWire, .deviceId = first.id, .profileId = kProfileShared};
+    auto const rejectedRes = player.setOutputDevice(request);
+    REQUIRE_FALSE(rejectedRes);
+    CHECK(rejectedRes.error().code == Error::Code::NotSupported);
+    CHECK(player.status().optPendingOutputSelection == request);
+    CHECK(statusReads == 1);
+    Verify(Method(mock, createBackend)).Never();
+
+    profile = kProfileShared;
+    REQUIRE(player.setOutputDevice(request));
+    CHECK(statusReads == 2);
+    CHECK(selected == first);
+    CHECK(player.isReady());
+  }
+
   TEST_CASE("Player - pending output activates when matching device appears")
   {
     auto mockProvider = Mock<BackendProvider>{};
@@ -674,15 +734,30 @@ namespace ao::audio::test
     CHECK(player.status().engine.transport == Transport::Idle);
 
     REQUIRE(onOutputDevicesChanged);
+    auto publishedNames = std::vector<std::string>{};
+    player.setOnOutputDevicesChanged(
+      [&](auto const& statuses)
+      {
+        REQUIRE(statuses.size() == 1);
+        REQUIRE(statuses.front().devices.size() == 1);
+        auto const snap = player.status();
+        CHECK(player.isReady());
+        CHECK(snap.engine.backendId == kBackendPipeWire);
+        CHECK(snap.engine.currentDeviceId == dacId);
+        publishedNames.push_back(statuses.front().devices.front().displayName);
+
+        if (publishedNames.size() == 1)
+        {
+          onOutputDevicesChanged(
+            {Device{.id = dacId, .displayName = "Studio DAC (Updated)", .backendId = kBackendPipeWire}});
+          CHECK(publishedNames.size() == 2);
+          CHECK(statuses.front().devices.front().displayName == "Studio DAC");
+        }
+      });
     onOutputDevicesChanged({Device{.id = dacId, .displayName = "Studio DAC", .backendId = kBackendPipeWire}});
 
-    auto const snapAfter = player.status();
-    CHECK(snapAfter.engine.currentDeviceId == dacId);
-    CHECK(snapAfter.engine.backendId == kBackendPipeWire);
-    CHECK(player.isReady() == true);
-
-    // Updated device evidence must keep the selected output and refresh its public description.
-    onOutputDevicesChanged({Device{.id = dacId, .displayName = "Studio DAC (Updated)", .backendId = kBackendPipeWire}});
+    Verify(Method(mockProvider, createBackend)).Once();
+    CHECK(publishedNames == std::vector<std::string>{"Studio DAC", "Studio DAC (Updated)"});
     auto const updated = player.status();
     REQUIRE(updated.availableBackends.size() == 1);
     REQUIRE(updated.availableBackends.front().devices.size() == 1);
@@ -784,7 +859,11 @@ namespace ao::audio::test
     CHECK(player.transport() == Transport::Idle);
     CHECK(probePtr->target() == nullptr);
 
-    REQUIRE(player.play(item));
+    auto stagedRes = player.stagePlayback(item);
+    REQUIRE(stagedRes);
+    probePtr->emitDevices({Device{.id = dac.id, .displayName = "Studio DAC", .backendId = kBarrierBackend}});
+    executor.drain();
+    REQUIRE(player.commitPlayback(std::move(*stagedRes)));
     CHECK(player.transport() == Transport::Playing);
     CHECK(probePtr->target() != nullptr);
   }

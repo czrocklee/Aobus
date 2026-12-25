@@ -220,7 +220,6 @@ namespace ao::audio
     // These caches are executor-owned. Value copies passed across Engine or
     // outward callbacks remain necessary because those boundaries can re-enter.
     std::vector<BackendProvider::Status> cachedBackends;
-    std::vector<Device> allDevices;
 
     Engine::RouteStatus cachedRouteStatus;
     flow::Graph cachedSystemGraph;
@@ -245,6 +244,7 @@ namespace ao::audio
     void handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr);
     void finishGraphObservation(std::shared_ptr<GraphObservation> observationPtr);
     void handleRouteChanged(Engine::RouteStatus const& status);
+    std::optional<Device> findOutputDevice(BackendId const& backendId, DeviceId const& deviceId) const;
     void holdOutputRequest(OutputDeviceSelection const& selection);
     Result<> setOutputDevice(OutputDeviceSelection selection);
     Player::Status snapshot() const;
@@ -579,8 +579,8 @@ namespace ao::audio
       (*it)->devices = devices;
     }
 
-    auto allProviderDevices = std::vector<Device>{};
     auto snapshots = std::vector<BackendProvider::Status>{};
+    snapshots.reserve(providers.size());
 
     for (auto const& recordPtr : providers)
     {
@@ -589,21 +589,16 @@ namespace ao::audio
       // consistency
       status.devices = recordPtr->devices;
       snapshots.push_back(std::move(status));
-      allProviderDevices.insert(allProviderDevices.end(), recordPtr->devices.begin(), recordPtr->devices.end());
     }
 
     cachedBackends = std::move(snapshots);
-    allDevices = std::move(allProviderDevices);
 
     auto const currentSnap = enginePtr->status();
-    auto const activeIt =
-      std::ranges::find_if(allDevices,
-                           [&](Device const& dev)
-                           { return dev.backendId == currentSnap.backendId && dev.id == currentSnap.currentDeviceId; });
 
-    if (activeIt != allDevices.end())
+    if (auto const optActiveDevice = findOutputDevice(currentSnap.backendId, currentSnap.currentDeviceId);
+        optActiveDevice)
     {
-      enginePtr->updateDevice(*activeIt);
+      enginePtr->updateDevice(*optActiveDevice);
     }
 
     if (optPendingOutputDeviceSelection)
@@ -611,9 +606,7 @@ namespace ao::audio
       std::ignore = setOutputDevice(*optPendingOutputDeviceSelection);
     }
 
-    auto snapshot = cachedBackends;
-
-    dispatchOutward(&Impl::onOutputDevicesChanged, std::move(snapshot));
+    dispatchOutward(&Impl::onOutputDevicesChanged, cachedBackends);
   }
 
   void Player::Impl::handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr)
@@ -672,6 +665,22 @@ namespace ao::audio
                   { self.handleSystemGraphChanged(std::move(observationPtr)); });
   }
 
+  std::optional<Device> Player::Impl::findOutputDevice(BackendId const& backendId, DeviceId const& deviceId) const
+  {
+    for (auto const& status : cachedBackends)
+    {
+      for (auto const& device : status.devices)
+      {
+        if (device.backendId == backendId && device.id == deviceId)
+        {
+          return device;
+        }
+      }
+    }
+
+    return std::nullopt;
+  }
+
   void Player::Impl::holdOutputRequest(OutputDeviceSelection const& selection)
   {
     if (optPendingOutputDeviceSelection == selection)
@@ -709,39 +718,52 @@ namespace ao::audio
       return {};
     }
 
-    auto const recordIt = std::ranges::find_if(
-      providers, [&](auto const& recordPtr) { return recordPtr->providerPtr->status().descriptor.id == backend; });
+    BackendProvider* provider = nullptr;
 
-    if (recordIt == providers.end())
+    for (auto const& recordPtr : providers)
+    {
+      auto& candidate = *recordPtr->providerPtr;
+      auto const descriptor = candidate.status().descriptor;
+
+      if (descriptor.id != backend)
+      {
+        continue;
+      }
+
+      if (auto const& profiles = descriptor.supportedProfiles;
+          !profiles.empty() && !std::ranges::contains(profiles, profile, &BackendProvider::ProfileDescriptor::id))
+      {
+        holdOutputRequest(selection);
+        return makeError(Error::Code::NotSupported, "Output profile is unavailable: " + profile.raw());
+      }
+
+      provider = &candidate;
+      break;
+    }
+
+    if (provider == nullptr)
     {
       holdOutputRequest(selection);
       return makeError(Error::Code::NotFound, "No provider registered for backend " + backend.raw());
     }
 
-    auto const profiles = (*recordIt)->providerPtr->status().descriptor.supportedProfiles;
-
-    if (!profiles.empty() && !std::ranges::contains(profiles, profile, &BackendProvider::ProfileDescriptor::id))
-    {
-      holdOutputRequest(selection);
-      return makeError(Error::Code::NotSupported, "Output profile is unavailable: " + profile.raw());
-    }
-
-    auto const it = std::ranges::find_if(
-      allDevices, [&](Device const& dev) { return dev.backendId == backend && dev.id == deviceId; });
-
+    auto optDevice = findOutputDevice(backend, deviceId);
     bool const allowReroute = policy == OutputRoutingPolicy::AllowSystemReroute;
 
-    if (it == allDevices.end() && !allowReroute)
+    // Keep the requested identity even when the session manager is allowed to choose the physical sink.
+    if (!optDevice && allowReroute)
+    {
+      optDevice = Device{.id = deviceId, .backendId = backend};
+    }
+
+    if (!optDevice)
     {
       holdOutputRequest(selection);
       return {};
     }
 
-    // Keep the requested identity even when the session manager is allowed to choose the physical sink.
-    auto const device = it == allDevices.end() ? Device{.id = deviceId, .backendId = backend} : *it;
-    auto& provider = *(*recordIt)->providerPtr;
-    auto newBackendPtr =
-      allowReroute ? provider.createReroutableBackend(device, profile) : provider.createBackend(device, profile);
+    auto newBackendPtr = allowReroute ? provider->createReroutableBackend(*optDevice, profile)
+                                      : provider->createBackend(*optDevice, profile);
 
     if (!newBackendPtr)
     {
@@ -751,9 +773,9 @@ namespace ao::audio
 
     optPendingOutputDeviceSelection.reset();
     resetPlaybackGraph();
-    activeBackendProvider = &provider;
+    activeBackendProvider = provider;
     routingPolicy = policy;
-    enginePtr->setBackend(std::move(newBackendPtr), device);
+    enginePtr->setBackend(std::move(newBackendPtr), *optDevice);
     acceptAudioBarrier(Engine::PreparedCancellationBarrier{.generation = enginePtr->playbackGeneration()});
     return {};
   }
