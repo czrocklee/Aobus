@@ -22,6 +22,7 @@
 #include <ao/desktop/LibraryStartupPlanner.h>
 #include <ao/desktop/LibrarySuccessorProtocol.h>
 #include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/MessageRef.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>

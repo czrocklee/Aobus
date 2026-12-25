@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/MessageRef.h>
 
 #import <Foundation/Foundation.h>
@@ -11,6 +10,12 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  struct MessageArgument;
+  class MessageCatalog;
+}
 
 namespace ao::appkit
 {

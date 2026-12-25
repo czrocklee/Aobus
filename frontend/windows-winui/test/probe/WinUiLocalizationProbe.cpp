@@ -104,9 +104,11 @@ namespace
         .messageId = ao::i18n::SharedMessageId::ShellOpenLibrary,
         .resourceId = "shell_open_library",
       },
-      {.requestedLocale = "de-AT",
-       .messageId = ao::i18n::SharedMessageId::PlaybackVolume,
-       .resourceId = "playback_volume"},
+      {
+        .requestedLocale = "de-AT",
+        .messageId = ao::i18n::SharedMessageId::PlaybackVolume,
+        .resourceId = "playback_volume",
+      },
       {
         .requestedLocale = "de-DE",
         .messageId = ao::i18n::SharedMessageId::PlaybackOutputDevice,

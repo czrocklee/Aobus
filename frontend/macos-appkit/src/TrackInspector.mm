@@ -7,6 +7,7 @@
 #include "macos-appkit/ArtworkView.h"
 #include "macos-appkit/DesktopControls.h"
 #include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/MessageRef.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>

@@ -10,6 +10,7 @@
 #include "macos-appkit/PlaybackSeekIntent.h"
 #include "macos-appkit/SoulButton.h"
 #include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/playback/command/PlaybackCommandText.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
