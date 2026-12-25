@@ -175,6 +175,12 @@ namespace ao::query
         "invalid operand for {}: expected {}, got {}", operandLabel(lhs), expected, operandKindName(literal));
     }
 
+    bool isTrueMember(Expression const& lhs, ConstantExpression const& value)
+    {
+      requireCompatibleConstant(lhs, OperandKind::Boolean, kNoFieldContext, value);
+      return std::get<bool>(value);
+    }
+
     class QueryCompiler final
     {
     public:
@@ -225,6 +231,7 @@ namespace ao::query
       std::uint32_t compileIn(Expression const& lhs, Expression const& rhs);
       std::uint32_t compileInWithList(Expression const& lhs, ListExpression const& list);
       std::uint32_t compileInRange(Expression const& lhs, RangeExpression const& range);
+      std::uint32_t emitBooleanMembership(std::uint32_t reg, bool acceptsFalse, bool acceptsTrue);
       std::optional<std::uint32_t> compileInSetList(Expression const& lhs, ListExpression const& list);
 
       void appendInSetValue(InSet& set, ConstantExpression const& constant, Field field);
@@ -1284,6 +1291,27 @@ namespace ao::query
       detail::throwQueryError("operator 'in' expects a non-empty list");
     }
 
+    if (detail::isPredicateExpression(lhs))
+    {
+      auto const reg = compileExpression(lhs);
+      bool acceptsFalse = false;
+      bool acceptsTrue = false;
+
+      for (auto const& value : list.values)
+      {
+        if (isTrueMember(lhs, value))
+        {
+          acceptsTrue = true;
+        }
+        else
+        {
+          acceptsFalse = true;
+        }
+      }
+
+      return emitBooleanMembership(reg, acceptsFalse, acceptsTrue);
+    }
+
     // Use a membership set for eligible fields even for a single item.
     if (auto const optCompiled = compileInSetList(lhs, list); optCompiled)
     {
@@ -1317,6 +1345,14 @@ namespace ao::query
 
   std::uint32_t QueryCompiler::compileInRange(Expression const& lhs, RangeExpression const& range)
   {
+    if (detail::isPredicateExpression(lhs))
+    {
+      auto const reg = compileExpression(lhs);
+      bool const lower = isTrueMember(lhs, range.lower);
+      bool const upper = isTrueMember(lhs, range.upper);
+      return emitBooleanMembership(reg, !lower, upper);
+    }
+
     auto const geReg = compileComparison(lhs, OpCode::Ge, range.lower);
     auto const leReg = compileComparison(lhs, OpCode::Le, range.upper);
 
@@ -1329,6 +1365,24 @@ namespace ao::query
     popReg(leReg); // And result is now in geReg
 
     return geReg;
+  }
+
+  std::uint32_t QueryCompiler::emitBooleanMembership(std::uint32_t reg, bool const acceptsFalse, bool const acceptsTrue)
+  {
+    if (acceptsFalse == acceptsTrue)
+    {
+      _plan.instructions.push_back(Instruction{
+        .op = OpCode::LoadConstant,
+        .operand = static_cast<std::int32_t>(reg),
+        .constValue = acceptsTrue ? 1 : 0,
+      });
+    }
+    else if (acceptsFalse)
+    {
+      _plan.instructions.push_back(Instruction{.op = OpCode::Not, .operand = static_cast<std::int32_t>(reg)});
+    }
+
+    return reg;
   }
 
   std::optional<std::uint32_t> QueryCompiler::compileInSetList(Expression const& lhs, ListExpression const& list)

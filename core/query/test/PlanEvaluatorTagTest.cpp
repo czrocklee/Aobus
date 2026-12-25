@@ -104,8 +104,14 @@ namespace ao::query::test
     checkMatches("#rock > false", true, false);
     checkMatches("#rock < true", false, true);
     checkMatches("#rock in [false]", false, true);
+    checkMatches("#rock? in [true, true]", true, false);
+    checkMatches("#rock in [true, false]", true, true);
+    checkMatches("#rock in false..false", false, true);
     checkMatches("#rock in true..true", true, false);
     checkMatches("#rock in false..true", true, true);
+    checkMatches("#rock in true..false", false, false);
+    checkMatches("(#rock = false) in [true]", false, true);
+    checkMatches("#rock or (true in true..false)", true, false);
   }
 
   TEST_CASE("PlanEvaluator - matches numeric tag names and quoted custom keys")

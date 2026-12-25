@@ -62,6 +62,7 @@ namespace ao::query::test
     constexpr auto kCases = std::array{
       Case{.predicate = "$title = %label", .profile = AccessProfile::HotAndCold, .requiresDictionary = true},
       Case{.predicate = "'x' = %label", .profile = AccessProfile::ColdOnly, .requiresDictionary = true},
+      Case{.predicate = "(%key?) in [true, false]", .profile = AccessProfile::ColdOnly, .requiresDictionary = true},
       Case{.predicate = "$title = $artist", .profile = AccessProfile::HotOnly, .requiresDictionary = true},
       Case{.predicate = "$title = $work", .profile = AccessProfile::HotAndCold, .requiresDictionary = true},
       Case{.predicate = "$year = $trackNumber", .profile = AccessProfile::HotAndCold, .requiresDictionary = false},
