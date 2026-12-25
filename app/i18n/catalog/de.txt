@@ -3,6 +3,13 @@
 
 de:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "Es wurde keine vollständige Antwort empfangen. Die Bibliothek wurde nicht erstellt." }
+    tui_startup_custom_creation_failed { "Die Bibliothek in {database} konnte nicht geöffnet werden: {detail}. Beheben Sie den Fehler und versuchen Sie es erneut. Falls beim nächsten Versuch ein fehlendes Bibliotheksschema gemeldet wird, wählen Sie einen neuen Pfad für --database." }
+    tui_startup_create_library { "Musikordner: {root}\nDatenbank: {database}\nEine Aobus-Bibliothek mit diesen Pfaden erstellen? [y/N]" }
+    tui_startup_scan_library { "Bibliothek jetzt scannen? Sie können auch später :scan ausführen. [y/N]" }
+    tui_startup_terminal_required { "Die Bestätigung beim Start erfordert ein interaktives Terminal für Ein- und Ausgabe." }
+    tui_startup_missing_schema { "In {database} fehlt das Schema für eine Aobus-Bibliothek.\nFühren Sie im Musikordner {root} den folgenden Befehl aus:\n{command}\nÖffnen Sie anschließend die TUI erneut." }
+    tui_startup_missing_custom_schema { "In {database} fehlt das Schema für eine Aobus-Bibliothek.\nDie CLI schreibt Scanergebnisse nur in die Standarddatenbank.\nPrüfen Sie --database oder wählen Sie einen neuen Pfad, um eine Bibliothek zu erstellen." }
     track_field_recording_date { "Aufnahmedatum" }
     track_sort_recording_year { "Aufnahmejahr" }
     track_credits_heading { "Mitwirkende" }

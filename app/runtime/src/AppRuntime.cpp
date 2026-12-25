@@ -12,6 +12,7 @@
 #include <ao/async/Runtime.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Player.h>
+#include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/TrackPresentation.h>
@@ -112,8 +113,14 @@ namespace ao::rt
     }
   };
 
-  Result<AppRuntimeOwner> AppRuntimeOwner::open(AppRuntimeDependencies dependencies)
+  Result<AppRuntimeOwner> AppRuntimeOwner::open(AppRuntimeDependencies dependencies,
+                                                library::InitialLibraryCatalog* initialCatalog)
   {
+    if (initialCatalog != nullptr)
+    {
+      *initialCatalog = library::InitialLibraryCatalog::Unchecked;
+    }
+
     if (dependencies.executorPtr == nullptr)
     {
       return makeError(Error::Code::InvalidInput, "AppRuntime requires an executor");
@@ -132,7 +139,9 @@ namespace ao::rt
                                        dependencies.musicLibraryDurability,
                                        dependencies.sleeper,
                                        dependencies.textOrderingPolicy,
-                                       dependencies.completionAliasPolicy);
+                                       dependencies.completionAliasPolicy,
+                                       dependencies.schemaPolicy,
+                                       initialCatalog);
 
     if (!coreRes)
     {

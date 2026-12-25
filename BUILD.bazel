@@ -275,6 +275,7 @@ test_suite(
 test_suite(
     name = "tui_tests",
     tests = [
+        "//frontend/tui:library_startup_test",
         "//frontend/tui:tui_test",
         "//test:tui_help_smoke",
     ],

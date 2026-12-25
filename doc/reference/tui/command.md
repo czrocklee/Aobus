@@ -7,13 +7,26 @@ Command aliases and fixed modal keys are unversioned; modal workflows and render
 
 | Option                    | Default and meaning                                                                                                                                        |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-l, --library <root>`    | Music library root; defaults to the current directory; normalized to an absolute path                                                                      |
+| `-l, --library <root>`    | Music folder; defaults to the working directory, ignores `AOBUS_ROOT`, and rejects an empty argument                                                       |
 | `--database <path>`       | Library database directory; defaults to `<root>/.aobus/library`; normalized to an absolute path                                                            |
 | `--config <path>`         | Workspace and playback-session file; defaults to `<root>/.aobus/tui-workspace.yaml`; normalized to an absolute path; must not alias another TUI state file |
 | `--cover-art-mode <mode>` | `auto`, `kitty`, `blocks`, or `off`; overrides the saved cover-art renderer for this session (default preference: `auto`)                                  |
 | `--system-media <mode>`   | `auto` (default) or `off`; `off` creates no adapter, native session, media thread, or system-media artwork request                                         |
 | `--log-level <level>`     | `trace`, `debug`, `info`, `warn`, `error`, `critical`, or `off` (case-insensitive)                                                                         |
 | `--version`               | Prints `Aobus TUI <version>` and exits                                                                                                                     |
+
+The TUI normalizes all three paths to absolute paths. Relative overrides resolve against the working directory, not the music folder. `--database` and `--config` are independent.
+
+If the database or `data.mdb` is missing, or `data.mdb` is empty, the TUI shows the music folder and database paths and asks before creating a library, even with explicit paths. Only `y` or `yes` (ASCII case-insensitive) followed by `Enter` confirms. Any other complete answer exits without writing.
+
+The TUI checks paths without writing, but the prompt does not guarantee that creation will succeed. For example, the filesystem may reject an overlong name only after its parent directory exists. If creation fails after confirmation, newly created parent directories may remain.
+
+Confirmation requires terminal output and interactive input. On POSIX, redirected standard input uses `/dev/tty` instead. If the creation prompt cannot be shown or input ends before a complete answer, the TUI exits nonzero without creating the library. After creation, a separate prompt offers the first `:scan`. End of input (`Ctrl+D` on an empty line on POSIX) at this second prompt skips the scan and opens the library.
+
+For noninteractive setup use `aobus -C /music scan` (default database only). Recovery depends on the database location:
+
+- **Default database:** If the TUI reports a missing library schema and suggests a scan, enter the music folder it shows, run `aobus -C . scan`, then reopen the TUI. On Windows, use an [ordinary drive path](../cli/command.md#global-options) for the working directory.
+- **Custom database:** Check `--database`. If initialization failed, fix the error and retry. Choose a fresh path only if the retry reports a missing schema. A writer conflict alone does not require a new database.
 
 Per-library List navigation visibility, column layouts, and presentation preferences always use `<root>/.aobus/tui_layout.yaml` (not relocated by `--config`). Startup exits with a diagnostic if it cannot prepare the workspace configuration directory or if `--config` aliases `tui_layout.yaml` or global `<config>/tui.yaml`.
 `--system-media` is accepted on every platform. With built-in support, `auto` enables [Linux MPRIS](../linux/mpris.md), registers Windows System Media Transport Controls (SMTC), or publishes through the experimental macOS Now Playing adapter. A missing Linux bus never causes autolaunch or reconnect; Windows registration failure leaves the TUI usable and logs the failure. On builds without support, including default macOS TUI builds, both modes do nothing. See [optional frontend features](../../development/build.md#optional-frontend-features) for the macOS opt-in.

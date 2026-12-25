@@ -67,11 +67,11 @@ namespace ao::tui
 
     /// Frontends share a schema but need separate files. ConfigStore rewrites
     /// its first-read snapshot, so concurrent frontends could drop each other's groups.
-    std::optional<std::filesystem::path> resolveAppConfigPath();
+    Result<std::filesystem::path> resolveAppConfigPath();
 
     /// When the platform names no location or the directory cannot be made,
     /// return a non-persistent store so the session can continue.
-    std::unique_ptr<rt::ConfigStore> openAppConfigStore(std::optional<std::filesystem::path> const& optAppConfigPath);
+    std::unique_ptr<rt::ConfigStore> openAppConfigStore(Result<std::filesystem::path> const& configPathRes);
 
     /// The runtime does not discover platform application directories. An empty
     /// path disables caching; cover reads re-extract from the media files instead.

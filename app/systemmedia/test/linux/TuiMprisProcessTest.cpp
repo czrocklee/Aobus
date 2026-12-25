@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "systemmedia/test/linux/MprisTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/rt/library/LibraryPaths.h>
@@ -123,9 +124,16 @@ namespace ao::systemmedia::test
         auto const launcherPtr =
           utility::makeUniquePtr<::g_object_unref>(::g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE));
         auto* const launcher = launcherPtr.get();
-        auto const library = root / "library";
-        _logPath = rt::LibraryPaths{library}.logsPath() / "app.log";
-        std::filesystem::create_directories(library);
+        auto const musicRoot = root / "library";
+        auto const paths = rt::LibraryPaths{musicRoot};
+        _logPath = paths.logsPath() / "app.log";
+        std::filesystem::create_directories(musicRoot);
+
+        if (mode != "invalid")
+        {
+          std::ignore = library::test::makeTestMusicLibrary(musicRoot, paths.databasePath());
+        }
+
         ::g_subprocess_launcher_set_cwd(launcher, root.c_str());
 
         for (auto const* key : {"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"})
@@ -193,7 +201,7 @@ namespace ao::systemmedia::test
         }
 
         auto arguments =
-          std::vector<std::string>{tuiExecutablePath(), "--library", library.string(), "--cover-art-mode", "off"};
+          std::vector<std::string>{tuiExecutablePath(), "--library", musicRoot.string(), "--cover-art-mode", "off"};
 
         if (!mode.empty())
         {
@@ -354,13 +362,7 @@ namespace ao::systemmedia::test
       }
       void sendSignal(int number) { ::g_subprocess_send_signal(_process, number); }
 
-      void sendKeyboardExit()
-      {
-        if (::write(_terminal.get(), "\x03", 1) != 1)
-        {
-          throw std::runtime_error{"Could not send TUI keyboard exit"};
-        }
-      }
+      void sendKeyboardExit() const { REQUIRE(::write(_terminal.get(), "\x03", 1) == 1); }
 
       void requireExit(std::int32_t const expectedStatus = 0)
       {
@@ -587,6 +589,7 @@ namespace ao::systemmedia::test
     process.requireExit(static_cast<std::int32_t>(CLI::ExitCodes::ValidationError));
     CHECK(process.output().contains("--system-media"));
     CHECK(process.output().contains("invalid"));
+    CHECK(std::filesystem::is_empty(directory.path() / "library"));
     CHECK_FALSE(process.output().contains("\x1b[?1049h"));
     CHECK(tuiNames(client).empty());
   }

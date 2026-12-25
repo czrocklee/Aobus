@@ -3,6 +3,13 @@
 
 es:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "No se recibió una respuesta completa. No se creó la biblioteca." }
+    tui_startup_custom_creation_failed { "No se pudo abrir la biblioteca en {database}: {detail}. Corrige el error e inténtalo de nuevo. Si al volver a intentarlo se indica que falta el esquema de la biblioteca, elige una nueva ruta para --database." }
+    tui_startup_create_library { "Carpeta de música: {root}\nBase de datos: {database}\n¿Crear una biblioteca de Aobus con estas rutas? [y/N]" }
+    tui_startup_scan_library { "¿Escanear la biblioteca ahora? También puedes ejecutar :scan más tarde. [y/N]" }
+    tui_startup_terminal_required { "La confirmación al inicio requiere un terminal interactivo tanto para la entrada como para la salida." }
+    tui_startup_missing_schema { "No se encontró ningún esquema de biblioteca de Aobus en {database}.\nEjecuta el siguiente comando en la carpeta de música {root}:\n{command}\nDespués, vuelve a abrir la TUI." }
+    tui_startup_missing_custom_schema { "No se encontró ningún esquema de biblioteca de Aobus en {database}.\nLa CLI solo guarda los resultados del escaneo en la base de datos predeterminada.\nComprueba --database o elige una ruta nueva para crear una biblioteca." }
     track_field_recording_date { "Fecha de grabación" }
     track_sort_recording_year { "Año de grabación" }
     track_credits_heading { "Créditos" }

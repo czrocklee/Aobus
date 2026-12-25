@@ -87,7 +87,8 @@ namespace ao::library
     static Result<MusicLibrary> open(std::filesystem::path musicRoot, std::filesystem::path databasePath);
     static Result<MusicLibrary> open(std::filesystem::path musicRoot,
                                      std::filesystem::path databasePath,
-                                     Options options);
+                                     Options options,
+                                     InitialLibraryCatalog* initialCatalog = nullptr);
 
     MusicLibrary(MusicLibrary const&) = delete;
     MusicLibrary& operator=(MusicLibrary const&) = delete;
@@ -129,7 +130,10 @@ namespace ao::library
   private:
     MusicLibrary() = default;
 
-    Result<> initialize(std::filesystem::path musicRoot, std::filesystem::path databasePath, Options options);
+    Result<> initialize(std::filesystem::path musicRoot,
+                        std::filesystem::path databasePath,
+                        Options options,
+                        InitialLibraryCatalog* initialCatalog);
     WriteTransaction beginWriteTransaction(WriteTransaction::Options options,
                                            std::shared_ptr<void const> writerSessionAnchorPtr);
 

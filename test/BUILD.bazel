@@ -90,6 +90,7 @@ test_suite(
         "//core/utility:yaml_emission_test",
         "//frontend/macos-appkit:appkit_cli_test",
         "//frontend/macos-appkit:appkit_editor_test",
+        "//frontend/tui:library_startup_test",
         "//frontend/windows-winui:winui_localization_probe_test",
         "//frontend/windows-winui:winui_track_item_probe_test",
     ],
@@ -135,7 +136,10 @@ filegroup(
     name = "tsan_suppression_file",
     testonly = True,
     srcs = ["sanitizer/tsan.supp"],
-    visibility = ["//app/systemmedia:__pkg__"],
+    visibility = [
+        "//app/systemmedia:__pkg__",
+        "//frontend/tui:__pkg__",
+    ],
 )
 
 cc_binary(

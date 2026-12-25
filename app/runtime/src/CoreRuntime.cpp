@@ -134,8 +134,14 @@ namespace ao::rt
                                           async::Sleeper* const sleeper,
                                           TextOrderingPolicy const* const textOrderingPolicy,
                                           CompletionAliasPolicy const* const completionAliasPolicy,
-                                          library::LibrarySchemaPolicy const schemaPolicy)
+                                          library::LibrarySchemaPolicy const schemaPolicy,
+                                          library::InitialLibraryCatalog* initialCatalog)
   {
+    if (initialCatalog != nullptr)
+    {
+      *initialCatalog = library::InitialLibraryCatalog::Unchecked;
+    }
+
     if (executorPtr == nullptr)
     {
       return makeError(Error::Code::InvalidInput, "CoreRuntime requires an executor");
@@ -148,7 +154,8 @@ namespace ao::rt
                                     .pinnedMapBytes = musicLibraryPinnedMapBytes,
                                     .flushCommits = musicLibraryDurability == LibraryDurability::Durable,
                                     .schemaPolicy = schemaPolicy,
-                                  });
+                                  },
+                                  initialCatalog);
 
     if (!storageRes)
     {

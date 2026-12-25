@@ -1,0 +1,326 @@
+"""Exercise TUI library admission before and after the switch to full-screen input."""
+
+from __future__ import annotations
+
+import errno
+import os
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from python.runfiles import runfiles
+
+if os.name == "posix":
+    import fcntl
+    import resource
+    import termios
+
+
+def runfile(label: str) -> Path:
+    resolver = runfiles.Create()
+    assert resolver is not None
+    path = resolver.Rlocation(label)
+    assert path is not None, label
+    return Path(path).absolute()
+
+
+class LibraryStartupTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=os.environ["TEST_TMPDIR"]))).resolve()
+        self.tui = [str(runfile(sys.argv[1])), "--system-media", "off", "--cover-art-mode", "off"]
+        self.env = dict(os.environ, TERM="xterm-256color", LC_ALL="C", AOBUS_ROOT=str(self.root / "ignored"))
+        for key in ("HOME", "LOCALAPPDATA", "APPDATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+            self.env[key] = str(self.root / key)
+        if sys.argv[-1].endswith("tsan.supp"):
+            shutil.copyfile(runfile(sys.argv[-1]), self.root / "tsan.supp")
+            self.env["TSAN_OPTIONS"] = (self.env.get("TSAN_OPTIONS", "") + ":suppressions=tsan.supp").lstrip(":")
+
+    def save_language(self, language: str) -> Path:
+        config = self.root / ("LOCALAPPDATA/Aobus" if os.name == "nt" else "XDG_CONFIG_HOME/aobus") / "tui.yaml"
+        config.parent.mkdir(parents=True)
+        config.write_text(f"preferences: {{version: 1, language: {language}}}\n", encoding="utf-8")
+        return config
+
+    def prepare_english_diagnostics(self) -> set[Path]:
+        if sys.platform != "linux":
+            self.save_language("en")
+        return set(self.root.rglob("*"))
+
+    def assert_terminal_required(self, output: bytes) -> None:
+        self.assertIn(b"requires an interactive terminal for both input and output", output)
+        self.assertNotIn(b"[y/N]", output)
+        self.assertNotIn(b"\x1b[?1049h", output)
+
+    def test_piped_consent_cannot_create_a_library(self) -> None:
+        before = self.prepare_english_diagnostics()
+        result = subprocess.run(self.tui, input=b"yes\n", capture_output=True, cwd=self.root, env=self.env, timeout=10)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assert_terminal_required(result.stderr)
+        self.assertEqual(set(self.root.rglob("*")), before)
+
+    if os.name == "posix":
+
+        def launch(
+            self, *args: str, piped: bytes | None = None, controlling: bool = True, limit_data: bool = False
+        ) -> None:
+            self.master, slave = os.openpty()
+            self.addCleanup(os.close, self.master)
+            termios.tcsetwinsize(slave, (30, 110))
+
+            def setup() -> None:
+                if controlling:
+                    fcntl.ioctl(1, termios.TIOCSCTTY, 0)
+                if limit_data:
+                    # Allow the two LMDB metadata pages, but not the first schema commit.
+                    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                    limit = 2 * resource.getpagesize()
+                    resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+
+            with os.fdopen(slave, "rb+", buffering=0) as terminal:
+                self.child = self.enterContext(
+                    subprocess.Popen(
+                        [*self.tui, *args],
+                        cwd=self.root,
+                        env=self.env,
+                        start_new_session=True,
+                        preexec_fn=setup,
+                        stdin=subprocess.PIPE if piped is not None else terminal,
+                        stdout=terminal,
+                        stderr=terminal,
+                    )
+                )
+            self.addCleanup(self.child.kill)
+            if piped is not None:
+                assert self.child.stdin is not None
+                self.child.stdin.write(piped)
+                self.child.stdin.close()
+
+        def receive(self, marker: bytes | None = None) -> bytes:
+            deadline = time.monotonic() + 15
+            output = bytearray()
+            while marker is None or marker not in output:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([self.master], [], [], remaining)[0]:
+                    self.fail(f"Timed out waiting for {marker!r}: {output[-1024:]!r}")
+                try:
+                    block = os.read(self.master, 65536)
+                except OSError as error:
+                    if error.errno != errno.EIO:
+                        raise
+                    break
+                if not block:
+                    break
+                output.extend(block)
+            if marker is not None:
+                self.assertIn(marker, output)
+            return bytes(output)
+
+        def finish(self, status: int) -> bytes:
+            output = self.receive()
+            self.assertEqual(self.child.wait(timeout=10), status, output[-1024:])
+            return output
+
+        def path_failure(self, *args: str) -> bytes:
+            before = set(self.root.rglob("*"))
+            result = subprocess.run(
+                [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(result.stdout, b"")
+            self.assertNotIn(b"[y/N]", result.stderr)
+            self.assertEqual(set(self.root.rglob("*")), before)
+            return result.stderr
+
+        @unittest.skipUnless(sys.platform == "linux", "Non-UTF-8 path")
+        def test_unresolvable_paths_report_one_safe_utf8_line(self) -> None:
+            loop = os.fsdecode(b"loop-\xff\n\x1b")
+            (self.root / loop).symlink_to(loop)
+            for option, path in (("--library", loop), ("--config", f"{loop}/state.yaml")):
+                with self.subTest(option=option):
+                    error = self.path_failure(option, path)
+                    self.assertIn(b"loop-", error)
+                    self.assertNotIn(b"\x1b", error)
+                    self.assertEqual(len(error.decode("utf-8").splitlines()), 1)
+
+        def test_invalid_music_roots_fail_before_creation_confirmation(self) -> None:
+            (self.root / "file").touch()
+            (self.root / "dangling").symlink_to("missing")
+            for music in ("file/music", "dangling", "dangling/music"):
+                with self.subTest(music=music):
+                    error = self.path_failure(
+                        "--library", music, "--database", "custom", "--config", "workspace/state.yaml"
+                    )
+                    self.assertIn(b"--library", error)
+
+        def test_redirected_output_cannot_accept_terminal_consent(self) -> None:
+            before = self.prepare_english_diagnostics()
+            master, slave = os.openpty()
+            self.addCleanup(os.close, master)
+            with os.fdopen(slave, "rb", buffering=0) as terminal:
+                os.write(master, b"yes\n")
+                result = subprocess.run(
+                    self.tui, stdin=terminal, capture_output=True, cwd=self.root, env=self.env, timeout=10
+                )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(result.stdout, b"")
+            self.assert_terminal_required(result.stderr)
+            self.assertEqual(set(self.root.rglob("*")), before)
+
+        def test_redirected_input_without_a_controlling_terminal_is_not_consent(self) -> None:
+            before = self.prepare_english_diagnostics()
+            self.launch(piped=b"yes\n", controlling=False)
+            self.assert_terminal_required(self.finish(1))
+            self.assertEqual(set(self.root.rglob("*")), before)
+
+        def test_declining_on_the_controlling_terminal_preserves_all_destinations(self) -> None:
+            database = self.root / "custom"
+            database.mkdir()
+            (database / "data.mdb").touch()
+            (database / "lock.mdb").write_bytes(b"occupied")
+            before = set(self.root.rglob("*"))
+            self.launch("-l", "music", "--database", "custom", "--config", "workspace/state.yaml", piped=b"yes\n")
+            prompt = self.receive(b"[y/N]")
+            self.assertIn(os.fsencode(self.root / "music"), prompt)
+            self.assertIn(os.fsencode(database), prompt)
+            os.write(self.master, b"\n")
+            self.assertNotIn(b"\x1b[?1049h", prompt + self.finish(0))
+            self.assertEqual(set(self.root.rglob("*")), before)
+            self.assertEqual((database / "data.mdb").read_bytes(), b"")
+            self.assertEqual((database / "lock.mdb").read_bytes(), b"occupied")
+
+        def test_creation_prompt_uses_saved_language_without_rewriting_preferences(self) -> None:
+            config = self.save_language("de")
+            original = config.read_bytes()
+            before = set(self.root.rglob("*"))
+            self.launch()
+            prompt = self.receive(b"[y/N]")
+            self.assertIn(b"Musikordner:", prompt)
+            os.write(self.master, b"yes please\n")
+            self.assertNotIn(b"\x1b[?1049h", prompt + self.finish(0))
+            self.assertEqual(set(self.root.rglob("*")), before)
+            self.assertEqual(config.read_bytes(), original)
+
+        def assert_incomplete_creation_answer(self, terminal_input: bytes) -> None:
+            before = self.prepare_english_diagnostics()
+            self.launch()
+            prompt = self.receive(b"[y/N]")
+            self.assertIn(os.fsencode(self.root / ".aobus/library"), prompt)
+            self.assertNotIn(os.fsencode(self.root / "ignored"), prompt)
+            os.write(self.master, terminal_input)
+            failure = self.finish(1)
+            self.assertIn(b"No complete answer was received", failure)
+            self.assertNotIn(b"\x1b[?1049h", prompt + failure)
+            self.assertEqual(set(self.root.rglob("*")), before)
+
+        def test_eof_during_creation_fails_without_writing(self) -> None:
+            self.assert_incomplete_creation_answer(b"\x04")
+
+        def test_yes_without_enter_does_not_confirm_creation_at_eof(self) -> None:
+            # In canonical mode the first Ctrl+D delivers the pending bytes; the second signals EOF.
+            self.assert_incomplete_creation_answer(b"yes\x04\x04")
+
+        def add_song(self) -> None:
+            fixture = runfile(next(label for label in sys.argv if label.endswith("basic_metadata.flac")))
+            shutil.copyfile(fixture, self.root / "song.flac")
+
+        def cli_scan(self, music: Path) -> None:
+            if music != self.root and (self.root / "tsan.supp").exists():
+                shutil.copyfile(self.root / "tsan.supp", music / "tsan.supp")
+            subprocess.run([runfile(sys.argv[2]), "-C", ".", "scan"], cwd=music, env=self.env, timeout=15, check=True)
+
+        def test_cli_initializes_library_while_creation_prompt_is_open(self) -> None:
+            self.add_song()
+            self.launch()
+            self.receive(b"[y/N]")
+            self.cli_scan(self.root)
+            os.write(self.master, b"y\n")
+            screen = self.receive(b"Test Title")
+            os.write(self.master, b"Q")
+            self.assertNotIn(b"[y/N]", screen + self.finish(0))
+
+        def test_eof_during_optional_scan_keeps_keyboard_input_working(self) -> None:
+            self.add_song()
+            self.launch()
+            self.receive(b"[y/N]")
+            os.write(self.master, b"y\n")
+            self.assertIn(b":scan", self.receive(b"[y/N]"))
+            os.write(self.master, b"\x04")
+            empty = self.receive(b":scan")
+            self.assertIn(b"\x1b[?1049h", empty)
+            self.assertNotIn(b"Test Title", empty)
+            os.write(self.master, b":scan\r")
+            self.receive(b"Test Title")
+            os.write(self.master, b"Q")
+            self.finish(0)
+
+        def test_controlling_terminal_can_confirm_creation_and_scan(self) -> None:
+            self.add_song()
+            self.launch(piped=b"no\nno\n")
+            self.receive(b"[y/N]")
+            os.write(self.master, b"YES\n")
+            self.receive(b":scan")
+            os.write(self.master, b"Y\n")
+            self.receive(b"Test Title")
+            os.write(self.master, b"Q")
+            self.finish(0)
+
+        def quit_empty_library_without_prompts(self) -> None:
+            screen = self.receive(b":scan")
+            self.assertIn(b"\x1b[?1049h", screen)
+            os.write(self.master, b"Q")
+            self.assertNotIn(b"[y/N]", screen + self.finish(0))
+
+        @unittest.skipUnless(sys.platform == "linux", "Linux writer lease and non-UTF-8 path")
+        def test_writer_conflict_after_creation_does_not_suggest_a_fresh_database(self) -> None:
+            database = self.root / "custom" / os.fsdecode(b"\xff")
+            database.mkdir(parents=True)
+            with (database / ".aobus-writer.lock").open("xb") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.launch("--database", str(database))
+                self.receive(b"[y/N]").decode("utf-8")
+                os.write(self.master, b"y\n")
+                failure = self.finish(1).decode("utf-8")
+                self.assertIn("already has a writable process", failure)
+                self.assertNotIn("--database", failure)
+
+            self.launch("--database", str(database))
+            self.quit_empty_library_without_prompts()
+
+        @unittest.skipUnless(sys.platform == "linux", "Linux file-size fault injection")
+        def test_interrupted_initialization_recovers_only_at_the_default_path(self) -> None:
+            music = self.root / "Music \u201cfolder\u201d"
+            database = music / ".aobus/library"
+            database.mkdir(parents=True)
+            # The write limit must not prevent LMDB from opening its reader table first.
+            with (database / "lock.mdb").open("wb") as lock:
+                lock.truncate(65536)
+            self.launch("--database", str(database), limit_data=True)
+            self.receive(b"[y/N]")
+            os.write(self.master, b"y\n")
+            failure = self.finish(1)
+            self.assertIn(os.fsencode(database), failure)
+            self.assertIn(b"--database", failure)
+            self.assertGreater((database / "data.mdb").stat().st_size, 0)
+
+            self.launch("--database", str(database))
+            custom = self.finish(1)
+            self.assertIn(b"--database", custom)
+            self.assertNotIn(b"aobus -C", custom)
+            self.launch("-l", str(music))
+            recovery = self.finish(1)
+            self.assertIn(os.fsencode(f'"{music}"'), recovery)
+            self.assertIn(b"aobus -C . scan", recovery)
+            self.cli_scan(music)
+            self.launch("-l", str(music))
+            self.quit_empty_library_without_prompts()
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])

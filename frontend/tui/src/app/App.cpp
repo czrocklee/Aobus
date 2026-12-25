@@ -8,6 +8,7 @@
 #include "tui/app/Executor.h"
 #include "tui/app/ExitController.h"
 #include "tui/app/FrameTimer.h"
+#include "tui/app/LibraryStartup.h"
 #include "tui/app/PeriodicRefresh.h"
 #include "tui/app/TerminalTitle.h"
 #include "tui/command/CommandCompletion.h"
@@ -41,6 +42,7 @@
 #include <ao/audio/Transport.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/ListNode.h>
@@ -84,6 +86,7 @@
 #include <cstdio>
 #include <expected>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -350,37 +353,95 @@ namespace ao::tui
 
       updateKittyCoverArt(paintState, coverArt.resourceId(), coverBox, coverArt.kittyPng());
     }
+
+    Result<std::optional<library::LibrarySchemaPolicy>> prepareWorkspace(
+      AppOptions const& options,
+      Result<std::filesystem::path> const& configPathRes)
+    {
+      auto const optAppConfigPath = configPathRes ? std::optional{*configPathRes} : std::nullopt;
+
+      if (auto const pathsRes = validateConfigStorePaths(options.libraryRoot, options.configPath, optAppConfigPath);
+          !pathsRes)
+      {
+        return std::unexpected{pathsRes.error()};
+      }
+
+      auto policyRes = chooseLibrarySchemaPolicy(options.libraryRoot, options.databasePath, optAppConfigPath);
+
+      if (!policyRes || !*policyRes)
+      {
+        return policyRes;
+      }
+
+      auto error = std::error_code{};
+      std::filesystem::create_directories(options.configPath.parent_path(), error);
+
+      if (error)
+      {
+        return makeError(
+          Error::Code::IoError,
+          std::format("Failed to prepare the TUI workspace configuration directory: {}", error.message()));
+      }
+
+      return policyRes;
+    }
+
+    struct OpenedLibrary final
+    {
+      rt::AppRuntimeOwner owner;
+      InitialScan initialScan;
+    };
+
+    Result<OpenedLibrary> openLibrary(AppOptions const& options,
+                                      i18n::MessageCatalog const& catalog,
+                                      rt::AppRuntimeDependencies dependencies)
+    {
+      auto const policy = dependencies.schemaPolicy;
+      auto initialCatalog = library::InitialLibraryCatalog::Unchecked;
+      auto runtimeRes = rt::AppRuntimeOwner::open(std::move(dependencies), &initialCatalog);
+
+      if (!runtimeRes)
+      {
+        auto& error = runtimeRes.error();
+        error.message =
+          libraryOpenDiagnostic(catalog, options.libraryRoot, options.databasePath, policy, initialCatalog, error);
+        return std::unexpected{std::move(error)};
+      }
+
+      auto const scanRes = offerInitialScan(catalog, initialCatalog);
+
+      if (!scanRes)
+      {
+        return std::unexpected{scanRes.error()};
+      }
+
+      return OpenedLibrary{.owner = std::move(*runtimeRes), .initialScan = *scanRes};
+    }
   } // namespace
 
   std::int32_t run(AppOptions const& options)
   {
-    auto workspaceConfigDirectoryEc = std::error_code{};
-    std::filesystem::create_directories(options.configPath.parent_path(), workspaceConfigDirectoryEc);
+    auto const configPathRes = detail::resolveAppConfigPath();
+    auto const policyRes = prepareWorkspace(options, configPathRes);
 
-    if (workspaceConfigDirectoryEc)
+    if (!policyRes)
     {
-      std::println(stderr,
-                   "Failed to prepare the TUI workspace configuration directory: {}",
-                   workspaceConfigDirectoryEc.message());
+      std::println(stderr, "{}", policyRes.error().message);
       return 1;
     }
 
-    // Logging comes up before opening the optional preference store: its one
-    // explanation of why this session keeps nothing would otherwise be written
-    // to the null sink that stands in until initialize() runs.
+    auto const& optPolicy = *policyRes;
+
+    if (!optPolicy)
+    {
+      return 0;
+    }
+
     rt::Log::initialize(
       options.logLevel, rt::LibraryPaths{options.libraryRoot}.logsPath(), rt::LogConsoleMode::Disabled);
     auto const logShutdown = gsl_lite::finally([] { rt::Log::shutdown(); });
-    auto const optAppConfigPath = detail::resolveAppConfigPath();
 
-    if (auto const validatedRes = validateConfigStorePaths(options.libraryRoot, options.configPath, optAppConfigPath);
-        !validatedRes)
-    {
-      std::println(stderr, "Invalid TUI managed-state paths: {}", validatedRes.error().message);
-      return 1;
-    }
-
-    auto const appConfigStorePtr = detail::openAppConfigStore(optAppConfigPath);
+    auto const appConfigStorePtr = detail::openAppConfigStore(configPathRes);
     auto const preferencesRes = loadPreferences(*appConfigStorePtr);
 
     auto preferences = preferencesRes.value_or(Preferences{});
@@ -412,23 +473,26 @@ namespace ao::tui
     screen.ForceHandleCtrlC(false);
     auto executorPtr = std::make_unique<Executor>(screen, mainLoopWait);
     auto* const executor = executorPtr.get();
-    auto runtimeRes = rt::AppRuntimeOwner::open(rt::AppRuntimeDependencies{
-      .executorPtr = std::move(executorPtr),
-      .musicRoot = options.libraryRoot,
-      .databasePath = options.databasePath,
-      .cacheDirectory = detail::resolveCacheDirectory(),
-      .workspaceConfigStorePtr = std::make_unique<rt::ConfigStore>(options.configPath),
-      .textOrderingPolicy = textOrderingPolicyPtr.get(),
-      .completionAliasPolicy = completionAliasPolicyPtr.get(),
-    });
+    auto openedRes = openLibrary(options,
+                                 textCatalog,
+                                 rt::AppRuntimeDependencies{
+                                   .executorPtr = std::move(executorPtr),
+                                   .musicRoot = options.libraryRoot,
+                                   .databasePath = options.databasePath,
+                                   .cacheDirectory = detail::resolveCacheDirectory(),
+                                   .workspaceConfigStorePtr = std::make_unique<rt::ConfigStore>(options.configPath),
+                                   .textOrderingPolicy = textOrderingPolicyPtr.get(),
+                                   .completionAliasPolicy = completionAliasPolicyPtr.get(),
+                                   .schemaPolicy = *optPolicy,
+                                 });
 
-    if (!runtimeRes)
+    if (!openedRes)
     {
-      std::println(stderr, "Failed to open library: {}", runtimeRes.error().message);
+      std::println(stderr, "{}", openedRes.error().message);
       return 1;
     }
 
-    auto runtimeOwner = std::move(*runtimeRes);
+    auto& runtimeOwner = openedRes->owner;
     auto& runtime = runtimeOwner.runtime();
     auto& completion = runtime.completion();
     completion.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
@@ -778,6 +842,7 @@ namespace ao::tui
     auto const signalExitRetirement = gsl_lite::finally([&signalExitPtr] { signalExitPtr.reset(); });
 
     executor->drainPendingTasks();
+    dispatchInitialScan(openedRes->initialScan, libraryScan);
 
     while (!loop.HasQuitted())
     {

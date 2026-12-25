@@ -3,6 +3,13 @@
 
 zh_Hans:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "未收到完整回答，音乐库未创建。" }
+    tui_startup_custom_creation_failed { "无法打开 {database} 中的音乐库：{detail}。请解决问题后重试。如果重试后提示缺少音乐库所需的结构，请为 --database 选择新路径。" }
+    tui_startup_create_library { "音乐文件夹：{root}\n数据库：{database}\n要使用以上路径创建 Aobus 音乐库吗？[y/N]" }
+    tui_startup_scan_library { "现在扫描音乐库吗？也可以稍后运行 :scan。[y/N]" }
+    tui_startup_terminal_required { "启动确认需要通过交互式终端进行输入和输出。" }
+    tui_startup_missing_schema { "数据库 {database} 中缺少 Aobus 音乐库所需的结构。\n请在音乐文件夹 {root} 中运行以下命令：\n{command}\n完成后，请重新打开 TUI。" }
+    tui_startup_missing_custom_schema { "数据库 {database} 中缺少 Aobus 音乐库所需的结构。\n命令行扫描只会将结果写入默认数据库。\n请检查 --database，或选择新路径来创建音乐库。" }
     track_field_recording_date { "录音日期" }
     track_sort_recording_year { "录音年份" }
     track_credits_heading { "制作人员" }

@@ -15,6 +15,9 @@ namespace ao::utility
   // path values and must use the explicit conversions in Path.h instead.
   Result<> validateUtf8(std::string_view text);
 
+  /// Quotes arbitrary bytes as single-line UTF-8, escaping each malformed byte separately.
+  std::string quoteDiagnosticText(std::string_view text);
+
   // Validates the complete input before reporting whether it is already NFC.
   Result<bool> isUtf8Nfc(std::string_view text);
 

@@ -7,6 +7,7 @@
 #include <ao/Contract.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/library/LibraryPaths.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <CLI/CLI.hpp>
 
@@ -32,13 +33,45 @@
 
 namespace
 {
+  void resolvePaths(ao::tui::AppOptions& options)
+  {
+    if (options.libraryRoot.empty())
+    {
+      std::println(stderr, "--library requires a nonempty path");
+      std::exit(1);
+    }
+
+    options.libraryRoot = std::filesystem::absolute(options.libraryRoot).lexically_normal();
+    auto const libraryPaths = ao::rt::LibraryPaths{options.libraryRoot};
+    options.databasePath = options.databasePath.empty()
+                             ? libraryPaths.databasePath()
+                             : std::filesystem::absolute(options.databasePath).lexically_normal();
+    options.configPath = options.configPath.empty() ? libraryPaths.managedDataPath() / "tui-workspace.yaml"
+                                                    : std::filesystem::absolute(options.configPath).lexically_normal();
+
+    if (auto const rootRes = ao::rt::validateLibraryDirectory(options.libraryRoot); !rootRes)
+    {
+      std::println(stderr, "--library: {}", rootRes.error().message);
+      std::exit(1);
+    }
+
+    if (auto const parentRes = ao::rt::validateLibraryDirectory(options.configPath.parent_path()); !parentRes)
+    {
+      std::println(stderr, "--config: {}", parentRes.error().message);
+      std::exit(1);
+    }
+  }
+
   ao::tui::AppOptions parseOptions(std::span<char*> args)
   {
     auto options = ao::tui::AppOptions{};
-    auto app = CLI::App{"Aobus terminal player"};
+    auto app = CLI::App{"Aobus terminal player. Creating a library requires interactive confirmation, even with an "
+                        "explicit --library or --database path."};
     auto systemMedia = std::string{"auto"};
 
-    app.add_option("-l,--library", options.libraryRoot, "Music library root")->capture_default_str();
+    app.add_option("-l,--library",
+                   options.libraryRoot,
+                   "Music folder (default: working directory; empty paths are invalid; ignores AOBUS_ROOT)");
     app.add_option("--database", options.databasePath, "Aobus library database path");
     app.add_option("--config", options.configPath, "TUI workspace config path");
     app
@@ -74,28 +107,19 @@ namespace
     try
     {
       app.parse(static_cast<std::int32_t>(args.size()), args.data());
+      resolvePaths(options);
     }
     catch (CLI::ParseError const& e)
     {
       std::exit(app.exit(e));
     }
+    catch (std::filesystem::filesystem_error const& error)
+    {
+      std::println(stderr, "TUI path error: {}", ao::utility::quoteDiagnosticText(error.what()));
+      std::exit(1);
+    }
 
     options.systemMediaEnabled = systemMedia == "auto";
-    options.libraryRoot = std::filesystem::absolute(options.libraryRoot).lexically_normal();
-    auto const libraryPaths = ao::rt::LibraryPaths{options.libraryRoot};
-
-    if (options.databasePath.empty())
-    {
-      options.databasePath = libraryPaths.databasePath();
-    }
-
-    if (options.configPath.empty())
-    {
-      options.configPath = libraryPaths.managedDataPath() / "tui-workspace.yaml";
-    }
-
-    options.databasePath = std::filesystem::absolute(options.databasePath).lexically_normal();
-    options.configPath = std::filesystem::absolute(options.configPath).lexically_normal();
     return options;
   }
 } // namespace

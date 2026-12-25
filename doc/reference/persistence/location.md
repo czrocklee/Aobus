@@ -90,7 +90,7 @@ CLI resolves `<root>` from `-C`/`--root`, then `AOBUS_ROOT`, then the current wo
 
 - Shell layout preset filenames reject empty `<preset-id>` values and any ID containing `/`, `\`, or `..`; component-state filenames additionally reject NUL bytes.
 - TUI normalizes `<root>`, `--database`, and `--config` to lexical absolute paths before opening stores, and rejects a `--config` path that aliases `<root>/.aobus/tui_layout.yaml` or `<config>/tui.yaml`.
-- Existing-database detection checks for a non-empty `<root>/.aobus/library/data.mdb` so an interrupted empty file never suppresses initial library creation or scanning.
+- Existing-database detection checks for a non-empty `data.mdb` in the selected database directory (by default `<root>/.aobus/library/`) so an interrupted empty file never suppresses initial library creation or scanning.
 - A path override relocates only the targeted file or database; it never alters group schemas, durability classes, or sharing boundaries.
 
 ## Related documents

@@ -15,4 +15,14 @@ namespace ao::library
     /// data file still uses normal writable locking and schema validation.
     RequireExisting,
   };
+
+  /// Catalog observed in the opening transaction, before any initialization or schema validation.
+  /// An observation can be available even when open fails. Empty alone says
+  /// nothing about whether initialization was committed.
+  enum class InitialLibraryCatalog : std::uint8_t
+  {
+    Unchecked,
+    Empty,
+    Nonempty,
+  };
 } // namespace ao::library

@@ -3,6 +3,13 @@
 
 root:table {
   messages:table {
+    tui_startup_confirmation_incomplete { "No complete answer was received. The library was not created." }
+    tui_startup_custom_creation_failed { "Could not open the library in {database}: {detail}. Fix the error and try again. If the next attempt reports a missing library schema, choose a fresh --database path." }
+    tui_startup_create_library { "Music folder: {root}\nDatabase: {database}\nCreate an Aobus library using these paths? [y/N]" }
+    tui_startup_scan_library { "Scan the library now? You can also run :scan later. [y/N]" }
+    tui_startup_terminal_required { "Startup confirmation requires an interactive terminal for both input and output." }
+    tui_startup_missing_schema { "No Aobus library schema was found in {database}.\nRun the following command from the music folder {root}:\n{command}\nThen reopen the TUI." }
+    tui_startup_missing_custom_schema { "No Aobus library schema was found in {database}.\nThe CLI writes scan results only to the default database.\nCheck --database or choose a fresh path to create a library." }
     track_field_recording_date { "Recording Date" }
     track_sort_recording_year { "Recording Year" }
     track_credits_heading { "Credits" }

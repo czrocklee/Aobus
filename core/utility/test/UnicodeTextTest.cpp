@@ -49,6 +49,16 @@ namespace ao::utility::test
     CHECK(unicodeVersion[1] == 0);
   }
 
+  TEST_CASE("UnicodeText - quotes diagnostics without exposing controls or losing malformed bytes")
+  {
+    CHECK(quoteDiagnosticText("") == R"("")");
+    CHECK(quoteDiagnosticText("\n\t\r\\\"\x1b\u2028\u200b") == R"("\n\t\r\\\"\u{1b}\u{2028}\u{200b}")");
+    CHECK(quoteDiagnosticText(bytes({0, 0xC2, 0x9B})) == R"("\u{0}\u{9b}")");
+    CHECK(quoteDiagnosticText("\u0301a e\u0301\n\u0301") == "\"\\u{301}a e\u0301\\n\\u{301}\"");
+    CHECK(quoteDiagnosticText(std::string{"é\\x{ff}"} + bytes({0xFF}) + "海" + bytes({0xE2, 0x82})) ==
+          R"("é\\x{ff}\x{ff}海\x{e2}\x{82}")");
+  }
+
   TEST_CASE("UnicodeText - validates Unicode scalar UTF-8")
   {
     CHECK(validateUtf8(""));
