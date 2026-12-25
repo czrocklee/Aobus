@@ -7,6 +7,7 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/utility/ByteView.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/terminal.hpp>
@@ -97,6 +98,51 @@ namespace ao::tui::test
              (std::to_integer<std::uint32_t>(png[offset + 2]) << 8U) | std::to_integer<std::uint32_t>(png[offset + 3]);
     }
   } // namespace
+
+  TEST_CASE("CoverArt - automatic mode recognizes terminal names without local window variables")
+  {
+    using enum CoverArtDeliveryMode;
+
+    for (auto const* term :
+         {"xterm-kitty", "xterm-kitty-direct", "xterm-ghostty", "kitty", "kitty-direct", "ghostty", "wezterm"})
+    {
+      CAPTURE(term);
+      CHECK(automaticCoverArtMode({.term = term}) == Kitty);
+    }
+
+    CHECK(automaticCoverArtMode({.term = "xterm-ghostty", .termProgram = "unknown"}) == Kitty);
+    CHECK(automaticCoverArtMode({.termProgram = "ghostty"}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "xterm-256color", .termProgram = "kitty"}) == Kitty);
+    CHECK(automaticCoverArtMode({.term = "xterm", .termProgram = "WezTerm"}) == Kitty);
+    CHECK(automaticCoverArtMode({.term = "xterm-256color"}) == Blocks);
+    CHECK(automaticCoverArtMode({}) == Blocks);
+  }
+
+  TEST_CASE("CoverArt - a specific terminal or program takes precedence over inherited hints")
+  {
+    using enum CoverArtDeliveryMode;
+
+    CHECK(automaticCoverArtMode({.term = "xterm-256color", .termProgram = "ghostty"}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "alacritty", .termProgram = "WezTerm"}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "alacritty", .hasKittyWindowId = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "xterm-256color", .hasKittyWindowId = true}) == Kitty);
+    CHECK(automaticCoverArtMode({.hasWezTermExecutable = true}) == Kitty);
+    CHECK(automaticCoverArtMode({.termProgram = "vscode", .hasKittyWindowId = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.termProgram = "vscode", .hasWezTermExecutable = true}) == Blocks);
+  }
+
+  TEST_CASE("CoverArt - Vim terminals and multiplexers take precedence over graphics terminals")
+  {
+    using enum CoverArtDeliveryMode;
+
+    CHECK(automaticCoverArtMode({.term = "xterm-ghostty", .inVimTerminal = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "tmux-xterm-kitty", .hasKittyWindowId = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "screen.xterm-kitty", .termProgram = "WezTerm"}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "xterm-ghostty", .termProgram = "tmux"}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "xterm-kitty", .inTmux = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.termProgram = "WezTerm", .inScreen = true}) == Blocks);
+    CHECK(automaticCoverArtMode({.term = "xterm-ghostty", .inZellij = true}) == Blocks);
+  }
 
   TEST_CASE("CoverArt - empty input produces no preview")
   {

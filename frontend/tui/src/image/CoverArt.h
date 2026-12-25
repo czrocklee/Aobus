@@ -46,13 +46,26 @@ namespace ao::tui
     std::optional<CoverArtDeliveryMode> optDeliveryMode;
   };
 
-  // Auto defers delivery selection to the terminal capability probe.
   inline constexpr auto kCoverArtModes = std::to_array<CoverArtModeDescriptor>({
     {.name = "auto", .optDeliveryMode = std::nullopt},
     {.name = "kitty", .optDeliveryMode = CoverArtDeliveryMode::Kitty},
     {.name = "blocks", .optDeliveryMode = CoverArtDeliveryMode::Blocks},
     {.name = "off", .optDeliveryMode = CoverArtDeliveryMode::Off},
   });
+
+  struct CoverArtEnvironment final
+  {
+    std::string term{};
+    std::string termProgram{};
+    bool inVimTerminal = false;
+    bool inTmux = false;
+    bool inScreen = false;
+    bool inZellij = false;
+    bool hasKittyWindowId = false;
+    bool hasWezTermExecutable = false;
+  };
+
+  CoverArtDeliveryMode automaticCoverArtMode(CoverArtEnvironment const& environment) noexcept;
 
   /**
    * @brief The terminal cells one artwork slot occupies in every delivery mode.
