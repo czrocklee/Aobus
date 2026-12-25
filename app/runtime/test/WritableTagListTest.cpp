@@ -20,6 +20,8 @@ namespace ao::rt::test
     CHECK_FALSE(writableTagForListExpression("").has_value());
     CHECK_FALSE(writableTagForListExpression("#road-trip").has_value());
     CHECK_FALSE(writableTagForListExpression("$genre").has_value());
+    CHECK(writableTagForListExpression("#rock") == "rock");
+    CHECK_FALSE(writableTagForListExpression("#rock?").has_value());
     CHECK_FALSE(writableTagForListExpression("not #blocked").has_value());
     CHECK_FALSE(writableTagForListExpression("#rock and $year >= 2020").has_value());
     CHECK_FALSE(writableTagForListExpression("#rock or #jazz").has_value());

@@ -21,10 +21,9 @@ extern "C"
 #include <spa/utils/dict.h>
 }
 
-#include "audio/backend/detail/PipeWireFormatParsing.h"
 #include "audio/backend/detail/PipeWireMonitorParsing.h"
+#include "audio/backend/detail/PipeWireNodeCache.h"
 #include <ao/audio/BackendIds.h>
-#include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/PipeWireTargetIdentity.h>
 #include <ao/audio/flow/Graph.h>
@@ -101,19 +100,13 @@ namespace ao::audio::backend
     }
   } // namespace
 
-  struct PipeWireMonitor::State final : std::enable_shared_from_this<State>
+  struct detail::PipeWireMonitorState final : std::enable_shared_from_this<PipeWireMonitorState>
   {
+    using DeviceCallback = PipeWireMonitor::DeviceCallback;
+
     struct LinkBinding final
     {
       detail::PwProxyPtr<::pw_link> proxyPtr;
-      detail::SpaHookGuard listener;
-    };
-
-    struct NodeBinding final
-    {
-      std::uint32_t id = PW_ID_ANY;
-      State* state = nullptr;
-      detail::PwProxyPtr<::pw_node> proxyPtr;
       detail::SpaHookGuard listener;
     };
 
@@ -153,7 +146,7 @@ namespace ao::audio::backend
       Stopped,
     };
 
-    explicit State(std::shared_ptr<detail::PipeWireMonitorHooks> hooksPtr)
+    explicit PipeWireMonitorState(std::shared_ptr<detail::PipeWireMonitorHooks> hooksPtr)
       : monitorHooksPtr{std::move(hooksPtr)}
     {
       if (monitorHooksPtr)
@@ -191,7 +184,7 @@ namespace ao::audio::backend
       }
     }
 
-    ~State()
+    ~PipeWireMonitorState()
     {
       tryRequestShutdown();
       completeShutdown();
@@ -202,10 +195,10 @@ namespace ao::audio::backend
       }
     }
 
-    State(State const&) = delete;
-    State& operator=(State const&) = delete;
-    State(State&&) = delete;
-    State& operator=(State&&) = delete;
+    PipeWireMonitorState(PipeWireMonitorState const&) = delete;
+    PipeWireMonitorState& operator=(PipeWireMonitorState const&) = delete;
+    PipeWireMonitorState(PipeWireMonitorState&&) = delete;
+    PipeWireMonitorState& operator=(PipeWireMonitorState&&) = delete;
 
     detail::PipeWireEnvironmentGuard envGuard;
     std::shared_ptr<detail::PipeWireMonitorHooks> monitorHooksPtr;
@@ -225,13 +218,9 @@ namespace ao::audio::backend
     detail::PwRegistryPtr registryPtr;
     detail::SpaHookGuard registryListener;
     detail::SpaHookGuard coreListener;
-    std::unordered_map<std::uint32_t, NodeRecord> nodes;
+    PipeWireNodeCache nodeCache;
     std::unordered_map<std::uint32_t, LinkRecord> links;
     std::unordered_map<std::uint32_t, LinkBinding> linkBindings;
-    std::unordered_map<std::uint32_t, std::unique_ptr<NodeBinding>> streamNodeBindings;
-    std::unordered_map<std::uint32_t, std::unique_ptr<NodeBinding>> sinkNodeBindings;
-    std::unordered_map<std::uint32_t, RawStreamFormat> nodeFormatMap;
-    std::unordered_map<std::uint32_t, SinkProps> sinkPropsMap;
 
     std::atomic<bool> stopping{false};
     std::vector<GraphSubscription> graphSubscriptions;
@@ -346,9 +335,6 @@ namespace ao::audio::backend
     };
 
     StreamGraphSelection selectStreamGraphNodes(std::uint32_t streamId) const;
-    flow::Node convertToAudioNode(std::uint32_t id,
-                                  std::uint32_t streamId,
-                                  std::unordered_set<std::uint32_t> const& downstreamNodeIdSet) const;
     void populateGraph(flow::Graph& graph, std::uint32_t streamId) const;
 
     static void handleRegistryGlobal(void* data,
@@ -358,7 +344,7 @@ namespace ao::audio::backend
                                      std::uint32_t version,
                                      ::spa_dict const* props)
     {
-      auto* const impl = static_cast<PipeWireMonitor::State*>(data);
+      auto* const impl = static_cast<PipeWireMonitorState*>(data);
       auto const isNode = (std::strcmp(type, PW_TYPE_INTERFACE_Node) == 0);
       auto const isLink = (std::strcmp(type, PW_TYPE_INTERFACE_Link) == 0);
 
@@ -380,7 +366,7 @@ namespace ao::audio::backend
                                      return;
                                    }
 
-                                   auto* const impl = static_cast<PipeWireMonitor::State*>(data);
+                                   auto* const impl = static_cast<PipeWireMonitorState*>(data);
 
                                    {
                                      auto const lock = std::scoped_lock{impl->mutex};
@@ -405,7 +391,7 @@ namespace ao::audio::backend
 
         if (isNode)
         {
-          impl->nodes[id] = parseNodeRecord(version, props);
+          impl->nodeCache.record(id) = parseNodeRecord(version, props);
         }
         else if (isLink)
         {
@@ -426,43 +412,16 @@ namespace ao::audio::backend
 
     static void handleRegistryGlobalRemove(void* data, std::uint32_t id)
     {
-      auto* const impl = static_cast<PipeWireMonitor::State*>(data);
+      auto* const impl = static_cast<PipeWireMonitorState*>(data);
       bool needsRefresh = false;
 
       {
         auto const lock = std::scoped_lock{impl->mutex};
 
-        if (auto const it = impl->linkBindings.find(id); it != impl->linkBindings.end())
-        {
-          impl->linkBindings.erase(it);
-        }
-
-        if (auto const it = impl->streamNodeBindings.find(id); it != impl->streamNodeBindings.end())
-        {
-          impl->streamNodeBindings.erase(it);
-          impl->nodeFormatMap.erase(id);
-          needsRefresh = true;
-        }
-
-        if (auto const it = impl->sinkNodeBindings.find(id); it != impl->sinkNodeBindings.end())
-        {
-          impl->sinkNodeBindings.erase(it);
-          impl->nodeFormatMap.erase(id);
-          impl->sinkPropsMap.erase(id);
-          needsRefresh = true;
-        }
-
-        if (impl->nodes.contains(id))
-        {
-          impl->nodes.erase(id);
-          needsRefresh = true;
-        }
-
-        if (impl->links.contains(id))
-        {
-          impl->links.erase(id);
-          needsRefresh = true;
-        }
+        impl->linkBindings.erase(id);
+        auto const removedNode = impl->nodeCache.tryRemoveNode(id);
+        auto const removedLink = impl->links.erase(id);
+        needsRefresh = removedNode || removedLink != 0;
       }
 
       if (needsRefresh)
@@ -478,7 +437,7 @@ namespace ao::audio::backend
         return;
       }
 
-      auto const* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
+      auto const* const binding = static_cast<PipeWireNodeBinding*>(data);
       auto* const impl = binding->state;
 
       {
@@ -488,12 +447,12 @@ namespace ao::audio::backend
         {
           auto version = static_cast<std::uint32_t>(PW_VERSION_NODE);
 
-          if (auto const it = impl->nodes.find(info->id); it != impl->nodes.end())
+          if (auto const it = impl->nodeCache.records().find(info->id); it != impl->nodeCache.records().end())
           {
             version = it->second.version;
           }
 
-          impl->nodes[info->id] = parseNodeRecord(version, info->props);
+          impl->nodeCache.record(info->id) = parseNodeRecord(version, info->props);
         }
       }
 
@@ -507,7 +466,7 @@ namespace ao::audio::backend
                                 std::uint32_t /*next*/,
                                 ::spa_pod const* param)
     {
-      auto const* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
+      auto const* const binding = static_cast<PipeWireNodeBinding*>(data);
       auto* const impl = binding->state;
 
       {
@@ -515,11 +474,11 @@ namespace ao::audio::backend
 
         if (id == SPA_PARAM_Format)
         {
-          detail::updateCurrentFormatFromNodeParam(impl->nodeFormatMap, binding->id, id, param);
+          detail::updateCurrentFormatFromNodeParam(impl->nodeCache.formats(), binding->id, id, param);
         }
         else if (id == SPA_PARAM_Props)
         {
-          mergeSinkProps(impl->sinkPropsMap[binding->id], param);
+          mergeSinkProps(impl->nodeCache.props(binding->id), param);
         }
       }
 
@@ -528,7 +487,8 @@ namespace ao::audio::backend
 
     static void handleCoreDone(void* data, std::uint32_t /*id*/, std::int32_t /*seq*/) noexcept
     {
-      invokePipeWireCallback("PipeWire core-done callback", [data] { static_cast<State*>(data)->triggerRefresh(); });
+      invokePipeWireCallback(
+        "PipeWire core-done callback", [data] { static_cast<PipeWireMonitorState*>(data)->triggerRefresh(); });
     }
 
     static inline ::pw_core_events const kCoreEvents = []
@@ -773,7 +733,7 @@ namespace ao::audio::backend
     statePtr->refresh();
   }
 
-  void PipeWireMonitor::State::start()
+  void PipeWireMonitorState::start()
   {
     auto const lock = std::scoped_lock{lifecycleMutex};
 
@@ -805,8 +765,9 @@ namespace ao::audio::backend
 
         if (registryPtr)
         {
-          ::pw_registry_add_listener(registryPtr.get(), registryListener.get(), &State::kRegistryEvents, this);
-          ::pw_core_add_listener(corePtr.get(), coreListener.get(), &State::kCoreEvents, this);
+          ::pw_registry_add_listener(
+            registryPtr.get(), registryListener.get(), &PipeWireMonitorState::kRegistryEvents, this);
+          ::pw_core_add_listener(corePtr.get(), coreListener.get(), &PipeWireMonitorState::kCoreEvents, this);
           // Refresh again after the initial registry events have been dispatched.
           std::ignore = ::pw_core_sync(corePtr.get(), PW_ID_CORE, 0);
         }
@@ -816,13 +777,13 @@ namespace ao::audio::backend
     triggerRefresh();
   }
 
-  bool PipeWireMonitor::State::isRunning() const noexcept
+  bool PipeWireMonitorState::isRunning() const noexcept
   {
     auto const lock = std::scoped_lock{lifecycleMutex};
     return lifecycle == Lifecycle::Running;
   }
 
-  bool PipeWireMonitor::State::tryRequestShutdown() noexcept
+  bool PipeWireMonitorState::tryRequestShutdown() noexcept
   {
     {
       auto const lock = std::scoped_lock{lifecycleMutex};
@@ -840,7 +801,7 @@ namespace ao::audio::backend
     return true;
   }
 
-  void PipeWireMonitor::State::completeShutdown() noexcept
+  void PipeWireMonitorState::completeShutdown() noexcept
   {
     {
       auto const lock = std::scoped_lock{lifecycleMutex};
@@ -867,15 +828,12 @@ namespace ao::audio::backend
       retiredDevices.swap(deviceSubscriptions);
       retiredGraphs.swap(graphSubscriptions);
       linkBindings.clear();
-      streamNodeBindings.clear();
-      sinkNodeBindings.clear();
+      nodeCache.clearBindings();
       registryListener.reset();
       registryPtr.reset();
       coreListener.reset();
-      nodes.clear();
+      nodeCache = {};
       links.clear();
-      nodeFormatMap.clear();
-      sinkPropsMap.clear();
       corePtr.reset();
       contextPtr.reset();
     }
@@ -889,13 +847,13 @@ namespace ao::audio::backend
     lifecycleChanged.notify_all();
   }
 
-  void PipeWireMonitor::State::waitForShutdown() noexcept
+  void PipeWireMonitorState::waitForShutdown() noexcept
   {
     auto lock = std::unique_lock{lifecycleMutex};
     lifecycleChanged.wait(lock, [this] { return lifecycle == Lifecycle::Stopped; });
   }
 
-  utility::ScopedRegistration PipeWireMonitor::State::subscribeDevices(DeviceCallback callback)
+  utility::ScopedRegistration PipeWireMonitorState::subscribeDevices(DeviceCallback callback)
   {
     if (!callback)
     {
@@ -923,8 +881,8 @@ namespace ao::audio::backend
                          });
   }
 
-  utility::ScopedRegistration PipeWireMonitor::State::subscribeGraph(std::string_view routeAnchor,
-                                                                     std::function<void(flow::Graph const&)> callback)
+  utility::ScopedRegistration PipeWireMonitorState::subscribeGraph(std::string_view routeAnchor,
+                                                                   std::function<void(flow::Graph const&)> callback)
   {
     if (!callback)
     {
@@ -956,13 +914,13 @@ namespace ao::audio::backend
       });
   }
 
-  void PipeWireMonitor::State::removeSubscription(std::shared_ptr<DeviceSlot> const& slotPtr)
+  void PipeWireMonitorState::removeSubscription(std::shared_ptr<DeviceSlot> const& slotPtr)
   {
     auto const lock = std::scoped_lock{mutex};
     std::erase(deviceSubscriptions, slotPtr);
   }
 
-  void PipeWireMonitor::State::removeSubscription(std::shared_ptr<GraphSlot> const& slotPtr)
+  void PipeWireMonitorState::removeSubscription(std::shared_ptr<GraphSlot> const& slotPtr)
   {
     {
       auto const lock = std::scoped_lock{mutex};
@@ -971,7 +929,7 @@ namespace ao::audio::backend
     triggerRefresh();
   }
 
-  std::vector<Device> PipeWireMonitor::State::enumerateSinks() const
+  std::vector<Device> PipeWireMonitorState::enumerateSinks() const
   {
     if (stopping.load(std::memory_order_acquire))
     {
@@ -989,7 +947,7 @@ namespace ao::audio::backend
     // Do not offer a name shared by two sinks, even if just one has a usable serial.
     auto nameCounts = std::unordered_map<std::string_view, std::size_t>{};
 
-    for (auto const& node : nodes | std::views::values)
+    for (auto const& node : nodeCache.records() | std::views::values)
     {
       if (!node.nodeName.empty() && isSinkMediaClass(node.mediaClass))
       {
@@ -997,7 +955,7 @@ namespace ao::audio::backend
       }
     }
 
-    for (auto const& node : nodes | std::views::values)
+    for (auto const& node : nodeCache.records() | std::views::values)
     {
       if (node.optObjectSerial && !node.nodeName.empty() && isSinkMediaClass(node.mediaClass) &&
           nameCounts.at(node.nodeName) == 1)
@@ -1015,7 +973,7 @@ namespace ao::audio::backend
     return devices;
   }
 
-  void PipeWireMonitor::State::refresh()
+  void PipeWireMonitorState::refresh()
   {
     if (stopping.load(std::memory_order_acquire))
     {
@@ -1055,7 +1013,7 @@ namespace ao::audio::backend
       shutdownSource.get_token());
   }
 
-  std::optional<PipeWireMonitor::State::RefreshBatch> PipeWireMonitor::State::prepareRefreshBatch()
+  std::optional<PipeWireMonitorState::RefreshBatch> PipeWireMonitorState::prepareRefreshBatch()
   {
     auto batch = RefreshBatch{};
 
@@ -1122,31 +1080,20 @@ namespace ao::audio::backend
     return batch;
   }
 
-  void PipeWireMonitor::State::syncStreamBindings(std::unordered_set<std::uint32_t> const& subscribedStreamIds)
+  void PipeWireMonitorState::syncStreamBindings(std::unordered_set<std::uint32_t> const& subscribedStreamIds)
   {
-    for (auto it = streamNodeBindings.begin(); it != streamNodeBindings.end();)
-    {
-      if (!subscribedStreamIds.contains(it->first))
-      {
-        nodeFormatMap.erase(it->first);
-        it = streamNodeBindings.erase(it);
-      }
-      else
-      {
-        ++it;
-      }
-    }
+    nodeCache.detachUnsubscribedStreams(subscribedStreamIds);
 
     for (auto const streamId : subscribedStreamIds)
     {
-      if (streamNodeBindings.contains(streamId))
+      if (nodeCache.hasStreamBinding(streamId))
       {
         continue;
       }
 
-      auto const it = nodes.find(streamId);
+      auto const it = nodeCache.records().find(streamId);
 
-      if (!registryPtr || it == nodes.end())
+      if (!registryPtr || it == nodeCache.records().end())
       {
         continue;
       }
@@ -1162,9 +1109,7 @@ namespace ao::audio::backend
         continue;
       }
 
-      auto bindingPtr = std::make_unique<NodeBinding>();
-      bindingPtr->id = streamId;
-      bindingPtr->state = this;
+      auto bindingPtr = std::make_unique<PipeWireNodeBinding>(streamId, this);
       bindingPtr->proxyPtr.reset(static_cast<::pw_node*>(node));
       auto const params = std::to_array<std::uint32_t>({SPA_PARAM_Format, SPA_PARAM_Props});
       ::pw_node_subscribe_params(
@@ -1173,15 +1118,15 @@ namespace ao::audio::backend
       ::pw_node_enum_params(bindingPtr->proxyPtr.get(), 2, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
       auto* binding = bindingPtr.get();
       ::pw_node_add_listener(binding->proxyPtr.get(), binding->listener.get(), &kStreamNodeEvents, binding);
-      streamNodeBindings[streamId] = std::move(bindingPtr);
+      nodeCache.bindStream(std::move(bindingPtr));
     }
   }
 
-  void PipeWireMonitor::State::syncSinkBindings()
+  void PipeWireMonitorState::syncSinkBindings()
   {
-    for (auto const& [id, node] : nodes)
+    for (auto const& [id, node] : nodeCache.records())
     {
-      if (isSinkMediaClass(node.mediaClass) && !sinkNodeBindings.contains(id))
+      if (isSinkMediaClass(node.mediaClass) && !nodeCache.hasSinkBinding(id))
       {
         auto* proxy = ::pw_registry_bind(registryPtr.get(),
                                          id,
@@ -1191,9 +1136,7 @@ namespace ao::audio::backend
 
         if (proxy != nullptr)
         {
-          auto bindingPtr = std::make_unique<NodeBinding>();
-          bindingPtr->id = id;
-          bindingPtr->state = this;
+          auto bindingPtr = std::make_unique<PipeWireNodeBinding>(id, this);
           bindingPtr->proxyPtr.reset(static_cast<::pw_node*>(proxy));
 
           auto const params = std::to_array<std::uint32_t>({SPA_PARAM_Format, SPA_PARAM_Props});
@@ -1207,14 +1150,13 @@ namespace ao::audio::backend
           auto* sinkBinding = bindingPtr.get();
           ::pw_node_add_listener(
             sinkBinding->proxyPtr.get(), sinkBinding->listener.get(), &kSinkNodeEvents, sinkBinding);
-          sinkNodeBindings[id] = std::move(bindingPtr);
+          nodeCache.bindSink(std::move(bindingPtr));
         }
       }
     }
   }
 
-  PipeWireMonitor::State::StreamGraphSelection PipeWireMonitor::State::selectStreamGraphNodes(
-    std::uint32_t streamId) const
+  PipeWireMonitorState::StreamGraphSelection PipeWireMonitorState::selectStreamGraphNodes(std::uint32_t streamId) const
   {
     auto selection = StreamGraphSelection{};
 
@@ -1257,87 +1199,13 @@ namespace ao::audio::backend
     return selection;
   }
 
-  flow::Node PipeWireMonitor::State::convertToAudioNode(
-    std::uint32_t id,
-    std::uint32_t streamId,
-    std::unordered_set<std::uint32_t> const& downstreamNodeIdSet) const
-  {
-    auto const it = nodes.find(id);
-
-    if (it == nodes.end())
-    {
-      if (id == streamId)
-      {
-        return flow::Node{
-          .id = std::format("{}", id),
-          .type = flow::NodeType::Stream,
-          .name = "Aobus Playback",
-          .optFormat = std::nullopt,
-        };
-      }
-
-      return flow::Node{};
-    }
-
-    bool const isSink = isSinkMediaClass(it->second.mediaClass);
-    bool const isRs = (id == streamId);
-    auto type = flow::NodeType::ExternalSource;
-
-    if (isRs)
-    {
-      type = flow::NodeType::Stream;
-    }
-    else if (isSink)
-    {
-      type = flow::NodeType::Sink;
-    }
-    else if (downstreamNodeIdSet.contains(id))
-    {
-      type = flow::NodeType::Intermediary;
-    }
-
-    auto name = it->second.nodeNick;
-
-    if (name.empty())
-    {
-      name = it->second.nodeName.empty() ? it->second.objectPath : it->second.nodeName;
-    }
-
-    auto node =
-      flow::Node{.id = std::format("{}", id), .type = type, .name = name, .objectPath = it->second.objectPath};
-
-    if (auto const optFormatIt = nodeFormatMap.find(id); optFormatIt != nodeFormatMap.end())
-    {
-      auto const& observed = optFormatIt->second;
-      node.optFormat = observed.format;
-      node.channelDelivery = observed.channelDelivery();
-    }
-
-    if (auto const propsIt = sinkPropsMap.find(id); propsIt != sinkPropsMap.end())
-    {
-      auto const& sinkProps = propsIt->second;
-      auto const volumeCls = sinkProps.classifyVolume(isRs ? SinkProps::VolumeClassificationScope::Stream
-                                                           : SinkProps::VolumeClassificationScope::Sink);
-      node.hardwareVolumeNotUnity = volumeCls.hardwareNotUnity;
-      node.softwareVolumeNotUnity = volumeCls.softwareNotUnity;
-      node.maxSoftwareGain = volumeCls.maxSoftwareGain;
-      node.minSoftwareGain = volumeCls.minSoftwareGain;
-      node.unclassifiedVolumeNotUnity = volumeCls.unclassifiedNotUnity;
-      node.maxUnclassifiedGain = volumeCls.maxUnclassifiedGain;
-      node.minUnclassifiedGain = volumeCls.minUnclassifiedGain;
-      node.isMuted = sinkProps.isMuted || sinkProps.isSoftMuted;
-    }
-
-    return node;
-  }
-
-  void PipeWireMonitor::State::populateGraph(flow::Graph& graph, std::uint32_t streamId) const
+  void PipeWireMonitorState::populateGraph(flow::Graph& graph, std::uint32_t streamId) const
   {
     auto const selection = selectStreamGraphNodes(streamId);
 
     for (auto const id : selection.includedNodeIds)
     {
-      auto node = convertToAudioNode(id, streamId, selection.downstreamNodeIdSet);
+      auto node = nodeCache.convertToAudioNode(id, streamId, selection.downstreamNodeIdSet);
 
       if (!node.id.empty())
       {

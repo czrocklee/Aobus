@@ -51,15 +51,22 @@ namespace ao::query::test
     CHECK(plan.requiresDictionary);
   }
 
-  TEST_CASE("ExecutionPlan - unknown tags compile without dictionary mutation")
+  TEST_CASE("ExecutionPlan - bare and explicit tag predicates compile to one bindable existence check")
   {
-    auto const expression = parseOk("#FutureTag");
-    auto const plan = compileOk(expression);
+    for (auto const* expression : {"#FutureTag", "#FutureTag?"})
+    {
+      CAPTURE(expression);
+      auto const plan = compileOk(parseOk(expression));
 
-    REQUIRE(plan.dictionarySymbols == std::vector<std::string>{"FutureTag"});
-    REQUIRE(plan.requiredTagSymbols == std::vector<std::uint32_t>{0});
-    CHECK(findInstruction(plan, OpCode::Eq)->dictionarySymbol == 0);
-    CHECK(plan.requiresDictionary);
+      REQUIRE(plan.instructions.size() == 1);
+      CHECK(plan.instructions[0].op == OpCode::Exists);
+      CHECK(plan.instructions[0].field == static_cast<std::uint8_t>(Field::Tag));
+      CHECK(plan.instructions[0].dictionarySymbol == 0);
+      CHECK(plan.dictionarySymbols == std::vector<std::string>{"FutureTag"});
+      CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0});
+      CHECK(plan.requiresDictionary);
+      CHECK(plan.accessProfile == AccessProfile::HotOnly);
+    }
   }
 
   TEST_CASE("ExecutionPlan - unknown custom keys compile without dictionary mutation")

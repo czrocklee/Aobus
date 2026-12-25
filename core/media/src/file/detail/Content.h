@@ -46,12 +46,6 @@ namespace ao::media::file::detail
     std::span<std::byte const> bytes;
   };
 
-  struct OrchestraCandidate final
-  {
-    std::string_view name{};
-    std::size_t precedingCredits = 0;
-  };
-
   struct Content final
   {
     Content() = default;
@@ -119,6 +113,8 @@ namespace ao::media::file::detail
 
       // Copies text, trims ASCII boundaries, and skips blank source names.
       MetadataBuilder& credit(std::string_view name, CreditKind kind, std::string_view role = {});
+      // Copies from a distinct builder; only finish() resolves whole-file Ensemble precedence.
+      MetadataBuilder& appendCredits(MetadataBuilder const& source);
 
       MetadataBuilder& year(std::uint16_t value);
       MetadataBuilder& trackNumber(std::uint16_t value);
@@ -138,7 +134,6 @@ namespace ao::media::file::detail
       std::optional<WorkSource> workSource() const { return _state.optWorkSource; }
       std::string_view movement() const { return get(TextField::Movement); }
       std::span<CreditView const> credits() const { return _content.credits; }
-      std::span<OrchestraCandidate const> orchestraCandidates() const { return _state.orchestraCandidates; }
 
       std::uint16_t year() const { return get(NumberField::Year); }
       std::uint16_t trackNumber() const { return get(NumberField::TrackNumber); }
@@ -159,6 +154,12 @@ namespace ao::media::file::detail
         std::string* text = nullptr;
       };
 
+      struct OrchestraCandidate final
+      {
+        std::string_view name{};
+        std::size_t precedingCredits = 0;
+      };
+
       struct BuildState final
       {
         std::optional<WorkSource> optWorkSource;
@@ -171,6 +172,8 @@ namespace ao::media::file::detail
 
       MetadataBuilder(Content& content, BuildState& state);
 
+      void storeCredit(CreditView entry);
+      void storeOrchestra(std::string_view name, std::size_t precedingCredits);
       MetadataBuilder& join(TextField field, std::string_view value);
       MetadataBuilder& number(NumberField field, std::uint16_t value);
 

@@ -221,6 +221,7 @@ namespace ao::query
       std::uint32_t compileBinary(BinaryExpression const& binary);
       std::uint32_t compileUnary(UnaryExpression const& unary);
       std::uint32_t compileExists(Expression const& operand);
+      std::uint32_t emitExists(VariableExpression const& var);
       CompiledOperand compileFieldOperand(Expression const& expr);
       CompiledOperand compileVariable(VariableExpression const& var);
       std::uint32_t compileComparison(Expression const& lhs, OpCode op, Expression const& rhs);
@@ -1058,7 +1059,12 @@ namespace ao::query
       detail::throwQueryError("operator '?' requires a field operand");
     }
 
-    auto const fieldRes = detail::resolveVariableField(*var);
+    return emitExists(*var);
+  }
+
+  std::uint32_t QueryCompiler::emitExists(VariableExpression const& var)
+  {
+    auto const fieldRes = detail::resolveVariableField(var);
 
     if (!fieldRes)
     {
@@ -1071,9 +1077,9 @@ namespace ao::query
 
     auto dictionarySymbol = kNoDictionarySymbol;
 
-    if (var->type == VariableType::Custom || var->type == VariableType::Tag)
+    if (var.type == VariableType::Custom || var.type == VariableType::Tag)
     {
-      dictionarySymbol = addDictionarySymbol(var->name);
+      dictionarySymbol = addDictionarySymbol(var.name);
       _plan.requiresDictionary = true;
     }
 
@@ -1111,34 +1117,7 @@ namespace ao::query
   {
     if (var.type == VariableType::Tag)
     {
-      _plan.accessProfile = combineAccessProfiles(_plan.accessProfile, accessProfile(Field::Tag));
-
-      auto const dictionarySymbol = addDictionarySymbol(var.name);
-      _plan.requiresDictionary = true;
-
-      auto const fieldReg = pushReg();
-      _plan.instructions.push_back(Instruction{
-        .op = OpCode::LoadField,
-        .field = static_cast<std::uint8_t>(Field::Tag),
-        .operand = static_cast<std::int32_t>(fieldReg),
-      });
-
-      auto const constReg = pushReg();
-      _plan.instructions.push_back(Instruction{
-        .op = OpCode::LoadConstant,
-        .field = 0,
-        .operand = static_cast<std::int32_t>(constReg),
-      });
-
-      _plan.instructions.push_back(Instruction{
-        .op = OpCode::Eq,
-        .field = static_cast<std::uint8_t>(Field::Tag),
-        .operand = static_cast<std::int32_t>(constReg),
-        .dictionarySymbol = dictionarySymbol,
-      });
-
-      popReg(constReg);
-      return {.reg = fieldReg, .kind = OperandKind::Boolean};
+      return {.reg = emitExists(var), .kind = OperandKind::Boolean};
     }
 
     auto const fieldRes = detail::resolveVariableField(var);
