@@ -3,6 +3,7 @@ load("//bazel/lint:canary.bzl", "lint_cache_canaries")
 load("//bazel/lint:fixtures.bzl", "lint_fixture_test")
 load("//bazel/lint:graph.bzl", "lint_graph_gate", "lint_graph_test")
 load(":header_spellings.bzl", "custom_headers", "header_spellings_test")
+load(":message_inputs.bzl", "message_inputs_test")
 load(":replay_launcher_test.bzl", "replay_launcher_py_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -11,6 +12,18 @@ lint_graph_test(
     name = "production_lint",
     size = "large",
     tags = ["aobus-lint-sdk-host"],
+)
+
+message_inputs_test(
+    name = "message_inputs_test",
+    size = "small",
+    gtk = select({
+        "//bazel:linux_gtk_enabled": "//frontend/linux-gtk:gtk",
+        "//conditions:default": None,
+    }),
+    tags = ["aobus-lint-sdk-host"],
+    tui = "//frontend/tui:tui",
+    uimodel = "//app/uimodel",
 )
 
 filegroup(

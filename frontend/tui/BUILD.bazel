@@ -319,6 +319,7 @@ cc_library(
         "//core/utility:unicode_text",
     ],
     linkstatic = True,
+    visibility = ["//test/lint:__pkg__"],
     deps = [
         ":tui_headers",
         "//app/i18n/include:catalog_headers",

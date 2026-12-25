@@ -248,6 +248,7 @@ cc_library(
     }),
     strip_include_prefix = "src",
     target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//test/lint:__pkg__"],
     deps = [
         "//app/desktop:desktop_launch",
         "//app/i18n/include:catalog_headers",

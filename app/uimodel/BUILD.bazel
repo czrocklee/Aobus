@@ -193,6 +193,7 @@ cc_library(
         "//frontend/tui:__pkg__",
         "//frontend/windows-winui:__pkg__",
         "//test:__pkg__",
+        "//test/lint:__pkg__",
     ],
     deps = [
         ":uimodel_headers",
