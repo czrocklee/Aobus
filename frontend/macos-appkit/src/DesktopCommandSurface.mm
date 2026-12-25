@@ -127,11 +127,11 @@ namespace
   addStandardItem(edit, [self text:AppKitMessageId::SelectAll], @selector(selectAll:), @"a");
   [edit addItem:NSMenuItem.separatorItem];
   addItem(edit, [self text:SharedMessageId::FilterTracks], @selector(focusSearch:), @"f");
-  addItem(edit, [self text:SharedMessageId::PropertiesAction], @selector(showProperties:), @"i");
+  addItem(edit, [self text:SharedMessageId::TrackPropertiesCommand], @selector(showProperties:), @"i");
   auto* const lists = addMenu([self text:SharedMessageId::ListsLabel]);
   addItem(lists, [self text:SharedMessageId::NewListAction], @selector(newList:), @"n");
   addItem(lists, [self text:SharedMessageId::NewChildListAction], @selector(newChildList:), @"");
-  addItem(lists, [self text:SharedMessageId::EditListAction], @selector(editList:), @"");
+  addItem(lists, [self text:SharedMessageId::ListEdit], @selector(editList:), @"");
   addItem(lists, [self text:SharedMessageId::DeleteListAction], @selector(deleteList:), @"");
   auto* const view = addMenu([self text:AppKitMessageId::MenuView]);
   auto* const modern = addItem(view, [self text:SharedMessageId::ShellModern], @selector(selectMode:), @"1");
@@ -542,7 +542,7 @@ namespace
         auto* const payload = @{@"list": ao::appkit::idKey(authoringListId)};
         auto* const child = add([self text:SharedMessageId::NewChildListAction], @selector(newChildList:));
         child.representedObject = payload;
-        auto* const edit = add([self text:SharedMessageId::EditListAction], @selector(editList:));
+        auto* const edit = add([self text:SharedMessageId::ListEdit], @selector(editList:));
         edit.representedObject = payload;
         auto* const remove = add([self text:SharedMessageId::DeleteListAction], @selector(deleteList:));
         remove.representedObject = payload;
@@ -557,7 +557,7 @@ namespace
       }
 
       add([self text:SharedMessageId::PlaybackControlPlay], @selector(playSelection:));
-      auto* const properties = add([self text:SharedMessageId::PropertiesAction], @selector(showProperties:));
+      auto* const properties = add([self text:SharedMessageId::TrackPropertiesCommand], @selector(showProperties:));
       properties.representedObject = @{@"tracks": tracks};
       auto* const reveal = add([self text:AppKitMessageId::RevealInFinder], @selector(revealSelection:));
       reveal.representedObject = @{@"tracks": tracks};

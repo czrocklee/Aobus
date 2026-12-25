@@ -332,7 +332,6 @@ zh_Hant:table {
     track_technical_unknown { "未知" }
     playback_not_playing { "未在播放" }
     playback_connecting_audio_engine { "正在連線音訊引擎…" }
-    playback_unknown_artist { "未知藝人" }
     playback_audio_pipeline { "音訊鏈路" }
     audio_node_source { "[源]" }
     audio_node_decoder { "[解碼器]" }
@@ -588,8 +587,6 @@ zh_Hant:table {
     tui_shell_status_lists { "列表" }
     tui_shell_status_view { "檢視" }
     tui_shell_status_detail { "詳情" }
-    tui_shell_status_clear_filter { "清除篩選" }
-    tui_shell_status_help { "說明" }
     tui_shell_filter_label { "篩選" }
     tui_shell_category_library { "音樂庫" }
     tui_shell_category_view { "檢視" }
@@ -631,8 +628,6 @@ zh_Hant:table {
     tui_playback_no_output_device_selected { "未選取輸出裝置" }
     tui_playback_no_output_devices_found { "未找到輸出裝置" }
     tui_playback_no_audio_pipeline { "尚無音訊鏈路" }
-    tui_shell_help_quick_filter { "快速篩選" }
-    tui_shell_help_choose_list { "選取列表" }
     tui_shell_help_track_detail { "顯示所選曲目詳情" }
     tui_shell_help_audio_pipeline { "顯示音訊鏈路" }
     tui_shell_help_output_device { "選取輸出裝置" }
@@ -641,7 +636,6 @@ zh_Hant:table {
     tui_shell_help_current_track { "定位目前曲目" }
     tui_shell_help_switch_presentation { "切換檢視" }
     tui_shell_help_previous_next_group { "上一組 / 下一組" }
-    tui_shell_help_clear_filter { "清除篩選" }
     tui_shell_help_reload_list { "重新載入目前列表" }
     tui_shell_help_scan { "掃描音樂庫" }
     tui_shell_help_select { "標記曲目" }
@@ -747,7 +741,6 @@ zh_Hant:table {
     track_properties_text_normalization_failed { "無法正規化文字。請檢查標籤或自訂欄位名稱，然後再試一次。" }
     winui_track_properties_invalid_value { "值無效：{detail}" }
     winui_track_properties_reload { "重新載入" }
-    winui_track_properties_discard_question { "捨棄這些修改？" }
     common_discard_changes { "捨棄修改" }
     common_keep_editing { "繼續編輯" }
     track_details_title { "曲目詳情" }
@@ -1125,11 +1118,9 @@ zh_Hant:table {
     appkit_delete { "刪除" }
     appkit_select_all { "全選" }
     appkit_filter_tracks { "篩選曲目" }
-    appkit_properties_action { "屬性…" }
     appkit_lists { "列表" }
     appkit_new_list_action { "新建列表…" }
     appkit_new_child_list_action { "新建子列表…" }
-    appkit_edit_list_action { "編輯列表…" }
     appkit_delete_list_action { "刪除列表…" }
     appkit_menu_view { "顯示方式" }
     appkit_modern { "現代" }

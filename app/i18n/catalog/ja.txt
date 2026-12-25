@@ -332,7 +332,6 @@ ja:table {
     track_technical_unknown { "不明" }
     playback_not_playing { "再生していません" }
     playback_connecting_audio_engine { "オーディオエンジンに接続中…" }
-    playback_unknown_artist { "不明なアーティスト" }
     playback_audio_pipeline { "オーディオパイプライン" }
     audio_node_source { "[ソース]" }
     audio_node_decoder { "[デコーダー]" }
@@ -588,8 +587,6 @@ ja:table {
     tui_shell_status_lists { "リスト" }
     tui_shell_status_view { "表示" }
     tui_shell_status_detail { "詳細" }
-    tui_shell_status_clear_filter { "フィルターをクリア" }
-    tui_shell_status_help { "ヘルプ" }
     tui_shell_filter_label { "フィルター" }
     tui_shell_category_library { "ライブラリ" }
     tui_shell_category_view { "表示" }
@@ -631,8 +628,6 @@ ja:table {
     tui_playback_no_output_device_selected { "出力デバイスが選択されていません" }
     tui_playback_no_output_devices_found { "出力デバイスが見つかりません" }
     tui_playback_no_audio_pipeline { "オーディオパイプラインはまだありません" }
-    tui_shell_help_quick_filter { "クイックフィルター" }
-    tui_shell_help_choose_list { "リストを選択" }
     tui_shell_help_track_detail { "選択した曲の詳細を表示" }
     tui_shell_help_audio_pipeline { "オーディオパイプラインを表示" }
     tui_shell_help_output_device { "出力デバイスを選択" }
@@ -641,7 +636,6 @@ ja:table {
     tui_shell_help_current_track { "現在の曲を表示" }
     tui_shell_help_switch_presentation { "表示を切り替え" }
     tui_shell_help_previous_next_group { "前 / 次のグループ" }
-    tui_shell_help_clear_filter { "フィルターをクリア" }
     tui_shell_help_reload_list { "アクティブなリストを再読み込み" }
     tui_shell_help_scan { "ライブラリをスキャン" }
     tui_shell_help_select { "曲をマーク" }
@@ -747,7 +741,6 @@ ja:table {
     track_properties_text_normalization_failed { "テキストを正規化できませんでした。タグまたはカスタムフィールド名を確認して、もう一度お試しください。" }
     winui_track_properties_invalid_value { "値が無効です: {detail}" }
     winui_track_properties_reload { "再読み込み" }
-    winui_track_properties_discard_question { "これらの変更を破棄しますか？" }
     common_discard_changes { "変更を破棄" }
     common_keep_editing { "編集を続ける" }
     track_details_title { "曲詳細" }
@@ -1124,11 +1117,9 @@ ja:table {
     appkit_delete { "削除" }
     appkit_select_all { "すべてを選択" }
     appkit_filter_tracks { "曲をフィルター" }
-    appkit_properties_action { "プロパティ…" }
     appkit_lists { "リスト" }
     appkit_new_list_action { "新規リスト…" }
     appkit_new_child_list_action { "新規子リスト…" }
-    appkit_edit_list_action { "リストを編集…" }
     appkit_delete_list_action { "リストを削除…" }
     appkit_menu_view { "表示" }
     appkit_modern { "モダン" }

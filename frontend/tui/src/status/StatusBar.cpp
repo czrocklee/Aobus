@@ -154,7 +154,7 @@ namespace ao::tui
         auto const clearLabel = i18n::requiredText(textCatalog,
                                                    state.terminalColumns < kExpandedWorkspaceHintColumns
                                                      ? i18n::TuiMessageId::StatusClear
-                                                     : i18n::TuiMessageId::ShellStatusClearFilter);
+                                                     : i18n::TuiMessageId::ShellDetailClearFilter);
         auto const clearColumns = clearKey.empty() ? 0 : cellWidth(clearKey) + 1 + cellWidth(clearLabel) + 3;
         auto const filterShortcut = keymapPlan.shortcutFor(KeyAction::EditQuickFilter);
         auto const filterKey = filterShortcut.empty() ? filterLabel : filterShortcut;
@@ -236,7 +236,7 @@ namespace ao::tui
       {
         entryPoints.push_back(style::mutedSeparator());
         entryPoints.push_back(statusAction(
-          style::shortcutChip(helpShortcut, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusHelp)),
+          style::shortcutChip(helpShortcut, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellDetailHelp)),
           KeyAction::ShowHelp,
           state));
       }

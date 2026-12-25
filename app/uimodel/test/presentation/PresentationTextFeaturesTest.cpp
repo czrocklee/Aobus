@@ -402,7 +402,6 @@ namespace ao::uimodel::test
     CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackNotPlaying) == "Keine Wiedergabe");
     CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackConnectingAudioEngine) ==
           "Verbindung zur Audio-Engine wird hergestellt…");
-    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackUnknownArtist) == "Unbekannter Interpret");
     CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackAudioPipeline) == "Audiokette");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Play) == "Wiedergeben");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Pause) == "Pausieren");

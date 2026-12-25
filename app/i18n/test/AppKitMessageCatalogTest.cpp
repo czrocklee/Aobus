@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,16 @@ namespace ao::i18n::test
       {SharedMessageId::ActivityDetailLabel, {{"severity", "S"}, {"message", "M"}}},
     };
 
+    auto messages = std::views::filter(detail::kMessageDefinitions,
+                                       [](detail::MessageDefinition const& message)
+                                       {
+                                         return message.id.domain() == MessageRef::Domain::AppKit ||
+                                                message.key.starts_with("appkit_") ||
+                                                message.id == SharedMessageId::ListEdit ||
+                                                message.id == SharedMessageId::TrackPropertiesCommand;
+                                       });
+    REQUIRE_FALSE(messages.empty());
+
     for (auto const& locale : availableCatalogLocales())
     {
       if (locale.tag == "en")
@@ -56,13 +67,8 @@ namespace ao::i18n::test
       auto catalogRes = MessageCatalog::create(locale.tag);
       REQUIRE(catalogRes);
 
-      for (auto const& [id, key] : detail::kMessageDefinitions)
+      for (auto const& [id, key] : messages)
       {
-        if (id.domain() != MessageRef::Domain::AppKit && !key.starts_with("appkit_"))
-        {
-          continue;
-        }
-
         CAPTURE(key);
         auto const sample = std::ranges::find(samples, id, &ArgumentSample::id);
         auto const arguments = sample != samples.end() ? std::span<MessageArgument const>{sample->arguments}

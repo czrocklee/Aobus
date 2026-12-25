@@ -156,7 +156,7 @@ namespace ao::tui::test
                                             columns,
                                             1);
         CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::SharedMessageId::SettingsTitle)));
-        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellStatusHelp)));
+        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailHelp)));
         REQUIRE(hasHitArea(box));
         CHECK(box.x_min >= 0);
         CHECK(box.x_max < columns);

@@ -106,7 +106,7 @@ namespace ao::uimodel
     {
       view.title = state.nowPlaying.title;
       view.artist = state.nowPlaying.artist.empty()
-                      ? std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::PlaybackUnknownArtist)}
+                      ? std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::MissingTrackArtist)}
                       : state.nowPlaying.artist;
 
       if (!state.nowPlaying.artist.empty())

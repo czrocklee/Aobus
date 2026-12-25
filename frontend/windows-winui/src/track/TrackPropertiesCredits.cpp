@@ -64,7 +64,7 @@ namespace ao::winui
     _discardPrompt.Spacing(kCreditsSectionSpacing);
     _discardPrompt.Visibility(Visibility::Collapsed);
     auto const question = TextBlock{};
-    question.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::TrackPropertiesDiscardQuestion)));
+    question.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::DiscardQuestion)));
     question.TextWrapping(TextWrapping::Wrap);
     _discardPrompt.Children().Append(question);
     auto const discard = textButton(i18n::requiredText(_textCatalog, SharedMessageId::CommonDiscardChanges));

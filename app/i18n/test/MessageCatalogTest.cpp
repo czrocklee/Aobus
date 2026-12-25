@@ -350,10 +350,8 @@ namespace ao::i18n::test
       {SharedMessageId::TrackCreditNameRole, {{"name", "N"}, {"role", "R"}}},
       {GtkMessageId::TrackCreditsDiscardTitle, {}},
       {GtkMessageId::TrackCreditsDiscardMessage, {}},
-      {SharedMessageId::CommonDiscardChanges, {}},
-      {SharedMessageId::CommonKeepEditing, {}},
       {SharedMessageId::TrackPropertiesReload, {}},
-      {SharedMessageId::TrackPropertiesDiscardQuestion, {}},
+      {SharedMessageId::DiscardQuestion, {}},
       {SharedMessageId::CommonDiscardChanges, {}},
       {SharedMessageId::CommonKeepEditing, {}},
     };

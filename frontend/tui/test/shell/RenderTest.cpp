@@ -500,12 +500,12 @@ namespace ao::tui::test
     model.applyOverrides({{"tui.library.openQuickFilter", {}}, {"tui.playback.toggleMute", {"Shift+F"}}});
     auto const plan = KeymapPlan{model};
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const checkCommands = [&](std::string_view rendered, i18n::TuiMessageId quickFilter)
+    auto const checkCommands = [&](std::string_view rendered)
     {
+      auto const quickFilter = i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailQuickFilter);
       auto const edit = i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailEditQuickFilter);
       REQUIRE(rendered.contains(":filter <text>"));
-      CHECK(lineIndexContaining(rendered, ":filter <text>") ==
-            lineIndexContaining(rendered, i18n::requiredText(catalog, quickFilter)));
+      CHECK(lineIndexContaining(rendered, ":filter <text>") == lineIndexContaining(rendered, quickFilter));
       CHECK(std::ranges::any_of(std::views::split(rendered, '\n'),
                                 [&](auto row)
                                 {
@@ -514,13 +514,13 @@ namespace ao::tui::test
                                 }));
     };
     auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
-    checkCommands(help, i18n::TuiMessageId::ShellHelpQuickFilter);
+    checkCommands(help);
 
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "fil"});
     shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
     auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 12).text;
-    checkCommands(palette, i18n::TuiMessageId::ShellDetailQuickFilter);
+    checkCommands(palette);
   }
 
   TEST_CASE("Render - Help and the palette show the mute command when another action owns Shift+M")

@@ -334,7 +334,6 @@ root:table {
     track_technical_unknown { "Unknown" }
     playback_not_playing { "Not Playing" }
     playback_connecting_audio_engine { "Connecting to audio engine…" }
-    playback_unknown_artist { "Unknown Artist" }
     playback_audio_pipeline { "Audio Pipeline" }
     audio_node_source { "[Source]" }
     audio_node_decoder { "[Decoder]" }
@@ -590,8 +589,6 @@ root:table {
     tui_shell_status_lists { "lists" }
     tui_shell_status_view { "view" }
     tui_shell_status_detail { "detail" }
-    tui_shell_status_clear_filter { "clear filter" }
-    tui_shell_status_help { "help" }
     tui_shell_filter_label { "Filter" }
     tui_shell_category_library { "library" }
     tui_shell_category_view { "view" }
@@ -633,8 +630,6 @@ root:table {
     tui_playback_no_output_device_selected { "No output device selected" }
     tui_playback_no_output_devices_found { "No output devices found" }
     tui_playback_no_audio_pipeline { "No audio pipeline yet" }
-    tui_shell_help_quick_filter { "quick filter" }
-    tui_shell_help_choose_list { "choose list" }
     tui_shell_help_track_detail { "show selected track detail" }
     tui_shell_help_audio_pipeline { "show audio pipeline" }
     tui_shell_help_output_device { "choose output device" }
@@ -643,7 +638,6 @@ root:table {
     tui_shell_help_current_track { "reveal current track" }
     tui_shell_help_switch_presentation { "switch presentation" }
     tui_shell_help_previous_next_group { "previous / next group" }
-    tui_shell_help_clear_filter { "clear filter" }
     tui_shell_help_reload_list { "reload active list" }
     tui_shell_help_scan { "scan library" }
     tui_shell_help_select { "mark tracks" }
@@ -749,7 +743,6 @@ root:table {
     track_properties_text_normalization_failed { "Text could not be normalized. Check the tag or custom field name and try again." }
     winui_track_properties_invalid_value { "Invalid value: {detail}" }
     winui_track_properties_reload { "Reload" }
-    winui_track_properties_discard_question { "Discard these changes?" }
     common_discard_changes { "Discard Changes" }
     common_keep_editing { "Keep Editing" }
     track_details_title { "Track Details" }
@@ -1127,11 +1120,9 @@ root:table {
     appkit_delete { "Delete" }
     appkit_select_all { "Select All" }
     appkit_filter_tracks { "Filter Tracks" }
-    appkit_properties_action { "Properties…" }
     appkit_lists { "Lists" }
     appkit_new_list_action { "New List…" }
     appkit_new_child_list_action { "New Child List…" }
-    appkit_edit_list_action { "Edit List…" }
     appkit_delete_list_action { "Delete List…" }
     appkit_menu_view { "View" }
     appkit_modern { "Modern" }

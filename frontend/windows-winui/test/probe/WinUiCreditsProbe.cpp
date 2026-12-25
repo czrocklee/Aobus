@@ -1825,7 +1825,7 @@ namespace
     void planWorkflowScenarios()
     {
       auto const reloadQuestion =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesDiscardQuestion));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { showDetail(); });
       _steps.emplace_back([this] { invokeScope(CreditKind::Soloist); });
       _steps.emplace_back(
@@ -2578,8 +2578,7 @@ namespace
       auto const oversizedTitle = winrt::hstring{std::wstring(21'846, L'\u2014')};
       auto const reloadLabel =
         winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesReload));
-      auto const question =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesDiscardQuestion));
+      auto const question = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { openProperties({_trackId}); });
       _steps.emplace_back([this, oversizedTitle] { setTitle(oversizedTitle); });
       _steps.emplace_back(
@@ -2641,8 +2640,7 @@ namespace
     {
       // Delete a seeded fixture after the scenarios that still need this captured track.
       auto const draft = winrt::hstring{L"Discard this draft before reload"};
-      auto const question =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesDiscardQuestion));
+      auto const question = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back([this] { openProperties({_trackId, _emptyTrackId}); });
       _steps.emplace_back([this, draft] { setTitle(draft); });
       _steps.emplace_back(
@@ -2812,7 +2810,7 @@ namespace
       auto const padded = winrt::hstring{L"  Live  "};
       auto const fallback = winrt::hstring{L"Retired Add fallback"};
       auto const reloadQuestion =
-        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::TrackPropertiesDiscardQuestion));
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, SharedMessageId::DiscardQuestion));
       _steps.emplace_back(
         [this] { addStoredTags({_outsideTrackId}, {"", R"(#"")", "  Live  "}, "Credits probe tag vocabulary seed"); });
       _steps.emplace_back(
