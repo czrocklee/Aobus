@@ -68,9 +68,9 @@ namespace ao::audio
       if (sourceSignal.sampleKind == SampleKind::Integer && destinationSignal.sampleKind == SampleKind::FloatingPoint)
       {
         constexpr std::uint8_t kFloat32ExactSignedBits = std::numeric_limits<float>::digits + 1;
-        auto const provenBits = optProvenPrecision.value_or(0U);
-        return destinationSignal.precisionBits == 32U && (sourceSignal.precisionBits <= kFloat32ExactSignedBits ||
-                                                          (provenBits != 0U && provenBits <= kFloat32ExactSignedBits));
+        return destinationSignal.precisionBits == 32U &&
+               (sourceSignal.precisionBits <= kFloat32ExactSignedBits ||
+                (optProvenPrecision && *optProvenPrecision <= kFloat32ExactSignedBits));
       }
 
       return false;
@@ -517,21 +517,15 @@ namespace ao::audio
         optProvenPrecision.reset();
       }
 
+      if (s1.precisionBits == 0U || s2.precisionBits == 0U)
+      {
+        return;
+      }
+
       if (s1.precisionBits != s2.precisionBits || s1.sampleKind != s2.sampleKind ||
           representationBits(f1) != representationBits(f2))
       {
-        if (s1.sampleKind == SampleKind::FloatingPoint && s2.sampleKind == SampleKind::Integer &&
-            optProvenPrecision.value_or(UINT8_MAX) <= s2.precisionBits)
-        {
-          addFinding(targetAssessment,
-                     QualityFinding{
-                       .kind = QualityFindingKind::LosslessRoundTrip,
-                       .quality = Quality::LosslessFloat,
-                       .optFromFormat = f1,
-                       .optToFormat = f2,
-                     });
-        }
-        else if (isLosslessBitDepthChange(s1, s2, optProvenPrecision))
+        if (isLosslessBitDepthChange(s1, s2, optProvenPrecision))
         {
           addFinding(
             targetAssessment,
@@ -543,22 +537,16 @@ namespace ao::audio
               .optToFormat = f2,
             });
         }
-        else if (s1.sampleKind == SampleKind::Integer && s2.sampleKind == SampleKind::Integer &&
-                 optProvenPrecision.value_or(UINT8_MAX) <= s2.precisionBits)
+        else if (s2.sampleKind == SampleKind::Integer && optProvenPrecision && *optProvenPrecision <= s2.precisionBits)
         {
-          // Narrowing an integer container back to bits that were only padded
-          // on the way in returns the original samples. A 24-bit source widened
-          // into a 32-bit container and delivered to a 24-bit endpoint loses
-          // nothing, so the padding finding upstream already tells the whole
-          // story. Any earlier truncation, gain, or mix clears the proven
-          // precision, and this narrowing is then reported as truncation.
-          addFinding(targetAssessment,
-                     QualityFinding{
-                       .kind = QualityFindingKind::LosslessRoundTrip,
-                       .quality = Quality::LosslessPadded,
-                       .optFromFormat = f1,
-                       .optToFormat = f2,
-                     });
+          addFinding(
+            targetAssessment,
+            QualityFinding{
+              .kind = QualityFindingKind::LosslessRoundTrip,
+              .quality = s1.sampleKind == SampleKind::FloatingPoint ? Quality::LosslessFloat : Quality::LosslessPadded,
+              .optFromFormat = f1,
+              .optToFormat = f2,
+            });
         }
         else
         {
@@ -622,22 +610,21 @@ namespace ao::audio
     }
 
     auto optProvenPrecision = std::optional<std::uint8_t>{};
-
-    if (auto const& optSourceFormat = path.front()->optFormat;
-        optSourceFormat && signalFormat(*optSourceFormat).sampleKind == SampleKind::Integer)
-    {
-      optProvenPrecision = signalFormat(*optSourceFormat).precisionBits;
-    }
-
     auto knownIdentity = ChannelIdentityEvidence{};
 
     for (size_t i = 0; i < path.size(); ++i)
     {
       auto const* const node = path[i];
 
-      if (!node->optFormat)
+      if (auto const signal = node->optFormat ? signalFormat(*node->optFormat) : SignalFormat{};
+          signal.precisionBits == 0U)
       {
         result.fullyVerified = false;
+        optProvenPrecision.reset();
+      }
+      else if (i == 0 && signal.sampleKind == SampleKind::Integer)
+      {
+        optProvenPrecision = signal.precisionBits;
       }
 
       auto assessment = NodeQualityAssessment{
@@ -654,15 +641,12 @@ namespace ao::audio
 
       if (i > 0)
       {
-        auto const* const previousNode = path[i - 1];
-        auto optTransitionPrecision = optProvenPrecision;
-
-        if (!node->optFormat || hasPrecisionInvalidatingFinding(assessment))
+        if (hasPrecisionInvalidatingFinding(assessment))
         {
-          optTransitionPrecision.reset();
+          optProvenPrecision.reset();
         }
 
-        assessFormatTransition(*previousNode, *node, assessment, optTransitionPrecision);
+        assessFormatTransition(*path[i - 1], *node, assessment, optProvenPrecision);
       }
 
       if (assessment.findings.empty())
@@ -676,7 +660,7 @@ namespace ao::audio
         updateAxes(finding, result);
       }
 
-      if (!node->optFormat || hasPrecisionInvalidatingFinding(assessment))
+      if (hasPrecisionInvalidatingFinding(assessment))
       {
         optProvenPrecision.reset();
       }

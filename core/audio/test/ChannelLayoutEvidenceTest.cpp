@@ -343,8 +343,6 @@ namespace ao::audio::test
     CHECK(identifiedResult.overall == inferredResult.overall);
     CHECK(identifiedResult.channelConfidence == inferredResult.channelConfidence);
     CHECK(identifiedResult.channelConfidence == ChannelConfidence::Unverified);
-    // fullyVerified keeps its format-presence contract: every node reported a
-    // format and the path reaches a Sink. This is not channel verification.
     CHECK(identifiedResult.fullyVerified);
     CHECK(identifiedResult.overall == Quality::BitwisePerfect);
     REQUIRE(identifiedResult.assessments.size() == 4);
