@@ -14,6 +14,7 @@
 #include <ao/media/wav/Riff.h>
 #include <ao/utility/ByteView.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -116,35 +117,40 @@ namespace ao::audio::test
     CHECK(std::ranges::equal(block.bytes, parsed.wave.data.first(block.bytes.size())));
   }
 
-  TEST_CASE("WavDecoderSession - preserves 32-bit integer PCM")
+  TEST_CASE("WavDecoderSession - preserves signed integer PCM extrema and byte order")
   {
-    auto const audioData = std::vector<std::uint8_t>{
-      0x00,
-      0x00,
-      0x00,
-      0x00, // zero
-      0xFF,
-      0xFF,
-      0xFF,
-      0x7F, // positive extreme
-      0x00,
-      0x00,
-      0x00,
-      0x80, // negative extreme
-      0x78,
-      0x56,
-      0x34,
-      0x12, // non-trivial byte order
+    struct PcmCase final
+    {
+      std::uint16_t bits;
+      SampleEncoding encoding;
+      std::vector<std::uint8_t> bytes;
     };
-    auto data = ao::test::wav::makeWav({.bitsPerSample = 32, .audioData = audioData});
+    auto const pcm = GENERATE(
+      PcmCase{16, SampleEncoding::Signed16Le, {0x00, 0x00, 0xFF, 0x7F, 0x00, 0x80, 0x78, 0x56}},
+      PcmCase{
+        24, SampleEncoding::Signed24PackedLe, {0x00, 0x00, 0x00, 0xFF, 0xFF, 0x7F, 0x00, 0x00, 0x80, 0x78, 0x56, 0x34}},
+      PcmCase{32,
+              SampleEncoding::Signed32Le,
+              {0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x00, 0x00, 0x80, 0x78, 0x56, 0x34, 0x12}});
+    CAPTURE(pcm.bits);
+
+    auto const data = ao::test::wav::makeWav({.bitsPerSample = pcm.bits, .audioData = pcm.bytes});
     auto const temp = ao::test::TempFile{data, ".wav"};
-    auto decoderPtr = ao::test::requireValue(WavDecoderSession::open(temp.path, SampleEncoding::Signed32Le));
-    auto& decoder = *decoderPtr;
-    auto blockRes = decoder.readNextBlock();
-    REQUIRE(blockRes);
-    CHECK(blockRes->frames == 4);
-    CHECK(blockRes->endOfStream);
-    CHECK(std::ranges::equal(blockRes->bytes, asBytes(audioData)));
+    auto decoderPtr = ao::test::requireValue(WavDecoderSession::open(temp.path, pcm.encoding));
+    auto const block = ao::test::requireValue(decoderPtr->readNextBlock());
+    CHECK(block.frames == 4);
+    CHECK(block.endOfStream);
+    CHECK(std::ranges::equal(block.bytes, asBytes(pcm.bytes)));
+  }
+
+  TEST_CASE("WavDecoderSession - sign extends packed 24-bit extrema for requested 32-bit containers")
+  {
+    auto const data = ao::test::wav::makeWav({.bitsPerSample = 24, .audioData = {0xFF, 0xFF, 0x7F, 0x00, 0x00, 0x80}});
+    auto const temp = ao::test::TempFile{data, ".wav"};
+    auto decoderPtr = ao::test::requireValue(WavDecoderSession::open(temp.path, SampleEncoding::Signed24In32Le));
+    auto const block = ao::test::requireValue(decoderPtr->readNextBlock());
+    auto const expected = std::vector<std::uint8_t>{0xFF, 0xFF, 0x7F, 0x00, 0x00, 0x00, 0x80, 0xFF};
+    CHECK(std::ranges::equal(block.bytes, asBytes(expected)));
   }
 
   TEST_CASE("WavDecoderSession - rejects precision-losing integer output")
@@ -254,6 +260,17 @@ namespace ao::audio::test
       auto const expected = static_cast<std::int16_t>((unsignedSample - 128) << 8U);
       CHECK(readSigned16LePcmSample(block.bytes, index) == expected);
     }
+  }
+
+  TEST_CASE("WavDecoderSession - widens unsigned 8-bit extrema and midpoint to requested packed 24-bit PCM")
+  {
+    auto const data = ao::test::wav::makeWav({.bitsPerSample = 8, .audioData = {0x00, 0x7F, 0x80, 0xFF}});
+    auto const temp = ao::test::TempFile{data, ".wav"};
+    auto decoderPtr = ao::test::requireValue(WavDecoderSession::open(temp.path, SampleEncoding::Signed24PackedLe));
+    auto const block = ao::test::requireValue(decoderPtr->readNextBlock());
+    auto const expected =
+      std::vector<std::uint8_t>{0x00, 0x00, 0x80, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F};
+    CHECK(std::ranges::equal(block.bytes, asBytes(expected)));
   }
 
   TEST_CASE("WavDecoderSession - ignores malformed chunks after required audio data")

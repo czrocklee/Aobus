@@ -22,7 +22,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -36,109 +35,6 @@ namespace ao::audio
   namespace
   {
     constexpr std::uint32_t kMaxBlockFrames = 4096;
-    constexpr std::uint8_t kLowByteMask = 0xFF;
-    constexpr std::int32_t kUnsigned8Bias = 128;
-
-    std::uint16_t readLe16(std::span<std::byte const> bytes, std::size_t offset) noexcept
-    {
-      return static_cast<std::uint16_t>(std::to_integer<std::uint16_t>(bytes[offset])) |
-             static_cast<std::uint16_t>(std::to_integer<std::uint16_t>(bytes[offset + 1]) << 8U);
-    }
-
-    std::int32_t readLe24(std::span<std::byte const> bytes, std::size_t offset) noexcept
-    {
-      static constexpr std::uint32_t kS24SignBit = 0x800000;
-      static constexpr std::uint32_t kS24SignExtensionMask = 0xFF000000U;
-
-      auto bits = static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset])) |
-                  (static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset + 1])) << 8U) |
-                  (static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset + 2])) << 16U);
-
-      if ((bits & kS24SignBit) != 0)
-      {
-        bits |= kS24SignExtensionMask;
-      }
-
-      return std::bit_cast<std::int32_t>(bits);
-    }
-
-    std::uint32_t readLe32Bits(std::span<std::byte const> bytes, std::size_t offset) noexcept
-    {
-      return static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset])) |
-             (static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset + 1])) << 8U) |
-             (static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset + 2])) << 16U) |
-             (static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(bytes[offset + 3])) << 24U);
-    }
-
-    std::int32_t readLe32(std::span<std::byte const> bytes, std::size_t offset) noexcept
-    {
-      return std::bit_cast<std::int32_t>(readLe32Bits(bytes, offset));
-    }
-
-    std::int32_t readIntegerSample(std::span<std::byte const> source, std::uint16_t bitsPerSample) noexcept
-    {
-      switch (bitsPerSample)
-      {
-        case 8:
-        {
-          auto const value = static_cast<std::int32_t>(std::to_integer<std::uint8_t>(source[0]));
-          return value - kUnsigned8Bias;
-        }
-
-        case 16: return static_cast<std::int16_t>(readLe16(source, 0));
-        case 24: return readLe24(source, 0);
-        case 32: return readLe32(source, 0);
-        default: return 0;
-      }
-    }
-
-    std::int32_t alignSample(std::int32_t sample, std::uint8_t sourceBits, std::uint8_t outputBits) noexcept
-    {
-      if (sourceBits > outputBits)
-      {
-        return sample >> (sourceBits - outputBits);
-      }
-
-      if (sourceBits < outputBits)
-      {
-        auto bits = static_cast<std::uint32_t>(sample);
-        bits <<= outputBits - sourceBits;
-        return std::bit_cast<std::int32_t>(bits);
-      }
-
-      return sample;
-    }
-
-    void writeIntegerSample(std::span<std::byte> destination,
-                            std::int32_t sample,
-                            std::uint8_t sourceBits,
-                            std::uint8_t outputBits) noexcept
-    {
-      auto const aligned = alignSample(sample, sourceBits, outputBits);
-
-      if (outputBits == 16)
-      {
-        auto const value = static_cast<std::int16_t>(aligned);
-        auto const bits = static_cast<std::uint16_t>(value);
-        destination[0] = std::byte{static_cast<std::uint8_t>(bits & kLowByteMask)};
-        destination[1] = std::byte{static_cast<std::uint8_t>((bits >> 8U) & kLowByteMask)};
-      }
-      else if (outputBits == 24)
-      {
-        auto const bits = static_cast<std::uint32_t>(aligned);
-        destination[0] = std::byte{static_cast<std::uint8_t>(bits & kLowByteMask)};
-        destination[1] = std::byte{static_cast<std::uint8_t>((bits >> 8U) & kLowByteMask)};
-        destination[2] = std::byte{static_cast<std::uint8_t>((bits >> 16U) & kLowByteMask)};
-      }
-      else if (outputBits == 32)
-      {
-        auto const bits = static_cast<std::uint32_t>(aligned);
-        destination[0] = std::byte{static_cast<std::uint8_t>(bits & kLowByteMask)};
-        destination[1] = std::byte{static_cast<std::uint8_t>((bits >> 8U) & kLowByteMask)};
-        destination[2] = std::byte{static_cast<std::uint8_t>((bits >> 16U) & kLowByteMask)};
-        destination[3] = std::byte{static_cast<std::uint8_t>((bits >> 24U) & kLowByteMask)};
-      }
-    }
 
     struct WavChannelLayout final
     {
@@ -391,36 +287,25 @@ namespace ao::audio
     auto const sourceBytes = _implPtr->dataBytes().subspan(byteOffset, sourceByteCount);
     auto const currentFrameIndex = _implPtr->nextFrameIndex;
 
-    _implPtr->pcmBuffer.clear();
+    auto& pcmBuffer = _implPtr->pcmBuffer;
 
-    if (_implPtr->info.sourceFormat.sampleKind == SampleKind::FloatingPoint)
+    if (_implPtr->sourceBitsPerSample == 8)
     {
-      _implPtr->pcmBuffer.resize(sourceBytes.size());
-      std::memcpy(_implPtr->pcmBuffer.data(), sourceBytes.data(), sourceBytes.size());
+      constexpr auto kUnsigned8Bias = std::byte{0x80};
+      pcmBuffer.resize(sourceBytes.size() * 2);
+
+      for (std::size_t index = 0; index < sourceBytes.size(); ++index)
+      {
+        pcmBuffer[2 * index] = std::byte{0};
+        pcmBuffer[(2 * index) + 1] = sourceBytes[index] ^ kUnsigned8Bias;
+      }
     }
     else
     {
-      auto const sourceSampleBytes = static_cast<std::size_t>((_implPtr->sourceBitsPerSample + 7U) / 8U);
-      auto const nativeEncoding = _implPtr->outputAdapter.nativeFormat().encoding;
-      auto const outputSampleBytes = static_cast<std::size_t>(bytesPerSample(nativeEncoding));
-      auto const sampleCount = static_cast<std::size_t>(frames) * _implPtr->info.outputFormat.channels;
-
-      _implPtr->pcmBuffer.resize(sampleCount * outputSampleBytes);
-      auto const outputBytes = std::span<std::byte>{_implPtr->pcmBuffer};
-
-      for (std::size_t sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
-      {
-        auto const sampleOffset = sampleIndex * sourceSampleBytes;
-        auto const sample =
-          readIntegerSample(sourceBytes.subspan(sampleOffset, sourceSampleBytes), _implPtr->sourceBitsPerSample);
-        writeIntegerSample(outputBytes.subspan(sampleIndex * outputSampleBytes, outputSampleBytes),
-                           sample,
-                           static_cast<std::uint8_t>(_implPtr->sourceBitsPerSample),
-                           encodingNominalBits(nativeEncoding));
-      }
+      pcmBuffer.assign_range(sourceBytes);
     }
 
-    auto convertedRes = _implPtr->outputAdapter.convert(_implPtr->pcmBuffer);
+    auto convertedRes = _implPtr->outputAdapter.convert(pcmBuffer);
 
     if (!convertedRes)
     {
