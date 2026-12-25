@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -113,6 +114,40 @@ namespace ao::query::test
     {
       std::ignore = compileError(parseOk("$artist in Bach"));
     }
+  }
+
+  TEST_CASE("ExecutionPlan - nested Boolean membership loads its field once")
+  {
+    auto expression = std::string{"$year = 2020"};
+    auto const base = compileOk(parseOk(expression));
+    auto instructionLimit = base.instructions.size();
+
+    for (auto const* bounds :
+         {"[true, false]", "true..false", "[false, false]", "false..true", "[true, true]", "true..true"})
+    {
+      expression = std::format("({}) in {}", expression, bounds);
+      CAPTURE(expression);
+      auto const plan = compileOk(parseOk(expression));
+      ++instructionLimit;
+      CHECK(std::ranges::count(plan.instructions, OpCode::LoadField, &Instruction::op) == 1);
+      CHECK(plan.instructions.size() <= instructionLimit);
+      CHECK(plan.accessProfile == base.accessProfile);
+      CHECK_FALSE(plan.matchesAll);
+    }
+  }
+
+  TEST_CASE("ExecutionPlan - Boolean membership validates every list member and both bounds in order")
+  {
+    for (auto const* expression :
+         {"($year = 2020) in [true, false, 0, 'text']", "($year = 2020) in [true, 2ms]", "($year = 2020) in 1..'text'"})
+    {
+      CAPTURE(expression);
+      CHECK(compileError(parseOk(expression)).message ==
+            "invalid operand for predicate: expected Boolean, got numeric");
+    }
+
+    CHECK(compileError(parseOk("($year = 2020) in true..'text'")).message ==
+          "invalid operand for predicate: expected Boolean, got text");
   }
 
   TEST_CASE("ExecutionPlan - rejects list members incompatible with the left operand")
