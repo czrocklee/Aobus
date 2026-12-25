@@ -4,6 +4,7 @@
 #include "audio/backend/detail/PipeWireMonitorParsing.h"
 
 #include "audio/backend/detail/PipeWireFormatParsing.h"
+#include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
@@ -408,12 +409,13 @@ namespace ao::audio::backend::detail::test
       std::uint32_t flags;
       std::uint32_t nativeMask;
       std::uint32_t canonicalMask;
+      bool isMapped;
     };
-    // Independent actual native orders: FR FL, BL BR, and unpositioned.
     auto const cases = std::to_array<PositionCase>({
-      {SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL, 0, 0x3, 0},
-      {SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR, 0, 0x30, 0x30},
-      {SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_FLAG_UNPOSITIONED, 0, 0},
+      {SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL, 0, 0x3, 0, true},
+      {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_UNKNOWN, 0, 0x1, 0, false},
+      {SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR, 0, 0x30, 0x30, true},
+      {SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_FLAG_UNPOSITIONED, 0, 0, false},
     });
     auto cache = std::unordered_map<std::uint32_t, RawStreamFormat>{};
 
@@ -438,6 +440,8 @@ namespace ao::audio::backend::detail::test
       CHECK(observed.format.encoding == SampleEncoding::Signed16Le);
       CHECK(observed.format.speakerMask == expected.canonicalMask);
       CHECK(observed.nativeSpeakerMask == expected.nativeMask);
+      CHECK(observed.channelDelivery() ==
+            ChannelDeliveryEvidence{.isMapped = expected.isMapped, .nativeSpeakerMask = expected.nativeMask});
       CHECK((observed.flags & SPA_AUDIO_FLAG_UNPOSITIONED) == expected.flags);
 
       if (expected.nativeMask != 0)
@@ -516,6 +520,7 @@ namespace ao::audio::backend::detail::test
       CHECK(observed.format.encoding == SampleEncoding::Signed16Le);
       CHECK(observed.format.speakerMask == 0U);
       CHECK(observed.nativeSpeakerMask == 1U);
+      CHECK(observed.channelDelivery() == ChannelDeliveryEvidence{.nativeSpeakerMask = 1U});
       CHECK(observed.hasUnsupportedPositions);
       CHECK(observed.positions[0] == roles[0]);
       CHECK(observed.positions[1] == roles[1]);

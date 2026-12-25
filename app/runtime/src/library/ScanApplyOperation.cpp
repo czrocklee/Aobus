@@ -559,6 +559,13 @@ namespace ao::rt
       return false;
     }
 
+    if (item.classification == ScanClassification::New && item.cueLayout.empty() &&
+        binding.state != CueBindingState::Unbound)
+    {
+      skipStaleItem(itemIndex);
+      return false;
+    }
+
     if (item.optManifestEvidence && !item.optManifestEvidence->members.empty() &&
         (media.optTotalFrames() != item.optManifestEvidence->totalFrames ||
          media.builder().property().sampleRate().raw() != item.optManifestEvidence->sampleRate))

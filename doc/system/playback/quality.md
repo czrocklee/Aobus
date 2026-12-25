@@ -53,8 +53,9 @@ Engine::RouteStatus          BackendProvider flow::Graph
 `analyzeAudioQuality(flow::Graph const&)` is a pure function of one immutable graph
 snapshot:
 
-1. Traversal starts at `ao-source` (an empty graph or missing `ao-source` yields `Unknown`
-   axes and empty `assessments`).
+1. Traversal starts at `ao-source`. An empty graph or missing `ao-source` yields no path:
+   ratings remain `Unknown`, `assessments` is empty, and `fullyVerified` retains its default
+   `true`.
 2. Active outgoing connections are searched depth-first in stored connection order, visiting
    each node at most once. Any branch reaching a `Sink` takes precedence over branches from
    which no `Sink` is reachable; the first Sink-reaching chain wins.
@@ -71,9 +72,9 @@ four orthogonal dimensions:
 - **`pipelineQuality`:** Starts `BitwisePerfect` and accumulates every non-source finding
   via `worseQuality`. `overall` records `worseQuality(sourceQuality, pipelineQuality)` for
   sorting and single-value consumers.
-- **`fullyVerified`:** `true` only when the analyzed path reaches a `Sink` and every path
-  node reports `optFormat`. Missing format or endpoint evidence clears `fullyVerified`
-  without inventing conversion findings.
+- **`fullyVerified`:** For a nonempty path, `true` only when the path reaches a `Sink` and
+  every node reports `optFormat` with known precision. Precision is unknown when
+  `SignalFormat::precisionBits` is zero or `PcmFormat::encoding` is `SampleEncoding::Unknown`.
 - **`channelConfidence`:** Grades software-path speaker identity and mapping independently
   of numerical fidelity (`Unknown`: incomplete source interpretation or no Sink-reaching
   path; `Unverified`: missing complete identity or `isMapped` at a required boundary;
@@ -135,23 +136,28 @@ rate, channels, and representation independently ([decoding and PCM](decoding-an
   repeating that output do not duplicate the finding; missing or compatible partial roles
   remain confidence uncertainty (`channelConfidence`) without emitting `ChannelMapping` or
   invalidating numerical round-trip proof.
-- **Representation and round-trip proof:** Integer round-trip proof starts only from an
-  integer `ao-source` with reported `precisionBits` (float sources never establish integer
-  round-trip proof):
+- **Representation and round-trip proof:** The analyzer evaluates representation changes
+  only when both adjacent nodes have known precision. Unknown precision suppresses lossless,
+  round-trip, and truncation findings for that pair without affecting sample rate, channel,
+  or gain analysis. Integer round-trip proof starts only at an integer `ao-source` with
+  known precision.
   - Integer-to-integer widening (`destination nominal bits >= previous`) emits
     `LosslessPadding` (`LosslessPadded`).
   - Float-to-float widening emits `LosslessFloat`; float narrowing emits `Truncation`
     (`LinearIntervention`).
-  - Integer-to-`Float32Le` emits `LosslessFloat` through `24` proven source bits and
-    `Truncation` above `24` bits.
+  - An observed conversion from signed integer to 32-bit float (`Float32Le` or a 32-bit
+    floating-point `SignalFormat`) emits `LosslessFloat` if either the incoming integer
+    precision or the proven source precision is at most 25 bits including the sign bit;
+    otherwise it emits `Truncation`. With 24 bits of significand precision, binary32
+    represents every integer in `[-2^24, 2^24 - 1]` exactly, but not every 26-bit integer.
   - Integer narrowing or `Float32Le`-to-integer conversion emits `LosslessRoundTrip`
     (`LosslessPadded` or `LosslessFloat`) **only** when round-trip proof remains valid and
     the destination encoding's nominal bits `>=` proven source `precisionBits` (for example,
     `24`-bit source → `Signed32Le` → `24`-bit hardware endpoint); otherwise it emits
     `Truncation`.
   - Round-trip proof survives `LosslessPadding` and `LosslessFloat` and is invalidated by
-    any missing node format, software or unclassified volume modification, amplification,
-    mute, `Resampling`, `ChannelMapping`, `Truncation`, or `MixedSources`.
+    any missing node format, unknown precision, software or unclassified volume modification,
+    amplification, mute, `Resampling`, `ChannelMapping`, `Truncation`, or `MixedSources`.
 
 ## UIModel formatting, headline precedence, and channel notes
 

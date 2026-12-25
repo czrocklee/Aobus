@@ -9,13 +9,16 @@
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/flow/Graph.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -268,6 +271,7 @@ namespace ao::audio::test
   TEST_CASE("QualityAnalyzer - wider PCM containers report lossless padding")
   {
     auto graph = buildBaseMergedGraph();
+    pcmAt(graph, 1).encoding = GENERATE(SampleEncoding::Signed16Le, SampleEncoding::Signed24PackedLe);
 
     for (std::size_t index = 2; index < graph.nodes.size(); ++index)
     {
@@ -337,30 +341,64 @@ namespace ao::audio::test
   {
     auto graph = buildBaseMergedGraph();
 
+    for (std::size_t index = 2; index < graph.nodes.size(); ++index)
+    {
+      pcmAt(graph, index) = pcm(SampleEncoding::Float32Le);
+    }
+
     SECTION("16-bit integer to float32 is lossless")
     {
-      for (std::size_t index = 2; index < graph.nodes.size(); ++index)
-      {
-        pcmAt(graph, index) = pcm(SampleEncoding::Float32Le);
-      }
-
       auto const result = analyzeAudioQuality(graph);
       CHECK(result.overall == Quality::LosslessFloat);
       CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::LosslessFloat));
     }
 
-    SECTION("32-bit integer to float32 loses precision")
+    SECTION("24-bit PCM fits float32 even without upstream proof")
     {
-      signalAt(graph, 0).precisionBits = 32;
-      pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);
+      graph.nodes[0].optFormat.reset();
+      pcmAt(graph, 1) = pcm(SampleEncoding::Signed24PackedLe);
 
-      for (std::size_t index = 2; index < graph.nodes.size(); ++index)
+      auto const result = analyzeAudioQuality(graph);
+      CHECK(result.pipelineQuality == Quality::LosslessFloat);
+      CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::LosslessFloat));
+    }
+
+    SECTION("signed 25-bit PCM fits float32")
+    {
+      SECTION("direct input without upstream proof")
       {
-        pcmAt(graph, index) = pcm(SampleEncoding::Float32Le);
+        graph.nodes[0].optFormat.reset();
+        graph.nodes[1].optFormat = integerSignal(25);
+      }
+
+      SECTION("source padded to signed 32-bit PCM")
+      {
+        signalAt(graph, 0).precisionBits = 25;
+        pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);
+      }
+
+      auto const result = analyzeAudioQuality(graph);
+      CHECK(result.pipelineQuality == Quality::LosslessFloat);
+      CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::LosslessFloat));
+    }
+
+    SECTION("float32 cannot preserve all signed samples wider than 25 bits")
+    {
+      SECTION("direct 26-bit input without upstream proof")
+      {
+        graph.nodes[0].optFormat.reset();
+        graph.nodes[1].optFormat = integerSignal(26);
+      }
+
+      SECTION("26-bit or full-width source in signed 32-bit PCM")
+      {
+        signalAt(graph, 0).precisionBits = GENERATE(std::uint8_t{26}, std::uint8_t{32});
+        pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);
       }
 
       auto const result = analyzeAudioQuality(graph);
       CHECK(result.overall == Quality::LinearIntervention);
+      CHECK(result.pipelineQuality == Quality::LinearIntervention);
       CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::Truncation));
     }
   }
@@ -371,12 +409,175 @@ namespace ao::audio::test
     pcmAt(graph, 2) = pcm(SampleEncoding::Float32Le);
     pcmAt(graph, 3) = pcm(SampleEncoding::Float32Le);
 
+    SECTION("direct 16-bit PCM")
+    {
+      pcmAt(graph, 1) = pcm(SampleEncoding::Signed16Le);
+    }
+
+    SECTION("16-bit source padded to signed 32-bit PCM")
+    {
+      pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);
+    }
+
+    SECTION("24-bit source padded to signed 32-bit PCM")
+    {
+      signalAt(graph, 0).precisionBits = 24;
+      pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);
+      pcmAt(graph, 4) = pcm(SampleEncoding::Signed24PackedLe);
+    }
+
     auto const result = analyzeAudioQuality(graph);
     auto const* sink = findAssessment(result, "ao-sink");
+    auto const* roundTrip = findFinding(sink, QualityFindingKind::LosslessRoundTrip);
 
     CHECK(result.pipelineQuality == Quality::LosslessFloat);
-    CHECK(hasFinding(sink, QualityFindingKind::LosslessRoundTrip));
+    CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::LosslessFloat));
+    REQUIRE(roundTrip != nullptr);
+    CHECK(roundTrip->quality == Quality::LosslessFloat);
     CHECK_FALSE(hasFinding(sink, QualityFindingKind::Truncation));
+  }
+
+  TEST_CASE("QualityAnalyzer - a float32 sink preserves 24-bit precision through a signed 32-bit PCM path")
+  {
+    auto graph = buildBaseMergedGraph();
+    signalAt(graph, 0).precisionBits = 24;
+
+    for (std::size_t index = 1; index < 4; ++index)
+    {
+      pcmAt(graph, index) = pcm(SampleEncoding::Signed32Le);
+    }
+
+    graph.nodes[4].optFormat =
+      SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 32, .sampleKind = SampleKind::FloatingPoint};
+
+    auto const result = analyzeAudioQuality(graph);
+    auto const* sink = findAssessment(result, "ao-sink");
+    CHECK(result.pipelineQuality == Quality::LosslessFloat);
+    CHECK(hasFinding(sink, QualityFindingKind::LosslessFloat));
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::Truncation));
+  }
+
+  TEST_CASE("QualityAnalyzer - signed 32-bit PCM needs intact padding proof to fit float32")
+  {
+    auto graph = buildBaseMergedGraph();
+    signalAt(graph, 0).precisionBits = 24;
+    pcmAt(graph, 1) = pcm(SampleEncoding::Signed24PackedLe);
+    pcmAt(graph, 2) = pcm(SampleEncoding::Signed32Le);
+    pcmAt(graph, 3) = pcm(SampleEncoding::Float32Le);
+    pcmAt(graph, 4) = pcm(SampleEncoding::Float32Le);
+
+    SECTION("prior gain")
+    {
+      graph.nodes[2].softwareVolumeNotUnity = true;
+    }
+
+    SECTION("mixing at the conversion")
+    {
+      graph.nodes.push_back({.id = "external-app", .type = flow::NodeType::ExternalSource});
+      graph.connections.push_back({.sourceId = "external-app", .destinationId = "ao-stream", .isActive = true});
+    }
+
+    SECTION("resampling at the conversion")
+    {
+      setSampleRate(graph.nodes[3], 48000);
+      setSampleRate(graph.nodes[4], 48000);
+    }
+
+    SECTION("missing decoder format")
+    {
+      graph.nodes[1].optFormat.reset();
+    }
+
+    SECTION("unknown source precision")
+    {
+      signalAt(graph, 0).precisionBits = 0;
+    }
+
+    SECTION("truncation before padding")
+    {
+      pcmAt(graph, 1) = pcm(SampleEncoding::Signed16Le);
+    }
+
+    auto const result = analyzeAudioQuality(graph);
+    auto const* stream = findAssessment(result, "ao-stream");
+    CHECK(result.pipelineQuality == Quality::LinearIntervention);
+    CHECK(hasFinding(stream, QualityFindingKind::Truncation));
+    CHECK_FALSE(hasFinding(stream, QualityFindingKind::LosslessFloat));
+  }
+
+  TEST_CASE("QualityAnalyzer - zero source precision leaves direct PCM conversion unverified")
+  {
+    auto const sourceKind = GENERATE(SampleKind::Integer, SampleKind::FloatingPoint);
+    auto const encoding = GENERATE(SampleEncoding::Signed16Le, SampleEncoding::Float32Le);
+    CAPTURE(sourceKind, sampleEncodingName(encoding));
+    auto graph = buildBaseMergedGraph();
+    signalAt(graph, 0).sampleKind = sourceKind;
+    signalAt(graph, 0).precisionBits = 0;
+
+    for (std::size_t index = 1; index < graph.nodes.size(); ++index)
+    {
+      pcmAt(graph, index).encoding = encoding;
+    }
+
+    auto const result = analyzeAudioQuality(graph);
+    CHECK_FALSE(result.fullyVerified);
+    CHECK(result.pipelineQuality == Quality::BitwisePerfect);
+    CHECK(hasFinding(findAssessment(result, "ao-decoder"), QualityFindingKind::BitPerfect));
+  }
+
+  TEST_CASE("QualityAnalyzer - zero sink precision preserves independent findings")
+  {
+    auto graph = buildBaseMergedGraph();
+    graph.nodes[4].optFormat = integerSignal(0, 48000, 1);
+    graph.nodes[4].softwareVolumeNotUnity = true;
+
+    auto const result = analyzeAudioQuality(graph);
+    auto const* sink = findAssessment(result, "ao-sink");
+    CHECK_FALSE(result.fullyVerified);
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::LosslessPadding));
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::LosslessFloat));
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::LosslessRoundTrip));
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::Truncation));
+    CHECK(hasFinding(sink, QualityFindingKind::Resampling));
+    CHECK(hasFinding(sink, QualityFindingKind::ChannelMapping));
+    CHECK(hasFinding(sink, QualityFindingKind::SoftwareVolumeModification));
+  }
+
+  TEST_CASE("QualityAnalyzer - zero intermediate precision breaks integer round-trip proof")
+  {
+    auto graph = buildBaseMergedGraph();
+    pcmAt(graph, 2).encoding = SampleEncoding::Unknown;
+    pcmAt(graph, 3).encoding = SampleEncoding::Signed32Le;
+
+    auto const result = analyzeAudioQuality(graph);
+    auto const* sink = findAssessment(result, "ao-sink");
+    CHECK_FALSE(result.fullyVerified);
+    CHECK(hasFinding(findAssessment(result, "ao-engine"), QualityFindingKind::BitPerfect));
+    CHECK(hasFinding(findAssessment(result, "ao-stream"), QualityFindingKind::BitPerfect));
+    CHECK(hasFinding(sink, QualityFindingKind::Truncation));
+    CHECK_FALSE(hasFinding(sink, QualityFindingKind::LosslessRoundTrip));
+  }
+
+  TEST_CASE("QualityAnalyzer - zero source precision cannot prove a lossless return to 16-bit PCM")
+  {
+    for (auto const& [encoding, expectedFinding] : {
+           std::pair{SampleEncoding::Signed32Le, QualityFindingKind::LosslessPadding},
+           std::pair{SampleEncoding::Float32Le, QualityFindingKind::LosslessFloat},
+         })
+    {
+      CAPTURE(sampleEncodingName(encoding));
+      auto graph = buildBaseMergedGraph();
+      signalAt(graph, 0).precisionBits = 0;
+      pcmAt(graph, 2) = pcm(encoding);
+      pcmAt(graph, 3) = pcm(encoding);
+
+      auto const result = analyzeAudioQuality(graph);
+      auto const* sink = findAssessment(result, "ao-sink");
+      CHECK(result.pipelineQuality == Quality::LinearIntervention);
+      CHECK(hasFinding(findAssessment(result, "ao-engine"), expectedFinding));
+      CHECK(hasFinding(sink, QualityFindingKind::Truncation));
+      CHECK_FALSE(hasFinding(sink, QualityFindingKind::LosslessRoundTrip));
+    }
   }
 
   TEST_CASE("QualityAnalyzer - interventions invalidate float round-trip proof")

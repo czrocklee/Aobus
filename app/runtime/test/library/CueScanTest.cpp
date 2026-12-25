@@ -25,7 +25,9 @@
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/ScanPlan.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -470,6 +472,85 @@ namespace ao::rt::test
       auto const transaction = fixture.library.readTransaction();
       CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     }
+  }
+
+  TEST_CASE("CUE scan - a new whole file must still be unbound at preparation", "[concurrency]")
+  {
+    auto fixture = CueScanFixture{};
+    std::filesystem::remove(fixture.musicRoot / "image.cue");
+    auto const path = fixture.musicRoot / "image.flac";
+    auto const malformed = GENERATE(false, true);
+    CAPTURE(malformed);
+    auto comment = "XUESHEET=" + std::string{malformed ? "not a CUE sheet" : kSheet};
+    writeScanFlacMetadataFixture(path, {comment}, 88200);
+    auto plan = fixture.plan();
+    REQUIRE(plan.size() == 1);
+    REQUIRE(plan.items().front().classification == ScanClassification::New);
+    REQUIRE(plan.items().front().cueLayout.empty());
+
+    auto const lastWriteTime = std::filesystem::last_write_time(path);
+    auto const size = std::filesystem::file_size(path);
+    comment.front() = 'C';
+    writeScanFlacMetadataFixture(path, {comment}, 88200);
+    std::filesystem::last_write_time(path, lastWriteTime);
+    REQUIRE((std::filesystem::last_write_time(path) == lastWriteTime));
+    REQUIRE(std::filesystem::file_size(path) == size);
+
+    auto const fresh = fixture.plan();
+    REQUIRE(fresh.size() == 1);
+    auto const& item = fresh.items().front();
+    REQUIRE(item.cueEvidence == plan.items().front().cueEvidence);
+
+    if (malformed)
+    {
+      REQUIRE(item.classification == ScanClassification::Error);
+      REQUIRE(item.cueDiagnostic == ScanCueDiagnostic::SheetUnreadableOrMalformed);
+    }
+    else
+    {
+      REQUIRE(item.classification == ScanClassification::New);
+      REQUIRE(item.cueLayout.size() == 2);
+    }
+
+    auto const revision = fixture.library.libraryRevision(fixture.library.readTransaction());
+    auto operation = ScanApplyOperation{fixture.library, std::move(plan), {}, {}};
+    auto const prepareRes = operation.prepare();
+    REQUIRE(prepareRes);
+    CHECK(prepareRes->staleCount == 1);
+    auto const res = operation.run();
+    REQUIRE(res);
+    CHECK(res->staleCount == 1);
+    CHECK(res->failureCount == 0);
+    CHECK(res->insertedIds.empty());
+    CHECK(res->libraryRevision == 0);
+    auto const transaction = fixture.library.readTransaction();
+    CHECK(fixture.library.libraryRevision(transaction) == revision);
+    CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
+    CHECK(fixture.library.tracks().reader(transaction).entryCount() == 0);
+  }
+
+  TEST_CASE("CUE scan - an unbound whole file imports and stays whole on refresh with a malformed embedded sheet")
+  {
+    auto fixture = CueScanFixture{};
+    std::filesystem::remove(fixture.musicRoot / "image.cue");
+    auto const path = fixture.musicRoot / "image.flac";
+    writeScanFlacMetadataFixture(path, {"XUESHEET=not a CUE sheet"}, 88200);
+    auto const imported = fixture.scan();
+    REQUIRE(imported.insertedIds.size() == 1);
+    CHECK(imported.staleCount == 0);
+    CHECK(imported.failureCount == 0);
+
+    writeScanFlacMetadataFixture(path, {"TITLE=Updated", "CUESHEET=not a CUE sheet"}, 88200);
+    auto const refreshed = fixture.scan();
+    CHECK(refreshed.staleCount == 0);
+    CHECK(refreshed.failureCount == 0);
+    CHECK(refreshed.insertedIds.empty());
+    CHECK(refreshed.mutatedIds == imported.insertedIds);
+    auto const transaction = fixture.library.readTransaction();
+    auto const optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->trackId() == imported.insertedIds.front());
+    CHECK(optManifest->segmentCount() == 0);
   }
 
   TEST_CASE("CUE scan - only different nonempty embedded CUESHEET comments compete")

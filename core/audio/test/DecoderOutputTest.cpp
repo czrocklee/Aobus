@@ -35,11 +35,11 @@ namespace ao::audio::test
                                      SampleEncoding::Float32Le});
     }
 
-    SECTION("32-bit source only advertises S32")
+    SECTION("25-bit and 32-bit sources only advertise S32")
     {
-      auto const encodings = detail::losslessPcmEncodings(SignalFormat{.precisionBits = 32});
-
-      CHECK(encodings == std::vector{SampleEncoding::Signed32Le});
+      auto const expected = std::vector{SampleEncoding::Signed32Le};
+      CHECK(detail::losslessPcmEncodings(SignalFormat{.precisionBits = 25}) == expected);
+      CHECK(detail::losslessPcmEncodings(SignalFormat{.precisionBits = 32}) == expected);
     }
   }
 

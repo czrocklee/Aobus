@@ -59,7 +59,10 @@ ALSA_MIXER_HEADERS = [
     "src/backend/detail/AlsaMixerSession.h",
 ]
 
-OBSERVER_HEADERS = ["src/backend/detail/BackendObserverDispatcher.h"]
+OBSERVER_HEADERS = [
+    "src/backend/detail/BackendGraphRegistry.h",
+    "src/backend/detail/BackendObserverDispatcher.h",
+]
 
 NULL_BACKEND_HEADERS = ["src/NullBackend.h"]
 
@@ -72,8 +75,8 @@ ALAC_SESSION_HEADERS = [
     "src/detail/DecoderSessionBase.h",
 ]
 
-# Share one spelling with the narrow white-box interfaces below. The observer
-# dispatcher also serves non-ALSA backends, so it is present on every host.
+# Share one spelling with the narrow white-box interfaces below. Graph observation
+# also serves non-ALSA backends, so its headers are present on every host.
 cc_library(
     name = "mixer_headers",
     hdrs = OBSERVER_HEADERS + select({
