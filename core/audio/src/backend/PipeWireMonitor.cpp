@@ -26,7 +26,6 @@ extern "C"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
-#include <ao/audio/PcmFormat.h>
 #include <ao/audio/PipeWireTargetIdentity.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/CallbackStackScope.h>
@@ -36,7 +35,6 @@ extern "C"
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <bit>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -1312,12 +1310,7 @@ namespace ao::audio::backend
     {
       auto const& observed = optFormatIt->second;
       node.optFormat = observed.format;
-      bool const hasCompleteNativeSet = !observed.hasUnsupportedPositions && observed.nativeSpeakerMask != 0U &&
-                                        std::popcount(observed.nativeSpeakerMask) == observed.format.channels;
-      node.channelDelivery = {
-        .isMapped = hasCompleteNativeSet,
-        .nativeSpeakerMask = observed.nativeSpeakerMask,
-      };
+      node.channelDelivery = observed.channelDelivery();
     }
 
     if (auto const propsIt = sinkPropsMap.find(id); propsIt != sinkPropsMap.end())
