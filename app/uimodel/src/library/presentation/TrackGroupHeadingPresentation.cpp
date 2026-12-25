@@ -4,6 +4,7 @@
 #include <ao/uimodel/library/presentation/TrackGroupHeadingPresentation.h>
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 
@@ -39,7 +40,7 @@ namespace ao::uimodel
           }
           else if constexpr (std::same_as<Value, rt::VariousArtists>)
           {
-            return std::string{i18n::requiredText(textCatalog, i18n::MessageId::VariousTrackArtists)};
+            return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::VariousTrackArtists)};
           }
           else
           {

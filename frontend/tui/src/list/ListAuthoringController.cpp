@@ -13,6 +13,7 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
@@ -52,7 +53,7 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     constexpr auto kPreviewDebounceInterval = std::chrono::milliseconds{200};
 
@@ -158,7 +159,7 @@ namespace ao::tui
     notifications.post(severity, std::move(message), rt::NotificationLifetime::transient());
   }
 
-  void ListAuthoringController::State::postText(rt::NotificationSeverity const severity, MessageId const id)
+  void ListAuthoringController::State::postText(rt::NotificationSeverity const severity, SharedMessageId const id)
   {
     post(severity, std::string{i18n::requiredText(textCatalog, id)});
   }
@@ -261,12 +262,12 @@ namespace ao::tui
       // The write never landed, so the draft stays exactly as it was and a
       // retry needs nothing more than the ordinary Save key.
       optEditor->setStatus(
-        ListEditorStatus::Ready, std::string{i18n::requiredText(textCatalog, MessageId::TuiEditorOpenUnavailable)});
+        ListEditorStatus::Ready, std::string{i18n::requiredText(textCatalog, SharedMessageId::EditorOpenUnavailable)});
       requestRefresh();
       return;
     }
 
-    postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenUnavailable);
+    postText(rt::NotificationSeverity::Warning, SharedMessageId::EditorOpenUnavailable);
   }
 
   void ListAuthoringController::State::presentFailure(std::string diagnostic)
@@ -366,7 +367,7 @@ namespace ao::tui
 
     if (!actions.canEdit)
     {
-      state.postText(rt::NotificationSeverity::Warning, MessageId::TuiListVirtualTarget);
+      state.postText(rt::NotificationSeverity::Warning, SharedMessageId::ListVirtualTarget);
       return false;
     }
 
@@ -384,7 +385,7 @@ namespace ao::tui
       return true;
     }
 
-    state.postText(rt::NotificationSeverity::Warning, MessageId::TuiListOpenUnavailable);
+    state.postText(rt::NotificationSeverity::Warning, SharedMessageId::ListOpenUnavailable);
     return false;
   }
 

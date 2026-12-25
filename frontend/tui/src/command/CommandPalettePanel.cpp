@@ -15,6 +15,8 @@
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/shell/ShellText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
@@ -171,6 +173,31 @@ namespace ao::tui
       return rows;
     }
 
+    std::string quickFilterFooter(i18n::MessageCatalog const& textCatalog,
+                                  ShellInteractionModel const& shell,
+                                  uimodel::TrackFilterMode const mode)
+    {
+      auto id = i18n::TuiMessageId::QuickFilterLiteralFooter;
+
+      if (!shell.shouldApplyFilterOnEnter())
+      {
+        id = i18n::TuiMessageId::QuickFilterUnchangedFooter;
+      }
+      else if (mode == uimodel::TrackFilterMode::None)
+      {
+        id = shell.isInputTouched() ? i18n::TuiMessageId::QuickFilterClearedFooter
+                                    : i18n::TuiMessageId::QuickFilterEmptyFooter;
+      }
+      else if (shell.commandCompletion())
+      {
+        return i18n::requiredFormat(textCatalog,
+                                    i18n::TuiMessageId::ShellQuickFilterFooter,
+                                    {{"acceptKey", "Enter"}, {"completeKey", "Tab"}, {"keepKey", "Esc"}});
+      }
+
+      return i18n::requiredFormat(textCatalog, id, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+    }
+
     ftxui::Element commandCompletionList(i18n::MessageCatalog const& textCatalog,
                                          ShellInteractionModel const& shell,
                                          KeymapPlan const& keymapPlan,
@@ -203,13 +230,13 @@ namespace ao::tui
       if (shell.inputMode() == ShellInputMode::QuickFilter)
       {
         return style::panelBody(
-          ftxui::paragraph(chromeText(textCatalog, i18n::MessageId::TuiQuickFilterNoSuggestions)) | ftxui::flex);
+          ftxui::paragraph(chromeText(textCatalog, i18n::SharedMessageId::QuickFilterNoSuggestions)) | ftxui::flex);
       }
 
       return style::scrollablePanelBody(
         selectableList({},
                        SelectableListOptions{
-                         .emptyText = chromeText(textCatalog, i18n::MessageId::TuiShellCommandPaletteNoMatches),
+                         .emptyText = chromeText(textCatalog, i18n::TuiMessageId::ShellCommandPaletteNoMatches),
                          .horizontalScroll = false,
                          .flex = true,
                          .centerEmpty = true,
@@ -287,14 +314,16 @@ namespace ao::tui
     auto const contentColumns = style::popupPanelBodyColumns(columns);
     rows.push_back(commandCompletionList(textCatalog, shell, keymapPlan, contentColumns, hitRegions));
 
+    auto const footer = i18n::requiredFormat(textCatalog,
+                                             i18n::TuiMessageId::ShellCommandPaletteFooter,
+                                             {{"completeKey", "Tab"}, {"runKey", "Enter"}, {"cancelKey", "Esc"}});
     rows.push_back(style::panelBody(separator()));
+    rows.push_back(style::panelBody(style::panelFooterHint(footer)));
     rows.push_back(
-      style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::MessageId::TuiShellCommandPaletteFooter))));
-    rows.push_back(
-      style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::MessageId::TuiInputHistoryHint))));
+      style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::TuiMessageId::InputHistoryHint))));
 
     return style::titledPanel(
-             chromeText(textCatalog, i18n::MessageId::TuiShellCommandPaletteTitle), vbox(std::move(rows))) |
+             chromeText(textCatalog, i18n::TuiMessageId::ShellCommandPaletteTitle), vbox(std::move(rows))) |
            size(WIDTH, EQUAL, columns);
   }
 
@@ -327,23 +356,7 @@ namespace ao::tui
     if (state.canSubmit)
     {
       rows.push_back(style::panelBody(separator()));
-      auto footer = i18n::MessageId::TuiQuickFilterLiteralFooter;
-
-      if (!shell.shouldApplyFilterOnEnter())
-      {
-        footer = i18n::MessageId::TuiQuickFilterUnchangedFooter;
-      }
-      else if (mode == uimodel::TrackFilterMode::None)
-      {
-        footer = shell.isInputTouched() ? i18n::MessageId::TuiQuickFilterClearedFooter
-                                        : i18n::MessageId::TuiQuickFilterEmptyFooter;
-      }
-      else if (shell.commandCompletion())
-      {
-        footer = i18n::MessageId::TuiShellQuickFilterFooter;
-      }
-
-      rows.push_back(style::panelBody(paragraph(chromeText(textCatalog, footer))));
+      rows.push_back(style::panelBody(paragraph(quickFilterFooter(textCatalog, shell, mode))));
     }
 
     constexpr std::int32_t kHistoryHintColumns = 80;
@@ -351,12 +364,12 @@ namespace ao::tui
     if (columns >= kHistoryHintColumns)
     {
       rows.push_back(
-        style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::MessageId::TuiInputHistoryHint))));
+        style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::TuiMessageId::InputHistoryHint))));
     }
 
     auto const title = mode == uimodel::TrackFilterMode::Expression
-                         ? i18n::MessageId::TuiShellQuickFilterExpressionTitle
-                         : i18n::MessageId::TuiShellQuickFilterTitle;
+                         ? i18n::SharedMessageId::ShellQuickFilterExpressionTitle
+                         : i18n::SharedMessageId::ShellQuickFilterTitle;
     return style::titledPanel(chromeText(textCatalog, title), vbox(std::move(rows))) | size(WIDTH, EQUAL, columns);
   }
 } // namespace ao::tui

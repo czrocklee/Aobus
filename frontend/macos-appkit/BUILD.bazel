@@ -64,6 +64,10 @@ objc_library(
         "src/TrackCreditsEditor.mm",
         "src/TrackInspector.mm",
     ],
+    implementation_deps = [
+        "//app/i18n/include:appkit_message_ids",
+        "//app/i18n/include:shared_message_ids",
+    ],
     # Frameworks stay on the implementation owner. The standard rule selects
     # ARC; the toolchain supplies the C++ language mode.
     linkopts = [
@@ -159,6 +163,8 @@ objc_library(
     deps = [
         ":appkit",
         "//app/desktop:desktop_launch",
+        "//app/i18n/include:appkit_message_ids",
+        "//app/i18n/include:shared_message_ids",
         "//app/systemmedia:macos",
         ":appkit_smoke_headers",
         "//core/audio:coreaudio_test_support",
@@ -239,6 +245,8 @@ cc_test(
         "//testing:common_test_support",
         "//core/library:library_test_support",
         "//app/i18n:message_catalog_test_support",
+        "//app/i18n/include:appkit_message_ids",
+        "//app/i18n/include:shared_message_ids",
         "//app/runtime:app_runtime_test_support",
         "//app/runtime:runtime_test_support",
         ":appkit",

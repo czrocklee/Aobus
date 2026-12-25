@@ -17,6 +17,7 @@
 #include "tui/track/PresentationRowHitRegion.h"
 #include "tui/track/TrackPresentationNavigation.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -163,7 +164,7 @@ namespace ao::tui::test
     auto const workspaceBefore = workspace.snapshot();
     auto const presentationBefore = library.activePresentation();
     auto const reason =
-      i18n::requiredText(textCatalog, i18n::MessageId::TrackPresentationAllTracksManualOrderUnavailable);
+      i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackPresentationAllTracksManualOrderUnavailable);
     auto expectedMessage = std::string{reason};
     auto const renderPicker = [&]
     {
@@ -219,14 +220,14 @@ namespace ao::tui::test
     {
       enterCommand(controller, "view missing-presentation");
       expectedMessage =
-        i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLibraryUnknownView, {{"id", "missing-presentation"}});
+        i18n::requiredFormat(textCatalog, i18n::SharedMessageId::LibraryUnknownView, {{"id", "missing-presentation"}});
     }
 
     SECTION("the command reports an unregistered custom preset")
     {
       enterCommand(controller, "view fedcba9876543210");
       expectedMessage =
-        i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLibraryUnknownView, {{"id", "fedcba9876543210"}});
+        i18n::requiredFormat(textCatalog, i18n::SharedMessageId::LibraryUnknownView, {{"id", "fedcba9876543210"}});
     }
 
     CHECK(fixture.activityStatusViewModel.viewState().compact.text == expectedMessage);
@@ -264,7 +265,7 @@ namespace ao::tui::test
     CHECK(warning.severity == rt::NotificationSeverity::Warning);
     CHECK(warning.lifetime.kind() == rt::NotificationLifetimeKind::History);
     CHECK(std::get<std::string>(warning.message) ==
-          i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiLibraryPresentationViewChanged));
+          i18n::requiredText(library.textCatalog(), i18n::SharedMessageId::LibraryPresentationViewChanged));
     CHECK(workspace.snapshot() == closed);
     CHECK_FALSE(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId));
   }

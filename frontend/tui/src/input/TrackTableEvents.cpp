@@ -12,6 +12,7 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
@@ -336,7 +337,7 @@ namespace ao::tui
     {
       postActivityNotification(
         rt::NotificationSeverity::Warning,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiSectionUnavailable)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::SectionUnavailable)});
       return true;
     }
 

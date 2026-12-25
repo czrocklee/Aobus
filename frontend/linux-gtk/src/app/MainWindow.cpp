@@ -34,7 +34,9 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ListNode.h>
@@ -109,7 +111,7 @@ namespace ao::gtk
                             runtime.notifications().post(
                               rt::NotificationSeverity::Error,
                               i18n::requiredFormat(
-                                textCatalog, i18n::MessageId::PlaybackFailed, {{"detail", res.error().message}}),
+                                textCatalog, i18n::SharedMessageId::PlaybackFailed, {{"detail", res.error().message}}),
                               rt::NotificationLifetime::history());
                             return false;
                           }
@@ -171,7 +173,7 @@ namespace ao::gtk
           {
             runtime.notifications().post(
               rt::NotificationSeverity::Error,
-              i18n::requiredFormat(textCatalog, i18n::MessageId::NavigationFailed, {{"detail", error.message}}),
+              i18n::requiredFormat(textCatalog, i18n::SharedMessageId::NavigationFailed, {{"detail", error.message}}),
               rt::NotificationLifetime::history());
           }}
       , importExportCoordinator{window,
@@ -333,16 +335,16 @@ namespace ao::gtk
       {
         AppDialog::presentMessage(
           *this,
-          gtkText(_textCatalog, i18n::MessageId::GtkShellSavePanelSizesAsLayoutDefaults),
-          i18n::requiredFormat(_textCatalog, i18n::MessageId::GtkSaveLayoutDefaultsMessage, {{"preset", presetId}}),
+          gtkText(_textCatalog, i18n::GtkMessageId::ShellSavePanelSizesAsLayoutDefaults),
+          i18n::requiredFormat(_textCatalog, i18n::GtkMessageId::SaveLayoutDefaultsMessage, {{"preset", presetId}}),
           {
             AppDialogAction{
-              .label = gtkText(_textCatalog, i18n::MessageId::GtkCommonNo),
+              .label = gtkText(_textCatalog, i18n::SharedMessageId::CommonNo),
               .responseId = Gtk::ResponseType::NO,
               .role = AppDialogActionRole::Cancel,
             },
             AppDialogAction{
-              .label = gtkText(_textCatalog, i18n::MessageId::GtkCommonYes),
+              .label = gtkText(_textCatalog, i18n::SharedMessageId::CommonYes),
               .responseId = Gtk::ResponseType::YES,
               .role = AppDialogActionRole::Primary,
             },
@@ -437,17 +439,18 @@ namespace ao::gtk
     if (auto discardedRes = _runtime.retirePlaybackSessionForLibrarySwitch(); !discardedRes)
     {
       APP_LOG_ERROR("Failed to retire active library for process restart: {}", discardedRes.error().message);
-      auto* const dialog = AppDialog::presentMessage(*this,
-                                                     gtkText(_textCatalog, i18n::MessageId::GtkUnableSwitchLibraries),
-                                                     discardedRes.error().message,
-                                                     {
-                                                       AppDialogAction{
-                                                         .label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
-                                                         .responseId = Gtk::ResponseType::CLOSE,
-                                                         .role = AppDialogActionRole::Cancel,
-                                                       },
-                                                     },
-                                                     Gtk::ResponseType::CLOSE);
+      auto* const dialog =
+        AppDialog::presentMessage(*this,
+                                  gtkText(_textCatalog, i18n::SharedMessageId::UnableSwitchLibraries),
+                                  discardedRes.error().message,
+                                  {
+                                    AppDialogAction{
+                                      .label = gtkText(_textCatalog, i18n::SharedMessageId::CommonClose),
+                                      .responseId = Gtk::ResponseType::CLOSE,
+                                      .role = AppDialogActionRole::Cancel,
+                                    },
+                                  },
+                                  Gtk::ResponseType::CLOSE);
 
       auto const tokenPtr =
         std::make_shared<ThemeRegistrationToken>(_implPtr->themeCoordinator.registerToplevel(*dialog));
@@ -514,14 +517,16 @@ namespace ao::gtk
     // version saved it.
     if (_configStorePtr->hasNewerGroup(uimodel::kKeymapConfigGroup))
     {
-      uimodel::reportNewerConfig(
-        _runtime.notifications(), _textCatalog, uimodel::kKeymapConfigGroup, i18n::MessageId::ConfigNewerShortcuts);
+      uimodel::reportNewerConfig(_runtime.notifications(),
+                                 _textCatalog,
+                                 uimodel::kKeymapConfigGroup,
+                                 i18n::SharedMessageId::ConfigNewerShortcuts);
     }
 
     if (_configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup))
     {
       uimodel::reportNewerConfig(
-        _runtime.notifications(), _textCatalog, rt::kAppPrefsConfigGroup, i18n::MessageId::GtkConfigNewerPreferences);
+        _runtime.notifications(), _textCatalog, rt::kAppPrefsConfigGroup, i18n::GtkMessageId::ConfigNewerPreferences);
     }
 
     _sessionPhase = SessionPhase::Prepared;

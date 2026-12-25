@@ -17,8 +17,10 @@
 #include "linux-gtk/track/TrackViewPage.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
@@ -394,9 +396,9 @@ namespace ao::gtk::test
     CHECK_FALSE(menuLabelForAction(*allTracksMenu, std::format("ctx.add-to-list-{}", computedId.raw())));
     auto const& catalog = ao::test::englishMessageCatalog();
     CHECK(menuLabelForAction(*allTracksMenu, "ctx.computed-lists-omitted") ==
-          std::optional<std::string>{i18n::requiredText(catalog, i18n::MessageId::GtkListOtherComputedMembership)});
+          std::optional<std::string>{i18n::requiredText(catalog, i18n::SharedMessageId::ListOtherComputedMembership)});
     CHECK(menuLabelForAction(*allTracksMenu, "ctx.manage-lists") ==
-          std::optional<std::string>{i18n::requiredText(catalog, i18n::MessageId::GtkListManageLists)});
+          std::optional<std::string>{i18n::requiredText(catalog, i18n::GtkMessageId::ListManageLists)});
     CHECK(allTracksMenu->activate_action("ctx.manage-lists"));
     CHECK(requestCount == 1);
     drainGtkEvents();

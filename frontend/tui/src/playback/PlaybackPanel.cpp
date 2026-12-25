@@ -13,6 +13,7 @@
 #include "tui/shell/ShellText.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -51,10 +52,10 @@ namespace ao::tui
 
       if (track.trackId != kInvalidTrackId)
       {
-        return i18n::requiredFormat(textCatalog, i18n::MessageId::TrackFallback, {{"id", track.trackId.raw()}});
+        return i18n::requiredFormat(textCatalog, i18n::SharedMessageId::TrackFallback, {{"id", track.trackId.raw()}});
       }
 
-      return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoActiveTrack)};
+      return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackNoActiveTrack)};
     }
 
     std::string repeatGlyph(std::string_view const glyph, std::int32_t const count)
@@ -299,7 +300,7 @@ namespace ao::tui
     auto const elapsed = formatDuration(effectiveElapsed);
     auto const duration = hasKnownDuration ? formatDuration(position.duration) : std::string{"--:--"};
     constexpr std::int32_t kMaximumVolumePercent = 100;
-    auto const mutedVolume = i18n::requiredText(textCatalog, i18n::MessageId::AudioFindingMuted);
+    auto const mutedVolume = i18n::requiredText(textCatalog, i18n::SharedMessageId::AudioFindingMuted);
     auto const levelVolume =
       playbackVolume(textCatalog, static_cast<std::int32_t>(std::round(state.volume.level * kMaximumVolumePercent)));
     auto const volume = state.volume.muted ? mutedVolume : std::string_view{levelVolume};

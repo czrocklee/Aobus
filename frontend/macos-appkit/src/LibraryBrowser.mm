@@ -8,7 +8,7 @@
 #include "macos-appkit/LibraryBrowserModel.h"
 #include "macos-appkit/NativeCallback.h"
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
@@ -71,7 +71,7 @@ namespace
 
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
-  using ao::i18n::MessageId;
+  using ao::i18n::SharedMessageId;
 
   void setFrame(NSView* view, CGFloat left, CGFloat top, CGFloat width, CGFloat height)
   {
@@ -198,7 +198,7 @@ namespace
 - (BOOL)isClosing;
 - (BOOL)isSheetBlocked;
 - (BOOL)canAcceptTrackDrop:(id<NSDraggingInfo>)info outlineView:(NSOutlineView*)outline item:(id)item;
-- (NSString*)text:(MessageId)message;
+- (NSString*)text:(SharedMessageId)message;
 - (void)selectTracks:(std::vector<ao::TrackId> const&)selection;
 - (void)refreshSortDescriptors:(std::optional<ao::rt::TrackColumnSort> const&)optColumnSort;
 - (void)playTrack:(id)sender;
@@ -242,7 +242,7 @@ namespace
     _renderedViewId = ao::rt::kInvalidViewId;
     _tableRevision = UINT64_MAX;
     _listRevision = UINT64_MAX;
-    _activeListTitle = ao::appkit::catalogText(model.catalog(), MessageId::LibraryAllTracks);
+    _activeListTitle = ao::appkit::catalogText(model.catalog(), SharedMessageId::LibraryAllTracks);
     _listItems = [NSMutableDictionary dictionary];
     auto* const allTracksKey = ao::appkit::idKey(ao::rt::kAllTracksListId);
     _listItems[allTracksKey] = allTracksKey;
@@ -283,19 +283,19 @@ namespace
 
       if ([identifier isEqual:@"Title"] != NO)
       {
-        column.title = ao::appkit::catalogText(model.catalog(), MessageId::TrackFieldTitle);
+        column.title = ao::appkit::catalogText(model.catalog(), SharedMessageId::TrackFieldTitle);
       }
       else if ([identifier isEqual:@"Artist"] != NO)
       {
-        column.title = ao::appkit::catalogText(model.catalog(), MessageId::TrackFieldArtist);
+        column.title = ao::appkit::catalogText(model.catalog(), SharedMessageId::TrackFieldArtist);
       }
       else if ([identifier isEqual:@"Album"] != NO)
       {
-        column.title = ao::appkit::catalogText(model.catalog(), MessageId::TrackFieldAlbum);
+        column.title = ao::appkit::catalogText(model.catalog(), SharedMessageId::TrackFieldAlbum);
       }
       else if ([identifier isEqual:@"Duration"] != NO)
       {
-        column.title = ao::appkit::catalogText(model.catalog(), MessageId::TrackFieldDuration);
+        column.title = ao::appkit::catalogText(model.catalog(), SharedMessageId::TrackFieldDuration);
       }
 
       column.width = kAlbumColumnWidth;
@@ -397,7 +397,7 @@ namespace
   return static_cast<BOOL>(delegate == nil || [delegate isLibraryBrowserSheetBlocked:self] != NO);
 }
 
-- (NSString*)text:(MessageId)message
+- (NSString*)text:(SharedMessageId)message
 {
   return _model != nullptr ? ao::appkit::catalogText(_model->catalog(), message) : @"";
 }
@@ -509,7 +509,7 @@ namespace
       }
 
       [self refreshSortDescriptors:_model->renderedSort(_renderedViewId)];
-      _activeListTitle = [self text:MessageId::LibraryAllTracks];
+      _activeListTitle = [self text:SharedMessageId::LibraryAllTracks];
 
       if (activeListId == ao::kInvalidListId)
       {
@@ -805,7 +805,7 @@ namespace
     }
 
     heading.textField.stringValue =
-      [[self text:[item isEqual:@"Library"] != NO ? MessageId::AppKitLibrarySection : MessageId::AppKitSavedLists]
+      [[self text:[item isEqual:@"Library"] != NO ? SharedMessageId::LibrarySection : SharedMessageId::SavedLists]
         uppercaseString];
     return heading;
   }
@@ -1216,7 +1216,7 @@ namespace
       {
         if (auto const res = _model->toggleColumnSort(_renderedViewId, *optColumn); !res)
         {
-          showError(_tracks.window, [self text:MessageId::AppKitOperationFailed], nativeText(res.error().message));
+          showError(_tracks.window, [self text:SharedMessageId::OperationFailed], nativeText(res.error().message));
         }
       }
     });

@@ -5,6 +5,8 @@
 #include "tui/common/TextField.h"
 #include "tui/preference/SettingsEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
@@ -34,12 +36,13 @@ namespace ao::tui
     if (!previewRes)
     {
       _titleError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TuiSettingsInvalidTitleFormat, {{"detail", previewRes.error().message}});
+        _textCatalog, i18n::TuiMessageId::SettingsInvalidTitleFormat, {{"detail", previewRes.error().message}});
       _titlePreview.clear();
       return true;
     }
 
-    auto preview = previewRes->value_or(std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TuiSettingsOff)});
+    auto preview =
+      previewRes->value_or(std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsOff)});
     auto const changed = preview != _titlePreview;
     _titlePreview = std::move(preview);
     return changed;
@@ -74,10 +77,9 @@ namespace ao::tui
   ftxui::Element SettingsEditor::renderTitleEditing(std::int32_t const columns) const
   {
     using namespace ftxui;
-    using i18n::MessageId;
     auto rows = Elements{
-      text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitle)) | style::accent(),
-      paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitleHint)),
+      text(i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsTerminalTitle)) | style::accent(),
+      paragraph(i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsTerminalTitleHint)),
       separator(),
       textFieldValue(_titleInput, &_titleTextBox) | reflect(_titleInputBox),
       separator(),
@@ -89,8 +91,8 @@ namespace ao::tui
     }
     else
     {
-      rows.push_back(
-        paragraph(i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsTitlePreview, {{"title", _titlePreview}})));
+      rows.push_back(paragraph(
+        i18n::requiredFormat(_textCatalog, i18n::TuiMessageId::SettingsTitlePreview, {{"title", _titlePreview}})));
     }
 
     rows.push_back(filler());

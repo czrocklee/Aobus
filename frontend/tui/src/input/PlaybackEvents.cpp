@@ -8,6 +8,7 @@
 #include "tui/playback/PlaybackPanel.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/PlaybackMode.h>
@@ -50,7 +51,7 @@ namespace ao::tui
       APP_LOG_ERROR("Failed to navigate TUI playback metadata: {}", res.error().message);
       postActivityNotification(
         rt::NotificationSeverity::Warning,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiLibraryCurrentTrackNotInView)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::SharedMessageId::LibraryCurrentTrackNotInView)});
       return;
     }
 
@@ -67,7 +68,7 @@ namespace ao::tui
 
     postActivityNotification(
       rt::NotificationSeverity::Warning,
-      std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiPlaybackStartFailed)});
+      std::string{i18n::requiredText(_library.textCatalog(), i18n::SharedMessageId::PlaybackStartFailed)});
     return false;
   }
 
@@ -75,7 +76,7 @@ namespace ao::tui
   {
     postActivityNotification(
       rt::NotificationSeverity::Warning,
-      std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiPlaybackControlUnavailable)});
+      std::string{i18n::requiredText(_library.textCatalog(), i18n::SharedMessageId::PlaybackControlUnavailable)});
   }
 
   void EventController::executePlaybackCommand(uimodel::PlaybackCommand const command)
@@ -107,7 +108,7 @@ namespace ao::tui
       postActivityNotification(
         rt::NotificationSeverity::Info,
         i18n::requiredFormat(_library.textCatalog(),
-                             i18n::MessageId::TuiPlaybackModes,
+                             i18n::SharedMessageId::PlaybackModes,
                              {{"shuffle", state.shuffle == rt::ShuffleMode::On ? "on" : "off"}, {"repeat", repeat}}));
     }
   }

@@ -17,6 +17,8 @@
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
@@ -99,8 +101,8 @@ namespace ao::tui::test
     REQUIRE(fixture.shell.isDetailFocused());
     auto const focused = library.tracks()[1].id;
     auto const& title = library.tracks()[1].title;
-    auto const focusedLabel = i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorFocusedTrack, {{"title", title}});
-    auto const markedLabel = i18n::requiredFormat(catalog, i18n::MessageId::TuiEditorMarkedTrack, {{"title", title}});
+    auto const focusedLabel = i18n::requiredFormat(catalog, i18n::TuiMessageId::EditorFocusedTrack, {{"title", title}});
+    auto const markedLabel = i18n::requiredFormat(catalog, i18n::TuiMessageId::EditorMarkedTrack, {{"title", title}});
     auto const checkEditor = [&](char const key, bool const marked)
     {
       CAPTURE(key, marked);
@@ -114,7 +116,7 @@ namespace ao::tui::test
       INFO(frame);
       CHECK(frame.contains(focusedLabel) == !marked);
       CHECK(frame.contains(markedLabel) == marked);
-      CHECK_FALSE(frame.contains(i18n::requiredText(catalog, i18n::MessageId::TuiEditorFocusExcluded)));
+      CHECK_FALSE(frame.contains(i18n::requiredText(catalog, i18n::TuiMessageId::EditorFocusExcluded)));
       REQUIRE(events.tryHandleEvent(Event::Escape));
       CHECK_FALSE(fixture.trackEditPtr->isActive());
       CHECK(fixture.shell.isDetailFocused());
@@ -144,7 +146,7 @@ namespace ao::tui::test
     REQUIRE(library.selectedTrack() == 1);
     auto const marked = library.tracks()[0].id;
     auto const label = i18n::requiredFormat(
-      library.textCatalog(), i18n::MessageId::TuiEditorMarkedTrack, {{"title", library.tracks()[0].title}});
+      library.textCatalog(), i18n::TuiMessageId::EditorMarkedTrack, {{"title", library.tracks()[0].title}});
 
     for (auto const& event : {Event::F2, Event::F3, Event::CtrlK, Event::Character('1')})
     {
@@ -159,7 +161,7 @@ namespace ao::tui::test
       auto const frame = renderElement(editor->renderModal(80, 24), 80, 24).text;
       INFO(frame);
       CHECK(frame.contains(label));
-      CHECK(frame.contains(i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorFocusExcluded)));
+      CHECK(frame.contains(i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::EditorFocusExcluded)));
 
       if (credits)
       {
@@ -182,8 +184,8 @@ namespace ao::tui::test
     library.toggleFocusedMark();
     library.moveTrackSelection(1);
     library.toggleFocusedMark();
-    auto const warning = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorFocusExcluded);
-    auto const marked = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiEditorMarkedTracks);
+    auto const warning = i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::EditorFocusExcluded);
+    auto const marked = i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::EditorMarkedTracks);
     REQUIRE(events.tryHandleEvent(Event::Character('D')));
 
     for (bool const outside : {false, true})
@@ -519,7 +521,7 @@ namespace ao::tui::test
     {
       CAPTURE(locale);
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const compact = i18n::requiredText(catalog, i18n::MessageId::TuiDetailKeysCompact);
+      auto const compact = i18n::requiredText(catalog, i18n::TuiMessageId::DetailKeysCompact);
       auto const render = [&](std::int32_t const columns)
       {
         return renderElement(statusBar(catalog,
@@ -538,8 +540,8 @@ namespace ao::tui::test
       auto const wide = render(108);
       INFO(wide);
       CHECK(wide.contains("Partial import"));
-      CHECK(wide.contains(i18n::requiredText(catalog, i18n::MessageId::TrackPropertiesTitle)));
-      CHECK(wide.contains(i18n::requiredText(catalog, i18n::MessageId::TrackFieldTags)));
+      CHECK(wide.contains(i18n::requiredText(catalog, i18n::SharedMessageId::TrackPropertiesTitle)));
+      CHECK(wide.contains(i18n::requiredText(catalog, i18n::SharedMessageId::TrackFieldTags)));
       CHECK(fixture.hitRegions.statusActions.size() == 2);
       auto const narrow = render(24 + cellWidth(compact));
       CHECK(narrow.contains("Partial import"));
@@ -558,8 +560,8 @@ namespace ao::tui::test
     for (auto const* locale : {"en", "zh-Hant", "fr", "es"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const full = i18n::requiredText(catalog, i18n::MessageId::TuiDetailKeys);
-      auto const compact = i18n::requiredText(catalog, i18n::MessageId::TuiDetailKeysCompact);
+      auto const full = i18n::requiredText(catalog, i18n::TuiMessageId::DetailKeys);
+      auto const compact = i18n::requiredText(catalog, i18n::TuiMessageId::DetailKeysCompact);
 
       for (auto const activityColumns : {23, 24})
       {

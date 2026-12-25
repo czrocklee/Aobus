@@ -6,6 +6,7 @@
 #include "tui/playback/PlaybackStatusFormatter.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackRow.h>
@@ -113,7 +114,7 @@ namespace ao::tui
       if (auto const filename = row.optUriPath->filename(); !filename.empty())
       {
         lines.push_back({
-          .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailFileName)},
+          .label = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackFileName)},
           .value = utility::pathToUtf8(filename),
           .kind = Kind::Title,
         });
@@ -183,7 +184,7 @@ namespace ao::tui
     }
 
     lines.push_back({
-      .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)},
+      .label = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackCreditsHeading)},
       .value = {},
       .kind = TrackDetailLine::Kind::Metadata,
     });

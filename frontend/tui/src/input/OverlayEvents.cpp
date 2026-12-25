@@ -18,6 +18,8 @@
 #include "tui/track/PresentationRowHitRegion.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
@@ -62,7 +64,7 @@ namespace ao::tui
       closeOverlay();
       postActivityNotification(
         rt::NotificationSeverity::Info,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiPipelineClosed)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::PipelineClosed)});
       return;
     }
 
@@ -76,7 +78,7 @@ namespace ao::tui
       closeOverlay();
       postActivityNotification(
         rt::NotificationSeverity::Info,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiOutputClosed)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::OutputClosed)});
       return;
     }
 
@@ -91,7 +93,7 @@ namespace ao::tui
       closeOverlay();
       postActivityNotification(
         rt::NotificationSeverity::Info,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiViewsClosed)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::ViewsClosed)});
       return;
     }
 
@@ -105,7 +107,7 @@ namespace ao::tui
       closeOverlay();
       postActivityNotification(
         rt::NotificationSeverity::Info,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::MessageId::TuiNotificationsClosed)});
+        std::string{i18n::requiredText(_library.textCatalog(), i18n::TuiMessageId::NotificationsClosed)});
       return;
     }
 
@@ -224,7 +226,7 @@ namespace ao::tui
       postActivityNotification(
         rt::NotificationSeverity::Warning,
         i18n::requiredFormat(
-          _library.textCatalog(), i18n::MessageId::TuiNavigationOpenFailed, {{"detail", res.error().message}}));
+          _library.textCatalog(), i18n::SharedMessageId::NavigationOpenFailed, {{"detail", res.error().message}}));
       return;
     }
 

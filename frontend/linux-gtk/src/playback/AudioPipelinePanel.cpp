@@ -7,6 +7,7 @@
 #include "linux-gtk/playback/AudioQualityCss.h"
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/playback/now-playing/NowPlayingViewModel.h>
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
@@ -89,7 +90,7 @@ namespace ao::gtk
     headerBox->append(*icon);
 
     auto const title =
-      view.deviceName.empty() ? gtkText(_textCatalog, i18n::MessageId::PlaybackAudioPipeline) : view.deviceName;
+      view.deviceName.empty() ? gtkText(_textCatalog, i18n::SharedMessageId::PlaybackAudioPipeline) : view.deviceName;
     auto* titleLabel = Gtk::make_managed<Gtk::Label>();
     titleLabel->set_markup(std::format("<b>{}</b>", Glib::Markup::escape_text(title).raw()));
     titleLabel->set_halign(Gtk::Align::START);

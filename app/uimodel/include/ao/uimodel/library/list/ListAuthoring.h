@@ -6,7 +6,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 
@@ -15,12 +15,19 @@
 #include <string>
 #include <string_view>
 
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
+
 namespace ao::uimodel
 {
   struct ListDeletionLabels final
   {
-    i18n::MessageId title = i18n::MessageId::ListDeleteTitle;
-    i18n::MessageId action = i18n::MessageId::ListDeleteAction;
+    ListDeletionLabels() noexcept;
+
+    i18n::SharedMessageId title;
+    i18n::SharedMessageId action;
   };
 
   struct ListDeletionCleanupText final

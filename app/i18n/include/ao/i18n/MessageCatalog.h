@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/Error.h>
+#include <ao/i18n/MessageRef.h>
 
 #include <concepts>
 #include <cstdint>
@@ -17,14 +18,6 @@
 
 namespace ao::i18n
 {
-  enum class MessageId : std::uint16_t
-  {
-#define AO_I18N_MESSAGE(id, key) id, // NOLINT(cppcoreguidelines-macro-usage)
-#include <ao/i18n/MessageInventory.def>
-#undef AO_I18N_MESSAGE
-    Count,
-  };
-
   using MessageArgumentValue = std::variant<std::string_view, std::int64_t, std::uint64_t, double>;
 
   struct MessageArgument final
@@ -105,9 +98,9 @@ namespace ao::i18n
     static Result<MessageCatalog> createForSystemLocale();
 
     std::string_view requestedLocale() const noexcept;
-    Result<std::string_view> text(MessageId id) const;
-    Result<ResolvedMessage> format(MessageId id, std::span<MessageArgument const> arguments = {}) const;
-    Result<ResolvedMessage> format(MessageId id, std::initializer_list<MessageArgument> arguments) const;
+    Result<std::string_view> text(MessageRef id) const;
+    Result<ResolvedMessage> format(MessageRef id, std::span<MessageArgument const> arguments = {}) const;
+    Result<ResolvedMessage> format(MessageRef id, std::initializer_list<MessageArgument> arguments) const;
 
   private:
     struct Impl;
@@ -117,9 +110,9 @@ namespace ao::i18n
     std::shared_ptr<Impl const> _implPtr;
   };
 
-  std::string_view requiredText(MessageCatalog const& catalog, MessageId id);
-  std::string requiredFormat(MessageCatalog const& catalog, MessageId id, std::span<MessageArgument const> arguments);
+  std::string_view requiredText(MessageCatalog const& catalog, MessageRef id);
+  std::string requiredFormat(MessageCatalog const& catalog, MessageRef id, std::span<MessageArgument const> arguments);
   std::string requiredFormat(MessageCatalog const& catalog,
-                             MessageId id,
+                             MessageRef id,
                              std::initializer_list<MessageArgument> arguments);
 } // namespace ao::i18n

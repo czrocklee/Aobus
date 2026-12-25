@@ -17,7 +17,10 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
@@ -172,7 +175,7 @@ namespace ao::gtk::test
     dialog->response(Gtk::ResponseType::OK);
 
     AppDialog* staleDialog = nullptr;
-    auto const staleMessage = std::string{i18n::requiredText(textCatalog, i18n::MessageId::GtkTrackSaveStale)};
+    auto const staleMessage = std::string{i18n::requiredText(textCatalog, i18n::GtkMessageId::TrackSaveStale)};
     REQUIRE(tryPumpGtkEventsUntil(
       [&staleDialog, dialog, &staleMessage]
       {
@@ -277,10 +280,12 @@ namespace ao::gtk::test
       return findWidget<Gtk::Entry>(*label->get_parent());
     }
 
-    std::string clearFieldLabel(i18n::MessageCatalog const& catalog, i18n::MessageId field, std::size_t const count)
+    std::string clearFieldLabel(i18n::MessageCatalog const& catalog,
+                                i18n::SharedMessageId field,
+                                std::size_t const count)
     {
       return i18n::requiredFormat(catalog,
-                                  i18n::MessageId::TrackClearFieldForTracks,
+                                  i18n::SharedMessageId::TrackClearFieldForTracks,
                                   {{"field", i18n::requiredText(catalog, field)}, {"count", count}});
     }
 
@@ -323,7 +328,7 @@ namespace ao::gtk::test
     emitClicked(*save);
     REQUIRE(executor.tryWaitUntilQueued());
 
-    auto expected = i18n::MessageId::GtkTrackSaveStale;
+    auto expected = i18n::MessageRef{i18n::GtkMessageId::TrackSaveStale};
 
     SECTION("Busy follows publication of a competing revision while Save is pending")
     {
@@ -346,7 +351,7 @@ namespace ao::gtk::test
     SECTION("unavailable authoring is not a revision conflict")
     {
       fixture.beginClosing();
-      expected = i18n::MessageId::TrackEditingUnavailable;
+      expected = i18n::SharedMessageId::TrackEditingUnavailable;
     }
 
     auto const message = std::string{i18n::requiredText(catalog, expected)};
@@ -433,7 +438,7 @@ namespace ao::gtk::test
         feedback = findVisibleChildDialog(dialog);
         return feedback != nullptr;
       }));
-    auto const busyMessage = std::string{i18n::requiredText(catalog, i18n::MessageId::LibraryBusyTryAgain)};
+    auto const busyMessage = std::string{i18n::requiredText(catalog, i18n::SharedMessageId::LibraryBusyTryAgain)};
     CHECK(findLabelByText(*feedback, busyMessage) != nullptr);
     REQUIRE(dialog.get_visible());
     CHECK(title->get_text() == "Draft title");
@@ -520,7 +525,7 @@ namespace ao::gtk::test
         window, runtime.async(), fixture.editing(), runtime.completion(), catalog, std::array{trackId1}};
       drainGtkEvents();
 
-      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::MessageId::TrackFieldAlbum, 1)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::SharedMessageId::TrackFieldAlbum, 1)) == nullptr);
       auto const entries = collectAll<Gtk::Entry>(dialog);
       CHECK_FALSE(entries.empty());
 
@@ -547,7 +552,7 @@ namespace ao::gtk::test
 
       // UIModel owns the mixed-state decision; this adapter test only asserts the dialog reflects it.
       auto const entries = collectAll<Gtk::Entry>(dialog);
-      auto const mixedText = i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues);
+      auto const mixedText = i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackMultipleValues);
       auto const mixedCount = std::ranges::count_if(
         entries, [mixedText](Gtk::Entry const* entry) { return entry->get_placeholder_text().raw() == mixedText; });
       CHECK(mixedCount >= 1);
@@ -599,9 +604,9 @@ namespace ao::gtk::test
       auto dialog =
         TrackPropertiesDialog{window, runtime.async(), fixture.editing(), runtime.completion(), catalog, targetIds};
       CHECK(dialog.get_title() == (targetIds.size() > 1 ? "Properties — 2 tracks selected" : "Properties"));
-      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::MessageId::TrackFieldTitle, 0)) == nullptr);
-      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::MessageId::TrackFieldTitle, 1)) == nullptr);
-      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::MessageId::TrackFieldTitle, 2)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::SharedMessageId::TrackFieldTitle, 0)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::SharedMessageId::TrackFieldTitle, 1)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearFieldLabel(catalog, i18n::SharedMessageId::TrackFieldTitle, 2)) == nullptr);
 
       auto const labels = collectAll<Gtk::Label>(dialog);
       auto const errorLabelIter = std::ranges::find_if(
@@ -638,7 +643,7 @@ namespace ao::gtk::test
     auto const targetIds = GENERATE_COPY(std::vector{firstId}, std::vector{secondId}, ids);
     auto& runtime = fixture.runtime();
     auto const& catalog = ao::test::englishMessageCatalog();
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
     auto const wouldRecordClear = [](TrackId id)
     {
       return rt::TrackChangeRecord{
@@ -670,10 +675,11 @@ namespace ao::gtk::test
       TrackPropertiesDialog{parent, runtime.async(), fixture.editing(), runtime.completion(), catalog, targetIds};
     dialog.present();
     drainGtkEvents();
-    auto const label = clearFieldLabel(catalog, MessageId::TrackFieldTitle, targetIds.size());
+    auto const label = clearFieldLabel(catalog, SharedMessageId::TrackFieldTitle, targetIds.size());
     auto* const clear = dynamic_cast<Gtk::ToggleButton*>(findButtonByLabel(dialog, label));
-    auto* const save = findButtonByLabel(dialog, std::string{i18n::requiredText(catalog, MessageId::CommonSave)});
-    auto* const title = findEntryForLabel(dialog, std::string{i18n::requiredText(catalog, MessageId::TrackFieldTitle)});
+    auto* const save = findButtonByLabel(dialog, std::string{i18n::requiredText(catalog, SharedMessageId::CommonSave)});
+    auto* const title =
+      findEntryForLabel(dialog, std::string{i18n::requiredText(catalog, SharedMessageId::TrackFieldTitle)});
     REQUIRE(clear != nullptr);
     REQUIRE(save != nullptr);
     REQUIRE(title != nullptr);
@@ -722,12 +728,12 @@ namespace ao::gtk::test
     auto dialog = TrackPropertiesDialog{parent, runtime.async(), fixture.editing(), runtime.completion(), catalog, ids};
     dialog.present();
     drainGtkEvents();
-    using i18n::MessageId;
-    auto const fieldLabel = [&](MessageId id) { return std::string{i18n::requiredText(catalog, id)}; };
-    auto const clearLabel = [&](MessageId id) { return clearFieldLabel(catalog, id, 2); };
-    auto* const save = findButtonByLabel(dialog, fieldLabel(MessageId::CommonSave));
-    auto* const album = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldAlbum));
-    auto* const genre = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldGenre));
+    using i18n::SharedMessageId;
+    auto const fieldLabel = [&](SharedMessageId id) { return std::string{i18n::requiredText(catalog, id)}; };
+    auto const clearLabel = [&](SharedMessageId id) { return clearFieldLabel(catalog, id, 2); };
+    auto* const save = findButtonByLabel(dialog, fieldLabel(SharedMessageId::CommonSave));
+    auto* const album = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldAlbum));
+    auto* const genre = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldGenre));
     REQUIRE(save != nullptr);
     REQUIRE(album != nullptr);
     REQUIRE(genre != nullptr);
@@ -753,8 +759,8 @@ namespace ao::gtk::test
     SECTION("opening and submitting an untouched form does not copy the first album or the marker")
     {
       CHECK_FALSE(save->is_sensitive());
-      CHECK(findButtonByLabel(dialog, clearLabel(MessageId::TrackFieldFilePath)) == nullptr);
-      CHECK(findButtonByLabel(dialog, clearLabel(MessageId::TrackFieldConductor)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearLabel(SharedMessageId::TrackFieldFilePath)) == nullptr);
+      CHECK(findButtonByLabel(dialog, clearLabel(SharedMessageId::TrackFieldConductor)) == nullptr);
       dialog.response(Gtk::ResponseType::OK);
       REQUIRE(tryPumpGtkEventsUntil([&dialog] { return !dialog.get_visible(); }));
       checkTracks("First", "Second", "Jazz");
@@ -784,7 +790,7 @@ namespace ao::gtk::test
       genre->set_text("Temporary");
       genre->set_text("");
       CHECK_FALSE(save->is_sensitive());
-      auto* const title = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldTitle));
+      auto* const title = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldTitle));
       REQUIRE(title != nullptr);
       title->set_text("Renamed");
       saveAndWait();
@@ -794,7 +800,7 @@ namespace ao::gtk::test
     SECTION("invalid batch numeric text cannot be clamped and written")
     {
       genre->set_text("Classical");
-      auto* const year = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldYear));
+      auto* const year = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldYear));
       REQUIRE(year != nullptr);
       REQUIRE(year->grab_focus());
       year->set_text("2024");
@@ -814,8 +820,8 @@ namespace ao::gtk::test
 
     SECTION("leaving a withdrawn numeric draft displays its baseline instead of zero")
     {
-      auto* const year = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldYear));
-      auto* const disc = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldDiscNumber));
+      auto* const year = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldYear));
+      auto* const disc = findEntryForLabel(dialog, fieldLabel(SharedMessageId::TrackFieldDiscNumber));
       REQUIRE(year != nullptr);
       REQUIRE(disc != nullptr);
       REQUIRE(year->grab_focus());
@@ -832,7 +838,7 @@ namespace ao::gtk::test
       year->set_text("00");
       REQUIRE(genre->grab_focus());
       CHECK(year->get_text().empty());
-      CHECK(year->get_placeholder_text().raw() == fieldLabel(MessageId::TrackMultipleValues));
+      CHECK(year->get_placeholder_text().raw() == fieldLabel(SharedMessageId::TrackMultipleValues));
       CHECK_FALSE(save->is_sensitive());
       genre->set_text("Classical");
       saveAndWait();
@@ -843,7 +849,7 @@ namespace ao::gtk::test
 
     SECTION("explicitly clearing a named field on two tracks is a staged action")
     {
-      auto const label = clearLabel(MessageId::TrackFieldAlbum);
+      auto const label = clearLabel(SharedMessageId::TrackFieldAlbum);
       auto* const clear = findButtonByLabel(dialog, label);
       REQUIRE(clear != nullptr);
       CHECK(hasAccessibleLabel(*clear, label));

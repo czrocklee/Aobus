@@ -6,6 +6,9 @@
 #include "macos-appkit/AppKitText.h"
 #include "macos-appkit/ArtworkView.h"
 #include "macos-appkit/DesktopControls.h"
+#include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>
@@ -20,7 +23,9 @@
 namespace
 {
   using ao::appkit::nativeText;
-  using ao::i18n::MessageId;
+  using ao::i18n::AppKitMessageId;
+  using ao::i18n::MessageRef;
+  using ao::i18n::SharedMessageId;
   constexpr CGFloat kContentGap = 12;
   constexpr CGFloat kContentInset = 16;
   constexpr CGFloat kOuterInset = 20;
@@ -119,8 +124,8 @@ namespace
   _detailCover = [[AobusArtworkView alloc] initWithFrame:NSZeroRect];
   _detailCover.imageScaling = NSImageScaleProportionallyUpOrDown;
   _detailCover.accessibilityElement = YES;
-  _detailCover.accessibilityLabel = [self text:MessageId::AppKitSelectedArtwork];
-  _detailCover.accessibilityValue = [self text:MessageId::CoverArtNone];
+  _detailCover.accessibilityLabel = [self text:SharedMessageId::SelectedArtwork];
+  _detailCover.accessibilityValue = [self text:SharedMessageId::CoverArtNone];
   _detailCover.image = nil;
   _detailCover.contentTintColor = NSColor.tertiaryLabelColor;
   [self.view addSubview:_detailCover];
@@ -134,11 +139,11 @@ namespace
   _detailScroll.hasVerticalScroller = YES;
   _detailScroll.drawsBackground = NO;
   [self.view addSubview:_detailScroll];
-  _reveal = [NSButton buttonWithTitle:[self text:MessageId::AppKitRevealInFinder]
+  _reveal = [NSButton buttonWithTitle:[self text:AppKitMessageId::RevealInFinder]
                                target:self
                                action:@selector(reveal:)];
   [self.view addSubview:_reveal];
-  _properties = [NSButton buttonWithTitle:[self text:MessageId::AppKitEditPropertiesAction]
+  _properties = [NSButton buttonWithTitle:[self text:SharedMessageId::EditPropertiesAction]
                                    target:self
                                    action:@selector(editProperties:)];
   _properties.identifier = @"inspector-properties";
@@ -146,7 +151,7 @@ namespace
   return self;
 }
 
-- (NSString*)text:(MessageId)message
+- (NSString*)text:(MessageRef)message
 {
   return ao::appkit::catalogText(*_optCatalog, message);
 }
@@ -209,31 +214,32 @@ namespace
       auto const& row = *optRow;
       append(nativeText(row.title), kLargeTitleFontSize, NSColor.labelColor, YES, 4);
       append(nativeText(row.artist), kBodyFontSize, NSColor.secondaryLabelColor, NO, kOuterInset);
-      detail([self text:MessageId::TrackFieldAlbum], row.album);
-      detail([self text:MessageId::TrackFieldGenre], row.genre);
+      detail([self text:SharedMessageId::TrackFieldAlbum], row.album);
+      detail([self text:SharedMessageId::TrackFieldGenre], row.genre);
 
       if (row.year != 0)
       {
-        detail([self text:MessageId::TrackFieldYear], std::format("{}", row.year));
+        detail([self text:SharedMessageId::TrackFieldYear], std::format("{}", row.year));
       }
 
       // A release year never infers a recording date; only a present stored
       // value renders, at its own precision.
       if (row.recordingDate.isPresent())
       {
-        detail([self text:MessageId::TrackFieldRecordingDate], ao::library::formatRecordingDate(row.recordingDate));
+        detail(
+          [self text:SharedMessageId::TrackFieldRecordingDate], ao::library::formatRecordingDate(row.recordingDate));
       }
 
       if (row.trackNumber != 0)
       {
-        detail([self text:MessageId::TrackFieldTrackNumber],
+        detail([self text:SharedMessageId::TrackFieldTrackNumber],
                row.trackTotal != 0 ? ao::i18n::requiredFormat(*_optCatalog,
-                                                              MessageId::AppKitTrackOfTotal,
+                                                              SharedMessageId::TrackOfTotal,
                                                               {{"track", row.trackNumber}, {"total", row.trackTotal}})
                                    : std::format("{}", row.trackNumber));
       }
 
-      detail([self text:MessageId::AppKitAudio],
+      detail([self text:SharedMessageId::TrackAudio],
              ao::uimodel::formatTechnicalSummary(row.codec, row.sampleRate, row.bitDepth, row.bitrate));
 
       for (auto const& segmentRow : segmentRows)
@@ -243,21 +249,21 @@ namespace
 
       if (row.optUriPath)
       {
-        detail([self text:MessageId::AppKitFileLabel], ao::utility::pathToUtf8(row.optUriPath->filename()));
+        detail([self text:SharedMessageId::TrackFileLabel], ao::utility::pathToUtf8(row.optUriPath->filename()));
         _reveal.toolTip = nativeText(ao::utility::pathToUtf8(*row.optUriPath));
       }
     }
   }
   else
   {
-    append((count == 0) ? [self text:MessageId::TrackDetailsTitle]
-                        : ao::appkit::catalogFormat(*_optCatalog, MessageId::AppKitTracksSelected, {{"count", count}}),
+    append((count == 0) ? [self text:SharedMessageId::TrackDetailsTitle]
+                        : ao::appkit::catalogFormat(*_optCatalog, SharedMessageId::TracksSelected, {{"count", count}}),
            kLargeTitleFontSize,
            NSColor.labelColor,
            YES,
            kContentGap);
     append(
-      (count == 0) ? [self text:MessageId::AppKitSelectionDetailsHint] : [self text:MessageId::AppKitSharedDetailsHint],
+      (count == 0) ? [self text:SharedMessageId::SelectionDetailsHint] : [self text:SharedMessageId::SharedDetailsHint],
       kBodyFontSize,
       NSColor.secondaryLabelColor,
       NO,
@@ -272,7 +278,7 @@ namespace
 
     if (!rows.empty())
     {
-      append([self text:MessageId::TrackCreditsHeading], kSecondaryFontSize, NSColor.secondaryLabelColor, NO, 2);
+      append([self text:SharedMessageId::TrackCreditsHeading], kSecondaryFontSize, NSColor.secondaryLabelColor, NO, 2);
 
       for (auto const& row : rows)
       {
@@ -304,8 +310,8 @@ namespace
     _selectedBytes = bytes;
     _detailCover.image =
       span.empty() ? nil : [[NSImage alloc] initWithData:[NSData dataWithBytes:span.data() length:span.size()]];
-    _detailCover.accessibilityValue =
-      _detailCover.image == nil ? [self text:MessageId::CoverArtNone] : [self text:MessageId::AppKitArtworkAvailable];
+    _detailCover.accessibilityValue = _detailCover.image == nil ? [self text:SharedMessageId::CoverArtNone]
+                                                                : [self text:SharedMessageId::ArtworkAvailable];
   }
 }
 
@@ -370,7 +376,7 @@ namespace
     }
   };
   _sheet = sheet;
-  _sheet.title = [self text:MessageId::AppKitTrackInformation];
+  _sheet.title = [self text:SharedMessageId::TrackInformation];
   _sheet.preventsApplicationTerminationWhenModal = NO;
   _sheet.contentView =
     [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, kInspectorSheetWidth, kInspectorSheetHeight)];
@@ -392,7 +398,7 @@ namespace
   text.drawsBackground = NO;
   scroll.documentView = text;
   [_sheet.contentView addSubview:scroll];
-  auto* const done = [NSButton buttonWithTitle:[self text:MessageId::AppKitDone]
+  auto* const done = [NSButton buttonWithTitle:[self text:AppKitMessageId::Done]
                                         target:self
                                         action:@selector(dismiss:)];
   done.frame = NSMakeRect(kSheetDoneLeading, kContentInset, kInspectorDoneButtonWidth, kInspectorSheetButtonHeight);
@@ -402,7 +408,7 @@ namespace
   done.keyEquivalentModifierMask = 0;
   [_sheet.contentView addSubview:done];
   _sheet.defaultButtonCell = static_cast<NSButtonCell*>(done.cell);
-  auto* const edit = [NSButton buttonWithTitle:[self text:MessageId::AppKitEditPropertiesAction]
+  auto* const edit = [NSButton buttonWithTitle:[self text:SharedMessageId::EditPropertiesAction]
                                         target:self
                                         action:@selector(editProperties:)];
   edit.frame = NSMakeRect(kOuterInset, kContentInset, kInspectorEditButtonWidth, kInspectorSheetButtonHeight);

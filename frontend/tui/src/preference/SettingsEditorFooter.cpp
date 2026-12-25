@@ -8,6 +8,9 @@
 #include "tui/input/Keymap.h"
 #include "tui/preference/SettingsEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
@@ -21,7 +24,7 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     ftxui::Element settingsArrowButton(MouseBindings& bindings, bool const vertical, std::string const& label)
     {
@@ -64,13 +67,13 @@ namespace ao::tui
       parts.push_back(std::move(chipPtr));
       usedColumns += width;
     };
-    auto const button = [&](std::string_view const key, MessageId const id, Event event)
+    auto const button = [&](std::string_view const key, i18n::MessageRef const id, Event event)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - cellWidth(key) - 1);
       append(
         _mouseBindings.bind(style::shortcutChip(key, label), std::move(event)), cellWidth(key) + 1 + cellWidth(label));
     };
-    auto const arrows = [&](bool const vertical, MessageId const id)
+    auto const arrows = [&](bool const vertical, i18n::TuiMessageId const id)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - 4);
       append(settingsArrowButton(_mouseBindings, vertical, label), 4 + cellWidth(label));
@@ -84,17 +87,17 @@ namespace ao::tui
 
     if (_confirmClose)
     {
-      button("Enter", MessageId::TuiSettingsActionDiscard, Event::Return);
-      button("Ctrl+R", MessageId::TuiSettingsActionRetry, Event::CtrlR);
-      button("Esc", MessageId::TuiSettingsActionKeepEditing, Event::Escape);
+      button("Enter", SharedMessageId::SettingsActionDiscard, Event::Return);
+      button("Ctrl+R", SharedMessageId::SettingsActionRetry, Event::CtrlR);
+      button("Esc", SharedMessageId::SettingsActionKeepEditing, Event::Escape);
       return finish();
     }
 
     if (_optPreferenceCandidate || _optKeymapCandidate)
     {
-      button("Ctrl+R", MessageId::TuiSettingsActionRetry, Event::CtrlR);
-      button("Ctrl+G", MessageId::TuiSettingsActionDiscard, Event::CtrlG);
-      button("Esc", MessageId::CommonClose, Event::Escape);
+      button("Ctrl+R", SharedMessageId::SettingsActionRetry, Event::CtrlR);
+      button("Ctrl+G", SharedMessageId::SettingsActionDiscard, Event::CtrlG);
+      button("Esc", SharedMessageId::CommonClose, Event::Escape);
       return finish();
     }
 
@@ -102,18 +105,18 @@ namespace ao::tui
     {
       if (!_editingTitle || _titleError.empty())
       {
-        button("Enter", MessageId::CommonSave, Event::Return);
+        button("Enter", SharedMessageId::CommonSave, Event::Return);
       }
 
-      button("Esc", MessageId::CommonCancel, Event::Escape);
+      button("Esc", SharedMessageId::CommonCancel, Event::Escape);
       return finish();
     }
 
     if (_choosingLanguage)
     {
-      arrows(true, MessageId::TuiSettingsActionChoose);
-      button("Enter", MessageId::CommonApply, Event::Return);
-      button("Esc", MessageId::CommonCancel, Event::Escape);
+      arrows(true, i18n::TuiMessageId::SettingsActionChoose);
+      button("Enter", SharedMessageId::CommonApply, Event::Return);
+      button("Esc", SharedMessageId::CommonCancel, Event::Escape);
       return finish();
     }
 
@@ -121,49 +124,49 @@ namespace ao::tui
     {
       if (_search.matches(actionLabel(_row) + " " + std::string{actionDescriptors()[_row].actionId}))
       {
-        arrows(true, MessageId::TuiSettingsActionChoose);
-        button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
+        arrows(true, i18n::TuiMessageId::SettingsActionChoose);
+        button("Enter", i18n::TuiMessageId::SettingsActionEdit, Event::Return);
       }
 
-      button("Esc", MessageId::TuiSettingsActionClear, Event::Escape);
+      button("Esc", i18n::TuiMessageId::SettingsActionClear, Event::Escape);
       return finish();
     }
 
     if (_page == SettingsPage::Keyboard)
     {
       auto const chords = _keymap.chordsFor(actionDescriptors()[_row].actionId);
-      button("/", MessageId::TuiSettingsActionSearch, Event::Character("/"));
+      button("/", i18n::TuiMessageId::SettingsActionSearch, Event::Character("/"));
 
       if (chords.size() > 1)
       {
-        arrows(false, MessageId::TuiSettingsActionBinding);
+        arrows(false, i18n::TuiMessageId::SettingsActionBinding);
       }
 
-      button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
-      button("a", MessageId::CommonAdd, Event::Character("a"));
+      button("Enter", i18n::TuiMessageId::SettingsActionEdit, Event::Return);
+      button("a", SharedMessageId::CommonAdd, Event::Character("a"));
 
       if (!chords.empty())
       {
-        button("Delete", MessageId::CommonRemove, Event::Delete);
+        button("Delete", SharedMessageId::CommonRemove, Event::Delete);
       }
 
-      button("r", MessageId::CommonReset, Event::Character("r"));
+      button("r", SharedMessageId::CommonReset, Event::Character("r"));
     }
     else if (isTitleRow(_row))
     {
-      button("Enter", MessageId::TuiSettingsActionEdit, Event::Return);
+      button("Enter", i18n::TuiMessageId::SettingsActionEdit, Event::Return);
     }
     else if (_page == SettingsPage::General)
     {
-      button("Enter", MessageId::TuiSettingsActionChoose, Event::Return);
+      button("Enter", i18n::TuiMessageId::SettingsActionChoose, Event::Return);
     }
     else
     {
-      arrows(false, MessageId::TuiSettingsActionChange);
+      arrows(false, i18n::TuiMessageId::SettingsActionChange);
     }
 
-    button("Tab", MessageId::TuiSettingsActionPages, Event::Tab);
-    button("Esc", MessageId::CommonClose, Event::Escape);
+    button("Tab", i18n::TuiMessageId::SettingsActionPages, Event::Tab);
+    button("Esc", SharedMessageId::CommonClose, Event::Escape);
     return finish();
   }
 
@@ -174,7 +177,7 @@ namespace ao::tui
 
     if (_confirmClose)
     {
-      rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsClosePrompt)));
+      rows.push_back(paragraph(i18n::requiredText(_textCatalog, SharedMessageId::SettingsClosePrompt)));
     }
     else
     {

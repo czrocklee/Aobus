@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
@@ -20,6 +19,11 @@ namespace ftxui
   class Node;
   using Element = std::shared_ptr<Node>;
 } // namespace ftxui
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

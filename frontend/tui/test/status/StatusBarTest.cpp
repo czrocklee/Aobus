@@ -13,6 +13,8 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
@@ -153,8 +155,8 @@ namespace ao::tui::test
                                                       defaultKeymapPlan()),
                                             columns,
                                             1);
-        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::SettingsTitle)));
-        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiShellStatusHelp)));
+        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::SharedMessageId::SettingsTitle)));
+        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellStatusHelp)));
         REQUIRE(hasHitArea(box));
         CHECK(box.x_min >= 0);
         CHECK(box.x_max < columns);

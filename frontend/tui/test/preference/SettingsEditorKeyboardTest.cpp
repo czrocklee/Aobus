@@ -6,6 +6,7 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/test/support/SettingsEditorTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
@@ -89,7 +90,7 @@ namespace ao::tui::test
     REQUIRE(fixture.editor.tryHandleEvent(Event::Character("/")));
     REQUIRE(fixture.editor.tryHandleEvent(Event::Character("tui.library.editQuickFilter")));
     auto const rendered = fixture.render();
-    CHECK(rendered.contains(i18n::requiredText(fixture.catalog, i18n::MessageId::TuiShellDetailEditQuickFilter)));
+    CHECK(rendered.contains(i18n::requiredText(fixture.catalog, i18n::TuiMessageId::ShellDetailEditQuickFilter)));
     CHECK(rendered.contains("[F]"));
   }
 

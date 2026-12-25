@@ -9,6 +9,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
@@ -43,7 +44,7 @@ namespace ao::tui
 
         if (row.name.empty())
         {
-          row.name = i18n::requiredText(textCatalog, i18n::MessageId::LibraryUnnamedList);
+          row.name = i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryUnnamedList);
         }
       }
     }
@@ -62,13 +63,14 @@ namespace ao::tui
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::InvalidInput, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoCurrentTrack));
+      return makeError(
+        Error::Code::InvalidInput, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoCurrentTrack));
     }
 
     if (!_library.snapshot().containsTrack(trackId))
     {
       return makeError(
-        Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
     }
 
     if (containsTrackId(trackId))
@@ -122,7 +124,8 @@ namespace ao::tui
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::InvalidInput, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoCurrentTrack));
+      return makeError(
+        Error::Code::InvalidInput, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoCurrentTrack));
     }
 
     auto const previousActiveView = _workspace.snapshot().activeViewId;
@@ -140,7 +143,7 @@ namespace ao::tui
       if (targetRes.error().code == Error::Code::NotFound && !_library.snapshot().containsTrack(trackId))
       {
         return makeError(
-          Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+          Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
       }
 
       return std::unexpected{formatNavigationFailedError(targetRes.error())};
@@ -281,7 +284,7 @@ namespace ao::tui
     if (!found)
     {
       return makeError(
-        Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
     }
 
     return libraryRevealedTrack(
@@ -303,7 +306,8 @@ namespace ao::tui
   {
     return Error{
       .code = error.code,
-      .message = i18n::requiredFormat(_textCatalog, i18n::MessageId::NavigationFailed, {{"detail", error.message}}),
+      .message =
+        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::NavigationFailed, {{"detail", error.message}}),
     };
   }
 

@@ -18,6 +18,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/Transport.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -294,7 +295,7 @@ namespace ao::tui::test
     auto const& warning = feed.entries.back();
     CHECK(warning.severity == rt::NotificationSeverity::Warning);
     CHECK(std::get<std::string>(warning.message) ==
-          i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiPlaybackStartFailed));
+          i18n::requiredText(library.textCatalog(), i18n::SharedMessageId::PlaybackStartFailed));
   }
 
   TEST_CASE("EventController - idle stop is a silent no-op")
@@ -537,7 +538,7 @@ namespace ao::tui::test
     CHECK(feed.entries.back().severity == rt::NotificationSeverity::Warning);
     auto const* message = std::get_if<std::string>(&feed.entries.back().message);
     REQUIRE(message != nullptr);
-    CHECK(*message == i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiPlaybackControlUnavailable));
+    CHECK(*message == i18n::requiredText(library.textCatalog(), i18n::SharedMessageId::PlaybackControlUnavailable));
   }
 
   TEST_CASE("EventController - stale mode targets do not normalize an unrecognized mode")

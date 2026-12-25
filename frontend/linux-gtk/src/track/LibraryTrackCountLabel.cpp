@@ -4,6 +4,7 @@
 #include "linux-gtk/track/LibraryTrackCountLabel.h"
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceDelta.h>
@@ -51,6 +52,7 @@ namespace ao::gtk
 
   void LibraryTrackCountLabel::updateCount()
   {
-    _label.set_text(i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackCount, {{"count", _sourceLease->size()}}));
+    _label.set_text(
+      i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackCount, {{"count", _sourceLease->size()}}));
   }
 } // namespace ao::gtk

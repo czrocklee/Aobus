@@ -19,6 +19,7 @@
 #include "tui/track/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -108,7 +109,7 @@ namespace ao::tui::test
       CHECK_FALSE(library.activePresentation().optColumnSort);
       REQUIRE(notificationCount(fixture) == before + 1);
       auto const warning = i18n::requiredFormat(
-        library.textCatalog(), i18n::MessageId::TrackSortColumnUnavailable, {{"column", "nonexistent"}});
+        library.textCatalog(), i18n::SharedMessageId::TrackSortColumnUnavailable, {{"column", "nonexistent"}});
       CHECK(lastNotification(fixture) == warning);
     }
 

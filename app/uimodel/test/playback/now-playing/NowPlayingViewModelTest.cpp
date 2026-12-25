@@ -27,6 +27,7 @@
 #include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/query/Parser.h>
 #include <ao/query/Serializer.h>
 #include <ao/rt/PlaybackMode.h>
@@ -376,8 +377,8 @@ namespace ao::uimodel::test
     auto fixture = ApplicationPlaybackFixture{};
 
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const connectingText = i18n::requiredText(catalog, i18n::MessageId::PlaybackConnectingAudioEngine);
-    auto const notPlayingText = i18n::requiredText(catalog, i18n::MessageId::PlaybackNotPlaying);
+    auto const connectingText = i18n::requiredText(catalog, i18n::SharedMessageId::PlaybackConnectingAudioEngine);
+    auto const notPlayingText = i18n::requiredText(catalog, i18n::SharedMessageId::PlaybackNotPlaying);
 
     auto log = ao::test::RenderLog<NowPlayingViewState>{};
     auto const viewModel =

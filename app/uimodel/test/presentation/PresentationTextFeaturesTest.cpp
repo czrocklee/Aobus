@@ -5,6 +5,7 @@
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -31,16 +32,13 @@
 
 namespace ao::uimodel::test
 {
-  using i18n::MessageId;
+  using i18n::SharedMessageId;
 
   TEST_CASE("i18n::MessageCatalog - resolves one-to-one frontend messages through typed ids")
   {
     auto const& english = ao::test::englishMessageCatalog();
-    CHECK(i18n::requiredText(english, MessageId::SettingsTitle) == "Settings");
-    CHECK(i18n::requiredText(english, MessageId::LibraryBusyTryAgain) == "Library is busy. Try again.");
-    CHECK(i18n::requiredFormat(
-            english, MessageId::GtkShortcutConflictMessage, {{"chord", "Ctrl+P"}, {"owner", "Play/Pause"}}) ==
-          "Ctrl+P is already assigned to \"Play/Pause\". Reassign it to this action?");
+    CHECK(i18n::requiredText(english, SharedMessageId::SettingsTitle) == "Settings");
+    CHECK(i18n::requiredText(english, SharedMessageId::LibraryBusyTryAgain) == "Library is busy. Try again.");
     CHECK(playbackActionLabel(english, PlaybackCommand::PlayPause) == "Play/Pause");
     CHECK(playbackActionLabel(english, PlaybackCommand::Next) == "Next");
     CHECK(playbackActionLabel(english, PlaybackCommand::Previous) == "Previous");
@@ -48,35 +46,25 @@ namespace ao::uimodel::test
     CHECK(playbackActionLabel(english, PlaybackCommand::CycleRepeat) == "Cycle Repeat");
 
     auto const german = ao::test::messageCatalog("de-DE");
-    CHECK(i18n::requiredFormat(german, MessageId::GtkPresentationCopyLabel, {{"label", "Alben"}}) == "Kopie von Alben");
     CHECK(playbackActionLabel(german, PlaybackCommand::PlayPause) == "Wiedergabe/Pause");
 
     auto const chinese = ao::test::messageCatalog("zh-CN");
-    CHECK(i18n::requiredFormat(chinese, MessageId::GtkPresentationCopyLabel, {{"label", "专辑"}}) == "专辑 副本");
     CHECK(playbackActionLabel(chinese, PlaybackCommand::PlayPause) == "播放/暂停");
     CHECK(trackFieldLabel(chinese, rt::TrackField::SampleRate) == "采样率");
 
     auto const traditionalChinese = ao::test::messageCatalog("zh-TW");
-    CHECK(i18n::requiredFormat(traditionalChinese, MessageId::GtkPresentationCopyLabel, {{"label", "專輯"}}) ==
-          "專輯 複本");
     CHECK(playbackActionLabel(traditionalChinese, PlaybackCommand::PlayPause) == "播放/暫停");
     CHECK(trackFieldLabel(traditionalChinese, rt::TrackField::SampleRate) == "取樣率");
 
     auto const japanese = ao::test::messageCatalog("ja-JP");
-    CHECK(i18n::requiredFormat(japanese, MessageId::GtkPresentationCopyLabel, {{"label", "アルバム"}}) ==
-          "アルバム のコピー");
     CHECK(playbackActionLabel(japanese, PlaybackCommand::PlayPause) == "再生/一時停止");
     CHECK(trackFieldLabel(japanese, rt::TrackField::SampleRate) == "サンプリングレート");
 
     auto const spanish = ao::test::messageCatalog("es-ES");
-    CHECK(i18n::requiredFormat(spanish, MessageId::GtkPresentationCopyLabel, {{"label", "Álbumes"}}) ==
-          "Copia de Álbumes");
     CHECK(playbackActionLabel(spanish, PlaybackCommand::PlayPause) == "Reproducir/Pausar");
     CHECK(trackFieldLabel(spanish, rt::TrackField::SampleRate) == "Frecuencia de muestreo");
 
     auto const french = ao::test::messageCatalog("fr-FR");
-    CHECK(i18n::requiredFormat(french, MessageId::GtkPresentationCopyLabel, {{"label", "Albums"}}) ==
-          "Copie de « Albums »");
     CHECK(playbackActionLabel(french, PlaybackCommand::PlayPause) == "Lecture/Pause");
     CHECK(trackFieldLabel(french, rt::TrackField::SampleRate) == "Fréquence d'échantillonnage");
   }
@@ -136,7 +124,7 @@ namespace ao::uimodel::test
           trackFieldLabel(catalog, rt::TrackField::TrackNumber));
     CHECK(trackSortFieldLabel(catalog, rt::TrackSortField::Movement) ==
           trackFieldLabel(catalog, rt::TrackField::Movement));
-    CHECK(i18n::requiredText(catalog, MessageId::CreateCustomTrackPresentation) == "Create Custom View…");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::CreateCustomTrackPresentation) == "Create Custom View…");
   }
 
   TEST_CASE("i18n::MessageCatalog - renders structured group headings only at the UIModel boundary")
@@ -213,7 +201,7 @@ namespace ao::uimodel::test
     CHECK(audioProfilePresentation(catalog, audio::kProfileShared).label == "Shared Mode");
     CHECK(audioProfilePresentation(catalog, audio::kProfileExclusive).label == "Exclusive Mode");
     CHECK(audioProfilePresentation(catalog, audio::ProfileId{"extension-profile"}).label == "extension-profile");
-    CHECK(i18n::requiredText(catalog, MessageId::SystemDefaultOutputDevice) == "System Default");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::SystemDefaultOutputDevice) == "System Default");
   }
 
   TEST_CASE("i18n::MessageCatalog - resolves typed completion details")
@@ -325,9 +313,9 @@ namespace ao::uimodel::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
 
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackFilterError, {{"diagnostic", "unexpected token ')'"}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackFilterError, {{"diagnostic", "unexpected token ')'"}}) ==
           "Filter error: unexpected token ')'");
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackFilterError, {{"diagnostic", ""}}) == "Filter error: ");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackFilterError, {{"diagnostic", ""}}) == "Filter error: ");
   }
 
   TEST_CASE("i18n::MessageCatalog - an unsaved library switch is a retained warning with its failure detail")
@@ -348,16 +336,16 @@ namespace ao::uimodel::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
 
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryAllTracks) == "All Tracks");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryUnnamedList) == "<Unnamed List>");
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackCount, {{"count", 1}}) == "1 track");
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackCount, {{"count", 4}}) == "4 tracks");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryAllTracks) == "All Tracks");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryUnnamedList) == "<Unnamed List>");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackCount, {{"count", 1}}) == "1 track");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackCount, {{"count", 4}}) == "4 tracks");
     CHECK(trackSelectionSummary(catalog, 0).empty());
     CHECK(trackSelectionSummary(catalog, 2, "5:00") == "2 items selected (5:00)");
     CHECK(smartListMembershipEditingText(catalog, true, R"(#"road-trip")") ==
           R"(Direct membership editing via #"road-trip")");
     CHECK(smartListMembershipEditingText(catalog, false) == "Computed membership — edit tags or the expression");
-    CHECK(i18n::requiredText(catalog, MessageId::SmartListExpressionNone) == "(none)");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::SmartListExpressionNone) == "(none)");
     CHECK(smartListPreviewStatus(catalog, true, 4, 4, false, true) == "Showing all tracks from source: 4");
     CHECK(smartListPreviewStatus(catalog, true, 14, 10, true, false) == "Preview: 10 of 14 matches");
     CHECK(smartListPreviewStatus(catalog, true, 14, 10, true, true) == "Preview: 10 of 14 library tracks");
@@ -369,28 +357,29 @@ namespace ao::uimodel::test
     CHECK(smartListPreviewStatus(catalog, true, 4, std::nullopt, true, true) == "Library tracks: 4");
     CHECK(smartListPreviewStatus(catalog, true, 4, std::nullopt, false, true) == "Source tracks: 4");
     CHECK(smartListPreviewStatus(catalog, false, 0, std::nullopt, false, false) == "Invalid filter");
-    CHECK(i18n::requiredText(catalog, MessageId::SmartListUntitledTrack) == "(untitled)");
-    CHECK(i18n::requiredText(catalog, MessageId::ListOrderSavedListsOnly) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::SmartListUntitledTrack) == "(untitled)");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::ListOrderSavedListsOnly) ==
           "Manual ordering is available for saved Lists only.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderMoved, {{"count", 1}}) == "Moved 1 track in Manual Order.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderMoved, {{"count", 3}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderMoved, {{"count", 1}}) ==
+          "Moved 1 track in Manual Order.");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderMoved, {{"count", 3}}) ==
           "Moved 3 tracks in Manual Order.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderReset, {{"count", 2}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderReset, {{"count", 2}}) ==
           "Reset Manual Order and forgot 2 saved positions.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderForgotHidden, {{"count", 1}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderForgotHidden, {{"count", 1}}) ==
           "Forgot 1 hidden saved position.");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryAudioIdentityIndexingComplete) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryAudioIdentityIndexingComplete) ==
           "Audio identity indexing complete");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryReadyIndexingAudioIdentity) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryReadyIndexingAudioIdentity) ==
           "Library ready; indexing audio identity in background");
-    CHECK(i18n::requiredFormat(catalog, MessageId::LibraryExportFailed, {{"error", "disk full"}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::LibraryExportFailed, {{"error", "disk full"}}) ==
           "Export failed: disk full");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryExported) == "Library exported successfully");
-    CHECK(i18n::requiredFormat(catalog, MessageId::LibraryImportFailed, {{"error", "bad YAML"}}) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryExported) == "Library exported successfully");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::LibraryImportFailed, {{"error", "bad YAML"}}) ==
           "Import failed: bad YAML");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryImportConfirmationUnavailable) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryImportConfirmationUnavailable) ==
           "Import failed: confirmation is unavailable");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryImported) == "Library imported successfully");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryImported) == "Library imported successfully");
   }
 
   TEST_CASE("i18n::MessageCatalog - neutral German supplies shared semantic copy and plural policy")
@@ -402,19 +391,19 @@ namespace ao::uimodel::test
     CHECK(trackGroupKeyLabel(catalog, rt::TrackGroupKey::None) == "Keine");
     CHECK(missingTrackValueLabel(catalog, rt::MissingTrackValueKind::Artist) == "Unbekannter Interpret");
     CHECK(builtinTrackPresentation(catalog, rt::BuiltinPreset::Library).label == "Bibliothek");
-    CHECK(i18n::requiredText(catalog, MessageId::CreateCustomTrackPresentation) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::CreateCustomTrackPresentation) ==
           "Benutzerdefinierte Ansicht erstellen…");
     CHECK(audioProfilePresentation(catalog, audio::kProfileShared).label == "Gemeinsam genutzter Modus");
-    CHECK(i18n::requiredText(catalog, MessageId::SystemDefaultOutputDevice) == "Systemstandard");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::SystemDefaultOutputDevice) == "Systemstandard");
     CHECK(completionDetail(catalog, {.kind = rt::CompletionDetailKind::Field}) == "Feld");
     CHECK(trackChannelText(catalog, 1) == "Mono");
     CHECK(trackChannelText(catalog, 3) == "3 Kanäle");
-    CHECK(i18n::requiredText(catalog, MessageId::TrackTechnicalUnknown) == "Unbekannt");
-    CHECK(i18n::requiredText(catalog, MessageId::PlaybackNotPlaying) == "Keine Wiedergabe");
-    CHECK(i18n::requiredText(catalog, MessageId::PlaybackConnectingAudioEngine) ==
+    CHECK(i18n::requiredText(catalog, SharedMessageId::TrackTechnicalUnknown) == "Unbekannt");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackNotPlaying) == "Keine Wiedergabe");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackConnectingAudioEngine) ==
           "Verbindung zur Audio-Engine wird hergestellt…");
-    CHECK(i18n::requiredText(catalog, MessageId::PlaybackUnknownArtist) == "Unbekannter Interpret");
-    CHECK(i18n::requiredText(catalog, MessageId::PlaybackAudioPipeline) == "Audiokette");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackUnknownArtist) == "Unbekannter Interpret");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackAudioPipeline) == "Audiokette");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Play) == "Wiedergeben");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Pause) == "Pausieren");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Next) == "Nächster Titel");
@@ -434,17 +423,17 @@ namespace ao::uimodel::test
                               }) == "4 nicht abspielbare Titel übersprungen");
     CHECK(libraryTaskProgressDetail(catalog, rt::LibraryTaskProgressKind::Scanning, "Straße.flac") ==
           "Scannen: Straße.flac");
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackFilterError, {{"diagnostic", "unerwartetes Token"}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackFilterError, {{"diagnostic", "unerwartetes Token"}}) ==
           "Filterfehler: unerwartetes Token");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryAllTracks) == "Alle Titel");
-    CHECK(i18n::requiredText(catalog, MessageId::LibraryUnnamedList) == "<Unbenannte Liste>");
-    CHECK(i18n::requiredFormat(catalog, MessageId::TrackCount, {{"count", 3}}) == "3 Titel");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryAllTracks) == "Alle Titel");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::LibraryUnnamedList) == "<Unbenannte Liste>");
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::TrackCount, {{"count", 3}}) == "3 Titel");
     CHECK(trackSelectionSummary(catalog, 2, "5:00") == "2 Elemente ausgewählt (5:00)");
-    CHECK(i18n::requiredText(catalog, MessageId::SmartListExpressionNone) == "(keiner)");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::SmartListExpressionNone) == "(keiner)");
     CHECK(smartListPreviewStatus(catalog, true, 4, 4, false, true) == "Alle Titel aus der Quelle werden angezeigt: 4");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderMoved, {{"count", 2}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderMoved, {{"count", 2}}) ==
           "2 Titel wurden in der manuellen Reihenfolge verschoben.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::LibraryExportFailed, {{"error", "Datenträger voll"}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::LibraryExportFailed, {{"error", "Datenträger voll"}}) ==
           "Export fehlgeschlagen: Datenträger voll");
   }
 
@@ -452,15 +441,15 @@ namespace ao::uimodel::test
   {
     auto const catalog = ao::test::messageCatalog("es-ES");
 
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderMoved, {{"count", 1}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderMoved, {{"count", 1}}) ==
           "Se movió 1 pista en Orden manual.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderMoved, {{"count", 2}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderMoved, {{"count", 2}}) ==
           "Se movieron 2 pistas en Orden manual.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderReset, {{"count", 1}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderReset, {{"count", 1}}) ==
           "Se restableció Orden manual y se descartó 1 posición guardada.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderForgotHidden, {{"count", 1}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderForgotHidden, {{"count", 1}}) ==
           "Se descartó 1 posición guardada oculta.");
-    CHECK(i18n::requiredFormat(catalog, MessageId::ListOrderForgotHidden, {{"count", 2}}) ==
+    CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderForgotHidden, {{"count", 2}}) ==
           "Se descartaron 2 posiciones guardadas ocultas.");
   }
 
@@ -690,10 +679,10 @@ namespace ao::uimodel::test
     for (auto const& expected : kExpected)
     {
       auto const catalog = ao::test::messageCatalog(expected.locale);
-      auto const formatRestore = [&catalog](MessageId const scopeId)
+      auto const formatRestore = [&catalog](SharedMessageId const scopeId)
       {
         return i18n::requiredFormat(catalog,
-                                    MessageId::LibraryRestoreConfirmation,
+                                    SharedMessageId::LibraryRestoreConfirmation,
                                     {
                                       {"scope", i18n::requiredText(catalog, scopeId)},
                                       {"version", 2},
@@ -709,8 +698,8 @@ namespace ao::uimodel::test
       };
 
       INFO("locale: " << expected.locale);
-      CHECK(formatRestore(MessageId::LibraryRestoreScopeLibrary).starts_with(expected.library));
-      CHECK(formatRestore(MessageId::LibraryRestoreScopeLists).starts_with(expected.lists));
+      CHECK(formatRestore(SharedMessageId::LibraryRestoreScopeLibrary).starts_with(expected.library));
+      CHECK(formatRestore(SharedMessageId::LibraryRestoreScopeLists).starts_with(expected.lists));
     }
   }
 
@@ -725,9 +714,9 @@ namespace ao::uimodel::test
       auto const catalog = ao::test::messageCatalog(locale);
       auto const message =
         i18n::requiredFormat(catalog,
-                             MessageId::LibraryRestoreConfirmation,
+                             SharedMessageId::LibraryRestoreConfirmation,
                              {
-                               {"scope", i18n::requiredText(catalog, MessageId::LibraryRestoreScopeLists)},
+                               {"scope", i18n::requiredText(catalog, SharedMessageId::LibraryRestoreScopeLists)},
                                {"version", 2},
                                {"mode", "Full"},
                                {"tracksCreated", 11},
@@ -758,17 +747,17 @@ namespace ao::uimodel::test
 
     CHECK(i18n::requiredFormat(
             catalog,
-            MessageId::TrackTagsChanged,
+            SharedMessageId::TrackTagsChanged,
             {{"hasAdded", "yes"}, {"hasRemoved", "no"}, {"addedCount", 2}, {"removedCount", 0}, {"trackCount", 1}}) ==
           "1 曲のタグを 2 件追加しました");
     CHECK(i18n::requiredFormat(
             catalog,
-            MessageId::TrackTagsChanged,
+            SharedMessageId::TrackTagsChanged,
             {{"hasAdded", "no"}, {"hasRemoved", "yes"}, {"addedCount", 0}, {"removedCount", 1}, {"trackCount", 2}}) ==
           "2 曲のタグを 1 件削除しました");
     CHECK(i18n::requiredFormat(
             catalog,
-            MessageId::TrackTagsChanged,
+            SharedMessageId::TrackTagsChanged,
             {{"hasAdded", "yes"}, {"hasRemoved", "yes"}, {"addedCount", 2}, {"removedCount", 1}, {"trackCount", 2}}) ==
           "2 曲のタグを 2 件追加し、1 件削除しました");
   }
@@ -795,7 +784,7 @@ namespace ao::uimodel::test
 
     CHECK(trackFieldLabel(catalog, rt::TrackField::Title) == "Title");
     CHECK(trackChannelText(catalog, 6) == "6 channels");
-    CHECK(i18n::requiredText(catalog, MessageId::TrackTechnicalUnknown) == "Unknown");
+    CHECK(i18n::requiredText(catalog, SharedMessageId::TrackTechnicalUnknown) == "Unknown");
     CHECK(transportControlLabel(catalog, PlaybackCommand::Previous) == "Previous Track");
     CHECK(volumeTooltip(catalog, 42, false, false) == "Volume: 42%");
   }
@@ -825,6 +814,6 @@ namespace ao::uimodel::test
     CHECK(volume.contains("42"));
     CHECK(volume.starts_with("[!! "));
     CHECK(volume.ends_with(" !!]"));
-    CHECK(i18n::requiredText(catalog, MessageId::PlaybackNotPlaying).starts_with("[!! "));
+    CHECK(i18n::requiredText(catalog, SharedMessageId::PlaybackNotPlaying).starts_with("[!! "));
   }
 } // namespace ao::uimodel::test

@@ -16,6 +16,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -58,11 +59,11 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     struct PreparationError final
     {
-      MessageId messageId = MessageId::TuiEditorOpenUnavailable;
+      SharedMessageId messageId = SharedMessageId::EditorOpenUnavailable;
       /// The runtime's own wording, when it had any; appended to the message above.
       std::string detail{};
     };
@@ -126,7 +127,7 @@ namespace ao::tui
     {
       if (selection.scope == TrackSelectionScope::Focused && selection.ids.size() > 1)
       {
-        return std::unexpected{PreparationError{.messageId = MessageId::TuiEditorOpenIncomplete}};
+        return std::unexpected{PreparationError{.messageId = SharedMessageId::EditorOpenIncomplete}};
       }
 
       auto const snapshot = editing.library().snapshot();
@@ -141,7 +142,7 @@ namespace ao::tui
       {
         auto const missing = sessionRes.error().code == Error::Code::NotFound;
         return std::unexpected{PreparationError{
-          .messageId = missing ? MessageId::TuiEditorOpenIncomplete : MessageId::TuiEditorOpenUnavailable,
+          .messageId = missing ? SharedMessageId::EditorOpenIncomplete : SharedMessageId::EditorOpenUnavailable,
           .detail = sessionRes.error().message,
         }};
       }
@@ -157,7 +158,7 @@ namespace ao::tui
         {
           // Editing whatever survived would be a different operation than the
           // one the user asked for, so nothing opens instead.
-          return std::unexpected{PreparationError{.messageId = MessageId::TuiEditorOpenIncomplete}};
+          return std::unexpected{PreparationError{.messageId = SharedMessageId::EditorOpenIncomplete}};
         }
 
         targets.push_back(TrackEditorTarget{
@@ -232,7 +233,7 @@ namespace ao::tui
       notifications.post(severity, std::move(message), rt::NotificationLifetime::transient());
     }
 
-    void postText(rt::NotificationSeverity const severity, MessageId const id)
+    void postText(rt::NotificationSeverity const severity, SharedMessageId const id)
     {
       post(severity, std::string{i18n::requiredText(textCatalog, id)});
     }
@@ -387,24 +388,24 @@ namespace ao::tui
       // carried the value that was written.
       if (changedCount == 0)
       {
-        postText(rt::NotificationSeverity::Info, MessageId::TuiEditorNoChange);
+        postText(rt::NotificationSeverity::Info, SharedMessageId::EditorNoChange);
         return;
       }
 
       post(rt::NotificationSeverity::Info,
-           i18n::requiredFormat(textCatalog, MessageId::TuiEditorApplied, {{"count", changedCount}}));
+           i18n::requiredFormat(textCatalog, SharedMessageId::EditorApplied, {{"count", changedCount}}));
     }
 
     void presentBusy(bool const retryable)
     {
       if (!optEditor)
       {
-        postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorBusy);
+        postText(rt::NotificationSeverity::Warning, SharedMessageId::EditorBusy);
         return;
       }
 
       optEditor->setStatus(retryable ? TrackEditorStatus::Ready : TrackEditorStatus::Stale,
-                           std::string{i18n::requiredText(textCatalog, MessageId::TuiEditorBusy)});
+                           std::string{i18n::requiredText(textCatalog, SharedMessageId::EditorBusy)});
       requestRefresh();
     }
 
@@ -412,7 +413,7 @@ namespace ao::tui
     {
       if (!optEditor)
       {
-        postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenUnavailable);
+        postText(rt::NotificationSeverity::Warning, SharedMessageId::EditorOpenUnavailable);
         return;
       }
 
@@ -518,7 +519,7 @@ namespace ao::tui
 
     if (selection.ids.empty())
     {
-      state.postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenNoTargets);
+      state.postText(rt::NotificationSeverity::Warning, SharedMessageId::EditorOpenNoTargets);
       return false;
     }
 
@@ -544,7 +545,7 @@ namespace ao::tui
 
     if (!state.tryInstall(std::move(*preparedRes), mode))
     {
-      state.postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenUnavailable);
+      state.postText(rt::NotificationSeverity::Warning, SharedMessageId::EditorOpenUnavailable);
       return false;
     }
 

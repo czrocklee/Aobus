@@ -12,6 +12,9 @@
 #include "tui/preference/Preferences.h"
 #include "tui/shell/Render.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
 #include <ftxui/component/event.hpp>
@@ -49,33 +52,36 @@ namespace ao::tui
     struct AppearanceRow final
     {
       AppearancePreference preference;
-      i18n::MessageId label;
+      i18n::TuiMessageId label;
     };
 
     constexpr std::int32_t kPreferenceControlColumns = 6;
 
-    using i18n::MessageId;
-    constexpr auto kPages = std::to_array<MessageId>({
-      MessageId::SettingsPageGeneral,
-      MessageId::SettingsPageAppearance,
-      MessageId::TuiSettingsInteraction,
-      MessageId::SettingsPageKeyboard,
+    using i18n::SharedMessageId;
+    constexpr auto kPages = std::to_array<i18n::MessageRef>({
+      SharedMessageId::SettingsPageGeneral,
+      SharedMessageId::SettingsPageAppearance,
+      i18n::TuiMessageId::SettingsInteraction,
+      SharedMessageId::SettingsPageKeyboard,
     });
     constexpr auto kAppearanceRows = std::to_array<AppearanceRow>({
-      {.preference = AppearancePreference::DimBackdrop, .label = MessageId::TuiSettingsDim},
-      {.preference = AppearancePreference::ReducedMotion, .label = MessageId::TuiSettingsMotion},
-      {.preference = AppearancePreference::CoverArt, .label = MessageId::TuiSettingsCover},
-      {.preference = AppearancePreference::PanelSeparator, .label = MessageId::TuiSettingsSeparator},
-      {.preference = AppearancePreference::RevealIndicators, .label = MessageId::TuiSettingsRevealIndicatorsOnHover},
-      {.preference = AppearancePreference::TerminalTitle, .label = MessageId::TuiSettingsTerminalTitle},
-      {.preference = AppearancePreference::TerminalSoul, .label = MessageId::TuiSettingsTerminalSoul},
+      {.preference = AppearancePreference::DimBackdrop, .label = i18n::TuiMessageId::SettingsDim},
+      {.preference = AppearancePreference::ReducedMotion, .label = i18n::TuiMessageId::SettingsMotion},
+      {.preference = AppearancePreference::CoverArt, .label = i18n::TuiMessageId::SettingsCover},
+      {.preference = AppearancePreference::PanelSeparator, .label = i18n::TuiMessageId::SettingsSeparator},
+      {
+        .preference = AppearancePreference::RevealIndicators,
+        .label = i18n::TuiMessageId::SettingsRevealIndicatorsOnHover,
+      },
+      {.preference = AppearancePreference::TerminalTitle, .label = i18n::TuiMessageId::SettingsTerminalTitle},
+      {.preference = AppearancePreference::TerminalSoul, .label = i18n::TuiMessageId::SettingsTerminalSoul},
     });
-    constexpr auto kInteractionLabels = std::to_array<MessageId>({
-      MessageId::TuiSettingsMouse,
-      MessageId::TuiSettingsWheel,
-      MessageId::TuiSettingsSeek,
-      MessageId::TuiSettingsVolume,
-      MessageId::TuiSettingsHover,
+    constexpr auto kInteractionLabels = std::to_array<i18n::TuiMessageId>({
+      i18n::TuiMessageId::SettingsMouse,
+      i18n::TuiMessageId::SettingsWheel,
+      i18n::TuiMessageId::SettingsSeek,
+      i18n::TuiMessageId::SettingsVolume,
+      i18n::TuiMessageId::SettingsHover,
     });
 
     std::span<i18n::CatalogLocale const> languageChoices()
@@ -263,8 +269,8 @@ namespace ao::tui
                      ftxui::reflect(_tabBoxes[index]));
     }
 
-    auto title = std::string{i18n::requiredText(_textCatalog, MessageId::SettingsTitle)};
-    auto const context = std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsGlobal)};
+    auto title = std::string{i18n::requiredText(_textCatalog, SharedMessageId::SettingsTitle)};
+    auto const context = std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsGlobal)};
 
     title += " · " + context;
     auto const contentColumns = style::popupPanelBodyColumns(width);
@@ -525,7 +531,7 @@ namespace ao::tui
     if (auto const res = _outputs.applyPreferences(candidate); !res)
     {
       _diagnostic =
-        i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsSaveFailed, {{"detail", res.error().message}});
+        i18n::requiredFormat(_textCatalog, SharedMessageId::SettingsSaveFailed, {{"detail", res.error().message}});
       _optPreferenceCandidate = std::move(candidate);
       return;
     }
@@ -592,7 +598,7 @@ namespace ao::tui
 
   std::string SettingsEditor::preferenceLabel(std::size_t const index) const
   {
-    auto id = MessageId::TuiSettingsLanguage;
+    auto id = i18n::MessageRef{SharedMessageId::SettingsLanguage};
 
     if (_page == SettingsPage::Appearance)
     {
@@ -612,7 +618,7 @@ namespace ao::tui
     auto const boolean = [&](bool value)
     {
       return std::string{
-        i18n::requiredText(_textCatalog, value ? MessageId::TuiSettingsOn : MessageId::TuiSettingsOff)};
+        i18n::requiredText(_textCatalog, value ? SharedMessageId::SettingsOn : SharedMessageId::SettingsOff)};
     };
 
     if (_page == SettingsPage::General)
@@ -620,7 +626,7 @@ namespace ao::tui
       auto const choices = languageChoices();
       auto const it = std::ranges::find(choices, preferences.language, &i18n::CatalogLocale::tag);
       return it == choices.end() || it->tag.empty()
-               ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsSystem)}
+               ? std::string{i18n::requiredText(_textCatalog, SharedMessageId::SettingsSystem)}
                : std::string{it->selfName};
     }
 
@@ -634,13 +640,13 @@ namespace ao::tui
         case AppearancePreference::PanelSeparator:
           return std::string{i18n::requiredText(_textCatalog,
                                                 preferences.panelSeparator == "double"
-                                                  ? MessageId::TuiSettingsSeparatorDouble
-                                                  : MessageId::TuiSettingsSeparatorSingle)};
+                                                  ? i18n::TuiMessageId::SettingsSeparatorDouble
+                                                  : i18n::TuiMessageId::SettingsSeparatorSingle)};
         case AppearancePreference::RevealIndicators: return boolean(preferences.revealIndicatorsOnHover);
         case AppearancePreference::TerminalSoul: return boolean(preferences.terminalTitleSoul);
         case AppearancePreference::TerminalTitle:
           return preferences.terminalTitleFormat.empty()
-                   ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsOff)}
+                   ? std::string{i18n::requiredText(_textCatalog, SharedMessageId::SettingsOff)}
                    : preferences.terminalTitleFormat;
       }
 
@@ -651,9 +657,10 @@ namespace ao::tui
     {
       case 0: return boolean(preferences.mouseEnabled);
       case 1:
-        return i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsTracks, {{"count", preferences.wheelStep}});
+        return i18n::requiredFormat(_textCatalog, SharedMessageId::SettingsTracks, {{"count", preferences.wheelStep}});
       case 2:
-        return i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsSeconds, {{"count", preferences.seekSeconds}});
+        return i18n::requiredFormat(
+          _textCatalog, SharedMessageId::SettingsSeconds, {{"count", preferences.seekSeconds}});
       case 3: return std::format("{}%", preferences.volumePercent);
       default: return boolean(preferences.qualityHover);
     }
@@ -676,7 +683,7 @@ namespace ao::tui
       for (auto const& [index, choice] : std::views::enumerate(languageChoices()))
       {
         rows.push_back(
-          selectedRow(std::string{choice.tag.empty() ? i18n::requiredText(_textCatalog, MessageId::TuiSettingsSystem)
+          selectedRow(std::string{choice.tag.empty() ? i18n::requiredText(_textCatalog, SharedMessageId::SettingsSystem)
                                                      : choice.selfName},
                       std::cmp_equal(index, _language)) |
           ftxui::reflect(_rowBoxes[static_cast<std::size_t>(index)]));
@@ -707,13 +714,13 @@ namespace ao::tui
 
         if (_page == SettingsPage::General)
         {
-          rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsLanguageHint)));
+          rows.push_back(paragraph(i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsLanguageHint)));
         }
         else if (_page == SettingsPage::Appearance &&
                  kAppearanceRows[index].preference == AppearancePreference::CoverArt)
         {
           rows.push_back(paragraph(i18n::requiredFormat(
-            _textCatalog, MessageId::TuiSettingsEffectiveCover, {{"mode", _outputs.coverMode()}})));
+            _textCatalog, i18n::TuiMessageId::SettingsEffectiveCover, {{"mode", _outputs.coverMode()}})));
         }
       }
     }

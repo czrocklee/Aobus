@@ -6,6 +6,7 @@
 #include "linux-gtk/common/AccessibleLabel.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
 
@@ -27,7 +28,7 @@ namespace ao::gtk::layout::track_field_grid
     _button.set_has_frame(false);
     _button.add_css_class("ao-icon-button");
     _button.add_css_class("ao-detail-add-custom-metadata-button");
-    setTooltipAndAccessibleLabel(_button, gtkText(textCatalog, i18n::MessageId::TrackCustomMetadataTitle));
+    setTooltipAndAccessibleLabel(_button, gtkText(textCatalog, i18n::SharedMessageId::TrackCustomMetadataTitle));
     _button.signal_clicked().connect([this] { openPopover(); });
 
     _popover.set_parent(_button);
@@ -39,23 +40,23 @@ namespace ao::gtk::layout::track_field_grid
     _box.add_css_class("ao-detail-custom-metadata-popover-box");
 
     _titleLabel.set_halign(Gtk::Align::START);
-    _titleLabel.set_text(gtkText(textCatalog, i18n::MessageId::TrackCustomMetadataTitle));
+    _titleLabel.set_text(gtkText(textCatalog, i18n::SharedMessageId::TrackCustomMetadataTitle));
     _titleLabel.add_css_class("ao-detail-custom-metadata-popover-title");
     _box.append(_titleLabel);
 
-    _keyEntry.set_placeholder_text(gtkText(textCatalog, i18n::MessageId::GtkCustomMetadataKey));
+    _keyEntry.set_placeholder_text(gtkText(textCatalog, i18n::SharedMessageId::CustomMetadataKey));
     _keyEntry.set_hexpand(true);
     _keyEntry.add_css_class("ao-detail-custom-metadata-popover-entry");
-    _valueEntry.set_placeholder_text(gtkText(textCatalog, i18n::MessageId::GtkCustomMetadataValue));
+    _valueEntry.set_placeholder_text(gtkText(textCatalog, i18n::SharedMessageId::CustomMetadataValue));
     _valueEntry.set_hexpand(true);
     _valueEntry.add_css_class("ao-detail-custom-metadata-popover-entry");
 
-    _submitButton.set_label(gtkText(textCatalog, i18n::MessageId::CommonAdd));
+    _submitButton.set_label(gtkText(textCatalog, i18n::SharedMessageId::CommonAdd));
     _submitButton.set_halign(Gtk::Align::END);
     _submitButton.set_hexpand(false);
     _submitButton.add_css_class("suggested-action");
     _submitButton.add_css_class("ao-detail-custom-metadata-popover-submit");
-    _submitButton.set_tooltip_text(gtkText(textCatalog, i18n::MessageId::TrackCustomMetadataTitle));
+    _submitButton.set_tooltip_text(gtkText(textCatalog, i18n::SharedMessageId::TrackCustomMetadataTitle));
 
     _submitButton.signal_clicked().connect([this] { handleAddRequested(); });
     _keyEntry.signal_activate().connect([this] { _valueEntry.grab_focus(); });

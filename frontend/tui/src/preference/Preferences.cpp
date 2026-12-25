@@ -7,6 +7,8 @@
 #include "tui/preference/TerminalTitleFormat.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
@@ -173,13 +175,13 @@ namespace ao::tui
     if (store.hasNewerGroup(uimodel::kKeymapConfigGroup))
     {
       uimodel::reportNewerConfig(
-        notifications, catalog, uimodel::kKeymapConfigGroup, i18n::MessageId::ConfigNewerShortcuts);
+        notifications, catalog, uimodel::kKeymapConfigGroup, i18n::SharedMessageId::ConfigNewerShortcuts);
     }
 
     if (store.hasNewerGroup(rt::kAppPrefsConfigGroup))
     {
       uimodel::reportNewerConfig(
-        notifications, catalog, rt::kAppPrefsConfigGroup, i18n::MessageId::TuiConfigNewerOutput);
+        notifications, catalog, rt::kAppPrefsConfigGroup, i18n::TuiMessageId::ConfigNewerOutput);
     }
 
     if (preferencesRes)
@@ -192,14 +194,15 @@ namespace ao::tui
     if (store.hasNewerGroup(kPreferencesConfigGroup))
     {
       uimodel::reportNewerConfig(
-        notifications, catalog, kPreferencesConfigGroup, i18n::MessageId::TuiConfigNewerSettings);
+        notifications, catalog, kPreferencesConfigGroup, i18n::TuiMessageId::ConfigNewerSettings);
       return;
     }
 
-    notifications.post(rt::NotificationSeverity::Warning,
-                       i18n::requiredFormat(
-                         catalog, i18n::MessageId::TuiSettingsLoadFailed, {{"detail", preferencesRes.error().message}}),
-                       rt::NotificationLifetime::history());
+    notifications.post(
+      rt::NotificationSeverity::Warning,
+      i18n::requiredFormat(
+        catalog, i18n::SharedMessageId::SettingsLoadFailed, {{"detail", preferencesRes.error().message}}),
+      rt::NotificationLifetime::history());
   }
 
   Result<> savePreferences(rt::ConfigStore& store, Preferences const& preferences)

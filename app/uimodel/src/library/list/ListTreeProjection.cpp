@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/VirtualListIds.h>
 
@@ -125,7 +126,7 @@ namespace ao::uimodel
       ListTreeProjectionRow{
         .id = rt::kAllTracksListId,
         .parentId = kInvalidListId,
-        .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::LibraryAllTracks)},
+        .name = std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryAllTracks)},
         .isSystem = true,
       });
     projection.rootIds.push_back(rt::kAllTracksListId);

@@ -10,6 +10,7 @@
 #include <ao/async/Task.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
@@ -59,7 +60,7 @@ namespace ao::uimodel
         {
           if (availability.state == rt::LibraryAuthoringState::Maintenance)
           {
-            capabilities.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderLibraryBusy);
+            capabilities.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderLibraryBusy);
           }
 
           if (!order.matches(availability))
@@ -125,7 +126,7 @@ namespace ao::uimodel
 
       if (capabilities.disabledReason.empty())
       {
-        capabilities.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderChanged);
+        capabilities.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderChanged);
       }
 
       invalidated.emit();
@@ -372,8 +373,9 @@ namespace ao::uimodel
       // same state the capability check reports, so it gets the same words.
       if (orderRes.error().code == Error::Code::InvalidState)
       {
-        return makeError(Error::Code::InvalidState,
-                         std::string{i18n::requiredText(textCatalog, i18n::MessageId::ListOrderAuthoringUnavailable)});
+        return makeError(
+          Error::Code::InvalidState,
+          std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable)});
       }
 
       return std::unexpected{orderRes.error()};

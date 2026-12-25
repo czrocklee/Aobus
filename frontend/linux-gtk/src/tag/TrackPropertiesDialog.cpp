@@ -12,7 +12,10 @@
 #include "linux-gtk/layout/LayoutConstants.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/MetadataValueCompleter.h>
@@ -56,7 +59,8 @@
 
 namespace ao::gtk
 {
-  using i18n::MessageId;
+  using i18n::GtkMessageId;
+  using i18n::SharedMessageId;
   namespace
   {
     constexpr int kSectionSpacing = layout::kSpacingLarge;
@@ -108,8 +112,8 @@ namespace ao::gtk
     auto const titleCount = prepareRes ? _formModel.targetCount() : trackIds.size();
     auto const title =
       titleCount > 1
-        ? i18n::requiredFormat(_textCatalog, MessageId::TrackPropertiesSelectedTitle, {{"count", titleCount}})
-        : gtkText(_textCatalog, MessageId::TrackPropertiesTitle);
+        ? i18n::requiredFormat(_textCatalog, SharedMessageId::TrackPropertiesSelectedTitle, {{"count", titleCount}})
+        : gtkText(_textCatalog, SharedMessageId::TrackPropertiesTitle);
 
     set_title(title);
     configureForParent(parent);
@@ -124,7 +128,7 @@ namespace ao::gtk
     else
     {
       _sessionErrorLabel.set_text(i18n::requiredFormat(
-        _textCatalog, MessageId::TrackPropertiesEditingUnavailable, {{"detail", prepareRes.error().message}}));
+        _textCatalog, SharedMessageId::TrackPropertiesEditingUnavailable, {{"detail", prepareRes.error().message}}));
       _sessionErrorLabel.set_visible(true);
     }
 
@@ -173,8 +177,8 @@ namespace ao::gtk
 
   void TrackPropertiesDialog::buildUi()
   {
-    addCancelAction(gtkText(_textCatalog, MessageId::CommonClose), Gtk::ResponseType::CLOSE);
-    _saveButton = addPrimaryAction(gtkText(_textCatalog, MessageId::CommonSave), Gtk::ResponseType::OK);
+    addCancelAction(gtkText(_textCatalog, SharedMessageId::CommonClose), Gtk::ResponseType::CLOSE);
+    _saveButton = addPrimaryAction(gtkText(_textCatalog, SharedMessageId::CommonSave), Gtk::ResponseType::OK);
     _saveButton->set_sensitive(false);
 
     _notebook.add_css_class("ao-properties-notebook");
@@ -233,7 +237,7 @@ namespace ao::gtk
         auto* const controls = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, layout::kSpacingSmall);
         controls->append(*widget);
         auto const clearLabel = i18n::requiredFormat(
-          _textCatalog, MessageId::TrackClearFieldForTracks, {{"field", row.label}, {"count", targetCount}});
+          _textCatalog, SharedMessageId::TrackClearFieldForTracks, {{"field", row.label}, {"count", targetCount}});
         editor.clearButton = Gtk::make_managed<Gtk::ToggleButton>(clearLabel);
 
         if (auto* const label = dynamic_cast<Gtk::Label*>(editor.clearButton->get_child()); label != nullptr)
@@ -256,7 +260,7 @@ namespace ao::gtk
 
     _metadataBox.append(*list);
     _metadataBox.append(_creditsEditor);
-    _notebook.append_page(_metadataScroll, gtkText(_textCatalog, MessageId::TrackMetadataHeading));
+    _notebook.append_page(_metadataScroll, gtkText(_textCatalog, SharedMessageId::TrackMetadataHeading));
   }
 
   void TrackPropertiesDialog::buildPropertiesTab()
@@ -285,7 +289,7 @@ namespace ao::gtk
     }
 
     _propertiesBox.append(*list);
-    _notebook.append_page(_propertiesScroll, gtkText(_textCatalog, MessageId::TrackPropertiesTitle));
+    _notebook.append_page(_propertiesScroll, gtkText(_textCatalog, SharedMessageId::TrackPropertiesTitle));
   }
 
   Gtk::Widget* TrackPropertiesDialog::createEditorWidget(rt::TrackField field,
@@ -435,11 +439,11 @@ namespace ao::gtk
                   {
                     owner->setInteractionState(InteractionState::Editing);
                     AppDialog::presentMessage(*owner,
-                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
+                                              gtkText(owner->_textCatalog, SharedMessageId::TrackSaveFailed),
                                               replyRes.error().message,
                                               {
                                                 AppDialogAction{
-                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .label = gtkText(owner->_textCatalog, SharedMessageId::CommonClose),
                                                   .responseId = Gtk::ResponseType::CLOSE,
                                                   .role = AppDialogActionRole::Cancel,
                                                 },
@@ -455,11 +459,11 @@ namespace ao::gtk
                   {
                     owner->setInteractionState(InteractionState::Editing);
                     AppDialog::presentMessage(*owner,
-                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
-                                              gtkText(owner->_textCatalog, MessageId::LibraryBusyTryAgain),
+                                              gtkText(owner->_textCatalog, SharedMessageId::TrackSaveFailed),
+                                              gtkText(owner->_textCatalog, SharedMessageId::LibraryBusyTryAgain),
                                               {
                                                 AppDialogAction{
-                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .label = gtkText(owner->_textCatalog, SharedMessageId::CommonClose),
                                                   .responseId = Gtk::ResponseType::CLOSE,
                                                   .role = AppDialogActionRole::Cancel,
                                                 },
@@ -472,14 +476,14 @@ namespace ao::gtk
                   {
                     owner->setInteractionState(InteractionState::Editing);
                     auto const message = state == uimodel::TrackPropertiesCommitState::Unavailable
-                                           ? MessageId::TrackEditingUnavailable
-                                           : MessageId::GtkTrackSaveStale;
+                                           ? i18n::MessageRef{SharedMessageId::TrackEditingUnavailable}
+                                           : i18n::MessageRef{GtkMessageId::TrackSaveStale};
                     AppDialog::presentMessage(*owner,
-                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveStaleTitle),
+                                              gtkText(owner->_textCatalog, SharedMessageId::TrackSaveStaleTitle),
                                               gtkText(owner->_textCatalog, message),
                                               {
                                                 AppDialogAction{
-                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .label = gtkText(owner->_textCatalog, SharedMessageId::CommonClose),
                                                   .responseId = Gtk::ResponseType::CLOSE,
                                                   .role = AppDialogActionRole::Cancel,
                                                 },
@@ -513,16 +517,16 @@ namespace ao::gtk
 
     _discardPrompt =
       AppDialog::presentMessage(*this,
-                                gtkText(_textCatalog, MessageId::GtkTrackCreditsDiscardTitle),
-                                gtkText(_textCatalog, MessageId::GtkTrackCreditsDiscardMessage),
+                                gtkText(_textCatalog, GtkMessageId::TrackCreditsDiscardTitle),
+                                gtkText(_textCatalog, GtkMessageId::TrackCreditsDiscardMessage),
                                 {
                                   AppDialogAction{
-                                    .label = gtkText(_textCatalog, MessageId::CommonKeepEditing),
+                                    .label = gtkText(_textCatalog, SharedMessageId::CommonKeepEditing),
                                     .responseId = Gtk::ResponseType::CANCEL,
                                     .role = AppDialogActionRole::Cancel,
                                   },
                                   AppDialogAction{
-                                    .label = gtkText(_textCatalog, MessageId::CommonDiscardChanges),
+                                    .label = gtkText(_textCatalog, SharedMessageId::CommonDiscardChanges),
                                     .responseId = Gtk::ResponseType::REJECT,
                                     .role = AppDialogActionRole::Primary,
                                   },

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "i18n/MessageIds.h"
 #include "i18n/WinUiResourceProjection.h"
 #include "testing/TestFixtureSupport.h"
 
@@ -24,6 +23,13 @@ namespace ao::winui::test
 {
   namespace
   {
+    constexpr auto kCanonicalIds = std::to_array<std::string_view>({
+#define AO_I18N_MESSAGE(id, key) key, // NOLINT(cppcoreguidelines-macro-usage)
+#include <ao/i18n/SharedMessageInventory.def>
+#include <ao/i18n/WinUiMessageInventory.def>
+#undef AO_I18N_MESSAGE
+    });
+
     /// Every way the WinUI frontend can reach a declared string resource.
     struct ResourceReferences final
     {
@@ -216,9 +222,9 @@ namespace ao::winui::test
     {
       auto names = englishOnlyResourceNames();
 
-      for (auto const& definition : i18n::detail::kMessageDefinitions)
+      for (auto const id : kCanonicalIds)
       {
-        names.emplace(definition.key);
+        names.emplace(id);
       }
 
       for (auto const& alias : i18n::detail::kWinUiResourceAliases)
@@ -282,17 +288,11 @@ namespace ao::winui::test
   TEST_CASE("StringResource - generated native aliases connect canonical messages to reachable WinUI ids")
   {
     auto const references = frontendReferences();
-    auto canonicalIds = std::set<std::string_view>{};
-
-    for (auto const& definition : i18n::detail::kMessageDefinitions)
-    {
-      canonicalIds.emplace(definition.key);
-    }
 
     for (auto const& alias : i18n::detail::kWinUiResourceAliases)
     {
       INFO("resource alias " << alias.resourceId);
-      CHECK(canonicalIds.contains(alias.messageId));
+      CHECK(std::ranges::contains(kCanonicalIds, alias.messageId));
       CHECK(isReachable(references, std::string{alias.resourceId}));
     }
   }
@@ -300,17 +300,11 @@ namespace ao::winui::test
   TEST_CASE("StringResource - generated positional projections retain canonical reachable ids")
   {
     auto const references = frontendReferences();
-    auto canonicalIds = std::set<std::string_view>{};
-
-    for (auto const& definition : i18n::detail::kMessageDefinitions)
-    {
-      canonicalIds.emplace(definition.key);
-    }
 
     for (auto const& positional : i18n::detail::kWinUiPositionalResources)
     {
       INFO("positional resource " << positional.messageId);
-      CHECK(canonicalIds.contains(positional.messageId));
+      CHECK(std::ranges::contains(kCanonicalIds, positional.messageId));
       CHECK(isReachable(references, std::string{positional.messageId}));
     }
   }

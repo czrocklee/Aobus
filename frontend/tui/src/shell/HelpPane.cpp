@@ -8,8 +8,10 @@
 #include "tui/input/Keymap.h"
 #include "tui/shell/Render.h"
 #include "tui/shell/ShellInteractionModel.h"
-#include "tui/shell/ShellText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
@@ -18,6 +20,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -29,86 +32,116 @@ namespace ao::tui
   {
     struct HelpPaneRowSpec final
     {
-      i18n::MessageId groupId = i18n::MessageId::Count;
-      i18n::MessageId descriptionId = i18n::MessageId::Count;
-      std::string_view command{};
+      std::optional<i18n::MessageRef> optGroupId{};
+      i18n::MessageRef descriptionId;
+      std::string_view usage{};
+      std::span<KeyAction const> actions{};
     };
+
+    constexpr auto kFocusActions = std::to_array<KeyAction>({KeyAction::SwitchWorkspaceFocus});
+    constexpr auto kPreviousRowActions = std::to_array<KeyAction>({KeyAction::PreviousRow});
+    constexpr auto kNextRowActions = std::to_array<KeyAction>({KeyAction::NextRow});
+    constexpr auto kSectionActions = std::to_array<KeyAction>({KeyAction::PreviousSection, KeyAction::NextSection});
+    constexpr auto kQuickFilterActions = std::to_array<KeyAction>({KeyAction::OpenQuickFilter});
+    constexpr auto kPlaybackActions =
+      std::to_array<KeyAction>({KeyAction::PlaySelection, KeyAction::PlaybackPlayPause, KeyAction::PlaybackStop});
+    constexpr auto kSeekBackwardActions = std::to_array<KeyAction>({KeyAction::SeekBackward});
+    constexpr auto kSeekForwardActions = std::to_array<KeyAction>({KeyAction::SeekForward});
+    constexpr auto kVolumeDownActions = std::to_array<KeyAction>({KeyAction::VolumeDown});
+    constexpr auto kVolumeUpActions = std::to_array<KeyAction>({KeyAction::VolumeUp});
+    constexpr auto kSelectionActions = std::to_array<KeyAction>(
+      {KeyAction::SelectToggle, KeyAction::SelectVisual, KeyAction::SelectAll, KeyAction::SelectClear});
+    constexpr auto kFocusDetailsActions = std::to_array<KeyAction>({KeyAction::FocusDetails});
+    constexpr auto kResizeActions = std::to_array<KeyAction>({KeyAction::BeginPanelResize});
 
     constexpr auto kHelpPaneRowSpecs = std::to_array<HelpPaneRowSpec>({
       {
-        .groupId = i18n::MessageId::TuiKeyGroupNavigation,
-        .descriptionId = i18n::MessageId::TuiGoToTitle,
-        .command = ":goto",
+        .optGroupId = i18n::TuiMessageId::KeyGroupNavigation,
+        .descriptionId = i18n::TuiMessageId::GoToTitle,
+        .usage = ":goto",
       },
-      {.descriptionId = i18n::MessageId::TuiShellHelpCurrentTrack, .command = ":current"},
-      {.descriptionId = i18n::MessageId::TuiGoToArtist, .command = ":artist"},
-      {.descriptionId = i18n::MessageId::TuiGoToAlbum, .command = ":album"},
-      {.descriptionId = i18n::MessageId::TuiWorkspaceBack, .command = ":back"},
-      {.descriptionId = i18n::MessageId::TuiWorkspaceForward, .command = ":forward"},
-      {.groupId = i18n::MessageId::TuiKeyGroupBrowse, .descriptionId = i18n::MessageId::TuiNavigationFocus},
-      {.descriptionId = i18n::MessageId::TuiSettingsPreviousRow},
-      {.descriptionId = i18n::MessageId::TuiSettingsNextRow},
-      {.descriptionId = i18n::MessageId::TuiShellHelpPreviousNextGroup},
-      {.descriptionId = i18n::MessageId::TuiShellHelpQuickFilter, .command = kQuickFilterUsage},
-      {.descriptionId = i18n::MessageId::TuiShellDetailEditQuickFilter, .command = ":filter"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpClearFilter, .command = ":clear"},
-      {.descriptionId = i18n::MessageId::TuiShellDetailSortColumn, .command = ":sort <column-id>"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpReloadList, .command = ":reload"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpScan, .command = ":scan / :scan cancel"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpCurrentTrack, .usage = ":current"},
+      {.descriptionId = i18n::SharedMessageId::GoToArtist, .usage = ":artist"},
+      {.descriptionId = i18n::SharedMessageId::GoToAlbum, .usage = ":album"},
+      {.descriptionId = i18n::SharedMessageId::WorkspaceBack, .usage = ":back"},
+      {.descriptionId = i18n::SharedMessageId::WorkspaceForward, .usage = ":forward"},
       {
-        .groupId = i18n::MessageId::TrackPresentationListOrder,
-        .descriptionId = i18n::MessageId::ListMoveUp,
-        .command = ":order up",
+        .optGroupId = i18n::TuiMessageId::KeyGroupBrowse,
+        .descriptionId = i18n::TuiMessageId::NavigationFocus,
+        .actions = kFocusActions,
       },
-      {.descriptionId = i18n::MessageId::ListMoveDown, .command = ":order down"},
-      {.descriptionId = i18n::MessageId::ListMoveToTop, .command = ":order top"},
-      {.descriptionId = i18n::MessageId::ListMoveToBottom, .command = ":order bottom"},
-      {.descriptionId = i18n::MessageId::ListResetOrder, .command = ":order reset"},
+      {.descriptionId = i18n::TuiMessageId::SettingsPreviousRow, .actions = kPreviousRowActions},
+      {.descriptionId = i18n::TuiMessageId::SettingsNextRow, .actions = kNextRowActions},
       {
-        .groupId = i18n::MessageId::TuiKeyGroupPlayback,
-        .descriptionId = i18n::MessageId::TuiShellHelpPlayback,
-        .command = ":play :pause :stop",
+        .descriptionId = i18n::TuiMessageId::ShellHelpPreviousNextGroup,
+        .actions = kSectionActions,
       },
-      {.descriptionId = i18n::MessageId::PlaybackControlPreviousTrack, .command = ":previous"},
-      {.descriptionId = i18n::MessageId::PlaybackControlNextTrack, .command = ":next"},
-      {.descriptionId = i18n::MessageId::PlaybackActionToggleShuffle, .command = ":shuffle"},
-      {.descriptionId = i18n::MessageId::PlaybackActionCycleRepeat, .command = ":repeat"},
-      {.descriptionId = i18n::MessageId::TuiSettingsSeekBack},
-      {.descriptionId = i18n::MessageId::TuiSettingsSeekForward},
-      {.descriptionId = i18n::MessageId::TuiSettingsVolumeDown},
-      {.descriptionId = i18n::MessageId::TuiSettingsVolumeUp},
-      {.descriptionId = i18n::MessageId::PlaybackActionToggleMute, .command = ":mute"},
       {
-        .groupId = i18n::MessageId::TuiKeyGroupSelection,
-        .descriptionId = i18n::MessageId::TuiShellHelpSelect,
-        .command = ":select toggle / :select visual / :select all / :select clear",
+        .descriptionId = i18n::TuiMessageId::ShellHelpQuickFilter,
+        .usage = kQuickFilterUsage,
+        .actions = kQuickFilterActions,
       },
-      {.descriptionId = i18n::MessageId::TuiShellDetailEditProperties, .command = ":edit"},
-      {.descriptionId = i18n::MessageId::TuiShellDetailEditTags, .command = ":tags"},
+      {.descriptionId = i18n::TuiMessageId::ShellDetailEditQuickFilter, .usage = ":filter"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpClearFilter, .usage = ":clear"},
+      {.descriptionId = i18n::TuiMessageId::ShellDetailSortColumn, .usage = ":sort <column-id>"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpReloadList, .usage = ":reload"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpScan, .usage = ":scan / :scan cancel"},
       {
-        .groupId = i18n::MessageId::TuiKeyGroupPanels,
-        .descriptionId = i18n::MessageId::TuiShellHelpChooseList,
-        .command = ":lists",
+        .optGroupId = i18n::SharedMessageId::TrackPresentationListOrder,
+        .descriptionId = i18n::SharedMessageId::ListMoveUp,
+        .usage = ":order up",
       },
-      {.descriptionId = i18n::MessageId::ListNew, .command = ":list new"},
-      {.descriptionId = i18n::MessageId::ListEdit, .command = ":list edit"},
-      {.descriptionId = i18n::MessageId::ListDelete, .command = ":list delete"},
-      {.descriptionId = i18n::MessageId::TuiNavigationPin, .command = ":sidebar"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpTrackDetail, .command = ":detail"},
-      {.descriptionId = i18n::MessageId::TuiDetailFocus},
-      {.descriptionId = i18n::MessageId::TuiPanelResize},
-      {.descriptionId = i18n::MessageId::TuiBeginPanelResize},
-      {.descriptionId = i18n::MessageId::TuiShellHelpAudioPipeline, .command = ":pipeline"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpOutputDevice, .command = ":output"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpChooseView, .command = ":views"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpNotifications, .command = ":notifications"},
-      {.descriptionId = i18n::MessageId::TuiShellHelpSwitchPresentation, .command = ":view <id>"},
+      {.descriptionId = i18n::SharedMessageId::ListMoveDown, .usage = ":order down"},
+      {.descriptionId = i18n::SharedMessageId::ListMoveToTop, .usage = ":order top"},
+      {.descriptionId = i18n::SharedMessageId::ListMoveToBottom, .usage = ":order bottom"},
+      {.descriptionId = i18n::SharedMessageId::ListResetOrder, .usage = ":order reset"},
       {
-        .groupId = i18n::MessageId::TuiKeyGroupApplication,
-        .descriptionId = i18n::MessageId::SettingsTitle,
-        .command = ":settings",
+        .optGroupId = i18n::TuiMessageId::KeyGroupPlayback,
+        .descriptionId = i18n::TuiMessageId::ShellHelpPlayback,
+        .usage = ":play :pause :stop",
+        .actions = kPlaybackActions,
       },
-      {.descriptionId = i18n::MessageId::TuiShellHelpQuit, .command = ":quit"},
+      {.descriptionId = i18n::SharedMessageId::PlaybackControlPreviousTrack, .usage = ":previous"},
+      {.descriptionId = i18n::SharedMessageId::PlaybackControlNextTrack, .usage = ":next"},
+      {.descriptionId = i18n::SharedMessageId::PlaybackActionToggleShuffle, .usage = ":shuffle"},
+      {.descriptionId = i18n::SharedMessageId::PlaybackActionCycleRepeat, .usage = ":repeat"},
+      {.descriptionId = i18n::SharedMessageId::SettingsSeekBack, .actions = kSeekBackwardActions},
+      {.descriptionId = i18n::SharedMessageId::SettingsSeekForward, .actions = kSeekForwardActions},
+      {.descriptionId = i18n::SharedMessageId::SettingsVolumeDown, .actions = kVolumeDownActions},
+      {.descriptionId = i18n::SharedMessageId::SettingsVolumeUp, .actions = kVolumeUpActions},
+      {.descriptionId = i18n::SharedMessageId::PlaybackActionToggleMute, .usage = ":mute"},
+      {
+        .optGroupId = i18n::TuiMessageId::KeyGroupSelection,
+        .descriptionId = i18n::TuiMessageId::ShellHelpSelect,
+        .usage = ":select toggle / :select visual / :select all / :select clear",
+        .actions = kSelectionActions,
+      },
+      {.descriptionId = i18n::TuiMessageId::ShellDetailEditProperties, .usage = ":edit"},
+      {.descriptionId = i18n::TuiMessageId::ShellDetailEditTags, .usage = ":tags"},
+      {
+        .optGroupId = i18n::TuiMessageId::KeyGroupPanels,
+        .descriptionId = i18n::TuiMessageId::ShellHelpChooseList,
+        .usage = ":lists",
+      },
+      {.descriptionId = i18n::SharedMessageId::ListNew, .usage = ":list new"},
+      {.descriptionId = i18n::SharedMessageId::ListEdit, .usage = ":list edit"},
+      {.descriptionId = i18n::SharedMessageId::ListDelete, .usage = ":list delete"},
+      {.descriptionId = i18n::TuiMessageId::NavigationPin, .usage = ":sidebar"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpTrackDetail, .usage = ":detail"},
+      {.descriptionId = i18n::TuiMessageId::DetailFocus, .actions = kFocusDetailsActions},
+      {.descriptionId = i18n::TuiMessageId::PanelResize, .usage = "Shift+← / →"},
+      {.descriptionId = i18n::TuiMessageId::BeginPanelResize, .actions = kResizeActions},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpAudioPipeline, .usage = ":pipeline"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpOutputDevice, .usage = ":output"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpChooseView, .usage = ":views"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpNotifications, .usage = ":notifications"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpSwitchPresentation, .usage = ":view <id>"},
+      {
+        .optGroupId = i18n::TuiMessageId::KeyGroupApplication,
+        .descriptionId = i18n::SharedMessageId::SettingsTitle,
+        .usage = ":settings",
+      },
+      {.descriptionId = i18n::TuiMessageId::ShellHelpQuit, .usage = ":quit"},
     });
     constexpr std::int32_t kHelpPaneColumnGap = 2;
 
@@ -136,31 +169,7 @@ namespace ao::tui
 
     std::string helpShortcut(KeymapPlan const& keymapPlan, HelpPaneRowSpec const& spec)
     {
-      auto const joinComplete = [&](std::span<KeyAction const> const actions)
-      {
-        auto result = std::string{};
-
-        for (auto const action : actions)
-        {
-          auto const shortcut = keymapPlan.shortcutFor(action);
-
-          if (shortcut.empty())
-          {
-            return std::string{};
-          }
-
-          if (!result.empty())
-          {
-            result += " / ";
-          }
-
-          result += shortcut;
-        }
-
-        return result;
-      };
-
-      if (auto const optCommand = parseCommand(spec.command); optCommand)
+      if (auto const optCommand = parseCommand(spec.usage); optCommand)
       {
         if (auto shortcut = commandShortcut(keymapPlan, optCommand->action); !shortcut.empty())
         {
@@ -168,65 +177,47 @@ namespace ao::tui
         }
       }
 
-      switch (spec.descriptionId)
+      auto result = std::string{};
+
+      for (auto const action : spec.actions)
       {
-        case i18n::MessageId::TuiSettingsPreviousRow:
-          return std::string{keymapPlan.shortcutFor(KeyAction::PreviousRow)};
-        case i18n::MessageId::TuiSettingsNextRow: return std::string{keymapPlan.shortcutFor(KeyAction::NextRow)};
-        case i18n::MessageId::TuiBeginPanelResize:
-          return std::string{keymapPlan.shortcutFor(KeyAction::BeginPanelResize)};
-        case i18n::MessageId::TuiPanelResize: return "Shift+← / →";
-        case i18n::MessageId::TuiDetailFocus: return std::string{keymapPlan.shortcutFor(KeyAction::FocusDetails)};
-        case i18n::MessageId::TuiNavigationFocus:
-          return std::string{keymapPlan.shortcutFor(KeyAction::SwitchWorkspaceFocus)};
-        case i18n::MessageId::TuiShellHelpQuickFilter:
-          return std::string{keymapPlan.shortcutFor(KeyAction::OpenQuickFilter)};
-        case i18n::MessageId::TuiShellHelpPlayback:
+        auto const shortcut = keymapPlan.shortcutFor(action);
+
+        if (shortcut.empty())
         {
-          constexpr auto kActions =
-            std::to_array({KeyAction::PlaySelection, KeyAction::PlaybackPlayPause, KeyAction::PlaybackStop});
-          return joinComplete(kActions);
+          return {};
         }
-        case i18n::MessageId::TuiShellHelpPreviousNextGroup:
+
+        if (!result.empty())
         {
-          constexpr auto kActions = std::to_array({KeyAction::PreviousSection, KeyAction::NextSection});
-          return joinComplete(kActions);
+          result += " / ";
         }
-        case i18n::MessageId::TuiSettingsSeekBack: return std::string{keymapPlan.shortcutFor(KeyAction::SeekBackward)};
-        case i18n::MessageId::TuiSettingsSeekForward:
-          return std::string{keymapPlan.shortcutFor(KeyAction::SeekForward)};
-        case i18n::MessageId::TuiSettingsVolumeDown: return std::string{keymapPlan.shortcutFor(KeyAction::VolumeDown)};
-        case i18n::MessageId::TuiSettingsVolumeUp: return std::string{keymapPlan.shortcutFor(KeyAction::VolumeUp)};
-        case i18n::MessageId::TuiShellHelpSelect:
-        {
-          constexpr auto kActions = std::to_array(
-            {KeyAction::SelectToggle, KeyAction::SelectVisual, KeyAction::SelectAll, KeyAction::SelectClear});
-          return joinComplete(kActions);
-        }
-        case i18n::MessageId::TuiShellHelpQuit: return std::string{keymapPlan.shortcutFor(KeyAction::Quit)};
-        default: return {};
+
+        result += shortcut;
       }
+
+      return result;
     }
 
     ResolvedHelpPane resolveHelpPane(i18n::MessageCatalog const& textCatalog, KeymapPlan const& keymapPlan)
     {
       auto result = ResolvedHelpPane{};
+      std::size_t index = 0;
 
-      for (std::size_t index = 0; index < kHelpPaneRowSpecs.size(); ++index)
+      for (auto const& spec : kHelpPaneRowSpecs)
       {
-        auto const& spec = kHelpPaneRowSpecs[index];
-        auto& row = result.rows[index];
+        auto& row = result.rows[index++];
 
-        if (spec.groupId != i18n::MessageId::Count)
+        if (spec.optGroupId)
         {
-          row.group = i18n::requiredText(textCatalog, spec.groupId);
+          row.group = i18n::requiredText(textCatalog, *spec.optGroupId);
         }
 
         row.shortcut = helpShortcut(keymapPlan, spec);
 
         if (row.shortcut.empty())
         {
-          row.shortcut = spec.command;
+          row.shortcut = spec.usage;
         }
 
         row.description = i18n::requiredText(textCatalog, spec.descriptionId);
@@ -234,7 +225,7 @@ namespace ao::tui
         result.descriptionColumns = std::max(result.descriptionColumns, cellWidth(row.description));
       }
 
-      result.footer = chromeText(textCatalog, i18n::MessageId::TuiShellHelpFooter);
+      result.footer = i18n::requiredFormat(textCatalog, i18n::TuiMessageId::ShellHelpFooter, {{"closeKey", "Esc"}});
       return result;
     }
 

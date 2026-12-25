@@ -4,6 +4,7 @@
 #include "tui/track/TrackSection.h"
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -18,7 +19,7 @@ namespace ao::tui
   std::string trackSectionDisplayName(i18n::MessageCatalog const& textCatalog, TrackSection const& section)
   {
     return section.primaryText.empty()
-             ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiUntitledSection)}
+             ? std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::UntitledSection)}
              : section.primaryText;
   }
 

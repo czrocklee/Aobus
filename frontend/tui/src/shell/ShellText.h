@@ -3,13 +3,18 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/library/FileStatus.h>
 
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {
@@ -21,14 +26,12 @@ namespace ao::tui
   struct TrackFileIssue final
   {
     char marker;
-    i18n::MessageId message;
+    i18n::SharedMessageId message;
   };
 
   std::optional<TrackFileIssue> trackFileIssue(library::FileStatus status) noexcept;
 
-  /// Resolves argument-free text and the fixed argument-bearing TUI chrome cases; other invalid selections fail closed.
-  std::string chromeText(i18n::MessageCatalog const& catalog, i18n::MessageId id);
-  std::string overlayHintText(i18n::MessageCatalog const& catalog, i18n::MessageId id);
+  std::string chromeText(i18n::MessageCatalog const& catalog, i18n::MessageRef id);
   std::string playbackVolume(i18n::MessageCatalog const& catalog, std::int32_t percent);
   std::string trackDisplayTitle(i18n::MessageCatalog const& catalog, rt::TrackRow const& row);
   std::string librarySection(i18n::MessageCatalog const& catalog, std::string_view name);

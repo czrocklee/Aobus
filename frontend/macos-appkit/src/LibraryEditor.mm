@@ -9,7 +9,10 @@
 #include "macos-appkit/NativeCallback.h"
 #include "macos-appkit/TrackCreditsEditor.h"
 #include <ao/Contract.h>
+#include <ao/i18n/AppKitMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
@@ -60,7 +63,9 @@ namespace
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
   using ao::appkit::utf8;
-  using ao::i18n::MessageId;
+  using ao::i18n::AppKitMessageId;
+  using ao::i18n::MessageRef;
+  using ao::i18n::SharedMessageId;
   using ao::rt::TrackField;
 
   NSTextField* textLabel(NSString* text, CGFloat size, BOOL secondary = NO)
@@ -145,7 +150,7 @@ namespace
 - (void)toggleEmptyTag:(NSButton*)sender;
 - (BOOL)canToggleEmptyTag;
 - (void)refreshEmptyTagButton;
-- (NSString*)text:(MessageId)message;
+- (NSString*)text:(MessageRef)message;
 - (void)buildProperties;
 - (void)buildList;
 - (void)refreshCreditsSummary;
@@ -219,7 +224,7 @@ namespace
   return self;
 }
 
-- (NSString*)text:(MessageId)message
+- (NSString*)text:(MessageRef)message
 {
   return ao::appkit::catalogText(_model->catalog(), message);
 }
@@ -273,9 +278,9 @@ namespace
       cover.imageScaling = NSImageScaleProportionallyUpOrDown;
       cover.image = _artwork;
       cover.accessibilityElement = YES;
-      cover.accessibilityLabel = [self text:MessageId::CoverArtTitle];
+      cover.accessibilityLabel = [self text:SharedMessageId::CoverArtTitle];
       cover.accessibilityValue =
-        [self text:cover.image == nil ? MessageId::CoverArtNone : MessageId::AppKitArtworkAvailable];
+        [self text:cover.image == nil ? SharedMessageId::CoverArtNone : SharedMessageId::ArtworkAvailable];
       cover.translatesAutoresizingMaskIntoConstraints = NO;
       [_content addSubview:cover];
       auto* const title = textLabel(nativeText(state.title), kTitleSize);
@@ -284,14 +289,14 @@ namespace
       title.maximumNumberOfLines = 1;
       title.translatesAutoresizingMaskIntoConstraints = NO;
       [_content addSubview:title];
-      NSString* summary = [self text:MessageId::AppKitCollectionHint];
+      NSString* summary = [self text:SharedMessageId::CollectionHint];
 
       if (state.kind == ao::appkit::LibraryEditorKind::Properties)
       {
         auto const count = _model->propertyTargetCount();
         title.stringValue =
-          count == 1 ? [self text:MessageId::TrackDetailsTitle]
-                     : ao::appkit::catalogFormat(_model->catalog(), MessageId::AppKitEditTracks, {{"count", count}});
+          count == 1 ? [self text:SharedMessageId::TrackDetailsTitle]
+                     : ao::appkit::catalogFormat(_model->catalog(), SharedMessageId::EditTracks, {{"count", count}});
         auto const album =
           std::ranges::find(state.fields, TrackField::Album, [](auto const& field) { return field.spec.field; });
 
@@ -309,24 +314,24 @@ namespace
 
         summary = album != state.fields.end() && !album->mixed && !album->text.empty()
                     ? nativeText(album->text)
-                    : [self text:MessageId::AppKitSelectedMusic];
+                    : [self text:SharedMessageId::SelectedMusic];
       }
       else
       {
         auto* const symbol = [NSImage imageWithSystemSymbolName:@"music.note.list"
-                                       accessibilityDescription:[self text:MessageId::AppKitSavedList]];
+                                       accessibilityDescription:[self text:SharedMessageId::SavedList]];
         cover.image = symbol;
         cover.imageScaling = NSImageScaleNone;
 
         if (state.kind == ao::appkit::LibraryEditorKind::DeleteList)
         {
-          title.stringValue = [self text:MessageId::AppKitDeleteListQuestion];
-          summary = [self text:MessageId::AppKitDeleteListHint];
+          title.stringValue = [self text:SharedMessageId::DeleteListQuestion];
+          summary = [self text:SharedMessageId::DeleteListHint];
         }
         else if (state.kind == ao::appkit::LibraryEditorKind::Membership)
         {
           summary = ao::appkit::catalogFormat(
-            _model->catalog(), MessageId::AppKitUpdatingTracks, {{"count", state.membershipTargetCount}});
+            _model->catalog(), SharedMessageId::UpdatingTracks, {{"count", state.membershipTargetCount}});
         }
       }
 
@@ -371,13 +376,15 @@ namespace
       _message.identifier = @"editor-status";
       _message.translatesAutoresizingMaskIntoConstraints = NO;
       [_content addSubview:_message];
-      _cancel = [NSButton buttonWithTitle:[self text:MessageId::CommonCancel] target:self action:@selector(cancel:)];
+      _cancel = [NSButton buttonWithTitle:[self text:SharedMessageId::CommonCancel]
+                                   target:self
+                                   action:@selector(cancel:)];
       _cancel.bezelStyle = NSBezelStyleRounded;
       _cancel.controlSize = _modern != NO ? NSControlSizeLarge : NSControlSizeRegular;
       _cancel.keyEquivalent = @"\033";
       _save = [NSButton buttonWithTitle:state.kind == ao::appkit::LibraryEditorKind::DeleteList
-                                          ? [self text:MessageId::AppKitDeleteList]
-                                          : [self text:MessageId::AppKitSaveChanges]
+                                          ? [self text:SharedMessageId::DeleteList]
+                                          : [self text:SharedMessageId::SaveChanges]
                                  target:self
                                  action:@selector(save:)];
       _save.bezelStyle = NSBezelStyleRounded;
@@ -510,7 +517,7 @@ namespace
 
     if (auto const optKind = ao::rt::creditKindForTrackField(_model->state().fields.at(field.tag).spec.field); optKind)
     {
-      auto* const action = [NSButton buttonWithTitle:[self text:MessageId::TrackCreditsReplace]
+      auto* const action = [NSButton buttonWithTitle:[self text:SharedMessageId::TrackCreditsReplace]
                                               target:self
                                               action:@selector(editCredits:)];
       action.tag = static_cast<NSInteger>(*optKind);
@@ -523,20 +530,20 @@ namespace
     if (editable != NO)
     {
       auto* const image = [NSImage imageWithSystemSymbolName:@"ellipsis"
-                                    accessibilityDescription:[self text:MessageId::AppKitFieldActions]];
+                                    accessibilityDescription:[self text:AppKitMessageId::FieldActions]];
       auto* const action = image != nil ? [NSButton buttonWithImage:image target:self action:@selector(fieldActions:)]
                                         : [NSButton buttonWithTitle:@"…" target:self action:@selector(fieldActions:)];
       action.bordered = NO;
       action.tag = field.tag;
       action.toolTip =
-        ao::appkit::catalogFormat(_model->catalog(), MessageId::AppKitFieldActionsFor, {{"field", utf8(label)}});
+        ao::appkit::catalogFormat(_model->catalog(), AppKitMessageId::FieldActionsFor, {{"field", utf8(label)}});
       action.accessibilityLabel = action.toolTip;
       action.identifier = @"field-actions";
       auto const count = _model->propertyTargetCount();
       auto* const clearTitle = count > 1 ? ao::appkit::catalogFormat(_model->catalog(),
-                                                                     MessageId::TrackClearFieldForTracks,
+                                                                     SharedMessageId::TrackClearFieldForTracks,
                                                                      {{"field", utf8(label)}, {"count", count}})
-                                         : [self text:MessageId::AppKitClearSelectedField];
+                                         : [self text:SharedMessageId::ClearSelectedField];
       // Only the field-actions gesture tracks this menu; NSView.menu would also install a context menu.
       auto* const menu = [[NSMenu alloc] initWithTitle:action.toolTip];
       action.cell.representedObject = menu;
@@ -546,7 +553,7 @@ namespace
 
       if (count > 1)
       {
-        auto* const restore = [menu addItemWithTitle:[self text:MessageId::AppKitRestoreFieldValue]
+        auto* const restore = [menu addItemWithTitle:[self text:SharedMessageId::RestoreFieldValue]
                                               action:@selector(restoreField:)
                                        keyEquivalent:@""];
         restore.target = self;
@@ -562,11 +569,11 @@ namespace
 
 - (void)buildProperties
 {
-  [self addSection:[self text:MessageId::AppKitBasicInformation] expanded:YES];
-  [self addSection:[self text:MessageId::AppKitClassificationTags] expanded:YES];
-  [self addSection:[self text:MessageId::AppKitTrackDisc] expanded:static_cast<BOOL>(_modern == NO)];
-  [self addSection:[self text:MessageId::AppKitWorkPerformance] expanded:static_cast<BOOL>(_modern == NO)];
-  [self addSection:[self text:MessageId::AppKitFileInformation] expanded:NO];
+  [self addSection:[self text:AppKitMessageId::BasicInformation] expanded:YES];
+  [self addSection:[self text:AppKitMessageId::ClassificationTags] expanded:YES];
+  [self addSection:[self text:AppKitMessageId::TrackDisc] expanded:static_cast<BOOL>(_modern == NO)];
+  [self addSection:[self text:AppKitMessageId::WorkPerformance] expanded:static_cast<BOOL>(_modern == NO)];
+  [self addSection:[self text:AppKitMessageId::FileInformation] expanded:NO];
   auto const& state = _model->state();
 
   for (std::size_t index = 0; index < state.fields.size(); ++index)
@@ -602,7 +609,7 @@ namespace
     [self addField:field label:nativeText(row.label) section:4 editable:NO];
   }
 
-  [self addSection:[self text:MessageId::TrackCreditsHeading] expanded:YES];
+  [self addSection:[self text:SharedMessageId::TrackCreditsHeading] expanded:YES];
   _creditButtons = [NSMutableArray array];
   _creditsSummary = [[NSStackView alloc] initWithFrame:NSZeroRect];
   _creditsSummary.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -619,8 +626,8 @@ namespace
   _tags.delegate = self;
   _tags.objectValue = tagTokenValues(state.tags);
   _tags.identifier = @"shared-tags";
-  _tags.placeholderString = [self text:MessageId::AppKitAddSharedTags];
-  [self addField:_tags label:[self text:MessageId::AppKitSharedTags] section:1 editable:YES];
+  _tags.placeholderString = [self text:SharedMessageId::AddSharedTags];
+  [self addField:_tags label:[self text:SharedMessageId::SharedTags] section:1 editable:YES];
 
   if (std::ranges::contains(state.tags, std::string{}))
   {
@@ -681,7 +688,7 @@ namespace
     }
 
     auto* const button =
-      [NSButton buttonWithTitle:all ? [self text:MessageId::TrackCreditsAllKinds]
+      [NSButton buttonWithTitle:all ? [self text:SharedMessageId::TrackCreditsAllKinds]
                                     : nativeText(ao::uimodel::trackCreditKindLabel(
                                         _model->catalog(), static_cast<ao::library::CreditKind>(index)))
                          target:self
@@ -698,7 +705,7 @@ namespace
     auto* const label =
       textLabel(ao::appkit::catalogFormat(
                   _model->catalog(),
-                  MessageId::TrackCreditKindSummary,
+                  SharedMessageId::TrackCreditKindSummary,
                   {
                     {"kind", row.kindLabel},
                     {"summary", ao::uimodel::formatTrackCreditNameRole(_model->catalog(), row.name, row.role)},
@@ -787,17 +794,17 @@ namespace
 
 - (void)buildList
 {
-  [self addSection:[self text:MessageId::AppKitListDetails] expanded:YES];
+  [self addSection:[self text:SharedMessageId::ListDetails] expanded:YES];
   auto const& list = _model->state().list;
   auto* const names = @[
-    [self text:MessageId::ListFieldName],
-    [self text:MessageId::ListFieldDescription],
-    [self text:MessageId::ListFieldExpression]
+    [self text:SharedMessageId::ListFieldName],
+    [self text:SharedMessageId::ListFieldDescription],
+    [self text:SharedMessageId::ListFieldExpression]
   ];
   auto* const identifiers = @[@"Name", @"Description", @"Expression"];
   auto* const placeholders = @[
-    [self text:MessageId::ListFieldNamePlaceholder],
-    [self text:MessageId::ListFieldDescriptionPlaceholder],
+    [self text:SharedMessageId::ListFieldNamePlaceholder],
+    [self text:SharedMessageId::ListFieldDescriptionPlaceholder],
     @"#favorites"
   ];
   auto* const values = @[nativeText(list.name), nativeText(list.description), nativeText(list.expression)];
@@ -835,7 +842,7 @@ namespace
     }
   }
 
-  auto* const hint = textLabel([self text:MessageId::AppKitListExpressionHint], kCaptionSize, YES);
+  auto* const hint = textLabel([self text:SharedMessageId::ListExpressionHint], kCaptionSize, YES);
   hint.identifier = @"hint";
   [_groupStacks[0] addView:hint inGravity:NSStackViewGravityLeading];
   [_rows[0] addObject:hint];
@@ -848,8 +855,8 @@ namespace
     auto* const heading = _headings[section];
     auto const expanded = heading.state == NSControlStateValueOn;
     heading.image = [NSImage imageWithSystemSymbolName:expanded ? @"chevron.down" : @"chevron.right"
-                              accessibilityDescription:expanded ? [self text:MessageId::AppKitCollapseSection]
-                                                                : [self text:MessageId::AppKitExpandSection]];
+                              accessibilityDescription:expanded ? [self text:AppKitMessageId::CollapseSection]
+                                                                : [self text:AppKitMessageId::ExpandSection]];
 
     for (NSUInteger rowIndex = 0; rowIndex < _rows[section].count; ++rowIndex)
     {
@@ -907,7 +914,8 @@ namespace
 
   if (_discardAlert != nil)
   {
-    _discardAlert.buttons[0].title = [self text:state.stale ? MessageId::AppKitKeepOpen : MessageId::CommonKeepEditing];
+    _discardAlert.buttons[0].title =
+      state.stale ? [self text:AppKitMessageId::KeepOpen] : [self text:SharedMessageId::CommonKeepEditing];
   }
 
   if (restoreStale)
@@ -925,18 +933,18 @@ namespace
   if (state.error.empty())
   {
     _message.stringValue =
-      state.kind == ao::appkit::LibraryEditorKind::Properties ? [self text:MessageId::AppKitEditsStorageHint] : @"";
+      state.kind == ao::appkit::LibraryEditorKind::Properties ? [self text:SharedMessageId::EditsStorageHint] : @"";
     _message.textColor = NSColor.secondaryLabelColor;
   }
 
   if (state.kind == ao::appkit::LibraryEditorKind::DeleteList && state.error.empty())
   {
-    _message.stringValue = [self text:MessageId::AppKitDeletionKeepsMedia];
+    _message.stringValue = [self text:SharedMessageId::DeletionKeepsMedia];
   }
 
   if (state.busy)
   {
-    _message.stringValue = [self text:MessageId::CommonSaving];
+    _message.stringValue = [self text:SharedMessageId::CommonSaving];
     _message.textColor = NSColor.secondaryLabelColor;
   }
 
@@ -996,12 +1004,13 @@ namespace
       if (!value.changed && _model->propertyTargetCount() > 1)
       {
         // A withdrawn batch input preserves the captured value(s), even while its editor is empty.
-        field.placeholderString = value.mixed ? [self text:MessageId::TrackMultipleValues] : nativeText(value.text);
+        field.placeholderString =
+          value.mixed ? [self text:SharedMessageId::TrackMultipleValues] : nativeText(value.text);
       }
 
       if (value.changed && value.text.empty())
       {
-        field.placeholderString = [self text:MessageId::AppKitWillClear];
+        field.placeholderString = [self text:SharedMessageId::WillClear];
       }
 
       auto const invalid = state.optInvalidField == value.spec.field;
@@ -1073,14 +1082,14 @@ namespace
   {
     _renderedPreview = YES;
     [self addSection:ao::appkit::catalogFormat(_model->catalog(),
-                                               MessageId::AppKitDeletingLists,
+                                               SharedMessageId::DeletingLists,
                                                {{"count", state.optDeletion->deletedLists.size()}})
             expanded:YES];
 
     for (auto const& list : state.optDeletion->deletedLists)
     {
       auto* const field = [NSTextField labelWithString:nativeText(list.name)];
-      [self addField:field label:[self text:MessageId::AppKitList] section:_groups.count - 1 editable:NO];
+      [self addField:field label:[self text:SharedMessageId::ListLabel] section:_groups.count - 1 editable:NO];
     }
 
     [self layoutForm];
@@ -1283,7 +1292,7 @@ namespace
           if (bytes == nullptr)
           {
             _model->markTagInputPending(std::string{
-              ao::i18n::requiredText(_model->catalog(), MessageId::TrackPropertiesTextNormalizationFailed)});
+              ao::i18n::requiredText(_model->catalog(), SharedMessageId::TrackPropertiesTextNormalizationFailed)});
 
             if (_panel == panel && _model->state().kind == ao::appkit::LibraryEditorKind::Properties)
             {
@@ -1405,11 +1414,11 @@ namespace
   if (_model->state().dirty || _model->creditsEditor().hasDraftChanges())
   {
     auto* const alert = [[NSAlert alloc] init];
-    alert.messageText = [self text:MessageId::AppKitDiscardQuestion];
-    alert.informativeText = [self text:MessageId::AppKitDiscardHint];
-    [alert
-      addButtonWithTitle:[self text:_model->state().stale ? MessageId::AppKitKeepOpen : MessageId::CommonKeepEditing]];
-    [alert addButtonWithTitle:[self text:MessageId::CommonDiscardChanges]];
+    alert.messageText = [self text:SharedMessageId::DiscardQuestion];
+    alert.informativeText = [self text:SharedMessageId::DiscardHint];
+    [alert addButtonWithTitle:_model->state().stale ? [self text:AppKitMessageId::KeepOpen]
+                                                    : [self text:SharedMessageId::CommonKeepEditing]];
+    [alert addButtonWithTitle:[self text:SharedMessageId::CommonDiscardChanges]];
     alert.buttons[1].hasDestructiveAction = YES;
     // Let the application join this close decision when Quit arrives later.
     alert.window.preventsApplicationTerminationWhenModal = NO;

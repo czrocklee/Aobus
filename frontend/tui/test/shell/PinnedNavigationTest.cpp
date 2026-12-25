@@ -24,6 +24,7 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/library/LibraryCommands.h>
@@ -245,7 +246,7 @@ namespace ao::tui::test
       {
         auto const rendered = render(catalog, columns);
         CAPTURE(locale, columns, rendered.text);
-        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiListSearchEmpty)));
+        CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ListSearchEmpty)));
         CHECK(fixture.hitRegions.listChooserRows.empty());
         CHECK_FALSE(fixture.hitRegions.overlayPanel.navigationBox.IsEmpty());
         CHECK(fixture.hitRegions.overlayPanel.navigationBox.x_min >= 0);

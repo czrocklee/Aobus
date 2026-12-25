@@ -36,6 +36,7 @@
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
@@ -1864,7 +1865,7 @@ namespace
     winrt::hstring pendingOutputStatus() const
     {
       return winrt::to_hstring(
-        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::MessageId::OutputDevicePendingStatus));
+        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::SharedMessageId::OutputDevicePendingStatus));
     }
 
     bool tryCheckDiscardChoiceIdentity()
@@ -2375,7 +2376,7 @@ namespace
       selectSidebarList(L"Bach", &WinUiAutomationProbe::composerOpened);
     }
 
-    winrt::hstring listEditorText(ao::i18n::MessageId const id) const
+    winrt::hstring listEditorText(ao::i18n::SharedMessageId const id) const
     {
       return winrt::to_hstring(ao::i18n::requiredText(_sessionPtr->textCatalog(), id));
     }
@@ -2422,7 +2423,7 @@ namespace
 
     void chooseNewList()
     {
-      auto const label = listEditorText(ao::i18n::MessageId::ListNew);
+      auto const label = listEditorText(ao::i18n::SharedMessageId::ListNew);
 
       for (auto const& item : _flyout.as<Controls::MenuFlyout>().Items())
       {
@@ -2468,11 +2469,11 @@ namespace
           popup,
           [&header](auto const& field) { return winrt::unbox_value_or<winrt::hstring>(field.Header(), {}) == header; });
       };
-      auto const name = inputWithHeader(listEditorText(ao::i18n::MessageId::ListFieldName));
-      _previewFilter = inputWithHeader(listEditorText(ao::i18n::MessageId::ListFieldLocalFilter));
+      auto const name = inputWithHeader(listEditorText(ao::i18n::SharedMessageId::ListFieldName));
+      _previewFilter = inputWithHeader(listEditorText(ao::i18n::SharedMessageId::ListFieldLocalFilter));
       _previewStatus = findVisualById<Controls::TextBlock>(popup, kPreviewStatusId);
-      _previewCreate = findVisual<Button>(popup, listEditorText(ao::i18n::MessageId::CommonCreate));
-      auto const cancel = findVisual<Button>(popup, listEditorText(ao::i18n::MessageId::CommonCancel));
+      _previewCreate = findVisual<Button>(popup, listEditorText(ao::i18n::SharedMessageId::CommonCreate));
+      auto const cancel = findVisual<Button>(popup, listEditorText(ao::i18n::SharedMessageId::CommonCancel));
 
       if (!name || !_previewFilter || !_previewCreate || !cancel || !_previewStatus.IsLoaded())
       {
@@ -2487,8 +2488,9 @@ namespace
         _listPreviewClosed = editorPopup.Closed(winrt::auto_revoke,
                                                 [this](auto const&, auto const&)
                                                 { enqueue(&WinUiAutomationProbe::localizedPreviewClosed); });
-        auto const expected = ao::i18n::requiredFormat(
-          _sessionPtr->textCatalog(), ao::i18n::MessageId::SmartListMatchCount, {{"scope", "source"}, {"count", 2}});
+        auto const expected = ao::i18n::requiredFormat(_sessionPtr->textCatalog(),
+                                                       ao::i18n::SharedMessageId::SmartListMatchCount,
+                                                       {{"scope", "source"}, {"count", 2}});
 
         if (initialStatus != expected)
         {
@@ -2657,7 +2659,7 @@ namespace
       revokeListPreviewObserver();
       auto const popup = listEditorPopup();
       auto const cancel =
-        popup ? findVisual<Button>(popup.Child(), listEditorText(ao::i18n::MessageId::CommonCancel)) : nullptr;
+        popup ? findVisual<Button>(popup.Child(), listEditorText(ao::i18n::SharedMessageId::CommonCancel)) : nullptr;
 
       if (!cancel)
       {
@@ -2765,7 +2767,7 @@ namespace
     {
       _stage = "Technical menu choice";
       auto const label = winrt::to_hstring(
-        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::MessageId::TrackPresentationTechnical));
+        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::SharedMessageId::TrackPresentationTechnical));
 
       for (auto const& popup : Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(_root.XamlRoot()))
       {
@@ -2880,7 +2882,7 @@ namespace
       }
 
       auto const label = winrt::to_hstring(
-        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::MessageId::TrackPresentationTechnical));
+        ao::i18n::requiredText(_sessionPtr->textCatalog(), ao::i18n::SharedMessageId::TrackPresentationTechnical));
       check(AutomationProperties::GetName(picker) == label, "sorting must keep the named Technical preset");
       invoke(picker);
       afterFrame(&WinUiAutomationProbe::reselectTechnical);
@@ -3371,7 +3373,7 @@ namespace
     {
       _scanStarts = 0;
       auto const expected = ao::i18n::requiredFormat(
-        _sessionPtr->textCatalog(), ao::i18n::MessageId::LibraryScanMissing, {{"count", kExpectedMissing}});
+        _sessionPtr->textCatalog(), ao::i18n::SharedMessageId::LibraryScanMissing, {{"count", kExpectedMissing}});
       auto const before = _sessionPtr->runtime().notifications().feed();
       auto const previousId = before.entries.empty() ? ao::rt::kInvalidNotificationId : before.entries.back().id;
       _rescanSub = _sessionPtr->signalRescanAvailabilityChanged().connect(
@@ -3479,7 +3481,7 @@ namespace
     {
       auto const status = findVisualById<Controls::TextBlock>(_root, kClassicStatusId);
       auto const expected = ao::i18n::requiredFormat(
-        _sessionPtr->textCatalog(), ao::i18n::MessageId::LibraryScanMissing, {{"count", kExpectedMissing}});
+        _sessionPtr->textCatalog(), ao::i18n::SharedMessageId::LibraryScanMissing, {{"count", kExpectedMissing}});
       check(status && status.Text() == winrt::to_hstring(expected), "selection restoration replaced the Rescan result");
 
       auto const tree = classicTree();
@@ -3502,7 +3504,7 @@ namespace
       auto const status = findVisualById<Controls::TextBlock>(_root, kClassicStatusId);
       check(activeState().listId == _seed.composerListId, "Classic tree did not navigate to Bach");
       auto const expected =
-        ao::i18n::requiredFormat(_sessionPtr->textCatalog(), ao::i18n::MessageId::WinUiListStatus, {{"list", "Bach"}});
+        ao::i18n::requiredFormat(_sessionPtr->textCatalog(), ao::i18n::SharedMessageId::ListStatus, {{"list", "Bach"}});
       check(
         status && status.Text() == winrt::to_hstring(expected), "selecting a different List did not report navigation");
       prepareClassicMove();
@@ -3577,8 +3579,8 @@ namespace
         return;
       }
 
-      _movedText = winrt::to_hstring(
-        ao::i18n::requiredFormat(_sessionPtr->textCatalog(), ao::i18n::MessageId::ListOrderMoved, {{"count", 1}}));
+      _movedText = winrt::to_hstring(ao::i18n::requiredFormat(
+        _sessionPtr->textCatalog(), ao::i18n::SharedMessageId::ListOrderMoved, {{"count", 1}}));
       auto const status = findVisualById<Controls::TextBlock>(_root, kClassicStatusId);
 
       if (!status || status.Text() == _movedText)

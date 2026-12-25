@@ -9,6 +9,8 @@
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/NotificationService.h>
@@ -254,9 +256,9 @@ namespace ao::tui::test
                                                      "runtime: {version: 99, future: true}\n"
                                                      "preferences: {version: 99, future: true}\n");
 
-    CHECK(messages == std::vector{std::string{i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts)},
-                                  std::string{i18n::requiredText(catalog, i18n::MessageId::TuiConfigNewerOutput)},
-                                  std::string{i18n::requiredText(catalog, i18n::MessageId::TuiConfigNewerSettings)}});
+    CHECK(messages == std::vector{std::string{i18n::requiredText(catalog, i18n::SharedMessageId::ConfigNewerShortcuts)},
+                                  std::string{i18n::requiredText(catalog, i18n::TuiMessageId::ConfigNewerOutput)},
+                                  std::string{i18n::requiredText(catalog, i18n::TuiMessageId::ConfigNewerSettings)}});
   }
 
   TEST_CASE("Preferences - startup reports unreadable preferences with the reason")
@@ -265,7 +267,7 @@ namespace ao::tui::test
     {
       auto const messages = reportedConfigLoadFailures("preferences: {version: 1, wheelStep: 0}\n");
       auto const prefix = i18n::requiredFormat(
-        ao::test::englishMessageCatalog(), i18n::MessageId::TuiSettingsLoadFailed, {{"detail", ""}});
+        ao::test::englishMessageCatalog(), i18n::SharedMessageId::SettingsLoadFailed, {{"detail", ""}});
 
       REQUIRE(messages.size() == 1);
       CHECK(messages.front().starts_with(prefix));

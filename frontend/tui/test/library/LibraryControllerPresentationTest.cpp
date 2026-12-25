@@ -12,6 +12,7 @@
 #include "tui/track/TrackPresentationNavigation.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
@@ -289,7 +290,7 @@ namespace ao::tui::test
     REQUIRE_FALSE(staleRes);
     CHECK(staleRes.error().severity == rt::NotificationSeverity::Warning);
     CHECK(staleRes.error().message ==
-          i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryPresentationViewChanged));
+          i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged));
 
     CHECK(controller.activeViewId() == savedViewId);
     CHECK(controller.currentListId() == listId);

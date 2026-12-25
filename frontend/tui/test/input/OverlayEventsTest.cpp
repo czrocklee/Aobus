@@ -23,6 +23,7 @@
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -186,7 +187,7 @@ namespace ao::tui::test
     auto const verifyToggle = [&](ftxui::Event const& openEvent,
                                   ftxui::Event const& closeEvent,
                                   Overlay const overlay,
-                                  i18n::MessageId const closedMessage)
+                                  i18n::TuiMessageId const closedMessage)
     {
       auto const notificationCount = fixture.runtime.notifications().feed().entries.size();
 
@@ -208,7 +209,7 @@ namespace ao::tui::test
       verifyToggle(ftxui::Event::Character("a"),
                    ftxui::Event::Character("a"),
                    Overlay::QualityPanel,
-                   i18n::MessageId::TuiPipelineClosed);
+                   i18n::TuiMessageId::PipelineClosed);
     }
 
     SECTION("output devices")
@@ -216,7 +217,7 @@ namespace ao::tui::test
       verifyToggle(ftxui::Event::Character("o"),
                    ftxui::Event::Character("o"),
                    Overlay::OutputDevices,
-                   i18n::MessageId::TuiOutputClosed);
+                   i18n::TuiMessageId::OutputClosed);
     }
 
     SECTION("presentations")
@@ -224,7 +225,7 @@ namespace ao::tui::test
       verifyToggle(ftxui::Event::Character("p"),
                    ftxui::Event::Character("p"),
                    Overlay::PresentationPanel,
-                   i18n::MessageId::TuiViewsClosed);
+                   i18n::TuiMessageId::ViewsClosed);
     }
 
     SECTION("notification center")
@@ -234,24 +235,24 @@ namespace ao::tui::test
       verifyToggle(ftxui::Event::Character("n"),
                    ftxui::Event::Character("n"),
                    Overlay::Notifications,
-                   i18n::MessageId::TuiNotificationsClosed);
+                   i18n::TuiMessageId::NotificationsClosed);
     }
 
     SECTION("help closed with Escape")
     {
       verifyToggle(
-        ftxui::Event::Character("?"), ftxui::Event::Escape, Overlay::Help, i18n::MessageId::TuiOverlayClosed);
+        ftxui::Event::Character("?"), ftxui::Event::Escape, Overlay::Help, i18n::TuiMessageId::OverlayClosed);
     }
 
     SECTION("help closed with question mark")
     {
       verifyToggle(
-        ftxui::Event::Character("?"), ftxui::Event::Character("?"), Overlay::Help, i18n::MessageId::TuiOverlayClosed);
+        ftxui::Event::Character("?"), ftxui::Event::Character("?"), Overlay::Help, i18n::TuiMessageId::OverlayClosed);
     }
 
     SECTION("help closed with F1")
     {
-      verifyToggle(ftxui::Event::F1, ftxui::Event::F1, Overlay::Help, i18n::MessageId::TuiOverlayClosed);
+      verifyToggle(ftxui::Event::F1, ftxui::Event::F1, Overlay::Help, i18n::TuiMessageId::OverlayClosed);
     }
   }
 

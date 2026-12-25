@@ -9,6 +9,8 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/library/LibraryJobs.h>
@@ -42,7 +44,7 @@ namespace ao::tui
                     "TUI library scan bookkeeping must run on the callback executor");
     }
 
-    void postTransient(i18n::MessageId const id)
+    void postTransient(i18n::MessageRef const id)
     {
       notifications.post(rt::NotificationSeverity::Info,
                          std::string{i18n::requiredText(catalog, id)},
@@ -135,8 +137,8 @@ namespace ao::tui
         _statePtr->stopSource = std::stop_source{};
         _statePtr->runtime.spawnLogged(runScanAsync(_statePtr, _statePtr->stopSource.get_token()), "TUI library scan");
         return;
-      case Phase::Running: _statePtr->postTransient(i18n::MessageId::LibraryScanAlreadyRunning); return;
-      case Phase::Cancelling: _statePtr->postTransient(i18n::MessageId::TuiLibraryScanCancelling); return;
+      case Phase::Running: _statePtr->postTransient(i18n::SharedMessageId::LibraryScanAlreadyRunning); return;
+      case Phase::Cancelling: _statePtr->postTransient(i18n::SharedMessageId::LibraryScanCancelling); return;
       case Phase::Retired: return;
     }
   }

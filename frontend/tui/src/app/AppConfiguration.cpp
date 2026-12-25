@@ -14,6 +14,7 @@
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
@@ -125,8 +126,8 @@ namespace ao::tui::detail
       {
         notifications.post({
           .severity = rt::NotificationSeverity::Warning,
-          .message =
-            i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLayoutSaveFailed, {{"detail", res.error().message}}),
+          .message = i18n::requiredFormat(
+            textCatalog, i18n::SharedMessageId::LayoutSaveFailed, {{"detail", res.error().message}}),
           .lifetime = rt::NotificationLifetime::history(),
         });
       }

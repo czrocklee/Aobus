@@ -8,6 +8,7 @@
 #include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/WritableTagList.h>
 #include <ao/rt/library/LibraryCommands.h>
@@ -37,17 +38,27 @@ namespace ao::uimodel
     }
   } // namespace
 
+  ListDeletionLabels::ListDeletionLabels() noexcept
+    : title{i18n::SharedMessageId::ListDeleteTitle}, action{i18n::SharedMessageId::ListDeleteAction}
+  {
+  }
+
   ListDeletionLabels listDeletionLabels(bool const includeDescendants) noexcept
   {
-    using i18n::MessageId;
-    return includeDescendants
-             ? ListDeletionLabels{.title = MessageId::ListDeleteSubtreeTitle, .action = MessageId::ListDeleteAllAction}
-             : ListDeletionLabels{};
+    auto labels = ListDeletionLabels{};
+
+    if (includeDescendants)
+    {
+      labels.title = i18n::SharedMessageId::ListDeleteSubtreeTitle;
+      labels.action = i18n::SharedMessageId::ListDeleteAllAction;
+    }
+
+    return labels;
   }
 
   std::string formatListDeletionQuestion(i18n::MessageCatalog const& catalog, rt::DeleteListReply const& root)
   {
-    return i18n::requiredFormat(catalog, i18n::MessageId::ListDeleteQuestion, {{"name", root.name}});
+    return i18n::requiredFormat(catalog, i18n::SharedMessageId::ListDeleteQuestion, {{"name", root.name}});
   }
 
   std::string formatListSubtreeDeletionQuestion(i18n::MessageCatalog const& catalog,
@@ -55,7 +66,7 @@ namespace ao::uimodel
                                                 std::string_view const entries)
   {
     return i18n::requiredFormat(
-      catalog, i18n::MessageId::ListDeleteSubtreeQuestion, {{"count", count}, {"entries", entries}});
+      catalog, i18n::SharedMessageId::ListDeleteSubtreeQuestion, {{"count", count}, {"entries", entries}});
   }
 
   ListDeletionCleanupText describeListDeletionCleanup(i18n::MessageCatalog const& catalog,
@@ -64,13 +75,13 @@ namespace ao::uimodel
   {
     auto const tag = rt::serializeTagExpression(impact.tag);
     auto text = ListDeletionCleanupText{};
-    text.question =
-      i18n::requiredFormat(catalog, i18n::MessageId::ListRemoveTag, {{"tag", tag}, {"count", impact.taggedTrackCount}});
+    text.question = i18n::requiredFormat(
+      catalog, i18n::SharedMessageId::ListRemoveTag, {{"tag", tag}, {"count", impact.taggedTrackCount}});
 
     if (!impact.otherListReferences.empty())
     {
-      text.referencesWarning =
-        i18n::requiredFormat(catalog, i18n::MessageId::ListTagReferences, {{"tag", tag}, {"references", references}});
+      text.referencesWarning = i18n::requiredFormat(
+        catalog, i18n::SharedMessageId::ListTagReferences, {{"tag", tag}, {"references", references}});
     }
 
     return text;

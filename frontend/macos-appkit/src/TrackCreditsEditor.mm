@@ -7,6 +7,7 @@
 #include "macos-appkit/EntryCompletionAdapter.h"
 #include "macos-appkit/LibraryEditorModel.h"
 #include "macos-appkit/NativeCallback.h"
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/completion/MetadataValueCompleter.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
@@ -22,7 +23,7 @@ namespace
 {
   using ao::appkit::nativeCallback;
   using ao::appkit::nativeText;
-  using ao::i18n::MessageId;
+  using ao::i18n::SharedMessageId;
   using ao::library::CreditKind;
 
   NSStackView* verticalStack()
@@ -73,12 +74,12 @@ namespace
   return self;
 }
 
-- (NSString*)text:(MessageId)message
+- (NSString*)text:(SharedMessageId)message
 {
   return ao::appkit::catalogText(_model->catalog(), message);
 }
 
-- (NSButton*)button:(MessageId)message action:(SEL)action identifier:(NSString*)identifier
+- (NSButton*)button:(SharedMessageId)message action:(SEL)action identifier:(NSString*)identifier
 {
   auto* const button = [NSButton buttonWithTitle:[self text:message] target:self action:action];
   button.identifier = identifier;
@@ -173,26 +174,28 @@ namespace
   auto const scope = editor.scope();
   auto const scopeName = ao::uimodel::trackCreditScopeLabel(_model->catalog(), scope);
 
-  auto* const scopeLabel =
-    [NSTextField wrappingLabelWithString:ao::appkit::catalogFormat(
-                                           _model->catalog(), MessageId::TrackCreditsScope, {{"scope", scopeName}})];
+  auto* const scopeLabel = [NSTextField
+    wrappingLabelWithString:ao::appkit::catalogFormat(
+                              _model->catalog(), SharedMessageId::TrackCreditsScope, {{"scope", scopeName}})];
   scopeLabel.identifier = @"credits-scope";
   [_stack addArrangedSubview:scopeLabel];
   [_stack addArrangedSubview:[NSTextField wrappingLabelWithString:ao::appkit::catalogFormat(
                                                                     _model->catalog(),
-                                                                    MessageId::AppKitEditTracks,
+                                                                    SharedMessageId::EditTracks,
                                                                     {{"count", _model->propertyTargetCount()}})]];
 
   if (editor.isMixedReplacement())
   {
-    [_stack addArrangedSubview:[NSTextField wrappingLabelWithString:[self text:MessageId::TrackMultipleValues]]];
+    [_stack addArrangedSubview:[NSTextField wrappingLabelWithString:[self text:SharedMessageId::TrackMultipleValues]]];
   }
 
-  _replace = [self button:MessageId::TrackCreditsReplaceScope action:@selector(replace:) identifier:@"credits-replace"];
+  _replace = [self button:SharedMessageId::TrackCreditsReplaceScope
+                   action:@selector(replace:)
+               identifier:@"credits-replace"];
   [_stack addArrangedSubview:_replace];
   [_replace.widthAnchor constraintLessThanOrEqualToAnchor:_stack.widthAnchor].active = YES;
   _replace.cell.wraps = YES;
-  _clear = [self button:MessageId::TrackCreditsClear action:@selector(clear:) identifier:@"credits-clear"];
+  _clear = [self button:SharedMessageId::TrackCreditsClear action:@selector(clear:) identifier:@"credits-clear"];
   [_stack addArrangedSubview:_clear];
 
   for (std::size_t index = 0; index < editor.entries().size(); ++index)
@@ -214,7 +217,7 @@ namespace
     kind.target = self;
     kind.action = @selector(changeKind:);
     kind.identifier = nativeText(std::format("credit-kind-{}", index));
-    kind.accessibilityLabel = [self text:MessageId::TrackCreditKind];
+    kind.accessibilityLabel = [self text:SharedMessageId::TrackCreditKind];
     kind.hidden = static_cast<BOOL>(!scope.all());
     [row addArrangedSubview:kind];
     [_editControls addObject:kind];
@@ -222,7 +225,7 @@ namespace
 
     for (std::size_t column = 0; column < 2; ++column)
     {
-      auto const message = column == 0 ? MessageId::TrackCreditName : MessageId::TrackCreditRole;
+      auto const message = column == 0 ? SharedMessageId::TrackCreditName : SharedMessageId::TrackCreditRole;
       auto* const label = [NSTextField labelWithString:[self text:message]];
       [row addArrangedSubview:label];
       auto* const field = [NSTextField textFieldWithString:nativeText(column == 0 ? entry.name : entry.role)];
@@ -251,19 +254,19 @@ namespace
     actions.orientation = NSUserInterfaceLayoutOrientationHorizontal;
 
     for (auto const message :
-         {MessageId::TrackCreditMoveUp, MessageId::TrackCreditMoveDown, MessageId::TrackCreditDelete})
+         {SharedMessageId::TrackCreditMoveUp, SharedMessageId::TrackCreditMoveDown, SharedMessageId::TrackCreditDelete})
     {
       auto* action = @selector(delete:);
       auto const* actionName = "delete";
       auto rowAction = ao::uimodel::TrackCreditRowAction::Delete;
 
-      if (message == MessageId::TrackCreditMoveUp)
+      if (message == SharedMessageId::TrackCreditMoveUp)
       {
         action = @selector(moveUp:);
         actionName = "up";
         rowAction = ao::uimodel::TrackCreditRowAction::MoveUp;
       }
-      else if (message == MessageId::TrackCreditMoveDown)
+      else if (message == SharedMessageId::TrackCreditMoveDown)
       {
         action = @selector(moveDown:);
         actionName = "down";
@@ -284,11 +287,13 @@ namespace
     [row addArrangedSubview:actions];
   }
 
-  auto* const add = [self button:MessageId::TrackCreditsAdd action:@selector(add:) identifier:@"credits-add"];
+  auto* const add = [self button:SharedMessageId::TrackCreditsAdd action:@selector(add:) identifier:@"credits-add"];
   [_stack addArrangedSubview:add];
   [_editControls addObject:add];
-  _save = [self button:MessageId::TrackCreditsCommit action:@selector(save:) identifier:@"credits-save"];
-  auto* const cancel = [self button:MessageId::CommonCancel action:@selector(cancel:) identifier:@"credits-cancel"];
+  _save = [self button:SharedMessageId::TrackCreditsCommit action:@selector(save:) identifier:@"credits-save"];
+  auto* const cancel = [self button:SharedMessageId::CommonCancel
+                             action:@selector(cancel:)
+                         identifier:@"credits-cancel"];
   _cancel = cancel;
   _save.keyEquivalent = @"\r";
   _save.keyEquivalentModifierMask = 0;

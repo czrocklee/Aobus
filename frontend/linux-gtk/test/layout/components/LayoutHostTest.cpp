@@ -27,6 +27,7 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
@@ -247,7 +248,7 @@ namespace ao::gtk::layout::test
       auto* const label = dynamic_cast<Gtk::Label*>(host2.get_first_child());
       REQUIRE(label != nullptr);
       CHECK(label->get_text().raw() ==
-            i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::CommonReady));
+            i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::CommonReady));
     }
   }
 

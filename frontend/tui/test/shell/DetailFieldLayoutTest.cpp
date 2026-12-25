@@ -7,6 +7,7 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>
@@ -158,7 +159,7 @@ namespace ao::tui::test
 
         return rows;
       };
-      auto const expectedRows = [&](std::string_view const prefix, i18n::MessageId const message)
+      auto const expectedRows = [&](std::string_view const prefix, i18n::SharedMessageId const message)
       {
         auto rows = wrapCellText(i18n::requiredText(catalog, message), 18);
         REQUIRE_FALSE(rows.empty());
@@ -167,8 +168,9 @@ namespace ao::tui::test
       };
 
       CHECK(rowsAboveTitle(library::FileStatus::Available).empty());
-      CHECK(rowsAboveTitle(library::FileStatus::Missing) == expectedRows("? ", i18n::MessageId::TuiDetailFileMissing));
-      CHECK(rowsAboveTitle(library::FileStatus::Error) == expectedRows("! ", i18n::MessageId::TuiDetailFileError));
+      CHECK(rowsAboveTitle(library::FileStatus::Missing) ==
+            expectedRows("? ", i18n::SharedMessageId::TrackFileMissing));
+      CHECK(rowsAboveTitle(library::FileStatus::Error) == expectedRows("! ", i18n::SharedMessageId::TrackFileError));
     }
   }
 
@@ -181,8 +183,8 @@ namespace ao::tui::test
     auto options = DetailPaneOptions{.headerBoxes = &headers, .focused = true};
     auto const render = [&] { return renderElement(detailPane(catalog, &track, {}, 40, nullptr, 5, options), 40, 10); };
 
-    auto const missing = "? " + std::string{i18n::requiredText(catalog, i18n::MessageId::TuiDetailFileMissing)};
-    auto const heading = i18n::requiredText(catalog, i18n::MessageId::TrackMetadataHeading);
+    auto const missing = "? " + std::string{i18n::requiredText(catalog, i18n::SharedMessageId::TrackFileMissing)};
+    auto const heading = i18n::requiredText(catalog, i18n::SharedMessageId::TrackMetadataHeading);
     auto const scrolled = render();
     REQUIRE_FALSE(scrolled.text.contains(missing));
     REQUIRE_FALSE(scrolled.text.contains(heading));
@@ -227,7 +229,7 @@ namespace ao::tui::test
     {
       CAPTURE(locale);
       auto const catalog = ao::test::messageCatalog(locale);
-      CHECK(i18n::requiredText(catalog, i18n::MessageId::TuiDetailFileName) == expectedLabel);
+      CHECK(i18n::requiredText(catalog, i18n::SharedMessageId::TrackFileName) == expectedLabel);
 
       for (auto const columns : {24, 40})
       {

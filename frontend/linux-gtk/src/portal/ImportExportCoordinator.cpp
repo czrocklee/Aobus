@@ -11,6 +11,7 @@
 #include "linux-gtk/portal/ImportExportCallbacks.h"
 #include "linux-gtk/portal/LibraryImportExportWorkflow.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/library/LibraryTransfer.h>
@@ -144,7 +145,7 @@ namespace ao::gtk::portal
   void ImportExportCoordinator::openLibrary()
   {
     auto const dialogPtr = Gtk::FileDialog::create();
-    dialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::GtkLibraryOpenMusicLibrary));
+    dialogPtr->set_title(gtkText(_textCatalog, i18n::SharedMessageId::LibraryOpenMusicLibrary));
 
     dialogPtr->select_folder(
       _parent,
@@ -167,14 +168,14 @@ namespace ao::gtk::portal
             {
               APP_LOG_ERROR("Error selecting folder: {}", e.what());
               presentFileDialogError(
-                gtkText(_textCatalog, i18n::MessageId::GtkLibraryCouldNotSelectMusicFolder), e.what());
+                gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectMusicFolder), e.what());
             }
           }
           catch (Glib::Error const& e)
           {
             APP_LOG_ERROR("Error selecting folder: {}", e.what());
             presentFileDialogError(
-              gtkText(_textCatalog, i18n::MessageId::GtkLibraryCouldNotSelectMusicFolder), e.what());
+              gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectMusicFolder), e.what());
           }
         }),
       _fileDialogCancellablePtr);
@@ -201,13 +202,13 @@ namespace ao::gtk::portal
   void ImportExportCoordinator::exportLibrary()
   {
     auto* const dialog = Gtk::make_managed<AppDialog>();
-    dialog->set_title(gtkText(_textCatalog, i18n::MessageId::LibrarySelectExportMode));
+    dialog->set_title(gtkText(_textCatalog, i18n::SharedMessageId::LibrarySelectExportMode));
     dialog->configureForParent(_parent);
 
     auto* const box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, layout::kSpacingMedium);
 
     auto* const label =
-      Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, i18n::MessageId::LibraryChooseBackupContents));
+      Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, i18n::SharedMessageId::LibraryChooseBackupContents));
     label->set_halign(Gtk::Align::START);
     box->append(*label);
 
@@ -224,12 +225,12 @@ namespace ao::gtk::portal
     modeCombo->set_selected(static_cast<std::uint32_t>(uimodel::kLibraryExportDefaultIndex));
     modeCombo->set_hexpand(true);
     modeCombo->set_halign(Gtk::Align::FILL);
-    setAccessibleLabel(*modeCombo, gtkText(_textCatalog, i18n::MessageId::LibraryInclude));
+    setAccessibleLabel(*modeCombo, gtkText(_textCatalog, i18n::SharedMessageId::LibraryInclude));
     box->append(*modeCombo);
 
     dialog->setContentWidget(*box);
-    dialog->addCancelAction(gtkText(_textCatalog, i18n::MessageId::CommonCancel), Gtk::ResponseType::CANCEL);
-    dialog->addPrimaryAction(gtkText(_textCatalog, i18n::MessageId::LibraryNext), Gtk::ResponseType::OK);
+    dialog->addCancelAction(gtkText(_textCatalog, i18n::SharedMessageId::CommonCancel), Gtk::ResponseType::CANCEL);
+    dialog->addPrimaryAction(gtkText(_textCatalog, i18n::SharedMessageId::LibraryNext), Gtk::ResponseType::OK);
     dialog->setDefaultResponse(Gtk::ResponseType::OK);
     dialog->setCloseResponse(Gtk::ResponseType::CANCEL);
 
@@ -257,11 +258,11 @@ namespace ao::gtk::portal
     dialog->close();
 
     auto const fileDialogPtr = Gtk::FileDialog::create();
-    fileDialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::LibraryExportYaml));
+    fileDialogPtr->set_title(gtkText(_textCatalog, i18n::SharedMessageId::LibraryExportYaml));
     fileDialogPtr->set_initial_name("library_backup.yaml");
 
     auto const filterPtr = Gtk::FileFilter::create();
-    filterPtr->set_name(gtkText(_textCatalog, i18n::MessageId::LibraryYamlFiles));
+    filterPtr->set_name(gtkText(_textCatalog, i18n::SharedMessageId::LibraryYamlFiles));
     filterPtr->add_pattern("*.yaml");
     filterPtr->add_pattern("*.yml");
     auto const filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
@@ -290,13 +291,13 @@ namespace ao::gtk::portal
       if (!detail::isExpectedNativeChooserCancellation(e.code()))
       {
         APP_LOG_ERROR("Error selecting export file: {}", e.what());
-        presentFileDialogError(gtkText(_textCatalog, i18n::MessageId::LibraryCouldNotSelectExportFile), e.what());
+        presentFileDialogError(gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectExportFile), e.what());
       }
     }
     catch (Glib::Error const& e)
     {
       APP_LOG_ERROR("Error selecting export file: {}", e.what());
-      presentFileDialogError(gtkText(_textCatalog, i18n::MessageId::LibraryCouldNotSelectExportFile), e.what());
+      presentFileDialogError(gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectExportFile), e.what());
     }
   }
 
@@ -308,10 +309,10 @@ namespace ao::gtk::portal
   void ImportExportCoordinator::importLibrary()
   {
     auto const fileDialogPtr = Gtk::FileDialog::create();
-    fileDialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::LibraryImportYaml));
+    fileDialogPtr->set_title(gtkText(_textCatalog, i18n::SharedMessageId::LibraryImportYaml));
 
     auto const filterPtr = Gtk::FileFilter::create();
-    filterPtr->set_name(gtkText(_textCatalog, i18n::MessageId::LibraryYamlFiles));
+    filterPtr->set_name(gtkText(_textCatalog, i18n::SharedMessageId::LibraryYamlFiles));
     filterPtr->add_pattern("*.yaml");
     filterPtr->add_pattern("*.yml");
     auto const filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
@@ -340,7 +341,7 @@ namespace ao::gtk::portal
                                 presentation.message,
                                 {
                                   AppDialogAction{
-                                    .label = gtkText(_textCatalog, i18n::MessageId::CommonCancel),
+                                    .label = gtkText(_textCatalog, i18n::SharedMessageId::CommonCancel),
                                     .responseId = Gtk::ResponseType::CANCEL,
                                     .role = AppDialogActionRole::Cancel,
                                   },
@@ -372,13 +373,13 @@ namespace ao::gtk::portal
       if (!detail::isExpectedNativeChooserCancellation(e.code()))
       {
         APP_LOG_ERROR("Error selecting import file: {}", e.what());
-        presentFileDialogError(gtkText(_textCatalog, i18n::MessageId::LibraryCouldNotSelectBackup), e.what());
+        presentFileDialogError(gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectBackup), e.what());
       }
     }
     catch (Glib::Error const& e)
     {
       APP_LOG_ERROR("Error selecting import file: {}", e.what());
-      presentFileDialogError(gtkText(_textCatalog, i18n::MessageId::LibraryCouldNotSelectBackup), e.what());
+      presentFileDialogError(gtkText(_textCatalog, i18n::SharedMessageId::LibraryCouldNotSelectBackup), e.what());
     }
   }
 
@@ -386,11 +387,11 @@ namespace ao::gtk::portal
   {
     auto* const dialog =
       AppDialog::presentMessage(_parent,
-                                gtkText(_textCatalog, i18n::MessageId::GtkLibraryFileSelectionFailed),
+                                gtkText(_textCatalog, i18n::SharedMessageId::LibraryFileSelectionFailed),
                                 fileSelectionError(_textCatalog, operation, message),
                                 {
                                   AppDialogAction{
-                                    .label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
+                                    .label = gtkText(_textCatalog, i18n::SharedMessageId::CommonClose),
                                     .responseId = Gtk::ResponseType::CLOSE,
                                     .role = AppDialogActionRole::Cancel,
                                   },

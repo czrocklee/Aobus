@@ -13,6 +13,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -146,11 +147,11 @@ namespace ao::tui::test
   TEST_CASE("OutputDevicePanel - narrow picker shows fixed exclusive help and the pending-output advisory")
   {
     using RowKind = uimodel::OutputDeviceRow::Kind;
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const status =
-      i18n::requiredFormat(catalog, MessageId::OutputDevicePendingNamedStatus, {{"device", "Travel DAC"}});
+      i18n::requiredFormat(catalog, SharedMessageId::OutputDevicePendingNamedStatus, {{"device", "Travel DAC"}});
     auto const expected = audio::OutputDeviceSelection{
       .backendId = audio::kBackendPipeWire,
       .deviceId = audio::DeviceId{"node:missing"},
@@ -163,8 +164,8 @@ namespace ao::tui::test
           {
             .kind = RowKind::RoutingPolicy,
             .title = "Let system use other outputs",
-            .description =
-              i18n::requiredFormat(catalog, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}}),
+            .description = i18n::requiredFormat(
+              catalog, SharedMessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}}),
             .optRoutingPolicySelection = expected,
           },
           {
@@ -202,7 +203,7 @@ namespace ao::tui::test
   TEST_CASE("OutputDevicePanel - anchored narrow picker preserves French exclusive routing help")
   {
     using RowKind = uimodel::OutputDeviceRow::Kind;
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     auto const french = ao::test::messageCatalog("fr");
     auto view = uimodel::OutputDeviceViewState{
@@ -210,9 +211,9 @@ namespace ao::tui::test
         {
           {
             .kind = RowKind::RoutingPolicy,
-            .title = std::string{i18n::requiredText(french, MessageId::OutputDeviceRoutingPolicyToggle)},
-            .description =
-              i18n::requiredFormat(french, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}}),
+            .title = std::string{i18n::requiredText(french, SharedMessageId::OutputDeviceRoutingPolicyToggle)},
+            .description = i18n::requiredFormat(
+              french, SharedMessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}}),
             .isActive = true,
             .optRoutingPolicySelection =
               audio::OutputDeviceSelection{
@@ -223,8 +224,8 @@ namespace ao::tui::test
               },
           },
         },
-      .outputBackendSummary = std::string{i18n::requiredText(french, MessageId::OutputDevicePendingSummary)},
-      .outputDeviceStatus = std::string{i18n::requiredText(french, MessageId::OutputDevicePendingStatus)},
+      .outputBackendSummary = std::string{i18n::requiredText(french, SharedMessageId::OutputDevicePendingSummary)},
+      .outputDeviceStatus = std::string{i18n::requiredText(french, SharedMessageId::OutputDevicePendingStatus)},
     };
 
     for (std::int32_t index = 0; index < 20; ++index)
@@ -275,13 +276,13 @@ namespace ao::tui::test
 
   TEST_CASE("OutputDevicePanel - status-only input keeps the empty list wide enough")
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     // With the Spanish pending copy, the empty message needs more room than the header or footer.
     auto const catalog = ao::test::messageCatalog("es");
     auto view = uimodel::OutputDeviceViewState{
-      .outputBackendSummary = std::string{i18n::requiredText(catalog, MessageId::OutputDevicePendingSummary)},
-      .outputDeviceStatus = std::string{i18n::requiredText(catalog, MessageId::OutputDevicePendingStatus)},
+      .outputBackendSummary = std::string{i18n::requiredText(catalog, SharedMessageId::OutputDevicePendingSummary)},
+      .outputDeviceStatus = std::string{i18n::requiredText(catalog, SharedMessageId::OutputDevicePendingStatus)},
     };
     auto const& keymap = defaultKeymapPlan();
     constexpr std::int32_t kTerminalColumns = 96;
@@ -293,7 +294,7 @@ namespace ao::tui::test
     auto const text = renderText(outputDevicePanel(catalog, view, -1, keymap, &hits, columns), columns);
 
     CHECK(columns == emptyColumns);
-    CHECK(text.contains(i18n::requiredText(catalog, MessageId::TuiPlaybackNoOutputDevicesFound)));
+    CHECK(text.contains(i18n::requiredText(catalog, i18n::SharedMessageId::PlaybackNoOutputDevicesFound)));
     CHECK(hits.empty());
     REQUIRE(text.contains(view.outputDeviceStatus));
     CHECK(text.find(view.outputDeviceStatus) == text.rfind(view.outputDeviceStatus));

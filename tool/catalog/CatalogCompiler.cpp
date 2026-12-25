@@ -136,7 +136,7 @@ namespace
     if (auto const duplicate = std::ranges::adjacent_find(expected); duplicate != expected.end())
     {
       return ao::makeError(ao::Error::Code::FormatRejected,
-                           "The typed MessageId registry contains duplicate key '" + std::string{*duplicate} + "'");
+                           "The message inventories contain duplicate key '" + std::string{*duplicate} + "'");
     }
 
     auto actual = std::vector<std::string_view>{};
@@ -152,7 +152,7 @@ namespace
     if (actual != expected)
     {
       return ao::makeError(
-        ao::Error::Code::FormatRejected, "The root catalog ids do not match the typed MessageId registry");
+        ao::Error::Code::FormatRejected, "The root catalog ids do not match the message inventories");
     }
 
     return {};

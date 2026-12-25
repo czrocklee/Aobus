@@ -12,8 +12,8 @@ Trace displayed text from its UI consumer back to its semantic producer before e
 Follow [music and audio terminology](music-audio-terminology.md) and normative [Chinese metadata terminology](../system/presentation/text-catalog.md#chinese-metadata-terminology):
 
 - Store only authored interactive UI copy in `MessageCatalog`; keep stable IDs, query/command tokens, user-authored names, file paths, OS device names, and diagnostic/protocol strings outside it per the [text ownership boundary](../system/presentation/text-catalog.md#text-ownership-boundary).
-- Share a prefixless key (`common_*`, `settings_*`, `shell_*`, `list_*`, `playback_*`) only when meaning, grammatical role, arguments, and behavior match across frontends; use `gtk_*`, `tui_*`, `winui_*`, or `appkit_*` for frontend-specific interactions or platform menu conventions (`appkit_menu_*`).
-- Call `i18n::requiredText` / `i18n::requiredFormat` directly with the typed `MessageId` for fixed lookups rather than wrapping single-ID lookups in extra helpers.
+- Reuse a message only when meaning, grammatical role, arguments, and behavior match. For example, a stale editor that can reload in place needs different guidance from one that must close and reopen.
+- Call `i18n::requiredText` / `i18n::requiredFormat` directly with the typed message ID for fixed lookups rather than wrapping single-ID lookups in extra helpers.
 
 ## Add or change a message
 
@@ -25,7 +25,22 @@ Treat English `root.txt` and maintained locale files as user-visible contracts: 
 
 ### 2. Add the canonical identity
 
-Add new governed messages to [`MessageInventory.def`](../../app/i18n/include/ao/i18n/MessageInventory.def) with one typed `MessageId` and stable key (`MessageCatalog.h` and `MessageIds.h` consume it directly). Retain existing IDs and keys for wording-only refinements.
+Retain existing IDs and keys for wording-only refinements. Choose one inventory by **who defines the meaning**, not by how many frontends display it:
+
+- Use Shared for product concepts, actions, and outcomes, even if only one frontend exposes them. For example, a missing audio file is a library state; the terminal marker for it belongs to the TUI. Use a semantic prefix such as `common_*`, `settings_*`, `shell_*`, `list_*`, or `playback_*` for new shared keys.
+- Use a frontend inventory when the wording depends on that frontend's controls, workflow, or platform conventions. Examples include terminal key hints, GTK layout extensions, and macOS system menus. Prefix new keys with `gtk_*`, `tui_*`, `winui_*`, or `appkit_*`.
+
+| Semantic owner           | Inventory                                                                                 | ID header                     | Bazel dependency                        |
+| ------------------------ | ----------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------- |
+| Shared product semantics | [`SharedMessageInventory.def`](../../app/i18n/include/ao/i18n/SharedMessageInventory.def) | `<ao/i18n/SharedMessageId.h>` | `//app/i18n/include:shared_message_ids` |
+| GTK only                 | [`GtkMessageInventory.def`](../../app/i18n/include/ao/i18n/GtkMessageInventory.def)       | `<ao/i18n/GtkMessageId.h>`    | `//app/i18n/include:gtk_message_ids`    |
+| TUI only                 | [`TuiMessageInventory.def`](../../app/i18n/include/ao/i18n/TuiMessageInventory.def)       | `<ao/i18n/TuiMessageId.h>`    | `//app/i18n/include:tui_message_ids`    |
+| AppKit only              | [`AppKitMessageInventory.def`](../../app/i18n/include/ao/i18n/AppKitMessageInventory.def) | `<ao/i18n/AppKitMessageId.h>` | `//app/i18n/include:appkit_message_ids` |
+| WinUI only               | [`WinUiMessageInventory.def`](../../app/i18n/include/ao/i18n/WinUiMessageInventory.def)   | `<ao/i18n/WinUiMessageId.h>`  | `//app/i18n/include:winui_message_ids`  |
+
+Omit the redundant frontend prefix from the enum member. For example, `AO_I18N_MESSAGE(ShellQuit, "gtk_shell_quit")` in the GTK inventory declares `ao::i18n::GtkMessageId::ShellQuit`.
+
+When moving a message, keep the canonical key and translations intact, even if the prefix reflects the original frontend. Update typed callers and dependencies. Check WinUI string lookups, YAML `textResourceKey` values, and XAML `x:Uid` bindings as well as C++ references. A frontend must not depend on another frontend's private inventory.
 
 ### 3. Author the English pattern
 
@@ -36,6 +51,8 @@ Add each inventory key once in [`root.txt`](../../app/i18n/catalog/root.txt) usi
 - Use the typographic ellipsis `…` (U+2026) instead of `...` in menu items, placeholders, and progress copy.
 
 ### 4. Bind the consumer
+
+Include the relevant ID header and add its Bazel dependency. `MessageCatalog.h` does not define the domain enums. Keep inventory `.def` includes out of consumers' public headers. Use the domain enum for single-domain data and `i18n::MessageRef` from `<ao/i18n/MessageRef.h>` for data that mixes domains. Each enum converts implicitly to `MessageRef`.
 
 Use `requiredText` for zero-argument messages, `requiredFormat` when the caller already owns the arguments, and a semantic UIModel formatter when domain state selects messages, computes hidden selectors, or applies open-ID fallbacks ([presentation text semantics](../system/presentation/text-catalog.md)). Keep native string conversion at the frontend leaf, and update exhaustive switch coverage when extending closed enums.
 
@@ -65,6 +82,6 @@ Deliver a new locale as one cohesive catalog, build, fallback, and parity change
 
 Follow [validation and review](test/validation-and-review.md) (and [documentation validation](documentation.md#validation) when docs change):
 
-- **Test assertion boundary:** assert widget and adapter wiring against `i18n::requiredText` / `i18n::requiredFormat` by `MessageId` so copy tweaks do not break behavior tests; reserve literal string assertions for `//app/i18n:i18n_test` and semantic formatter unit tests guarding plurals, interpolation, fallback, pseudo-localization, and normative terminology.
+- **Test assertion boundary:** assert widget and adapter wiring against `i18n::requiredText` / `i18n::requiredFormat` by message ID so copy tweaks do not break behavior tests; reserve literal string assertions for `//app/i18n:i18n_test` and semantic formatter unit tests guarding plurals, interpolation, fallback, pseudo-localization, and normative terminology.
 - **Catalog-only edits in an existing locale:** build affected frontends to regenerate resources, run `bazel test //app/i18n:i18n_test` plus affected UIModel/adapter tests, and visually inspect normal and constrained widths (including GTK minimum width, terminal widths, and native WinUI/AppKit surfaces that render the key).
 - **New messages, locales, argument signatures, or WinUI projections:** run `./ao check --extend` (`ao.bat check --extend` on Windows) plus native Windows `//frontend/windows-winui:winui_localization_probe_test` parity evidence, reporting inspected locales, fallback paths, window/DPI sizes, and any unverified native surface.

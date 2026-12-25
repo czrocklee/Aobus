@@ -6,6 +6,7 @@
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/playback/SeekControlWidget.h"
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 

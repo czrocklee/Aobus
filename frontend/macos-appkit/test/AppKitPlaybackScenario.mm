@@ -19,6 +19,7 @@
 #include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/playback/PlaybackCommands.h>
@@ -825,7 +826,7 @@ namespace ao::appkit::test
       auto catalogRes = i18n::MessageCatalog::create(locale.request);
       AO_INVARIANT(catalogRes, "The quality presentation catalog must load");
       auto const& catalog = *catalogRes;
-      auto const localized = [&](i18n::MessageId message)
+      auto const localized = [&](i18n::SharedMessageId message)
       {
         auto messageRes = catalog.format(message);
         AO_INVARIANT(messageRes && !messageRes->text.empty(), "Quality presentation copy must resolve");
@@ -838,14 +839,14 @@ namespace ao::appkit::test
                      messageRes->text);
         return std::move(messageRes->text);
       };
-      auto const heading = localized(i18n::MessageId::PlaybackAudioPipeline);
-      auto const headline = localized(i18n::MessageId::AudioQualityBitPerfectPlayback);
-      auto const updatedHeadline = localized(i18n::MessageId::AudioQualitySignalPreserved);
-      auto const unknownNote = localized(i18n::MessageId::AudioQualityUnknownChannelLayout);
-      auto const unverifiedNote = localized(i18n::MessageId::AudioQualityUnverifiedChannelDelivery);
-      auto const outputLabel = localized(i18n::MessageId::AppKitOutputDevice);
-      auto const playLabel = localized(i18n::MessageId::PlaybackControlPlay);
-      auto const pauseLabel = localized(i18n::MessageId::PlaybackControlPause);
+      auto const heading = localized(i18n::SharedMessageId::PlaybackAudioPipeline);
+      auto const headline = localized(i18n::SharedMessageId::AudioQualityBitPerfectPlayback);
+      auto const updatedHeadline = localized(i18n::SharedMessageId::AudioQualitySignalPreserved);
+      auto const unknownNote = localized(i18n::SharedMessageId::AudioQualityUnknownChannelLayout);
+      auto const unverifiedNote = localized(i18n::SharedMessageId::AudioQualityUnverifiedChannelDelivery);
+      auto const outputLabel = localized(i18n::SharedMessageId::OutputDeviceLabel);
+      auto const playLabel = localized(i18n::SharedMessageId::PlaybackControlPlay);
+      auto const pauseLabel = localized(i18n::SharedMessageId::PlaybackControlPause);
       // These are explicit binding inputs, not a second formatter/confidence policy.
       // Shared formatter and NowPlayingViewModel cases own semantic selection/joining.
       auto const withNote = std::format("{}:\n\n{}\n{}", heading, headline, unknownNote);
@@ -1058,7 +1059,7 @@ namespace ao::appkit::test
                  "Unknown channel confidence must not change the numerical Soul aura");
     auto const qualityFallbackWithNote = [&]
     {
-      auto fallback = std::string{i18n::requiredText(session.catalog(), i18n::MessageId::PlaybackAudioPipeline)};
+      auto fallback = std::string{i18n::requiredText(session.catalog(), i18n::SharedMessageId::PlaybackAudioPipeline)};
       fallback.append(":\n");
       std::format_to(std::back_inserter(fallback), "\n{}", unknownLayoutPresentation.headline);
       std::format_to(std::back_inserter(fallback), "\n{}", unknownLayoutPresentation.channelNote);
@@ -1066,7 +1067,7 @@ namespace ao::appkit::test
     }();
     auto const qualityFallbackWithoutNote = [&]
     {
-      auto fallback = std::string{i18n::requiredText(session.catalog(), i18n::MessageId::PlaybackAudioPipeline)};
+      auto fallback = std::string{i18n::requiredText(session.catalog(), i18n::SharedMessageId::PlaybackAudioPipeline)};
       fallback.append(":\n");
       std::format_to(std::back_inserter(fallback), "\n{}", verifiedLayoutPresentation.headline);
       return fallback;
@@ -1249,7 +1250,7 @@ namespace ao::appkit::test
     classicState.nowPlaying.audioPipeline.plainTextFallback.clear();
     [playback renderState:classicState modern:NO];
     AO_INVARIANT(
-      ao::appkit::utf8(soul.toolTip) == i18n::requiredText(session.catalog(), i18n::MessageId::AppKitOutputDevice),
+      ao::appkit::utf8(soul.toolTip) == i18n::requiredText(session.catalog(), i18n::SharedMessageId::OutputDeviceLabel),
       "An empty shared fallback must restore the localized Output Device tooltip");
     classicState.nowPlaying.audioPipeline.plainTextFallback = qualityFallbackWithNote;
     [playback renderState:classicState modern:NO];

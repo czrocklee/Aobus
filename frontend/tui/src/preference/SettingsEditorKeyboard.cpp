@@ -9,6 +9,8 @@
 #include "tui/preference/SettingsEditor.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
@@ -25,8 +27,6 @@
 
 namespace ao::tui
 {
-  using i18n::MessageId;
-
   std::vector<std::string> SettingsEditor::keyboardLabels() const
   {
     auto labels = std::vector<std::string>{};
@@ -46,8 +46,8 @@ namespace ao::tui
 
     if (auto const res = _outputs.applyKeymap(candidate); !res)
     {
-      _diagnostic =
-        i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsSaveFailed, {{"detail", res.error().message}});
+      _diagnostic = i18n::requiredFormat(
+        _textCatalog, i18n::SharedMessageId::SettingsSaveFailed, {{"detail", res.error().message}});
       _optKeymapCandidate = std::move(candidate);
       return;
     }
@@ -76,7 +76,8 @@ namespace ao::tui
 
     if (!optChord)
     {
-      _diagnostic = i18n::requiredFormat(_textCatalog, MessageId::TuiSettingsInvalidChord, {{"example", "Ctrl+P"}});
+      _diagnostic =
+        i18n::requiredFormat(_textCatalog, i18n::TuiMessageId::SettingsInvalidChord, {{"example", "Ctrl+P"}});
       return;
     }
 
@@ -109,7 +110,7 @@ namespace ao::tui
   void SettingsEditor::reportBindingError(Error const& error)
   {
     auto const conflict = error.code == Error::Code::Conflict;
-    auto const message = conflict ? MessageId::TuiSettingsConflict : MessageId::TuiSettingsUnsupported;
+    auto const message = conflict ? i18n::TuiMessageId::SettingsConflict : i18n::TuiMessageId::SettingsUnsupported;
     auto detail = error.message;
 
     if (conflict)
@@ -189,28 +190,31 @@ namespace ao::tui
     switch (descriptor.action)
     {
       case KeyAction::BeginPanelResize:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiBeginPanelResize)};
-      case KeyAction::FocusDetails: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiDetailFocus)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::BeginPanelResize)};
+      case KeyAction::FocusDetails:
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::DetailFocus)};
       case KeyAction::SwitchWorkspaceFocus:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiNavigationFocus)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::NavigationFocus)};
       case KeyAction::OpenQuickFilter:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiShellDetailQuickFilter)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::ShellDetailQuickFilter)};
       case KeyAction::OpenCommandPalette:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPalette)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsPalette)};
       case KeyAction::PreviousRow:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPreviousRow)};
-      case KeyAction::NextRow: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsNextRow)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsPreviousRow)};
+      case KeyAction::NextRow:
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsNextRow)};
       case KeyAction::PreviousSection:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsPreviousGroup)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsPreviousGroup)};
       case KeyAction::NextSection:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsNextGroup)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsNextGroup)};
       case KeyAction::SeekBackward:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsSeekBack)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsSeekBack)};
       case KeyAction::SeekForward:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsSeekForward)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsSeekForward)};
       case KeyAction::VolumeDown:
-        return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsVolumeDown)};
-      case KeyAction::VolumeUp: return std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsVolumeUp)};
+        return std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsVolumeDown)};
+      case KeyAction::VolumeUp:
+        return std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsVolumeUp)};
       default: return descriptor.actionId;
     }
   }
@@ -239,7 +243,7 @@ namespace ao::tui
       if (chords.empty())
       {
         _chordBoxes.push_back(ChordHit{.row = index});
-        cells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsUnbound)) |
+        cells.push_back(text(i18n::requiredText(_textCatalog, i18n::SharedMessageId::SettingsUnbound)) |
                         ftxui::reflect(_chordBoxes.back().box));
       }
 
@@ -258,7 +262,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      rows.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)));
+      rows.push_back(text(i18n::requiredText(_textCatalog, i18n::TuiMessageId::ListSearchEmpty)));
     }
 
     auto warningPtr = emptyElement();
@@ -267,15 +271,15 @@ namespace ao::tui
     {
       if (auto const res = validateActionBindings(_keymap, id); !res)
       {
-        warningPtr =
-          style::panelBody(paragraph(i18n::requiredFormat(
-                             _textCatalog, MessageId::TuiSettingsStoredIssue, {{"detail", res.error().message}})) |
-                           style::warning());
+        warningPtr = style::panelBody(
+          paragraph(i18n::requiredFormat(
+            _textCatalog, i18n::SharedMessageId::SettingsStoredIssue, {{"detail", res.error().message}})) |
+          style::warning());
       }
     }
 
     return vbox({
-             style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope))),
+             style::panelBody(paragraph(i18n::requiredText(_textCatalog, i18n::TuiMessageId::SettingsKeyboardScope))),
              _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
              style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
                                         reflect(_keyboardViewport)),

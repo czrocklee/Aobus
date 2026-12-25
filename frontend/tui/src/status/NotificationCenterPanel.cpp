@@ -12,6 +12,8 @@
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusBar.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
@@ -44,7 +46,7 @@ namespace ao::tui
     std::string notificationFooter(i18n::MessageCatalog const& catalog, std::string_view const target)
     {
       return i18n::requiredFormat(catalog,
-                                  i18n::MessageId::TuiShellNotificationFooter,
+                                  i18n::TuiMessageId::ShellNotificationFooter,
                                   {{"target", target}, {"hideKey", "x"}, {"closeKey", "Esc"}});
     }
 
@@ -194,13 +196,13 @@ namespace ao::tui
     else if (!uimodel::hasDetailContent(state.detail))
     {
       contentColumns =
-        std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)));
+        std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::NotificationNone)));
     }
 
     if (state.detail.optLibraryTask)
     {
       contentColumns =
-        std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)));
+        std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryTaskLabel)));
       contentColumns = std::max(
         contentColumns,
         cellWidth(flattenCellText(state.detail.optLibraryTask->message)) + cellWidth(" ") +
@@ -372,7 +374,7 @@ namespace ao::tui
 
     if (state.detail.optLibraryTask)
     {
-      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)) | style::accent());
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryTaskLabel)) | style::accent());
       rows.push_back(hbox({
         text(flattenCellText(state.detail.optLibraryTask->message)) | flex,
         text(" "),
@@ -415,7 +417,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)));
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::SharedMessageId::NotificationNone)));
     }
 
     _lineCount = std::max(1, lineCount);

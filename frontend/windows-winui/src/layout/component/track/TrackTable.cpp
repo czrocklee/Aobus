@@ -18,6 +18,7 @@
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/shell/ShellGenerationSequence.h>
@@ -177,7 +178,7 @@ namespace ao::winui::layout
         _headers.Height(kHeaderRowHeight);
 
         auto message = TextBlock{};
-        message.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackNoVisibleColumns)));
+        message.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackNoVisibleColumns)));
         message.TextWrapping(winrt::Microsoft::UI::Xaml::TextWrapping::Wrap);
         _columnsRecovery.Margin(Thickness{
           .Left = kRecoveryMargin,
@@ -191,7 +192,7 @@ namespace ao::winui::layout
         if (chooseColumns)
         {
           _chooseColumns.Content(
-            winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiShellColumns))));
+            winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ShellColumns))));
           _chooseColumnsRevoker = _chooseColumns.Click(
             winrt::auto_revoke,
             [gatePtr = _gatePtr, chooseColumns = std::move(chooseColumns)](auto const&, auto const&)
@@ -649,7 +650,7 @@ namespace ao::winui::layout
         auto const membership =
           uimodel::listMembershipMenu(_textCatalog, _membershipTargets(), _trackList.activeListId());
         auto addSubmenu = MenuFlyoutSubItem{};
-        addSubmenu.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListAddToPlaylist)));
+        addSubmenu.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListAddToPlaylist)));
 
         for (auto const& target : membership.addTargets)
         {
@@ -663,7 +664,7 @@ namespace ao::winui::layout
         {
           appendContextItem(addSubmenu.Items(),
                             row,
-                            i18n::requiredText(_textCatalog, i18n::MessageId::ListNoMembershipAddTargets),
+                            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListNoMembershipAddTargets),
                             {},
                             false);
         }
@@ -689,7 +690,7 @@ namespace ao::winui::layout
 
         _contextFlyout.Items().Append(MenuFlyoutSeparator{});
         auto ordering = MenuFlyoutSubItem{};
-        ordering.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListManualOrder)));
+        ordering.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListManualOrder)));
 
         if (auto const capabilities = _orderCapabilities(); !capabilities.canAuthorOrder)
         {
@@ -701,32 +702,32 @@ namespace ao::winui::layout
           { return [this, id = std::string{id}] { std::ignore = _actions.tryInvoke(id, ActionContext{}); }; };
           appendContextItem(ordering.Items(),
                             row,
-                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveUp),
+                            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListMoveUp),
                             action("track.orderMoveUp"),
                             capabilities.canRelativeMove,
                             _shortcutHint("track.orderMoveUp"));
           appendContextItem(ordering.Items(),
                             row,
-                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveDown),
+                            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListMoveDown),
                             action("track.orderMoveDown"),
                             capabilities.canRelativeMove,
                             _shortcutHint("track.orderMoveDown"));
           appendContextItem(ordering.Items(),
                             row,
-                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToTop),
+                            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListMoveToTop),
                             action("track.orderMoveToTop"),
                             capabilities.canAbsoluteMove,
                             _shortcutHint("track.orderMoveToTop"));
           appendContextItem(ordering.Items(),
                             row,
-                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToBottom),
+                            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListMoveToBottom),
                             action("track.orderMoveToBottom"),
                             capabilities.canAbsoluteMove,
                             _shortcutHint("track.orderMoveToBottom"));
           appendContextItem(
             ordering.Items(),
             row,
-            i18n::requiredText(_textCatalog, i18n::MessageId::ListResetOrder),
+            i18n::requiredText(_textCatalog, i18n::SharedMessageId::ListResetOrder),
             [apply = _applyOrder] { apply(ListOrderCommand::Reset); },
             capabilities.canResetOrder);
         }

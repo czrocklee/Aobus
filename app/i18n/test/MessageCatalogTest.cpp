@@ -5,6 +5,12 @@
 
 #include "i18n/SystemLocale.h"
 #include <ao/Error.h>
+#include <ao/i18n/AppKitMessageId.h>
+#include <ao/i18n/GtkMessageId.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
+#include <ao/i18n/WinUiMessageId.h>
 #include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_message.hpp>
@@ -46,20 +52,21 @@ namespace ao::i18n::test
   static_assert(std::constructible_from<MessageArgument, std::string_view, std::size_t>);
   static_assert(std::constructible_from<MessageArgument, std::string_view, double>);
   static_assert(!std::constructible_from<MessageArgument, std::string_view, bool>);
-  static_assert(!std::constructible_from<MessageArgument, std::string_view, MessageId>);
+  static_assert(!std::constructible_from<MessageArgument, std::string_view, SharedMessageId>);
+  static_assert(!std::constructible_from<MessageRef, std::uint16_t>);
 
   TEST_CASE("MessageCatalog - CUE property labels and scan reasons are authored in every maintained locale")
   {
     auto const reasons = std::array{
-      MessageId::LibraryScanCueInvalidEncoding,
-      MessageId::LibraryScanCueUnreadable,
-      MessageId::LibraryScanCueAmbiguous,
-      MessageId::LibraryScanCueUnsupported,
-      MessageId::LibraryScanCueNoMatchingAudio,
-      MessageId::LibraryScanCueWholeFile,
-      MessageId::LibraryScanCueMissing,
-      MessageId::LibraryScanCueLayoutMismatch,
-      MessageId::LibraryScanCueCarrierMismatch,
+      SharedMessageId::LibraryScanCueInvalidEncoding,
+      SharedMessageId::LibraryScanCueUnreadable,
+      SharedMessageId::LibraryScanCueAmbiguous,
+      SharedMessageId::LibraryScanCueUnsupported,
+      SharedMessageId::LibraryScanCueNoMatchingAudio,
+      SharedMessageId::LibraryScanCueWholeFile,
+      SharedMessageId::LibraryScanCueMissing,
+      SharedMessageId::LibraryScanCueLayoutMismatch,
+      SharedMessageId::LibraryScanCueCarrierMismatch,
     };
 
     for (auto const* const locale : {"en", "de", "es", "fr", "ja", "zh-Hans", "zh-Hant"})
@@ -76,7 +83,8 @@ namespace ao::i18n::test
         CHECK(messageRes->text.contains("外部/image.flac"));
       }
 
-      for (auto const id : {MessageId::TrackCueNumber, MessageId::TrackSegmentStart, MessageId::TrackSegmentEnd})
+      for (auto const id :
+           {SharedMessageId::TrackCueNumber, SharedMessageId::TrackSegmentStart, SharedMessageId::TrackSegmentEnd})
       {
         auto messageRes = catalogRes->format(id, {});
         REQUIRE(messageRes);
@@ -84,14 +92,14 @@ namespace ao::i18n::test
         CHECK_FALSE(messageRes->text.empty());
       }
 
-      auto detailRes = catalogRes->format(MessageId::LibraryScanCueDetail, {{"detail", "INDEX 01"}});
+      auto detailRes = catalogRes->format(SharedMessageId::LibraryScanCueDetail, {{"detail", "INDEX 01"}});
       REQUIRE(detailRes);
       CHECK(detailRes->locale == locale);
       CHECK(detailRes->text.contains("INDEX 01"));
 
       for (auto const count : {1, 2})
       {
-        auto additionalRes = catalogRes->format(MessageId::LibraryScanCueAdditionalIssues, {{"count", count}});
+        auto additionalRes = catalogRes->format(SharedMessageId::LibraryScanCueAdditionalIssues, {{"count", count}});
         REQUIRE(additionalRes);
         CHECK(additionalRes->locale == locale);
         CHECK(additionalRes->text.contains(std::to_string(count)));
@@ -103,14 +111,14 @@ namespace ao::i18n::test
   {
     auto const* const device = "USB DAC {01}";
     auto const fixedMessages = std::array{
-      MessageId::OutputDevicePendingSummary,
-      MessageId::OutputDevicePendingStatus,
-      MessageId::OutputDeviceInvalidPipeWireStatus,
-      MessageId::OutputDeviceInvalidAlsaStatus,
-      MessageId::OutputDeviceRoutingPolicyToggle,
-      MessageId::OutputDeviceRoutingPolicyFixed,
-      MessageId::OutputDeviceRoutingPolicyAllowed,
-      MessageId::OutputDeviceRerouteStatus,
+      SharedMessageId::OutputDevicePendingSummary,
+      SharedMessageId::OutputDevicePendingStatus,
+      SharedMessageId::OutputDeviceInvalidPipeWireStatus,
+      SharedMessageId::OutputDeviceInvalidAlsaStatus,
+      SharedMessageId::OutputDeviceRoutingPolicyToggle,
+      SharedMessageId::OutputDeviceRoutingPolicyFixed,
+      SharedMessageId::OutputDeviceRoutingPolicyAllowed,
+      SharedMessageId::OutputDeviceRerouteStatus,
     };
 
     for (auto const& locale : availableCatalogLocales())
@@ -129,9 +137,9 @@ namespace ao::i18n::test
       }
 
       auto const fixedExclusiveRes =
-        catalogRes->format(MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}});
+        catalogRes->format(SharedMessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}});
       auto const allowedExclusiveRes =
-        catalogRes->format(MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}});
+        catalogRes->format(SharedMessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}});
       REQUIRE(fixedExclusiveRes);
       REQUIRE(allowedExclusiveRes);
       CHECK(fixedExclusiveRes->locale == locale.tag);
@@ -140,12 +148,14 @@ namespace ao::i18n::test
       CHECK_FALSE(allowedExclusiveRes->text.empty());
       CHECK(fixedExclusiveRes->text != allowedExclusiveRes->text);
 
-      auto const namedStatusRes = catalogRes->format(MessageId::OutputDevicePendingNamedStatus, {{"device", device}});
+      auto const namedStatusRes =
+        catalogRes->format(SharedMessageId::OutputDevicePendingNamedStatus, {{"device", device}});
       REQUIRE(namedStatusRes);
       CHECK(namedStatusRes->locale == locale.tag);
       CHECK(namedStatusRes->text.contains(device));
 
-      auto const preferredStatusRes = catalogRes->format(MessageId::OutputDevicePreferredStatus, {{"route", device}});
+      auto const preferredStatusRes =
+        catalogRes->format(SharedMessageId::OutputDevicePreferredStatus, {{"route", device}});
       REQUIRE(preferredStatusRes);
       CHECK(preferredStatusRes->locale == locale.tag);
       CHECK(preferredStatusRes->text.contains(device));
@@ -177,7 +187,7 @@ namespace ao::i18n::test
       {
         CAPTURE(locale, target);
         auto const footer = requiredFormat(*catalogRes,
-                                           MessageId::TuiShellNotificationFooter,
+                                           TuiMessageId::ShellNotificationFooter,
                                            {{"target", target}, {"hideKey", "<hide>"}, {"closeKey", "Esc"}});
         CHECK(footer.contains(hint));
         CHECK(footer.contains("<hide>") == (std::string_view{target} != "offscreen"));
@@ -207,10 +217,10 @@ namespace ao::i18n::test
       INFO(forms.locale);
       auto catalogRes = MessageCatalog::create(forms.locale);
       REQUIRE(catalogRes);
-      CHECK(requiredFormat(*catalogRes, MessageId::TuiSettingsTracks, {{"count", 1}}) == forms.oneTrack);
-      CHECK(requiredFormat(*catalogRes, MessageId::TuiSettingsTracks, {{"count", 2}}) == forms.twoTracks);
-      CHECK(requiredFormat(*catalogRes, MessageId::TuiSettingsSeconds, {{"count", 1}}) == forms.oneSecond);
-      CHECK(requiredFormat(*catalogRes, MessageId::TuiSettingsSeconds, {{"count", 2}}) == forms.twoSeconds);
+      CHECK(requiredFormat(*catalogRes, SharedMessageId::SettingsTracks, {{"count", 1}}) == forms.oneTrack);
+      CHECK(requiredFormat(*catalogRes, SharedMessageId::SettingsTracks, {{"count", 2}}) == forms.twoTracks);
+      CHECK(requiredFormat(*catalogRes, SharedMessageId::SettingsSeconds, {{"count", 1}}) == forms.oneSecond);
+      CHECK(requiredFormat(*catalogRes, SharedMessageId::SettingsSeconds, {{"count", 2}}) == forms.twoSeconds);
     }
   }
 
@@ -222,8 +232,8 @@ namespace ao::i18n::test
       auto const catalogRes = MessageCatalog::create(locale.tag);
       REQUIRE(catalogRes);
 
-      auto const dateRes = catalogRes->format(MessageId::TrackRecordingDateInvalid);
-      auto const numberRes = catalogRes->format(MessageId::TrackNumberInvalid);
+      auto const dateRes = catalogRes->format(SharedMessageId::TrackRecordingDateInvalid);
+      auto const numberRes = catalogRes->format(SharedMessageId::TrackNumberInvalid);
       REQUIRE(dateRes);
       REQUIRE(numberRes);
       CHECK(dateRes->locale == locale.tag);
@@ -246,13 +256,13 @@ namespace ao::i18n::test
       INFO(locale.tag);
       auto const catalogRes = MessageCatalog::create(locale.tag);
       REQUIRE(catalogRes);
-      auto const field = requiredText(*catalogRes, MessageId::TrackFieldRecordingDate);
+      auto const field = requiredText(*catalogRes, SharedMessageId::TrackFieldRecordingDate);
 
       for (auto const count : {1, 2})
       {
         CAPTURE(count);
         auto const messageRes =
-          catalogRes->format(MessageId::TrackClearFieldForTracks, {{"field", field}, {"count", count}});
+          catalogRes->format(SharedMessageId::TrackClearFieldForTracks, {{"field", field}, {"count", count}});
         REQUIRE(messageRes);
         CHECK(messageRes->locale == locale.tag);
         CHECK(messageRes->text.contains(field));
@@ -283,7 +293,7 @@ namespace ao::i18n::test
       CHECK(std::ranges::count(locales, locale.tag, &CatalogLocale::tag) == 1);
       auto catalogRes = MessageCatalog::create(locale.tag);
       REQUIRE(catalogRes);
-      auto titleRes = catalogRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = catalogRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(titleRes->locale == locale.tag);
     }
@@ -295,57 +305,57 @@ namespace ao::i18n::test
     // translated as one unit. A missing override would fall back silently.
     struct CreditMessage final
     {
-      MessageId id;
+      MessageRef id;
       std::vector<MessageArgument> arguments;
     };
 
     auto const messages = std::vector<CreditMessage>{
-      {MessageId::TrackFieldRecordingDate, {}},
-      {MessageId::TrackCreditsHeading, {}},
-      {MessageId::TrackCreditPerformer, {}},
-      {MessageId::TrackCreditLyricist, {}},
-      {MessageId::TrackCreditArranger, {}},
-      {MessageId::TrackCreditWriter, {}},
-      {MessageId::TrackCreditProducer, {}},
-      {MessageId::TrackCreditEngineer, {}},
-      {MessageId::TrackCreditMixer, {}},
-      {MessageId::TrackCreditDjMixer, {}},
-      {MessageId::TrackCreditRemixer, {}},
-      {MessageId::TrackCreditName, {}},
-      {MessageId::TrackCreditRole, {}},
-      {MessageId::TrackCreditKind, {}},
-      {MessageId::TrackCreditsAdd, {}},
-      {MessageId::TrackCreditsReplace, {}},
-      {MessageId::TrackCreditsReplaceScope, {}},
-      {MessageId::TrackCreditsClear, {}},
-      {MessageId::TrackCreditsCleared, {}},
-      {MessageId::TrackCreditsCommit, {}},
-      {MessageId::CommonCancel, {}},
-      {MessageId::TrackCreditsAllKinds, {}},
-      {MessageId::TrackCreditDelete, {}},
-      {MessageId::TrackCreditMoveUp, {}},
-      {MessageId::TrackCreditMoveDown, {}},
-      {MessageId::TrackCreditBlankName, {{"row", 2}}},
-      {MessageId::TrackCreditInvalidNameText, {{"row", 2}}},
-      {MessageId::TrackCreditInvalidRoleText, {{"row", 2}}},
-      {MessageId::TrackCreditInvalidKind, {{"row", 2}}},
-      {MessageId::TrackCreditRowMoveUp, {{"row", 2}}},
-      {MessageId::TrackCreditRowMoveDown, {{"row", 2}}},
-      {MessageId::TrackCreditRowDelete, {{"row", 2}}},
-      {MessageId::TrackCreditRowPosition, {{"row", 2}, {"count", 3}}},
-      {MessageId::TrackCreditsSummary, {{"first", "A"}, {"count", 2}}},
-      {MessageId::TrackCreditsScope, {{"scope", "S"}}},
-      {MessageId::TrackCreditKindSummary, {{"kind", "K"}, {"summary", "S"}}},
-      {MessageId::TrackCreditKindValue, {{"kind", "K"}}},
-      {MessageId::TrackCreditNameRole, {{"name", "N"}, {"role", "R"}}},
-      {MessageId::GtkTrackCreditsDiscardTitle, {}},
-      {MessageId::GtkTrackCreditsDiscardMessage, {}},
-      {MessageId::CommonDiscardChanges, {}},
-      {MessageId::CommonKeepEditing, {}},
-      {MessageId::WinUiTrackPropertiesReload, {}},
-      {MessageId::WinUiTrackPropertiesDiscardQuestion, {}},
-      {MessageId::CommonDiscardChanges, {}},
-      {MessageId::CommonKeepEditing, {}},
+      {SharedMessageId::TrackFieldRecordingDate, {}},
+      {SharedMessageId::TrackCreditsHeading, {}},
+      {SharedMessageId::TrackCreditPerformer, {}},
+      {SharedMessageId::TrackCreditLyricist, {}},
+      {SharedMessageId::TrackCreditArranger, {}},
+      {SharedMessageId::TrackCreditWriter, {}},
+      {SharedMessageId::TrackCreditProducer, {}},
+      {SharedMessageId::TrackCreditEngineer, {}},
+      {SharedMessageId::TrackCreditMixer, {}},
+      {SharedMessageId::TrackCreditDjMixer, {}},
+      {SharedMessageId::TrackCreditRemixer, {}},
+      {SharedMessageId::TrackCreditName, {}},
+      {SharedMessageId::TrackCreditRole, {}},
+      {SharedMessageId::TrackCreditKind, {}},
+      {SharedMessageId::TrackCreditsAdd, {}},
+      {SharedMessageId::TrackCreditsReplace, {}},
+      {SharedMessageId::TrackCreditsReplaceScope, {}},
+      {SharedMessageId::TrackCreditsClear, {}},
+      {SharedMessageId::TrackCreditsCleared, {}},
+      {SharedMessageId::TrackCreditsCommit, {}},
+      {SharedMessageId::CommonCancel, {}},
+      {SharedMessageId::TrackCreditsAllKinds, {}},
+      {SharedMessageId::TrackCreditDelete, {}},
+      {SharedMessageId::TrackCreditMoveUp, {}},
+      {SharedMessageId::TrackCreditMoveDown, {}},
+      {SharedMessageId::TrackCreditBlankName, {{"row", 2}}},
+      {SharedMessageId::TrackCreditInvalidNameText, {{"row", 2}}},
+      {SharedMessageId::TrackCreditInvalidRoleText, {{"row", 2}}},
+      {SharedMessageId::TrackCreditInvalidKind, {{"row", 2}}},
+      {SharedMessageId::TrackCreditRowMoveUp, {{"row", 2}}},
+      {SharedMessageId::TrackCreditRowMoveDown, {{"row", 2}}},
+      {SharedMessageId::TrackCreditRowDelete, {{"row", 2}}},
+      {SharedMessageId::TrackCreditRowPosition, {{"row", 2}, {"count", 3}}},
+      {SharedMessageId::TrackCreditsSummary, {{"first", "A"}, {"count", 2}}},
+      {SharedMessageId::TrackCreditsScope, {{"scope", "S"}}},
+      {SharedMessageId::TrackCreditKindSummary, {{"kind", "K"}, {"summary", "S"}}},
+      {SharedMessageId::TrackCreditKindValue, {{"kind", "K"}}},
+      {SharedMessageId::TrackCreditNameRole, {{"name", "N"}, {"role", "R"}}},
+      {GtkMessageId::TrackCreditsDiscardTitle, {}},
+      {GtkMessageId::TrackCreditsDiscardMessage, {}},
+      {SharedMessageId::CommonDiscardChanges, {}},
+      {SharedMessageId::CommonKeepEditing, {}},
+      {SharedMessageId::TrackPropertiesReload, {}},
+      {SharedMessageId::TrackPropertiesDiscardQuestion, {}},
+      {SharedMessageId::CommonDiscardChanges, {}},
+      {SharedMessageId::CommonKeepEditing, {}},
     };
 
     for (auto const& locale : availableCatalogLocales())
@@ -361,7 +371,7 @@ namespace ao::i18n::test
 
       for (auto const& message : messages)
       {
-        CAPTURE(static_cast<std::size_t>(message.id));
+        CAPTURE(message.id.domain(), message.id.localIndex());
         auto const res = catalogRes->format(message.id, message.arguments);
         REQUIRE(res);
         CHECK(res->locale == locale.tag);
@@ -374,25 +384,25 @@ namespace ao::i18n::test
     auto englishRes = MessageCatalog::create("en-GB");
     REQUIRE(englishRes);
     CHECK(englishRes->requestedLocale() == "en-GB");
-    auto englishMessageRes = englishRes->format(MessageId::PilotLibraryTitle);
+    auto englishMessageRes = englishRes->format(SharedMessageId::PilotLibraryTitle);
     REQUIRE(englishMessageRes);
     CHECK(*englishMessageRes == ResolvedMessage{.text = "Music library", .locale = "en"});
 
-    auto englishTextRes = englishRes->text(MessageId::PilotLibraryTitle);
+    auto englishTextRes = englishRes->text(SharedMessageId::PilotLibraryTitle);
     REQUIRE(englishTextRes);
     CHECK(*englishTextRes == "Music library");
-    CHECK(requiredText(*englishRes, MessageId::PilotLibraryTitle) == "Music library");
-    CHECK(requiredFormat(*englishRes, MessageId::PilotGreeting, {{"name", "Ada"}}) == "Welcome, Ada");
+    CHECK(requiredText(*englishRes, SharedMessageId::PilotLibraryTitle) == "Music library");
+    CHECK(requiredFormat(*englishRes, SharedMessageId::PilotGreeting, {{"name", "Ada"}}) == "Welcome, Ada");
 
     for (auto const* const request : {"de-DE", "de-AT"})
     {
       auto germanRes = MessageCatalog::create(request);
       REQUIRE(germanRes);
-      auto titleRes = germanRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = germanRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(*titleRes == ResolvedMessage{.text = "Musikbibliothek", .locale = "de"});
 
-      auto fallbackRes = germanRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = germanRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
     }
@@ -401,15 +411,15 @@ namespace ao::i18n::test
     {
       auto chineseRes = MessageCatalog::create(request);
       REQUIRE(chineseRes);
-      auto titleRes = chineseRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = chineseRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(titleRes->text == "音乐库");
 
-      auto fallbackRes = chineseRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = chineseRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
 
-      auto simplifiedOnlyRes = chineseRes->format(MessageId::PilotSimplifiedOnlyProbe);
+      auto simplifiedOnlyRes = chineseRes->format(SharedMessageId::PilotSimplifiedOnlyProbe);
       REQUIRE(simplifiedOnlyRes);
       CHECK(*simplifiedOnlyRes == ResolvedMessage{.text = "仅简体中文探针", .locale = "zh-Hans"});
     }
@@ -418,15 +428,15 @@ namespace ao::i18n::test
     {
       auto traditionalRes = MessageCatalog::create(request);
       REQUIRE(traditionalRes);
-      auto titleRes = traditionalRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = traditionalRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(titleRes->text == "音樂庫");
 
-      auto fallbackRes = traditionalRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = traditionalRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
 
-      auto simplifiedOnlyRes = traditionalRes->format(MessageId::PilotSimplifiedOnlyProbe);
+      auto simplifiedOnlyRes = traditionalRes->format(SharedMessageId::PilotSimplifiedOnlyProbe);
       REQUIRE(simplifiedOnlyRes);
       CHECK(*simplifiedOnlyRes == ResolvedMessage{.text = "Simplified only probe", .locale = "en"});
     }
@@ -435,11 +445,11 @@ namespace ao::i18n::test
     {
       auto japaneseRes = MessageCatalog::create(request);
       REQUIRE(japaneseRes);
-      auto titleRes = japaneseRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = japaneseRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(*titleRes == ResolvedMessage{.text = "音楽ライブラリ", .locale = "ja"});
 
-      auto fallbackRes = japaneseRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = japaneseRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
     }
@@ -448,11 +458,11 @@ namespace ao::i18n::test
     {
       auto spanishRes = MessageCatalog::create(request);
       REQUIRE(spanishRes);
-      auto titleRes = spanishRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = spanishRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(*titleRes == ResolvedMessage{.text = "Biblioteca de música", .locale = "es"});
 
-      auto fallbackRes = spanishRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = spanishRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
     }
@@ -461,18 +471,18 @@ namespace ao::i18n::test
     {
       auto frenchRes = MessageCatalog::create(request);
       REQUIRE(frenchRes);
-      auto titleRes = frenchRes->format(MessageId::PilotLibraryTitle);
+      auto titleRes = frenchRes->format(SharedMessageId::PilotLibraryTitle);
       REQUIRE(titleRes);
       CHECK(*titleRes == ResolvedMessage{.text = "Bibliothèque musicale", .locale = "fr"});
 
-      auto fallbackRes = frenchRes->format(MessageId::PilotEnglishFallback);
+      auto fallbackRes = frenchRes->format(SharedMessageId::PilotEnglishFallback);
       REQUIRE(fallbackRes);
       CHECK(*fallbackRes == ResolvedMessage{.text = "English message fallback", .locale = "en"});
     }
 
     auto unsupportedRes = MessageCatalog::create("sv-SE");
     REQUIRE(unsupportedRes);
-    auto unsupportedTitleRes = unsupportedRes->format(MessageId::PilotLibraryTitle);
+    auto unsupportedTitleRes = unsupportedRes->format(SharedMessageId::PilotLibraryTitle);
     REQUIRE(unsupportedTitleRes);
     CHECK(*unsupportedTitleRes == ResolvedMessage{.text = "Music library", .locale = "en"});
 
@@ -487,7 +497,7 @@ namespace ao::i18n::test
     REQUIRE(rootRes);
     CHECK(rootRes->requestedLocale() == "en");
 
-    auto rootCountRes = rootRes->format(MessageId::PilotTrackCount, {{"count", std::size_t{1}}});
+    auto rootCountRes = rootRes->format(SharedMessageId::PilotTrackCount, {{"count", std::size_t{1}}});
     REQUIRE(rootCountRes);
     CHECK(*rootCountRes == ResolvedMessage{.text = "1 track", .locale = "en"});
 
@@ -495,7 +505,7 @@ namespace ao::i18n::test
     REQUIRE(undeterminedRes);
     CHECK(undeterminedRes->requestedLocale() == "und");
 
-    auto fallbackCountRes = undeterminedRes->format(MessageId::PilotTrackCount, {{"count", std::size_t{1}}});
+    auto fallbackCountRes = undeterminedRes->format(SharedMessageId::PilotTrackCount, {{"count", std::size_t{1}}});
     REQUIRE(fallbackCountRes);
     CHECK(*fallbackCountRes == ResolvedMessage{.text = "1 track", .locale = "en"});
   }
@@ -511,7 +521,7 @@ namespace ao::i18n::test
     REQUIRE(catalogRes);
     CHECK(catalogRes->requestedLocale() == "en");
 
-    auto titleRes = catalogRes->format(MessageId::PilotLibraryTitle);
+    auto titleRes = catalogRes->format(SharedMessageId::PilotLibraryTitle);
     REQUIRE(titleRes);
     CHECK(*titleRes == ResolvedMessage{.text = "Music library", .locale = "en"});
   }
@@ -543,7 +553,7 @@ namespace ao::i18n::test
     REQUIRE(catalogRes);
     CHECK(catalogRes->requestedLocale() == "en");
 
-    auto titleRes = catalogRes->format(MessageId::PilotLibraryTitle);
+    auto titleRes = catalogRes->format(SharedMessageId::PilotLibraryTitle);
     REQUIRE(titleRes);
     CHECK(*titleRes == ResolvedMessage{.text = "Music library", .locale = "en"});
   }
@@ -597,72 +607,72 @@ namespace ao::i18n::test
       MessageArgument{"count", std::size_t{2}},
       MessageArgument{"destination", "Archiv"},
     };
-    auto copyRes = catalogRes->format(MessageId::PilotCopySummary, copyArguments);
+    auto copyRes = catalogRes->format(SharedMessageId::PilotCopySummary, copyArguments);
     REQUIRE(copyRes);
     CHECK(copyRes->text == "Nach Archiv wurden 2 Titel kopiert");
 
     auto const oneArgument = std::array{MessageArgument{"count", std::int32_t{1}}};
-    auto oneRes = catalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto oneRes = catalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(oneRes);
     CHECK(oneRes->text == "1 Titel");
 
-    auto manyRes = catalogRes->format(MessageId::PilotTrackCount, {{"count", std::size_t{2}}});
+    auto manyRes = catalogRes->format(SharedMessageId::PilotTrackCount, {{"count", std::size_t{2}}});
     REQUIRE(manyRes);
     CHECK(manyRes->text == "2 Titel");
 
     auto const stateArguments = std::array{MessageArgument{"state", "paused"}};
-    auto stateRes = catalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto stateRes = catalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(stateRes);
     CHECK(stateRes->text == "Pausiert");
 
     auto chineseCatalogRes = MessageCatalog::create("zh-CN");
     REQUIRE(chineseCatalogRes);
-    auto zhOneRes = chineseCatalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto zhOneRes = chineseCatalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(zhOneRes);
     CHECK(zhOneRes->text == "1 首曲目");
-    auto zhStateRes = chineseCatalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto zhStateRes = chineseCatalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(zhStateRes);
     CHECK(zhStateRes->text == "已暂停");
 
     auto traditionalCatalogRes = MessageCatalog::create("zh-TW");
     REQUIRE(traditionalCatalogRes);
-    auto zhHantOneRes = traditionalCatalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto zhHantOneRes = traditionalCatalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(zhHantOneRes);
     CHECK(zhHantOneRes->text == "1 首曲目");
-    auto zhHantStateRes = traditionalCatalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto zhHantStateRes = traditionalCatalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(zhHantStateRes);
     CHECK(zhHantStateRes->text == "已暫停");
 
     auto japaneseCatalogRes = MessageCatalog::create("ja-JP");
     REQUIRE(japaneseCatalogRes);
-    auto jaOneRes = japaneseCatalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto jaOneRes = japaneseCatalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(jaOneRes);
     CHECK(jaOneRes->text == "1 曲");
-    auto jaStateRes = japaneseCatalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto jaStateRes = japaneseCatalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(jaStateRes);
     CHECK(jaStateRes->text == "一時停止");
 
     auto spanishCatalogRes = MessageCatalog::create("es-ES");
     REQUIRE(spanishCatalogRes);
-    auto esOneRes = spanishCatalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto esOneRes = spanishCatalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(esOneRes);
     CHECK(esOneRes->text == "1 pista");
-    auto esManyRes = spanishCatalogRes->format(MessageId::PilotTrackCount, {{"count", std::size_t{2}}});
+    auto esManyRes = spanishCatalogRes->format(SharedMessageId::PilotTrackCount, {{"count", std::size_t{2}}});
     REQUIRE(esManyRes);
     CHECK(esManyRes->text == "2 pistas");
-    auto esStateRes = spanishCatalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto esStateRes = spanishCatalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(esStateRes);
     CHECK(esStateRes->text == "Pausado");
 
     auto frenchCatalogRes = MessageCatalog::create("fr-FR");
     REQUIRE(frenchCatalogRes);
-    auto frOneRes = frenchCatalogRes->format(MessageId::PilotTrackCount, oneArgument);
+    auto frOneRes = frenchCatalogRes->format(SharedMessageId::PilotTrackCount, oneArgument);
     REQUIRE(frOneRes);
     CHECK(frOneRes->text == "1 morceau");
-    auto frManyRes = frenchCatalogRes->format(MessageId::PilotTrackCount, {{"count", std::size_t{2}}});
+    auto frManyRes = frenchCatalogRes->format(SharedMessageId::PilotTrackCount, {{"count", std::size_t{2}}});
     REQUIRE(frManyRes);
     CHECK(frManyRes->text == "2 morceaux");
-    auto frStateRes = frenchCatalogRes->format(MessageId::PilotPlaybackState, stateArguments);
+    auto frStateRes = frenchCatalogRes->format(SharedMessageId::PilotPlaybackState, stateArguments);
     REQUIRE(frStateRes);
     CHECK(frStateRes->text == "En pause");
   }
@@ -674,7 +684,7 @@ namespace ao::i18n::test
     CHECK(catalogRes->requestedLocale() == "qps-ploc");
 
     auto const arguments = std::array{MessageArgument{"application", "Aobus"}};
-    auto messageRes = catalogRes->format(MessageId::PilotPseudoProbe, arguments);
+    auto messageRes = catalogRes->format(SharedMessageId::PilotPseudoProbe, arguments);
     REQUIRE(messageRes);
     CHECK(messageRes->locale == "qps-ploc");
     CHECK(messageRes->text.starts_with("[!! "));
@@ -687,29 +697,94 @@ namespace ao::i18n::test
   {
     auto englishRes = MessageCatalog::create("en");
     REQUIRE(englishRes);
-    auto selectedTitleRes = englishRes->format(MessageId::TrackPropertiesSelectedTitle, {{"count", 2}});
+    auto selectedTitleRes = englishRes->format(SharedMessageId::TrackPropertiesSelectedTitle, {{"count", 2}});
     REQUIRE(selectedTitleRes);
     CHECK(selectedTitleRes->text == "Properties — 2 tracks selected");
 
     auto catalogRes = MessageCatalog::create("de-DE");
     REQUIRE(catalogRes);
 
-    auto editTextRes = catalogRes->text(MessageId::GtkEditValue);
+    auto editTextRes = catalogRes->text(SharedMessageId::EditValue);
     REQUIRE(editTextRes);
     CHECK(*editTextRes == "Wert bearbeiten");
 
-    auto confirmationRes = catalogRes->format(MessageId::GtkSaveLayoutDefaultsMessage, {{"preset", "modern"}});
+    auto confirmationRes = catalogRes->format(GtkMessageId::SaveLayoutDefaultsMessage, {{"preset", "modern"}});
     REQUIRE(confirmationRes);
     CHECK(confirmationRes->text.contains("'modern'"));
     CHECK(confirmationRes->text.contains("Bereichsgrößen"));
 
-    auto startupRes = catalogRes->format(MessageId::GtkStartupOpenLibraryFailed, {{"detail", "E42"}});
+    auto startupRes = catalogRes->format(SharedMessageId::StartupOpenLibraryFailed, {{"detail", "E42"}});
     REQUIRE(startupRes);
     CHECK(startupRes->text == "Aobus konnte die Bibliothek nicht öffnen: E42");
 
-    auto moveColumnRes = catalogRes->text(MessageId::WinUiTrackMoveColumnLeft);
+    auto moveColumnRes = catalogRes->text(SharedMessageId::TrackMoveColumnLeft);
     REQUIRE(moveColumnRes);
     CHECK(*moveColumnRes == "Nach links verschieben");
+  }
+
+  TEST_CASE("MessageCatalog - custom view copy labels preserve localized placement and punctuation")
+  {
+    struct Example final
+    {
+      std::string_view locale;
+      std::string_view label;
+      std::string_view expected;
+    };
+
+    constexpr auto kExamples = std::to_array<Example>({
+      {"de-DE", "Alben", "Kopie von Alben"},
+      {"zh-CN", "专辑", "专辑 副本"},
+      {"zh-TW", "專輯", "專輯 複本"},
+      {"ja-JP", "アルバム", "アルバム のコピー"},
+      {"es-ES", "Álbumes", "Copia de Álbumes"},
+      {"fr-FR", "Albums", "Copie de « Albums »"},
+    });
+
+    for (auto const& example : kExamples)
+    {
+      CAPTURE(example.locale);
+      auto const catalogRes = MessageCatalog::create(example.locale);
+      REQUIRE(catalogRes);
+      CHECK(requiredFormat(*catalogRes, SharedMessageId::PresentationCopyLabel, {{"label", example.label}}) ==
+            example.expected);
+    }
+  }
+
+  TEST_CASE("MessageCatalog - mixed references resolve in their own message domains")
+  {
+    auto const catalogRes = MessageCatalog::create("en");
+    REQUIRE(catalogRes);
+
+    CHECK(requiredText(*catalogRes, SharedMessageId::PilotLibraryTitle) == "Music library");
+    CHECK(requiredText(*catalogRes, GtkMessageId::ShellQuit) == "Quit");
+    CHECK(requiredFormat(
+            *catalogRes, GtkMessageId::ShortcutConflictMessage, {{"chord", "Ctrl+P"}, {"owner", "Play/Pause"}}) ==
+          "Ctrl+P is already assigned to \"Play/Pause\". Reassign it to this action?");
+    CHECK(requiredText(*catalogRes, WinUiMessageId::ShellReloadTheme) == "Reload Theme");
+    CHECK(requiredText(*catalogRes, AppKitMessageId::FieldActions) == "Field actions");
+    CHECK(requiredFormat(*catalogRes, TuiMessageId::StartupCreateLibrary, {{"root", "/foo"}, {"database", "/bar"}}) ==
+          "Music folder: /foo\nDatabase: /bar\nCreate an Aobus library using these paths? [y/N]");
+  }
+
+  TEST_CASE("MessageCatalog - unmapped IDs never resolve to another domain's messages")
+  {
+    auto const catalogRes = MessageCatalog::create("en");
+    REQUIRE(catalogRes);
+
+    auto const id = GENERATE(MessageRef{SharedMessageId::Count},
+                             MessageRef{GtkMessageId::Count},
+                             MessageRef{TuiMessageId::Count},
+                             MessageRef{AppKitMessageId::Count},
+                             MessageRef{WinUiMessageId::Count},
+                             MessageRef{static_cast<TuiMessageId>(std::numeric_limits<std::uint16_t>::max())});
+    CAPTURE(id.domain(), id.localIndex());
+    auto const textRes = catalogRes->text(id);
+    REQUIRE_FALSE(textRes);
+    CHECK(textRes.error().code == Error::Code::NotFound);
+
+    auto const formattedRes = catalogRes->format(id);
+    REQUIRE_FALSE(formattedRes);
+    CHECK(formattedRes.error().code == Error::Code::NotFound);
   }
 
   TEST_CASE("MessageCatalog - rejects missing, duplicate, unexpected, and mistyped arguments")
@@ -717,7 +792,7 @@ namespace ao::i18n::test
     auto catalogRes = MessageCatalog::create("en");
     REQUIRE(catalogRes);
 
-    auto missingRes = catalogRes->format(MessageId::PilotGreeting);
+    auto missingRes = catalogRes->format(SharedMessageId::PilotGreeting);
     REQUIRE_FALSE(missingRes);
     CHECK(missingRes.error().code == Error::Code::InvalidInput);
 
@@ -725,27 +800,23 @@ namespace ao::i18n::test
       MessageArgument{"name", "A"},
       MessageArgument{"name", "B"},
     };
-    auto duplicateRes = catalogRes->format(MessageId::PilotGreeting, duplicate);
+    auto duplicateRes = catalogRes->format(SharedMessageId::PilotGreeting, duplicate);
     REQUIRE_FALSE(duplicateRes);
 
     auto const unexpected = std::array{MessageArgument{"other", "A"}};
-    auto unexpectedRes = catalogRes->format(MessageId::PilotGreeting, unexpected);
+    auto unexpectedRes = catalogRes->format(SharedMessageId::PilotGreeting, unexpected);
     REQUIRE_FALSE(unexpectedRes);
 
     auto const wrongType = std::array{MessageArgument{"count", "two"}};
-    auto wrongTypeRes = catalogRes->format(MessageId::PilotTrackCount, wrongType);
+    auto wrongTypeRes = catalogRes->format(SharedMessageId::PilotTrackCount, wrongType);
     REQUIRE_FALSE(wrongTypeRes);
 
-    auto unknownRes = catalogRes->format(MessageId::Count);
-    REQUIRE_FALSE(unknownRes);
-    CHECK(unknownRes.error().code == Error::Code::NotFound);
-
-    auto parameterizedTextRes = catalogRes->text(MessageId::PilotGreeting);
+    auto parameterizedTextRes = catalogRes->text(SharedMessageId::PilotGreeting);
     REQUIRE_FALSE(parameterizedTextRes);
     CHECK(parameterizedTextRes.error().code == Error::Code::InvalidInput);
 
     auto oversizedRes =
-      catalogRes->format(MessageId::PilotTrackCount, {{"count", std::numeric_limits<std::uint64_t>::max()}});
+      catalogRes->format(SharedMessageId::PilotTrackCount, {{"count", std::numeric_limits<std::uint64_t>::max()}});
     REQUIRE_FALSE(oversizedRes);
     CHECK(oversizedRes.error().code == Error::Code::InvalidInput);
   }
@@ -777,7 +848,7 @@ namespace ao::i18n::test
           {
             auto const count = ((threadIndex + iteration) % 3) + 1;
             auto const arguments = std::array{MessageArgument{"count", count}};
-            auto messageRes = catalog.format(MessageId::PilotTrackCount, arguments);
+            auto messageRes = catalog.format(SharedMessageId::PilotTrackCount, arguments);
 
             if (!messageRes || messageRes->locale != "de" || messageRes->text != kExpectedCounts[count - 1])
             {
@@ -799,21 +870,33 @@ namespace ao::i18n::test
     auto germanRes = MessageCatalog::create("de-DE");
     REQUIRE(germanRes);
     auto const& german = *germanRes;
-    CHECK(requiredText(german, MessageId::ShellMenuFile) == "Datei");
-    CHECK(requiredText(german, MessageId::ShellOpenLibrary) == "Bibliothek öffnen…");
-    CHECK(requiredText(german, MessageId::GtkShellApplicationMenu) == "Anwendungsmenü");
-    CHECK(requiredText(german, MessageId::GtkLibraryQuickFilterPlaceholder) ==
+    CHECK(requiredText(german, SharedMessageId::ShellMenuFile) == "Datei");
+    CHECK(requiredText(german, SharedMessageId::ShellOpenLibrary) == "Bibliothek öffnen…");
+    CHECK(requiredText(german, GtkMessageId::ShellApplicationMenu) == "Anwendungsmenü");
+    CHECK(requiredText(german, TuiMessageId::ShellCommandPaletteTitle) == "Befehlspalette");
+    CHECK(requiredText(german, SharedMessageId::ShellQuickFilterTitle) == "Schnellfilter");
+    CHECK(requiredText(german, TuiMessageId::ShellOverlayViews) == "Ansichten");
+    CHECK(requiredText(german, TuiMessageId::LibraryNoSections) == "Keine Abschnitte in dieser Ansicht");
+    CHECK(requiredFormat(german,
+                         TuiMessageId::ShellQuickFilterFooter,
+                         {{"acceptKey", "Enter"}, {"completeKey", "Tab"}, {"keepKey", "Esc"}})
+            .contains("Enter übernehmen"));
+    CHECK(requiredText(german, SharedMessageId::LibraryQuickFilterPlaceholder) ==
           "Titel, Interpreten, Alben und Tags filtern…");
-    CHECK(requiredText(german, MessageId::ListFieldPreview) == "Vorschau");
-    CHECK(requiredText(german, MessageId::ListManualOrder) == "Manuelle Reihenfolge");
-    CHECK(requiredText(german, MessageId::GtkListMoveToTopAction) ==
+    CHECK(requiredText(german, SharedMessageId::ListFieldPreview) == "Vorschau");
+    CHECK(requiredText(german, SharedMessageId::ListManualOrder) == "Manuelle Reihenfolge");
+    CHECK(requiredText(german, SharedMessageId::ListMoveToTopAction) ==
           "An den Anfang der manuellen Reihenfolge verschieben");
 
     auto pseudoRes = MessageCatalog::create("qps-ploc");
     REQUIRE(pseudoRes);
     auto const& pseudo = *pseudoRes;
-    CHECK(requiredText(pseudo, MessageId::ShellMenuFile) != "File");
-    CHECK(requiredText(pseudo, MessageId::ShellOpenLibrary).contains("…"));
-    CHECK(requiredText(pseudo, MessageId::ListEditorNewTitle) != "New List");
+    CHECK(requiredText(pseudo, SharedMessageId::ShellMenuFile) != "File");
+    CHECK(requiredText(pseudo, SharedMessageId::ShellOpenLibrary).contains("…"));
+    CHECK(requiredText(pseudo, SharedMessageId::ListEditorNewTitle) != "New List");
+    CHECK(requiredText(pseudo, TuiMessageId::ShellCommandPaletteTitle) != "Command Palette");
+    CHECK(requiredText(pseudo, SharedMessageId::ShellQuickFilterTitle) != "Quick Filter");
+    CHECK(requiredText(pseudo, SharedMessageId::LibraryNoTracksFound) !=
+          "This List has no tracks. Choose another List to browse.");
   }
 } // namespace ao::i18n::test

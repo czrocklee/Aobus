@@ -13,7 +13,7 @@
 #include "linux-gtk/test/GtkRuntimeTestSupport.h"
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include "testing/TestFixtureSupport.h"
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/library/LibraryTransfer.h>
 
 #include <catch2/catch_message.hpp>
@@ -55,9 +55,9 @@ namespace ao::gtk::test
     {
       INFO("locale " << locale);
       auto const textCatalog = ao::test::messageCatalog(locale);
-      auto const title = gtkText(textCatalog, i18n::MessageId::LibrarySelectExportMode);
-      auto const include = gtkText(textCatalog, i18n::MessageId::LibraryInclude);
-      auto const full = gtkText(textCatalog, i18n::MessageId::LibraryExportModeFull);
+      auto const title = gtkText(textCatalog, i18n::SharedMessageId::LibrarySelectExportMode);
+      auto const include = gtkText(textCatalog, i18n::SharedMessageId::LibraryInclude);
+      auto const full = gtkText(textCatalog, i18n::SharedMessageId::LibraryExportModeFull);
       auto coordinator = portal::ImportExportCoordinator{parent,
                                                          runtime.async(),
                                                          fixture.owner().libraryJobs(),
@@ -95,7 +95,8 @@ namespace ao::gtk::test
         CHECK(dialogHorizontal.natural == initialDialogHorizontal.natural);
       }
 
-      auto* const nextButton = findButtonByLabel(*exportModeDialog, gtkText(textCatalog, i18n::MessageId::LibraryNext));
+      auto* const nextButton =
+        findButtonByLabel(*exportModeDialog, gtkText(textCatalog, i18n::SharedMessageId::LibraryNext));
       REQUIRE(nextButton != nullptr);
       CHECK(exportModeDialog->get_default_widget() == nextButton);
 

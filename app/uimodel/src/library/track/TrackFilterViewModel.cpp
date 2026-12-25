@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
@@ -179,7 +180,7 @@ namespace ao::uimodel
       {
         view.hasError = true;
         view.tooltip = i18n::requiredFormat(
-          _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", _optFilterError->message}});
+          _textCatalog, i18n::SharedMessageId::TrackFilterError, {{"diagnostic", _optFilterError->message}});
       }
 
       view.canCreateSmartList = !_draftPending && !view.resolvedExpression.empty() && !view.hasError;

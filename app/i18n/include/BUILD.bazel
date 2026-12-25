@@ -1,30 +1,95 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-# The catalog compiler needs only typed messages, not runtime services or their
-# target-configuration native imports in its execution configuration.
 cc_library(
     name = "catalog_headers",
     hdrs = [
         "ao/i18n/MessageCatalog.h",
-        "ao/i18n/MessageInventory.def",
+        "ao/i18n/MessageRef.h",
     ],
     strip_include_prefix = ".",
     visibility = [
         "//app:__subpackages__",
         "//frontend/linux-gtk:__pkg__",
         "//frontend/tui:__pkg__",
-        "//frontend/windows-winui:__pkg__",
-        "//tool/catalog:__pkg__",
     ],
     deps = ["//core/utility:utility_headers"],
 )
 
 cc_library(
+    name = "shared_message_ids",
+    hdrs = [
+        "ao/i18n/SharedMessageId.h",
+        "ao/i18n/SharedMessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/i18n:__pkg__",
+        "//app/uimodel:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
+        "//frontend/tui:__pkg__",
+        "//frontend/windows-winui:__pkg__",
+    ],
+)
+
+cc_library(
+    name = "appkit_message_ids",
+    hdrs = [
+        "ao/i18n/AppKitMessageId.h",
+        "ao/i18n/AppKitMessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/i18n:__pkg__",
+        "//frontend/macos-appkit:__pkg__",
+    ],
+)
+
+cc_library(
+    name = "gtk_message_ids",
+    hdrs = [
+        "ao/i18n/GtkMessageId.h",
+        "ao/i18n/GtkMessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/i18n:__pkg__",
+        "//frontend/linux-gtk:__pkg__",
+    ],
+)
+
+cc_library(
+    name = "tui_message_ids",
+    hdrs = [
+        "ao/i18n/TuiMessageId.h",
+        "ao/i18n/TuiMessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/i18n:__pkg__",
+        "//frontend/tui:__pkg__",
+    ],
+)
+
+cc_library(
+    name = "winui_message_ids",
+    hdrs = [
+        "ao/i18n/WinUiMessageId.h",
+        "ao/i18n/WinUiMessageInventory.def",
+    ],
+    strip_include_prefix = ".",
+    visibility = [
+        "//app/i18n:__pkg__",
+        "//frontend/windows-winui:__pkg__",
+    ],
+)
+
+cc_library(
     name = "i18n_headers",
-    hdrs = glob(
-        ["ao/i18n/*.h"],
-        exclude = ["ao/i18n/MessageCatalog.h"],
-    ),
+    hdrs = [
+        "ao/i18n/IcuCompletionAliases.h",
+        "ao/i18n/IcuTextOrdering.h",
+    ],
     strip_include_prefix = ".",
     visibility = [
         "//app:__subpackages__",
@@ -33,7 +98,7 @@ cc_library(
         "//frontend/tui:__pkg__",
     ],
     deps = [
-        ":catalog_headers",
         "//app/runtime:runtime_headers",
+        "//core/utility:utility_headers",
     ],
 )

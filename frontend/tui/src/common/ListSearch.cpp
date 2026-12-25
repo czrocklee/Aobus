@@ -8,6 +8,7 @@
 #include "tui/common/TextField.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/utility/UnicodeText.h>
 
 #include <ftxui/component/event.hpp>
@@ -150,7 +151,7 @@ namespace ao::tui
 
     if (!_active)
     {
-      return text(i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)) |
+      return text(i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchHint)) |
              (interactive ? reflect(_hintBox) : nothing);
     }
 

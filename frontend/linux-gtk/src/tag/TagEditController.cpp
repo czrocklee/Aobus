@@ -13,7 +13,9 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -233,7 +235,7 @@ namespace ao::gtk
     };
 
     addAction(menuModelPtr,
-              gtkText(_textCatalog, i18n::MessageId::GtkActionEditTags),
+              gtkText(_textCatalog, i18n::SharedMessageId::ActionEditTags),
               "edit-tags",
               [this]
               {
@@ -248,7 +250,7 @@ namespace ao::gtk
                 }
               });
     addAction(menuModelPtr,
-              gtkText(_textCatalog, i18n::MessageId::TrackPropertiesTitle),
+              gtkText(_textCatalog, i18n::SharedMessageId::TrackPropertiesTitle),
               "properties",
               [this]
               {
@@ -306,7 +308,7 @@ namespace ao::gtk
     {
       addAction(
         addToListMenuPtr,
-        gtkText(_textCatalog, i18n::MessageId::GtkListOtherComputedMembership),
+        gtkText(_textCatalog, i18n::SharedMessageId::ListOtherComputedMembership),
         "computed-lists-omitted",
         [] {},
         false);
@@ -316,18 +318,18 @@ namespace ao::gtk
     {
       addAction(
         addToListMenuPtr,
-        gtkText(_textCatalog, i18n::MessageId::ListNoMembershipAddTargets),
+        gtkText(_textCatalog, i18n::SharedMessageId::ListNoMembershipAddTargets),
         "add-to-list-unavailable",
         [] {},
         false);
-      addManageListsAction(gtkText(_textCatalog, i18n::MessageId::GtkListCreatePlaylist));
+      addManageListsAction(gtkText(_textCatalog, i18n::SharedMessageId::ListCreatePlaylist));
     }
     else if (hasOmittedComputedTargets)
     {
-      addManageListsAction(gtkText(_textCatalog, i18n::MessageId::GtkListManageLists));
+      addManageListsAction(gtkText(_textCatalog, i18n::GtkMessageId::ListManageLists));
     }
 
-    menuModelPtr->append_submenu(gtkText(_textCatalog, i18n::MessageId::ListAddToPlaylist), addToListMenuPtr);
+    menuModelPtr->append_submenu(gtkText(_textCatalog, i18n::SharedMessageId::ListAddToPlaylist), addToListMenuPtr);
 
     if (_optActiveSelection)
     {
@@ -347,7 +349,7 @@ namespace ao::gtk
       {
         addAction(
           menuModelPtr,
-          gtkText(_textCatalog, i18n::MessageId::GtkListRemoveComputedUnavailable),
+          gtkText(_textCatalog, i18n::SharedMessageId::ListRemoveComputedUnavailable),
           "remove-from-current-list-unavailable",
           [] {},
           false);
@@ -377,38 +379,42 @@ namespace ao::gtk
     {
       if (capabilities.canRelativeMove)
       {
-        addOrderAction(gtkText(_textCatalog, i18n::MessageId::ListMoveUp), "order-up", TrackOrderCommand::MoveUp);
-        addOrderAction(gtkText(_textCatalog, i18n::MessageId::ListMoveDown), "order-down", TrackOrderCommand::MoveDown);
+        addOrderAction(gtkText(_textCatalog, i18n::SharedMessageId::ListMoveUp), "order-up", TrackOrderCommand::MoveUp);
+        addOrderAction(
+          gtkText(_textCatalog, i18n::SharedMessageId::ListMoveDown), "order-down", TrackOrderCommand::MoveDown);
       }
       else
       {
-        addAction(orderingMenuPtr, gtkText(_textCatalog, i18n::MessageId::ListMoveUp), "order-up", [] {}, false);
-        addAction(orderingMenuPtr, gtkText(_textCatalog, i18n::MessageId::ListMoveDown), "order-down", [] {}, false);
+        addAction(orderingMenuPtr, gtkText(_textCatalog, i18n::SharedMessageId::ListMoveUp), "order-up", [] {}, false);
+        addAction(
+          orderingMenuPtr, gtkText(_textCatalog, i18n::SharedMessageId::ListMoveDown), "order-down", [] {}, false);
         addAction(orderingMenuPtr, capabilities.disabledReason, "relative-ordering-unavailable", [] {}, false);
       }
 
       if (capabilities.canAbsoluteMove)
       {
         addOrderAction(
-          gtkText(_textCatalog, i18n::MessageId::ListMoveToTop), "order-top", TrackOrderCommand::MoveToTop);
-        addOrderAction(
-          gtkText(_textCatalog, i18n::MessageId::ListMoveToBottom), "order-bottom", TrackOrderCommand::MoveToBottom);
+          gtkText(_textCatalog, i18n::SharedMessageId::ListMoveToTop), "order-top", TrackOrderCommand::MoveToTop);
+        addOrderAction(gtkText(_textCatalog, i18n::SharedMessageId::ListMoveToBottom),
+                       "order-bottom",
+                       TrackOrderCommand::MoveToBottom);
       }
 
       if (capabilities.canResetOrder)
       {
-        addOrderAction(gtkText(_textCatalog, i18n::MessageId::ListResetOrder), "order-reset", TrackOrderCommand::Reset);
+        addOrderAction(
+          gtkText(_textCatalog, i18n::SharedMessageId::ListResetOrder), "order-reset", TrackOrderCommand::Reset);
       }
 
       if (capabilities.canForgetHiddenPositions)
       {
-        addOrderAction(gtkText(_textCatalog, i18n::MessageId::GtkListForgetHiddenPositions),
+        addOrderAction(gtkText(_textCatalog, i18n::SharedMessageId::ListForgetHiddenPositions),
                        "order-forget-hidden",
                        TrackOrderCommand::ForgetHidden);
       }
     }
 
-    menuModelPtr->append_submenu(gtkText(_textCatalog, i18n::MessageId::ListManualOrder), orderingMenuPtr);
+    menuModelPtr->append_submenu(gtkText(_textCatalog, i18n::SharedMessageId::ListManualOrder), orderingMenuPtr);
     _contextPopoverPtr->set_menu_model(menuModelPtr);
     _contextActionsRegistration = std::move(actionRegistration);
   }

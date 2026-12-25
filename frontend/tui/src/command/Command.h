@@ -4,7 +4,7 @@
 #pragma once
 
 #include "tui/input/Keymap.h"
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 
 #include <cstdint>
 #include <optional>
@@ -77,8 +77,8 @@ namespace ao::tui
   {
     std::string_view prefix;
     CommandAction action;
-    i18n::MessageId detail;
-    i18n::MessageId category;
+    i18n::TuiMessageId detail;
+    i18n::TuiMessageId category;
     /// Related action whose current shortcut opens the picker or editor for this argument.
     std::optional<KeyAction> optShortcutAction{};
   };
@@ -89,8 +89,8 @@ namespace ao::tui
     /// Fixed mnemonic in the Go to menu, empty for commands outside that menu.
     std::string_view goToKey{};
     CommandAction action;
-    i18n::MessageId detail;
-    i18n::MessageId category;
+    i18n::MessageRef detail;
+    i18n::TuiMessageId category;
   };
 
   std::span<CommandPrefixSpec const> commandPrefixSpecs();

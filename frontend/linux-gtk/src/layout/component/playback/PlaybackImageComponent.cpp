@@ -15,6 +15,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/audio/Transport.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -121,7 +122,7 @@ namespace ao::gtk::layout
         }
 
         _imageWidgetPtr = std::make_unique<CoverArtView>();
-        _imageWidgetPtr->setAlternativeText(gtkText(textCatalog, i18n::MessageId::GtkPlaybackNowPlayingCoverArt));
+        _imageWidgetPtr->setAlternativeText(gtkText(textCatalog, i18n::SharedMessageId::PlaybackNowPlayingCoverArt));
         _imageControllerPtr = std::make_unique<ResourceImageController>(
           *_imageWidgetPtr, *imageLoader, [this](bool const imageAvailable) { applyImageVisibility(imageAvailable); });
         auto const defaultStyle =
@@ -172,8 +173,8 @@ namespace ao::gtk::layout
 
         setAccessibleLabel(_button,
                            gtkText(textCatalog,
-                                   _action == Action::JumpToAlbum ? i18n::MessageId::GtkPlaybackShowCurrentAlbum
-                                                                  : i18n::MessageId::GtkPlaybackNowPlayingCoverArt));
+                                   _action == Action::JumpToAlbum ? i18n::SharedMessageId::PlaybackShowCurrentAlbum
+                                                                  : i18n::SharedMessageId::PlaybackNowPlayingCoverArt));
 
         if (forceSquare)
         {

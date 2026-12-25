@@ -13,6 +13,7 @@
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 
 #include <algorithm>
 #include <array>
@@ -32,10 +33,10 @@ namespace ao::uimodel
   {
     using i18n::MessageArgument;
     using i18n::MessageCatalog;
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
 
     std::string requiredMessage(MessageCatalog const& catalog,
-                                MessageId const id,
+                                SharedMessageId const id,
                                 std::span<MessageArgument const> const arguments = {})
     {
       auto res = catalog.format(id, arguments);
@@ -152,12 +153,12 @@ namespace ao::uimodel
     {
       if (channels == 1 && speakerMask == kFrontCenterSpeakerMask)
       {
-        return requiredMessage(catalog, MessageId::TrackChannelMono);
+        return requiredMessage(catalog, SharedMessageId::TrackChannelMono);
       }
 
       if (channels == 2 && speakerMask == kFrontLeftRightSpeakerMask)
       {
-        return requiredMessage(catalog, MessageId::TrackChannelStereo);
+        return requiredMessage(catalog, SharedMessageId::TrackChannelStereo);
       }
 
       auto const channelCount = std::to_string(channels);
@@ -165,7 +166,7 @@ namespace ao::uimodel
       if (speakerMask == 0)
       {
         auto const arguments = std::array{MessageArgument{"count", channelCount}};
-        return requiredMessage(catalog, MessageId::AudioChannelsCompact, arguments);
+        return requiredMessage(catalog, SharedMessageId::AudioChannelsCompact, arguments);
       }
 
       auto const roles = speakerRoleText(speakerMask);
@@ -174,7 +175,7 @@ namespace ao::uimodel
         MessageArgument{"count", channelCount},
         MessageArgument{"layout", layout},
       };
-      return requiredMessage(catalog, MessageId::AudioChannelsIdentified, arguments);
+      return requiredMessage(catalog, SharedMessageId::AudioChannelsIdentified, arguments);
     }
 
     std::string channelMappingFindingLabel(MessageCatalog const& catalog, audio::QualityFinding const& finding)
@@ -202,7 +203,7 @@ namespace ao::uimodel
             MessageArgument{"fromLayout", fromLayout},
             MessageArgument{"toLayout", toLayout},
           };
-          return requiredMessage(catalog, MessageId::AudioFindingChannelLayout, layoutArguments);
+          return requiredMessage(catalog, SharedMessageId::AudioFindingChannelLayout, layoutArguments);
         }
       }
 
@@ -215,7 +216,7 @@ namespace ao::uimodel
         MessageArgument{"fromChannels", fromChannelsText},
         MessageArgument{"toChannels", toChannelsText},
       };
-      return requiredMessage(catalog, MessageId::AudioFindingChannelMapping, arguments);
+      return requiredMessage(catalog, SharedMessageId::AudioFindingChannelMapping, arguments);
     }
 
     bool hasVisibleFinding(audio::QualityResult const& state)
@@ -252,7 +253,7 @@ namespace ao::uimodel
       return std::format("{:+.1f} dB", decibels);
     }
 
-    std::string gainFindingLabel(MessageCatalog const& catalog, MessageId const id, float const gainValue)
+    std::string gainFindingLabel(MessageCatalog const& catalog, SharedMessageId const id, float const gainValue)
     {
       auto const gain = gainDecibelLabel(gainValue);
       auto const arguments = std::array{
@@ -269,13 +270,13 @@ namespace ao::uimodel
       switch (confidence)
       {
         case audio::ChannelConfidence::Unknown:
-          presentation.channelNote = requiredMessage(catalog, MessageId::AudioQualityUnknownChannelLayout);
+          presentation.channelNote = requiredMessage(catalog, SharedMessageId::AudioQualityUnknownChannelLayout);
           break;
         case audio::ChannelConfidence::Unverified:
-          presentation.channelNote = requiredMessage(catalog, MessageId::AudioQualityUnverifiedChannelDelivery);
+          presentation.channelNote = requiredMessage(catalog, SharedMessageId::AudioQualityUnverifiedChannelDelivery);
           break;
         case audio::ChannelConfidence::Inferred:
-          presentation.channelNote = requiredMessage(catalog, MessageId::AudioQualityInferredChannelLayout);
+          presentation.channelNote = requiredMessage(catalog, SharedMessageId::AudioQualityInferredChannelLayout);
           break;
         case audio::ChannelConfidence::Verified: break;
       }
@@ -293,17 +294,17 @@ namespace ao::uimodel
   {
     using Type = audio::flow::NodeType;
 
-    auto id = MessageId::AudioNodeUnknown;
+    auto id = SharedMessageId::AudioNodeUnknown;
 
     switch (type)
     {
-      case Type::Source: id = MessageId::AudioNodeSource; break;
-      case Type::Decoder: id = MessageId::AudioNodeDecoder; break;
-      case Type::Engine: id = MessageId::AudioNodeEngine; break;
-      case Type::Stream: id = MessageId::AudioNodeStream; break;
-      case Type::Intermediary: id = MessageId::AudioNodeFilter; break;
-      case Type::Sink: id = MessageId::AudioNodeDevice; break;
-      case Type::ExternalSource: id = MessageId::AudioNodeOtherSource; break;
+      case Type::Source: id = SharedMessageId::AudioNodeSource; break;
+      case Type::Decoder: id = SharedMessageId::AudioNodeDecoder; break;
+      case Type::Engine: id = SharedMessageId::AudioNodeEngine; break;
+      case Type::Stream: id = SharedMessageId::AudioNodeStream; break;
+      case Type::Intermediary: id = SharedMessageId::AudioNodeFilter; break;
+      case Type::Sink: id = SharedMessageId::AudioNodeDevice; break;
+      case Type::ExternalSource: id = SharedMessageId::AudioNodeOtherSource; break;
     }
 
     return requiredMessage(_catalog, id);
@@ -329,7 +330,7 @@ namespace ao::uimodel
       MessageArgument{"bits", bitsText},
       MessageArgument{"channels", channelsText},
     };
-    return requiredMessage(_catalog, MessageId::AudioFormat, arguments);
+    return requiredMessage(_catalog, SharedMessageId::AudioFormat, arguments);
   }
 
   std::string AudioQualityFormatter::findingLabel(audio::QualityFinding const& finding) const
@@ -337,16 +338,17 @@ namespace ao::uimodel
     switch (finding.kind)
     {
       case audio::QualityFindingKind::BitPerfect: return "";
-      case audio::QualityFindingKind::LossySource: return requiredMessage(_catalog, MessageId::AudioFindingLossySource);
+      case audio::QualityFindingKind::LossySource:
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingLossySource);
       case audio::QualityFindingKind::SoftwareVolumeModification:
-        return gainFindingLabel(_catalog, MessageId::AudioFindingSoftwareVolumeAttenuation, finding.gain);
+        return gainFindingLabel(_catalog, SharedMessageId::AudioFindingSoftwareVolumeAttenuation, finding.gain);
       case audio::QualityFindingKind::SoftwareAmplification:
-        return gainFindingLabel(_catalog, MessageId::AudioFindingSoftwareAmplification, finding.gain);
+        return gainFindingLabel(_catalog, SharedMessageId::AudioFindingSoftwareAmplification, finding.gain);
       case audio::QualityFindingKind::HardwareVolumeModification:
-        return requiredMessage(_catalog, MessageId::AudioFindingHardwareVolumeModification);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingHardwareVolumeModification);
       case audio::QualityFindingKind::UnclassifiedVolumeModification:
-        return gainFindingLabel(_catalog, MessageId::AudioFindingUnclassifiedVolumeModification, finding.gain);
-      case audio::QualityFindingKind::Muted: return requiredMessage(_catalog, MessageId::AudioFindingMuted);
+        return gainFindingLabel(_catalog, SharedMessageId::AudioFindingUnclassifiedVolumeModification, finding.gain);
+      case audio::QualityFindingKind::Muted: return requiredMessage(_catalog, SharedMessageId::AudioFindingMuted);
       case audio::QualityFindingKind::Resampling:
       {
         auto const hasFormats = finding.optFromFormat && finding.optToFormat;
@@ -357,15 +359,15 @@ namespace ao::uimodel
           MessageArgument{"fromRate", fromRate},
           MessageArgument{"toRate", toRate},
         };
-        return requiredMessage(_catalog, MessageId::AudioFindingResampling, arguments);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingResampling, arguments);
       }
       case audio::QualityFindingKind::ChannelMapping: return channelMappingFindingLabel(_catalog, finding);
       case audio::QualityFindingKind::LosslessPadding:
-        return requiredMessage(_catalog, MessageId::AudioFindingLosslessPadding);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingLosslessPadding);
       case audio::QualityFindingKind::LosslessFloat:
-        return requiredMessage(_catalog, MessageId::AudioFindingLosslessFloat);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingLosslessFloat);
       case audio::QualityFindingKind::LosslessRoundTrip:
-        return requiredMessage(_catalog, MessageId::AudioFindingLosslessRoundTrip);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingLosslessRoundTrip);
       case audio::QualityFindingKind::Truncation:
       {
         auto kind = std::string_view{"other"};
@@ -391,7 +393,7 @@ namespace ao::uimodel
           MessageArgument{"fromPrecision", fromPrecision},
           MessageArgument{"toPrecision", toPrecision},
         };
-        return requiredMessage(_catalog, MessageId::AudioFindingTruncation, arguments);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingTruncation, arguments);
       }
       case audio::QualityFindingKind::MixedSources:
       {
@@ -400,7 +402,7 @@ namespace ao::uimodel
           MessageArgument{"hasApps", apps.empty() ? "no" : "yes"},
           MessageArgument{"apps", apps},
         };
-        return requiredMessage(_catalog, MessageId::AudioFindingMixedSources, arguments);
+        return requiredMessage(_catalog, SharedMessageId::AudioFindingMixedSources, arguments);
       }
       case audio::QualityFindingKind::Unknown: return "";
     }
@@ -414,12 +416,13 @@ namespace ao::uimodel
 
     switch (quality)
     {
-      case Quality::BitwisePerfect: return requiredMessage(_catalog, MessageId::AudioQualityBitPerfectPlayback);
+      case Quality::BitwisePerfect: return requiredMessage(_catalog, SharedMessageId::AudioQualityBitPerfectPlayback);
       case Quality::LosslessPadded:
-      case Quality::LosslessFloat: return requiredMessage(_catalog, MessageId::AudioQualitySignalPreserved);
-      case Quality::LinearIntervention: return requiredMessage(_catalog, MessageId::AudioQualityPipelineIntervention);
-      case Quality::LossySource: return requiredMessage(_catalog, MessageId::AudioFindingLossySource);
-      case Quality::Clipped: return requiredMessage(_catalog, MessageId::AudioQualitySignalClippingDetected);
+      case Quality::LosslessFloat: return requiredMessage(_catalog, SharedMessageId::AudioQualitySignalPreserved);
+      case Quality::LinearIntervention:
+        return requiredMessage(_catalog, SharedMessageId::AudioQualityPipelineIntervention);
+      case Quality::LossySource: return requiredMessage(_catalog, SharedMessageId::AudioFindingLossySource);
+      case Quality::Clipped: return requiredMessage(_catalog, SharedMessageId::AudioQualitySignalClippingDetected);
       case Quality::Unknown: return "";
     }
 
@@ -461,7 +464,7 @@ namespace ao::uimodel
       if (state.overall == audio::Quality::Unknown)
       {
         return AudioQualityPresentation{
-          .headline = requiredMessage(_catalog, MessageId::AudioQualityUnknownPipeline),
+          .headline = requiredMessage(_catalog, SharedMessageId::AudioQualityUnknownPipeline),
           .category = AudioQualityCategory::Unknown,
         };
       }
@@ -469,7 +472,7 @@ namespace ao::uimodel
       if (hasFinding(state, audio::QualityFindingKind::SoftwareAmplification))
       {
         return AudioQualityPresentation{
-          .headline = requiredMessage(_catalog, MessageId::AudioQualityClippingRisk),
+          .headline = requiredMessage(_catalog, SharedMessageId::AudioQualityClippingRisk),
           .category = AudioQualityCategory::Warning,
         };
       }
@@ -491,7 +494,7 @@ namespace ao::uimodel
       if (!state.fullyVerified)
       {
         return AudioQualityPresentation{
-          .headline = requiredMessage(_catalog, MessageId::AudioQualityPartiallyVerifiedPath),
+          .headline = requiredMessage(_catalog, SharedMessageId::AudioQualityPartiallyVerifiedPath),
           .category = AudioQualityCategory::Informational,
         };
       }
@@ -509,7 +512,7 @@ namespace ao::uimodel
       if (state.sourceQuality == audio::Quality::LossySource)
       {
         return AudioQualityPresentation{
-          .headline = requiredMessage(_catalog, MessageId::AudioQualityCleanLossyDelivery),
+          .headline = requiredMessage(_catalog, SharedMessageId::AudioQualityCleanLossyDelivery),
           .category = AudioQualityCategory::Informational,
         };
       }
@@ -525,7 +528,7 @@ namespace ao::uimodel
       }
 
       return AudioQualityPresentation{
-        .headline = requiredMessage(_catalog, MessageId::AudioQualityCleanDelivery),
+        .headline = requiredMessage(_catalog, SharedMessageId::AudioQualityCleanDelivery),
         .category = AudioQualityCategory::Positive,
       };
     };

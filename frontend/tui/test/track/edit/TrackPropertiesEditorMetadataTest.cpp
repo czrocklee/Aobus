@@ -6,6 +6,7 @@
 #include "tui/test/support/TrackPropertiesEditorTestSupport.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/RecordingDate.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -182,8 +183,9 @@ namespace ao::tui::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto const clearChip = [&](std::string_view const field)
     {
-      return "Ctrl-D " + i18n::requiredFormat(
-                           textCatalog, i18n::MessageId::TrackClearFieldForTracks, {{"field", field}, {"count", 2}});
+      return "Ctrl-D " + i18n::requiredFormat(textCatalog,
+                                              i18n::SharedMessageId::TrackClearFieldForTracks,
+                                              {{"field", field}, {"count", 2}});
     };
 
     focusRow(editor, "Title");
@@ -219,7 +221,7 @@ namespace ao::tui::test
     editor.tryHandleEvent(ftxui::Event::Backspace);
     typeText(editor, "0x");
 
-    auto const hint = i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TrackNumberInvalid);
+    auto const hint = i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::TrackNumberInvalid);
     CHECK(editor.isDirty());
     CHECK(frame(editor).contains(hint));
 
@@ -400,8 +402,8 @@ namespace ao::tui::test
       CHECK_FALSE(editor.canApply());
       auto const text = frame(editor);
       CHECK(text.contains("YYYY-MM"));
-      CHECK_FALSE(
-        text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TrackNumberInvalid)));
+      CHECK_FALSE(text.contains(
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::TrackNumberInvalid)));
 
       editor.tryHandleEvent(applyEvent());
       CHECK(editor.takeRequest() == TrackEditorRequest::None);

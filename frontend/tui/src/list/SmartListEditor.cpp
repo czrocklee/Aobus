@@ -9,6 +9,8 @@
 #include "tui/common/TextCell.h"
 #include "tui/common/TextField.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
@@ -30,7 +32,8 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
+    using i18n::TuiMessageId;
 
     /// Cap for the measured label column: the widest localized field label
     /// sets the budget, so a pathological translation cannot consume the
@@ -84,12 +87,12 @@ namespace ao::tui
     , _baseline{std::move(baseline)}
     , _mode{mode}
     , _parentExpression{std::move(parentExpression)}
-    , _fields{FieldRow{.labelId = MessageId::ListFieldName, .input = TextFieldModel{_baseline.name}},
-              FieldRow{.labelId = MessageId::ListFieldDescription, .input = TextFieldModel{_baseline.description}},
-              FieldRow{.labelId = MessageId::ListFieldExpression,
+    , _fields{FieldRow{.labelId = SharedMessageId::ListFieldName, .input = TextFieldModel{_baseline.name}},
+              FieldRow{.labelId = SharedMessageId::ListFieldDescription, .input = TextFieldModel{_baseline.description}},
+              FieldRow{.labelId = SharedMessageId::ListFieldExpression,
                        .input = TextFieldModel{_baseline.expression},
                        .completes = true,
-                       .placeholderId = MessageId::TuiListExpressionPlaceholder,},}
+                       .optPlaceholderId = TuiMessageId::ListExpressionPlaceholder,},}
     , _completionProvider{std::move(completionProvider)}
   {
   }
@@ -234,7 +237,8 @@ namespace ao::tui
     using namespace ftxui;
 
     auto const title = std::string{i18n::requiredText(
-      _textCatalog, _mode == ListEditorMode::New ? MessageId::ListEditorNewTitle : MessageId::ListEditorEditTitle)};
+      _textCatalog,
+      _mode == ListEditorMode::New ? SharedMessageId::ListEditorNewTitle : SharedMessageId::ListEditorEditTitle)};
 
     _mouseBindings.clear();
     _mouseReady = true;
@@ -518,7 +522,7 @@ namespace ao::tui
       width = std::max(width, cellWidth(i18n::requiredText(_textCatalog, field.labelId)));
     }
 
-    for (auto const labelId : {MessageId::TuiListInheritedExpression, MessageId::TuiListEffectiveExpression})
+    for (auto const labelId : {SharedMessageId::ListInheritedExpression, SharedMessageId::ListEffectiveExpression})
     {
       width = std::max(width, cellWidth(i18n::requiredText(_textCatalog, labelId)));
     }
@@ -536,11 +540,11 @@ namespace ao::tui
 
     auto valuePtr = textFieldValue(field.input, &_inputBoxes[index], focused);
 
-    if (field.input.empty() && field.placeholderId != MessageId::Count)
+    if (field.input.empty() && field.optPlaceholderId)
     {
       valuePtr = hbox({
         std::move(valuePtr),
-        text(i18n::requiredText(_textCatalog, field.placeholderId)),
+        text(i18n::requiredText(_textCatalog, *field.optPlaceholderId)),
       });
     }
 
@@ -579,7 +583,7 @@ namespace ao::tui
     // the field rows' label and value columns. A long expression says it was
     // shortened instead of running under the modal's border.
     auto const valueColumns = std::max(1, bodyColumns - kFocusMarkerColumns - labelColumns() - kLabelGapColumns);
-    auto const renderRow = [this, valueColumns](MessageId const labelId, std::string expressionText)
+    auto const renderRow = [this, valueColumns](SharedMessageId const labelId, std::string expressionText)
     {
       auto const label = std::string{i18n::requiredText(_textCatalog, labelId)};
       return hbox({
@@ -593,9 +597,9 @@ namespace ao::tui
     };
 
     return vbox({
-      renderRow(MessageId::TuiListInheritedExpression, _parentExpression),
+      renderRow(SharedMessageId::ListInheritedExpression, _parentExpression),
       renderRow(
-        MessageId::TuiListEffectiveExpression,
+        SharedMessageId::ListEffectiveExpression,
         uimodel::combineSmartListEffectiveExpression(_parentExpression, _fields[kExpressionField].input.value())),
     });
   }
@@ -682,7 +686,7 @@ namespace ao::tui
   {
     if (_confirmingDiscard)
     {
-      return std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)};
+      return std::string{i18n::requiredText(_textCatalog, TuiMessageId::EditorDiscardPrompt)};
     }
 
     if (_status == ListEditorStatus::Submitting)
@@ -721,30 +725,30 @@ namespace ao::tui
 
     if (_status == ListEditorStatus::Submitting)
     {
-      return text(i18n::requiredText(_textCatalog, MessageId::CommonSaving)) | bold;
+      return text(i18n::requiredText(_textCatalog, SharedMessageId::CommonSaving)) | bold;
     }
 
     auto chips = Elements{};
 
     if (hasCompletion())
     {
-      chips.push_back(style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintSelect)));
+      chips.push_back(style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintSelect)));
       chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Enter", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintAccept)), Event::Return));
+        style::shortcutChip("Enter", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintAccept)), Event::Return));
       chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintDismiss)), Event::Escape));
+        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintDismiss)), Event::Escape));
     }
     else
     {
       chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintComplete)),
+        style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintComplete)),
         Event::CtrlN));
       chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClose)), Event::Escape));
+        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape));
     }
 
     auto savePtr = _mouseBindings.bind(
-      style::shortcutChip("Ctrl-S", i18n::requiredText(_textCatalog, MessageId::CommonSave)), Event::CtrlS);
+      style::shortcutChip("Ctrl-S", i18n::requiredText(_textCatalog, SharedMessageId::CommonSave)), Event::CtrlS);
     chips.push_back(canSubmit() ? std::move(savePtr) : std::move(savePtr) | dim);
 
     auto withSeparators = Elements{};

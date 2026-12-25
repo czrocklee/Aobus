@@ -12,6 +12,8 @@
 #include "tui/list/ListChooserRows.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
@@ -32,7 +34,7 @@ namespace ao::tui
   {
     auto contentColumns = std::max({
       cellWidth(overlayLabel(textCatalog, Overlay::ListChooser)),
-      cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryNoListsFound)),
+      cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoListsFound)),
       cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::ListChooser)),
     });
 
@@ -95,9 +97,9 @@ namespace ao::tui
                  std::move(rows),
                  SelectableListOptions{
                    .focusRow = focusRow,
-                   .emptyText = i18n::requiredText(
-                     textCatalog,
-                     search.isActive() ? i18n::MessageId::TuiListSearchEmpty : i18n::MessageId::TuiLibraryNoListsFound),
+                   .emptyText = search.isActive()
+                                  ? i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchEmpty)
+                                  : i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoListsFound),
                    .framed = !labels.empty(),
                    .horizontalScroll = false,
                    .scrollIndicator = !labels.empty(),
@@ -107,7 +109,7 @@ namespace ao::tui
                  })),
                style::panelBody(separator()),
                style::panelBody(style::panelFooterHint(
-                 search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)}
+                 search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchHint)}
                                    : overlayHint(textCatalog, keymapPlan, Overlay::ListChooser))),
              })) |
            size(WIDTH, EQUAL, columns);

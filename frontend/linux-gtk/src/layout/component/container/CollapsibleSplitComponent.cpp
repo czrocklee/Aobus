@@ -8,6 +8,7 @@
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
@@ -671,7 +672,7 @@ namespace ao::gtk::layout
           }
         }
 
-        auto const id = revealed ? i18n::MessageId::GtkCollapsePanel : i18n::MessageId::GtkExpandPanel;
+        auto const id = revealed ? i18n::GtkMessageId::CollapsePanel : i18n::GtkMessageId::ExpandPanel;
         setTooltipAndAccessibleLabel(_toggleButton, gtkText(_textCatalog, id));
       }
 

@@ -22,7 +22,9 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -336,7 +338,7 @@ namespace ao::gtk::test
     SECTION("switching presets publishes only the newly selected draft")
     {
       auto const classicPresetLabel =
-        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkLayoutClassicPreset);
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::LayoutClassicPreset);
       auto const combos = collectAll<Gtk::ComboBoxText>(*dialog);
       auto const preset = std::ranges::find_if(
         combos, [&](Gtk::ComboBoxText* combo) { return combo->get_active_text().raw() == classicPresetLabel; });
@@ -551,7 +553,7 @@ namespace ao::gtk::test
     REQUIRE(feed.entries.size() == 1);
     CHECK(feed.entries.front().severity == rt::NotificationSeverity::Warning);
     CHECK(std::get<std::string>(feed.entries.front().message) ==
-          i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkConfigNewerLayout));
+          i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::ConfigNewerLayout));
     CHECK(ao::test::readFile(layoutPath) == original);
   }
 
@@ -579,7 +581,7 @@ namespace ao::gtk::test
     // The theme combo also starts on "classic", so the preset combo is found by its label.
     auto combos = collectAll<Gtk::ComboBoxText>(*dialog);
     auto const classicPresetLabel =
-      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkLayoutClassicPreset);
+      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::LayoutClassicPreset);
     auto const comboIter = std::ranges::find_if(
       combos, [&](Gtk::ComboBoxText* combo) { return combo->get_active_text().raw() == classicPresetLabel; });
     REQUIRE(comboIter != combos.end());
@@ -590,7 +592,7 @@ namespace ao::gtk::test
     auto const feed = notifications.feed();
     REQUIRE(feed.entries.size() == 1);
     CHECK(std::get<std::string>(feed.entries.front().message) ==
-          i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkConfigNewerLayout));
+          i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::ConfigNewerLayout));
     CHECK(ao::test::readFile(layoutPath) == original);
   }
 

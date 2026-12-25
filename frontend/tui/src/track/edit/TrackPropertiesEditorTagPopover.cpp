@@ -7,6 +7,9 @@
 #include "tui/shell/Render.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
@@ -25,6 +28,9 @@ namespace ao::tui
 {
   namespace
   {
+    using i18n::SharedMessageId;
+    using i18n::TuiMessageId;
+
     std::int32_t requiredRows(ftxui::Element const& elementPtr)
     {
       elementPtr->ComputeRequirement();
@@ -164,7 +170,6 @@ namespace ao::tui
                                                          std::int32_t const terminalRows) const
   {
     using namespace ftxui;
-    using i18n::MessageId;
     _mouseBindings.clear();
     _bodyBox = kEmptyMouseBox;
     _mouseReady = true;
@@ -176,7 +181,8 @@ namespace ao::tui
     auto const halo = compact ? 0 : kHalo;
     auto const columns = std::clamp(terminalColumns - halo, 1, kTagPopoverColumns);
     auto const availableRows = std::clamp(terminalRows - halo, 1, preferredRows);
-    auto const title = i18n::requiredFormat(_textCatalog, MessageId::TuiTagPopoverTitle, {{"count", targetCount()}});
+    auto const title =
+      i18n::requiredFormat(_textCatalog, SharedMessageId::TrackTagsSelectedTitle, {{"count", targetCount()}});
     auto rows = Elements{};
 
     if (!compact)
@@ -212,7 +218,7 @@ namespace ao::tui
     if (_status == TrackEditorStatus::Stale || _status == TrackEditorStatus::Failed)
     {
       auto const message = _status == TrackEditorStatus::Stale
-                             ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusStale)}
+                             ? i18n::requiredText(_textCatalog, TuiMessageId::EditorStatusStale)
                              : _diagnostic;
       rows.push_back(style::panelBody(paragraph(message) | style::danger() | yframe) | flex);
     }
@@ -243,9 +249,8 @@ namespace ao::tui
                                                                std::int32_t const availableRows) const
   {
     using namespace ftxui;
-    using i18n::MessageId;
 
-    auto const hint = [&](std::string_view key, MessageId label, Event event)
+    auto const hint = [&](std::string_view key, i18n::MessageRef const label, Event event)
     {
       return _mouseBindings.bind(style::shortcutChip(key,
                                                      ellipsizeToCellWidth(i18n::requiredText(_textCatalog, label),
@@ -255,18 +260,18 @@ namespace ao::tui
 
     if (_status == TrackEditorStatus::Submitting)
     {
-      return text(
-               ellipsizeToCellWidth(i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusSubmitting), columns)) |
+      return text(ellipsizeToCellWidth(
+               i18n::requiredText(_textCatalog, SharedMessageId::EditorStatusSubmitting), columns)) |
              bold;
     }
 
     auto const cancelLabel =
-      isDirty() || _tagEditor.hasNewTagOffer() ? MessageId::TuiSettingsActionDiscard : MessageId::CommonClose;
+      isDirty() || _tagEditor.hasNewTagOffer() ? SharedMessageId::SettingsActionDiscard : SharedMessageId::CommonClose;
 
     if (_status != TrackEditorStatus::Ready)
     {
       return vbox({
-        hbox({filler(), hint("Ctrl-R", MessageId::TuiEditorHintReload, Event::CtrlR)}),
+        hbox({filler(), hint("Ctrl-R", TuiMessageId::EditorHintReload, Event::CtrlR)}),
         hbox({filler(), hint("Esc", cancelLabel, Event::Escape)}),
       });
     }
@@ -285,15 +290,16 @@ namespace ao::tui
     };
 
     auto const createsTag = _tagQueryFocused ? _tagEditor.hasNewTagOffer() : _tagEditor.isCreatingTag();
-    auto const applyLabel = createsTag ? MessageId::TuiTagPopoverAddApply : MessageId::CommonApply;
+    auto const applyLabel =
+      createsTag ? i18n::MessageRef{TuiMessageId::TagPopoverAddApply} : SharedMessageId::CommonApply;
     auto const actionsPtr =
       pairedHints(hint("Enter", applyLabel, Event::Return), hint("Esc", cancelLabel, Event::Escape));
 
     auto arrowsPtr = hbox({
       _mouseBindings.bind(text("↑ ") | style::accent(), Event::ArrowUp),
-      hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown),
+      hint("↓", TuiMessageId::EditorHintSelect, Event::ArrowDown),
     });
-    auto const toggleLabel = _tagEditor.isCreatingTag() ? MessageId::TuiEditorHintAdd : MessageId::TuiEditorHintToggle;
+    auto const toggleLabel = _tagEditor.isCreatingTag() ? TuiMessageId::EditorHintAdd : TuiMessageId::EditorHintToggle;
     auto navigationPtr = _tagQueryFocused
                            ? hbox({filler(), std::move(arrowsPtr)})
                            : pairedHints(std::move(arrowsPtr), hint("Space", toggleLabel, Event::Character(' ')));

@@ -13,6 +13,7 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
@@ -179,8 +180,9 @@ namespace ao::tui::test
     CHECK(editor->parentListId() == parentId);
     CHECK_FALSE(editor->viewState().isAllTracks);
     CHECK(editor->viewState().matchCount == 2);
-    auto const parentStatus = i18n::requiredFormat(
-      ao::test::englishMessageCatalog(), i18n::MessageId::SmartListShowingSource, {{"source", "source"}, {"count", 2}});
+    auto const parentStatus = i18n::requiredFormat(ao::test::englishMessageCatalog(),
+                                                   i18n::SharedMessageId::SmartListShowingSource,
+                                                   {{"source", "source"}, {"count", 2}});
     CHECK(editor->viewState().previewStatusText == parentStatus);
     CHECK(editor->previewTracks().size() == 2);
 
@@ -505,7 +507,7 @@ namespace ao::tui::test
     auto const sourceRes = fixture.runtime.sources().acquire(parentId);
     REQUIRE_FALSE(sourceRes);
     auto const unavailable = i18n::requiredFormat(ao::test::englishMessageCatalog(),
-                                                  i18n::MessageId::SmartListPreviewUnavailable,
+                                                  i18n::SharedMessageId::SmartListPreviewUnavailable,
                                                   {{"diagnostic", sourceRes.error().message}});
     CHECK(state.errorText == unavailable);
     auto const rendered = renderElement(controller.activeModal(100, 40), 100, 40);

@@ -6,6 +6,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewState.h>
@@ -29,44 +30,44 @@ namespace ao::uimodel
 
     if (rt::isVirtualListId(input.listId))
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderSavedListsOnly);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderSavedListsOnly);
       return state;
     }
 
     if (input.authoring.state == rt::LibraryAuthoringState::Maintenance)
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderLibraryBusy);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderLibraryBusy);
       return state;
     }
 
     if (input.authoring.state != rt::LibraryAuthoringState::Available)
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderAuthoringUnavailable);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable);
       return state;
     }
 
     if (!input.sourceLive)
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderListUnavailable);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderListUnavailable);
       return state;
     }
 
     if (input.sourceHasError)
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderFixFilter);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderFixFilter);
       return state;
     }
 
     if (input.presentation.groupBy != rt::TrackGroupKey::None || !input.presentation.sortBy.empty())
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderChooseFlatPresentation);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderChooseFlatPresentation);
       return state;
     }
 
     // Choosing the current view again clears only this override. The preset is not necessarily Manual Order.
     if (input.presentation.optColumnSort)
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderChooseCurrentView);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderChooseCurrentView);
       return state;
     }
 
@@ -82,7 +83,7 @@ namespace ao::uimodel
     }
     else
     {
-      state.disabledReason = i18n::requiredText(textCatalog, i18n::MessageId::ListOrderClearQuickFilter);
+      state.disabledReason = i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderClearQuickFilter);
     }
 
     return state;

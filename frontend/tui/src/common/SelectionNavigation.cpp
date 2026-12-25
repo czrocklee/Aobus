@@ -4,6 +4,8 @@
 #include "tui/common/SelectionNavigation.h"
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
@@ -71,21 +73,22 @@ namespace ao::tui
 
     if (trackCount == 0)
     {
-      summary = i18n::requiredFormat(textCatalog, i18n::MessageId::TrackCount, {{"count", trackCount}});
+      summary = i18n::requiredFormat(textCatalog, i18n::SharedMessageId::TrackCount, {{"count", trackCount}});
     }
     else
     {
       auto const visibleIndex = clampSelection(static_cast<std::size_t>(std::max(0, selectedIndex)), trackCount) + 1;
-      summary = std::format("{} / {}",
-                            visibleIndex,
-                            i18n::requiredFormat(textCatalog, i18n::MessageId::TrackCount, {{"count", trackCount}}));
+      summary =
+        std::format("{} / {}",
+                    visibleIndex,
+                    i18n::requiredFormat(textCatalog, i18n::SharedMessageId::TrackCount, {{"count", trackCount}}));
     }
 
     if (markedCount > 0)
     {
       summary =
         std::format("{} · {}",
-                    i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLibraryMarkedCount, {{"count", markedCount}}),
+                    i18n::requiredFormat(textCatalog, i18n::TuiMessageId::LibraryMarkedCount, {{"count", markedCount}}),
                     summary);
     }
 
@@ -96,7 +99,7 @@ namespace ao::tui
 
     // The mark count alone cannot say whether the next motion still grows the
     // range, so the running selection names itself ahead of the counts.
-    return std::format("{} · {}", i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode), summary);
+    return std::format("{} · {}", i18n::requiredText(textCatalog, i18n::TuiMessageId::LibraryVisualMode), summary);
   }
 
   std::int32_t moveSelection(std::int32_t const selectedIndex, std::int32_t const delta, std::size_t const itemCount)

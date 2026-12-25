@@ -3,9 +3,14 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {
@@ -27,5 +32,5 @@ namespace ao::uimodel
   void reportNewerConfig(rt::NotificationService& notifications,
                          i18n::MessageCatalog const& catalog,
                          std::string_view member,
-                         i18n::MessageId message);
+                         i18n::MessageRef message);
 } // namespace ao::uimodel

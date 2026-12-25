@@ -10,6 +10,8 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/WinUiMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/WorkspaceService.h>
@@ -147,8 +149,9 @@ namespace ao::winui
     if (!sessionRes)
     {
       _sessionInvalid = true;
-      _optFrozenError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackPropertiesEditingUnavailable, {{"detail", sessionRes.error().message}});
+      _optFrozenError = i18n::requiredFormat(_textCatalog,
+                                             i18n::SharedMessageId::TrackPropertiesEditingUnavailable,
+                                             {{"detail", sessionRes.error().message}});
     }
 
     _ownerCallbackGate.renew();
@@ -242,15 +245,15 @@ namespace ao::winui
     _dialog = ContentDialog{};
     _dialog.XamlRoot(_xamlRoot);
     _dialog.MinWidth(kDialogMinWidth);
-    _dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonSave)));
-    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonCancel)));
+    _dialog.PrimaryButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonSave)));
+    _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonCancel)));
     _dialog.DefaultButton(ContentDialogButton::Primary);
 
     auto const targetCount = _optSession ? _formModel.targetCount() : _trackIds.size();
     auto const title =
-      targetCount > 1
-        ? i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackPropertiesSelectedTitle, {{"count", targetCount}})
-        : std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesTitle)};
+      targetCount > 1 ? i18n::requiredFormat(
+                          _textCatalog, i18n::SharedMessageId::TrackPropertiesSelectedTitle, {{"count", targetCount}})
+                      : std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesTitle)};
     _dialog.Title(winrt::box_value(winrt::to_hstring(title)));
 
     buildDialogContent();
@@ -335,7 +338,7 @@ namespace ao::winui
     feedback.Children().Append(_errorText);
     _unstagedInputHint = TextBlock{};
     _unstagedInputHint.Text(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesUnstagedInputHint)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::WinUiMessageId::TrackPropertiesUnstagedInputHint)));
     _unstagedInputHint.TextWrapping(TextWrapping::Wrap);
     _unstagedInputHint.Margin(Thickness{.Left = 0.0, .Top = kRowSpacing, .Right = 0.0, .Bottom = 0.0});
     _unstagedInputHint.Visibility(Visibility::Collapsed);
@@ -358,7 +361,7 @@ namespace ao::winui
   void TrackPropertiesCoordinator::buildMetadataSection(StackPanel const& content)
   {
     content.Children().Append(
-      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackMetadataHeading)));
+      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackMetadataHeading)));
 
     for (auto const& row : _formSpec.metadataRows)
     {
@@ -369,7 +372,7 @@ namespace ao::winui
   void TrackPropertiesCoordinator::buildTechnicalSection(StackPanel const& content)
   {
     content.Children().Append(
-      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackAudioPropertiesHeading)));
+      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackAudioPropertiesHeading)));
 
     for (auto const& row : _formSpec.propertyRows)
     {
@@ -478,7 +481,7 @@ namespace ao::winui
     {
       auto const label = TextBlock{};
       label.Text(winrt::to_hstring(i18n::requiredFormat(_textCatalog,
-                                                        i18n::MessageId::TrackClearFieldForTracks,
+                                                        i18n::SharedMessageId::TrackClearFieldForTracks,
                                                         {{"field", projection.label}, {"count", targetCount}})));
       label.TextWrapping(TextWrapping::Wrap);
       editor.clearCheck = CheckBox{};
@@ -601,10 +604,11 @@ namespace ao::winui
   void TrackPropertiesCoordinator::buildTagsSection(StackPanel const& content)
   {
     detachTagInput();
-    content.Children().Append(makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackFieldTags)));
+    content.Children().Append(
+      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackFieldTags)));
 
     auto const hint = TextBlock{};
-    hint.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesTagsHint)));
+    hint.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesTagsHint)));
     hint.TextWrapping(TextWrapping::Wrap);
     hint.Opacity(kHintTextOpacity);
     content.Children().Append(hint);
@@ -625,7 +629,8 @@ namespace ao::winui
 
     _tagInput = AutoSuggestBox{};
     _tagInput.UpdateTextOnSelect(false);
-    _tagInput.PlaceholderText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::TrackFieldTags)));
+    _tagInput.PlaceholderText(
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackFieldTags)));
     _tagInput.IsEnabled(_optSession && !_sessionInvalid);
     _tagTextChangedRevoker = _tagInput.TextChanged(
       winrt::auto_revoke,
@@ -673,7 +678,7 @@ namespace ao::winui
 
     _tagAddButton = Button{};
     _tagAddButton.Content(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonAdd))));
+      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonAdd))));
     _tagAddButton.IsEnabled(_optSession && !_sessionInvalid);
     _tagAddClickRevoker =
       _tagAddButton.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { addTag({}); });
@@ -710,7 +715,7 @@ namespace ao::winui
 
       auto const remove = Button{};
       remove.Content(winrt::box_value(winrt::to_hstring(i18n::requiredText(
-        _textCatalog, restore ? i18n::MessageId::CommonAdd : i18n::MessageId::WinUiTrackPropertiesDelete))));
+        _textCatalog, restore ? i18n::SharedMessageId::CommonAdd : i18n::SharedMessageId::TrackPropertiesDelete))));
       remove.IsEnabled(acceptsFieldGesture());
 
       if (tag.empty())
@@ -818,7 +823,7 @@ namespace ao::winui
     if (!addedRes)
     {
       updateDialogFeedback(
-        i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesTextNormalizationFailed), Addition::Tag);
+        i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesTextNormalizationFailed), Addition::Tag);
       return;
     }
 
@@ -847,7 +852,7 @@ namespace ao::winui
   void TrackPropertiesCoordinator::buildCustomMetadataSection(StackPanel const& content)
   {
     content.Children().Append(
-      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackCustomMetadataTitle)));
+      makeSectionHeading(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackCustomMetadataTitle)));
     _customRows = StackPanel{};
     _customRows.Spacing(kRowSpacing);
     content.Children().Append(_customRows);
@@ -871,7 +876,7 @@ namespace ao::winui
 
     _customKeyInput = AutoSuggestBox{};
     _customKeyInput.PlaceholderText(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesCustomKey)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesCustomKey)));
     _customKeyInput.IsEnabled(_optSession && !_sessionInvalid);
     _customKeyChangedRevoker =
       _customKeyInput.TextChanged(winrt::auto_revoke,
@@ -893,7 +898,7 @@ namespace ao::winui
 
     _customValueInput = TextBox{};
     _customValueInput.PlaceholderText(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesCustomValue)));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesCustomValue)));
     _customValueInput.IsEnabled(_optSession && !_sessionInvalid);
     _customValueChangedRevoker = _customValueInput.TextChanged(
       winrt::auto_revoke, [this](IInspectable const&, TextChangedEventArgs const&) { updateDialogFeedback(); });
@@ -902,7 +907,7 @@ namespace ao::winui
 
     _customAddButton = Button{};
     _customAddButton.Content(
-      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonAdd))));
+      winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::CommonAdd))));
     _customAddButton.IsEnabled(_optSession && !_sessionInvalid);
     _customAddClickRevoker = _customAddButton.Click(
       winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { addCustomMetadata(); });
@@ -925,15 +930,16 @@ namespace ao::winui
     auto const value = TextBox{};
     value.Header(winrt::box_value(winrt::to_hstring(item.key)));
     auto const editable = item.presentOnAll && !item.value.mixed;
-    auto const display = editable ? item.value.optValue.value_or("")
-                                  : std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TrackMultipleValues)};
+    auto const display = editable
+                           ? item.value.optValue.value_or("")
+                           : std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackMultipleValues)};
     value.Text(winrt::to_hstring(display));
     value.IsEnabled(editable && _optSession && !_sessionInvalid);
     panel.Children().Append(value);
 
     auto const remove = Button{};
     remove.Content(winrt::box_value(
-      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesDelete))));
+      winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesDelete))));
     remove.VerticalAlignment(VerticalAlignment::Bottom);
     remove.IsEnabled(_optSession && !_sessionInvalid);
     auto const index = _customEditors.size();
@@ -1009,8 +1015,9 @@ namespace ao::winui
 
     if (!keyRes)
     {
-      updateDialogFeedback(i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesTextNormalizationFailed),
-                           Addition::CustomMetadata);
+      updateDialogFeedback(
+        i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackPropertiesTextNormalizationFailed),
+        Addition::CustomMetadata);
       return;
     }
 
@@ -1023,7 +1030,7 @@ namespace ao::winui
     if (keyRes->empty() || (!knownKey && !newKey))
     {
       updateDialogFeedback(
-        i18n::requiredFormat(_textCatalog, i18n::MessageId::WinUiTrackPropertiesInvalidValue, {{"detail", *keyRes}}),
+        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackPropertiesInvalidValue, {{"detail", *keyRes}}),
         Addition::CustomMetadata);
       return;
     }
@@ -1342,7 +1349,7 @@ namespace ao::winui
 
     if (_sessionInvalid || (_optSession && !bindingCurrent))
     {
-      return winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesStale));
+      return winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::WinUiMessageId::TrackPropertiesStale));
     }
 
     if (!acceptsFieldGesture())
@@ -1359,7 +1366,7 @@ namespace ao::winui
     {
       auto const hint = uimodel::trackPropertiesInputHint(_textCatalog, *draft.optInvalidKind);
       return winrt::to_hstring(
-        i18n::requiredFormat(_textCatalog, i18n::MessageId::WinUiTrackPropertiesInvalidValue, {{"detail", hint}}));
+        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::TrackPropertiesInvalidValue, {{"detail", hint}}));
     }
 
     if (!actionError.empty())
@@ -1369,7 +1376,7 @@ namespace ao::winui
 
     if (_retryFeedback == TrackPropertiesRetryFeedback::Visible)
     {
-      return winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::LibraryBusyTryAgain));
+      return winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain));
     }
 
     return {};
@@ -1480,7 +1487,7 @@ namespace ao::winui
     {
       _sessionInvalid = true;
       _optFrozenError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::WinUiTrackPropertiesSaveFailed, {{"detail", res.error().message}});
+        _textCatalog, i18n::SharedMessageId::TrackPropertiesSaveFailed, {{"detail", res.error().message}});
       setInteractionState(InteractionState::Editing);
       return;
     }

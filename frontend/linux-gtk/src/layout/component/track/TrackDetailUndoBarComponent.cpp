@@ -12,6 +12,7 @@
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
@@ -47,7 +48,7 @@ namespace ao::gtk::layout
         , _notifications{notifications}
         , _textCatalog{std::move(textCatalog)}
       {
-        _undoButton.set_label(gtkText(_textCatalog, i18n::MessageId::GtkCommonUndo));
+        _undoButton.set_label(gtkText(_textCatalog, i18n::SharedMessageId::CommonUndo));
         _bar.set_orientation(Gtk::Orientation::HORIZONTAL);
         _bar.set_spacing(8);
         _bar.set_margin(8);
@@ -83,7 +84,7 @@ namespace ao::gtk::layout
                   if (res.error().code == Error::Code::ResourceBusy)
                   {
                     owner->_notifications.post(rt::NotificationSeverity::Warning,
-                                               gtkText(owner->_textCatalog, i18n::MessageId::LibraryBusyTryAgain),
+                                               gtkText(owner->_textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain),
                                                rt::NotificationLifetime::transient());
                   }
                   else
@@ -134,8 +135,8 @@ namespace ao::gtk::layout
         auto const* pending = _undoController->pendingCustomMetadataUndo();
         auto const text =
           pending != nullptr
-            ? i18n::requiredFormat(_textCatalog, i18n::MessageId::GtkCustomMetadataDeleted, {{"key", pending->key}})
-            : std::string{i18n::requiredText(_textCatalog, i18n::MessageId::TrackCreditsCleared)};
+            ? i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::CustomMetadataDeleted, {{"key", pending->key}})
+            : std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackCreditsCleared)};
         _label.set_text(text);
         _label.set_tooltip_text(text);
         _bar.set_visible(true);

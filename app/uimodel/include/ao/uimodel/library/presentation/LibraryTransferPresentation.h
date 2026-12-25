@@ -3,35 +3,30 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/library/LibraryTransfer.h>
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::uimodel
 {
   struct LibraryExportOptionDescriptor final
   {
     rt::ExportMode mode;
-    i18n::MessageId messageId;
+    i18n::SharedMessageId messageId;
 
     bool operator==(LibraryExportOptionDescriptor const&) const = default;
   };
 
-  inline constexpr auto kLibraryExportOptions = std::to_array<LibraryExportOptionDescriptor>({
-    {.mode = rt::ExportMode::Delta, .messageId = i18n::MessageId::LibraryExportModeDelta},
-    {.mode = rt::ExportMode::Metadata, .messageId = i18n::MessageId::LibraryExportModeMetadata},
-    {.mode = rt::ExportMode::Full, .messageId = i18n::MessageId::LibraryExportModeFull},
-    {.mode = rt::ExportMode::ListOnly, .messageId = i18n::MessageId::LibraryExportModeListOnly},
-  });
-
-  inline constexpr auto kLibraryExportDefaultIndex = static_cast<std::size_t>(
-    std::ranges::find(kLibraryExportOptions, rt::ExportMode::Full, &LibraryExportOptionDescriptor::mode) -
-    kLibraryExportOptions.begin());
-  static_assert(kLibraryExportDefaultIndex < kLibraryExportOptions.size());
+  extern std::array<LibraryExportOptionDescriptor, 4> const kLibraryExportOptions;
+  extern std::size_t const kLibraryExportDefaultIndex;
 
   struct LibraryRestorePresentation final
   {

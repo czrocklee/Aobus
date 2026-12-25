@@ -1,10 +1,12 @@
 # Presentation text semantics
 
-Presentation code separates governed localized copy ([`MessageInventory.def`](../../../app/i18n/include/ao/i18n/MessageInventory.def) and [`root.txt`](../../../app/i18n/catalog/root.txt), packaged via [`package.lst`](../../../app/i18n/catalog/package.lst)) from external user data and machine identities. Catalog construction, locale fallback, and MRT projection belong to [interactive localization](localization.md); asset maintenance belongs to the [localization workflow](../../development/localization.md).
+Presentation code separates [localized catalog copy](localization.md#locale-model-and-inventory) from external user data and machine identities. Catalog construction, locale fallback, and MRT projection belong to [interactive localization](localization.md); asset maintenance belongs to the [localization workflow](../../development/localization.md).
 
 ## Text ownership boundary
 
-Runtime and Core publish typed semantic kinds, stable IDs, raw values, and structured report arguments. UIModel maps shared semantic state to canonical `MessageId`s or named semantic formatters; GTK, TUI, WinUI, and AppKit share those keys and convert or bind native strings without duplicating domain selection, while CLI output remains outside the interactive catalog.
+Runtime and Core publish typed semantic kinds, stable IDs, raw values, and structured report arguments. UIModel maps shared semantic state to `SharedMessageId` values or named semantic formatters. GTK, TUI, WinUI, and AppKit convert or bind native strings without duplicating that selection. CLI output remains outside the interactive catalog.
+
+Product concepts, actions, and results belong to the shared inventory even when only one frontend exposes them. A frontend owns wording that depends on its interaction model or platform conventions. For example, the library can reject a stale edit on any platform, but only the WinUI Properties dialog tells the user to select its Reload button.
 
 The following values are data or machine identity and must never be localized or treated as catalog keys:
 

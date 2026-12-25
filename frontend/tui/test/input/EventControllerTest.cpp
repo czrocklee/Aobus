@@ -20,6 +20,7 @@
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -490,7 +491,7 @@ namespace ao::tui::test
     typeCommand(controller, "set");
     auto const rendered = renderPalette(fixture, library);
     REQUIRE(fixture.hitRegions.completion.rows.size() == 1);
-    CHECK(rendered.text.contains(i18n::requiredText(textCatalog, i18n::MessageId::SettingsTitle)));
+    CHECK(rendered.text.contains(i18n::requiredText(textCatalog, i18n::SharedMessageId::SettingsTitle)));
     REQUIRE(controller.tryHandleEvent(clickBox(fixture.hitRegions.completion.rows.front())));
     CHECK_FALSE(fixture.shell.isInputActive());
     CHECK(fixture.settingsPtr->isActive());

@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/TrackPresentationPickerViewModel.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
@@ -18,8 +19,6 @@
 
 namespace ao::tui
 {
-  using i18n::MessageId;
-
   std::vector<TrackPresentationNavEntry> makeTrackPresentationNavigation(
     i18n::MessageCatalog const& textCatalog,
     ListId const listId,
@@ -48,9 +47,9 @@ namespace ao::tui
         .label = preset.label.empty() ? rt::trackPresetKey(id) : preset.label,
         .detail = preset.optBasePresetId
                     ? i18n::requiredFormat(textCatalog,
-                                           MessageId::TuiPresentationCustomFrom,
+                                           i18n::SharedMessageId::PresentationCustomFrom,
                                            {{"id", rt::trackPresetKey(*preset.optBasePresetId)}})
-                    : std::string{i18n::requiredText(textCatalog, MessageId::TuiPresentationCustom)},
+                    : std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::PresentationCustom)},
       });
     }
 

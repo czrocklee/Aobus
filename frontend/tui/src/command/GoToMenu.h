@@ -4,12 +4,16 @@
 #pragma once
 
 #include "tui/command/Command.h"
-#include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/dom/elements.hpp>
 
 #include <cstdint>
 #include <span>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

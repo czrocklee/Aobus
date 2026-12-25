@@ -8,6 +8,9 @@
 #include "tui/track/TrackSelection.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
@@ -23,9 +26,10 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
+    using i18n::TuiMessageId;
 
-    std::string countedText(i18n::MessageCatalog const& textCatalog, MessageId const id, std::size_t const count)
+    std::string countedText(i18n::MessageCatalog const& textCatalog, SharedMessageId const id, std::size_t const count)
     {
       return i18n::requiredFormat(textCatalog, id, {{"count", count}});
     }
@@ -35,8 +39,9 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto const title = targetCount() == 1 ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorTitle)}
-                                          : countedText(_textCatalog, MessageId::TuiEditorTitleMultiple, targetCount());
+    auto const title = targetCount() == 1
+                         ? std::string{i18n::requiredText(_textCatalog, SharedMessageId::EditorTitle)}
+                         : countedText(_textCatalog, SharedMessageId::EditorTitleMultiple, targetCount());
 
     _mouseBindings.clear();
     _renderedTab = _tab;
@@ -118,14 +123,14 @@ namespace ao::tui
 
     auto const single = targetCount() == 1;
     auto const id =
-      _scope == TrackSelectionScope::Focused ? MessageId::TuiEditorFocusedTrack : MessageId::TuiEditorMarkedTrack;
+      _scope == TrackSelectionScope::Focused ? TuiMessageId::EditorFocusedTrack : TuiMessageId::EditorMarkedTrack;
     auto const label = single
                          ? i18n::requiredFormat(_textCatalog, id, {{"title", flattenCellText(_targets.front().title)}})
-                         : std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorMarkedTracks)};
+                         : std::string{i18n::requiredText(_textCatalog, TuiMessageId::EditorMarkedTracks)};
 
     if (_scope == TrackSelectionScope::MarkedWithoutFocus)
     {
-      auto const excluded = i18n::requiredText(_textCatalog, MessageId::TuiEditorFocusExcluded);
+      auto const excluded = i18n::requiredText(_textCatalog, TuiMessageId::EditorFocusExcluded);
 
       if (cellWidth(label) + 3 + cellWidth(excluded) <= columns)
       {
@@ -156,7 +161,7 @@ namespace ao::tui
 
     _tabBoxes.assign(availableTabs().size(), kEmptyMouseBox);
 
-    auto const appendTab = [&](TrackEditorTab const tab, MessageId const id)
+    auto const appendTab = [&](TrackEditorTab const tab, i18n::MessageRef const id)
     {
       if (!parts.empty())
       {
@@ -176,13 +181,13 @@ namespace ao::tui
       parts.push_back(std::move(labelPtr) | inverted | bold | ftxui::reflect(_tabBoxes[static_cast<std::size_t>(tab)]));
     };
 
-    appendTab(TrackEditorTab::Metadata, MessageId::TrackMetadataHeading);
-    appendTab(TrackEditorTab::Tags, MessageId::TrackFieldTags);
-    appendTab(TrackEditorTab::Properties, MessageId::TuiEditorTabProperties);
+    appendTab(TrackEditorTab::Metadata, SharedMessageId::TrackMetadataHeading);
+    appendTab(TrackEditorTab::Tags, SharedMessageId::TrackFieldTags);
+    appendTab(TrackEditorTab::Properties, TuiMessageId::EditorTabProperties);
 
     if (hasTracksTab())
     {
-      appendTab(TrackEditorTab::Tracks, MessageId::TuiEditorTabTracks);
+      appendTab(TrackEditorTab::Tracks, TuiMessageId::EditorTabTracks);
     }
 
     return hbox(std::move(parts));
@@ -224,7 +229,7 @@ namespace ao::tui
     if (_confirmingReload)
     {
       return vbox({
-        paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorReloadPrompt)) | style::warning(),
+        paragraph(i18n::requiredText(_textCatalog, TuiMessageId::EditorReloadPrompt)) | style::warning(),
         hbox({
           _mouseBindings.bind(text(" [Enter] "), Event::Return),
           _mouseBindings.bind(text(" [Esc] "), Event::Escape),
@@ -235,7 +240,7 @@ namespace ao::tui
     if (_confirmingDiscard)
     {
       return vbox({
-        paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)) | style::warning(),
+        paragraph(i18n::requiredText(_textCatalog, TuiMessageId::EditorDiscardPrompt)) | style::warning(),
         hbox({
           _mouseBindings.bind(text(" [Enter] "), Event::Return),
           _mouseBindings.bind(text(" [Esc] "), Event::Escape),
@@ -245,30 +250,30 @@ namespace ao::tui
 
     if (_status == TrackEditorStatus::Submitting)
     {
-      return text(i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusSubmitting)) | bold;
+      return text(i18n::requiredText(_textCatalog, SharedMessageId::EditorStatusSubmitting)) | bold;
     }
 
     if (_status != TrackEditorStatus::Ready)
     {
       auto const message = _status == TrackEditorStatus::Stale
-                             ? std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusStale)}
+                             ? i18n::requiredText(_textCatalog, TuiMessageId::EditorStatusStale)
                              : _diagnostic;
       return vbox({
         paragraph(message) | style::danger(),
         hbox({
           _mouseBindings.bind(
-            style::shortcutChip("Ctrl-R", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintReload)),
+            style::shortcutChip("Ctrl-R", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintReload)),
             Event::CtrlR),
           style::mutedSeparator(),
           _mouseBindings.bind(
-            style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClose)), Event::Escape),
+            style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape),
         }),
       });
     }
 
     if (isEditingCredits())
     {
-      return paragraph(countedText(_textCatalog, MessageId::TuiEditorAppliesToAll, targetCount()));
+      return paragraph(countedText(_textCatalog, SharedMessageId::EditorAppliesToAll, targetCount()));
     }
 
     auto const makeRow = [](Elements chips) -> Element
@@ -300,71 +305,72 @@ namespace ao::tui
     if (_tab == TrackEditorTab::Metadata)
     {
       row1Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Ctrl-O", i18n::requiredText(_textCatalog, MessageId::TrackCreditsHeading)), Event::CtrlO));
+        style::shortcutChip("Ctrl-O", i18n::requiredText(_textCatalog, SharedMessageId::TrackCreditsHeading)),
+        Event::CtrlO));
 
       if (_metadataEditor.hasCompletion())
       {
         row1Chips.push_back(
-          style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintSelect)));
+          style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintSelect)));
         row1Chips.push_back(_mouseBindings.bind(
-          style::shortcutChip("Enter", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintAccept)),
+          style::shortcutChip("Enter", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintAccept)),
           Event::Return));
         // Escape closes the popup here and leaves the editor open, so naming
         // it "close" would promise the wrong exit.
         row2Chips.push_back(_mouseBindings.bind(
-          style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintDismiss)),
+          style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintDismiss)),
           Event::Escape));
       }
       else
       {
         clearActionPtr = renderMetadataClearAction(row1Chips);
         row1Chips.push_back(_mouseBindings.bind(
-          style::shortcutChip("Ctrl-G", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintRestore)),
+          style::shortcutChip("Ctrl-G", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintRestore)),
           Event::CtrlG));
 
         if (_metadataEditor.supportsCompletion())
         {
           row1Chips.push_back(_mouseBindings.bind(
-            style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintComplete)),
+            style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintComplete)),
             Event::CtrlN));
         }
 
         row2Chips.push_back(_mouseBindings.bind(
-          style::shortcutChip("Tab", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintPage)), Event::Tab));
+          style::shortcutChip("Tab", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintPage)), Event::Tab));
         row2Chips.push_back(_mouseBindings.bind(
-          style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClose)), Event::Escape));
+          style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape));
       }
     }
     else if (_tab == TrackEditorTab::Tags)
     {
       row1Chips.push_back(
-        style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintSelect)));
+        style::shortcutChip("Up/Down", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintSelect)));
       // The trailing row creates a tag rather than cycling one, so naming the
       // key "toggle" there would describe something the row cannot do.
       row1Chips.push_back(_mouseBindings.bind(
         style::shortcutChip(
           "Enter",
           i18n::requiredText(
-            _textCatalog, _tagEditor.isCreatingTag() ? MessageId::TuiEditorHintAdd : MessageId::TuiEditorHintToggle)),
+            _textCatalog, _tagEditor.isCreatingTag() ? TuiMessageId::EditorHintAdd : TuiMessageId::EditorHintToggle)),
         Event::Return));
       row1Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Ctrl-G", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintRestore)),
+        style::shortcutChip("Ctrl-G", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintRestore)),
         Event::CtrlG));
       row2Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Tab", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintPage)), Event::Tab));
+        style::shortcutChip("Tab", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintPage)), Event::Tab));
       row2Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClose)), Event::Escape));
+        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape));
     }
     else
     {
       row2Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Tab", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintPage)), Event::Tab));
+        style::shortcutChip("Tab", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintPage)), Event::Tab));
       row2Chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClose)), Event::Escape));
+        style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape));
     }
 
     auto applyPtr = _mouseBindings.bind(
-      style::shortcutChip("Ctrl-S", countedText(_textCatalog, MessageId::TuiEditorApplyAction, targetCount())),
+      style::shortcutChip("Ctrl-S", countedText(_textCatalog, SharedMessageId::EditorApplyAction, targetCount())),
       Event::CtrlS);
     row2Chips.push_back(canApply() ? std::move(applyPtr) : std::move(applyPtr) | dim);
 
@@ -404,7 +410,7 @@ namespace ao::tui
     if (!hasTracksTab())
     {
       inlineChips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Ctrl-D", i18n::requiredText(_textCatalog, MessageId::TuiEditorHintClear)), Event::CtrlD));
+        style::shortcutChip("Ctrl-D", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClear)), Event::CtrlD));
       return {};
     }
 
@@ -428,7 +434,7 @@ namespace ao::tui
 
     if (summary.fieldCount > 0)
     {
-      parts.push_back(text(countedText(_textCatalog, MessageId::TuiEditorSummaryFields, summary.fieldCount)));
+      parts.push_back(text(countedText(_textCatalog, SharedMessageId::EditorSummaryFields, summary.fieldCount)));
     }
 
     if (summary.clearCount > 0)
@@ -438,7 +444,7 @@ namespace ao::tui
         parts.push_back(style::mutedSeparator());
       }
 
-      parts.push_back(text(countedText(_textCatalog, MessageId::TuiEditorSummaryClears, summary.clearCount)) |
+      parts.push_back(text(countedText(_textCatalog, SharedMessageId::EditorSummaryClears, summary.clearCount)) |
                       style::warning());
     }
 
@@ -449,8 +455,8 @@ namespace ao::tui
         parts.push_back(style::mutedSeparator());
       }
 
-      parts.push_back(
-        text(i18n::requiredFormat(_textCatalog, MessageId::TuiEditorSummaryTagsAdd, {{"count", summary.tagAddCount}})));
+      parts.push_back(text(
+        i18n::requiredFormat(_textCatalog, SharedMessageId::EditorSummaryTagsAdd, {{"count", summary.tagAddCount}})));
     }
 
     if (summary.tagRemoveCount > 0)
@@ -461,13 +467,13 @@ namespace ao::tui
       }
 
       parts.push_back(text(i18n::requiredFormat(
-        _textCatalog, MessageId::TuiEditorSummaryTagsRemove, {{"count", summary.tagRemoveCount}})));
+        _textCatalog, SharedMessageId::EditorSummaryTagsRemove, {{"count", summary.tagRemoveCount}})));
     }
 
     if (targetCount() > 1 && !parts.empty())
     {
       parts.push_back(style::mutedSeparator());
-      parts.push_back(text(countedText(_textCatalog, MessageId::TuiEditorSummaryTargets, targetCount())));
+      parts.push_back(text(countedText(_textCatalog, SharedMessageId::EditorSummaryTargets, targetCount())));
     }
 
     return hbox(std::move(parts));

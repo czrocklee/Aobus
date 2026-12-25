@@ -11,6 +11,8 @@
 #include "tui/common/TextField.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/field/TagText.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
@@ -33,8 +35,6 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
-
     constexpr std::int32_t kTagColumns = 32;
     /// Minimum width of the column carrying how many targets already carry a tag.
     constexpr std::int32_t kTagStatusColumns = 8;
@@ -315,7 +315,7 @@ namespace ao::tui
     {
       // The caret occupies the placeholder's first cell, so the hint resumes
       // after it rather than sitting underneath it.
-      queryCells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)));
+      queryCells.push_back(text(i18n::requiredText(_textCatalog, i18n::TuiMessageId::EditorTagsFilterHint)));
     }
 
     auto bodyElements = Elements{hbox(std::move(queryCells)) | ftxui::reflect(_queryBox)};
@@ -330,8 +330,8 @@ namespace ao::tui
 
     if (showHiddenCount)
     {
-      bodyElements.push_back(text(
-        i18n::requiredFormat(_textCatalog, MessageId::TuiEditorTagsMoreHidden, {{"count", _hiddenSuggestionCount}})));
+      bodyElements.push_back(text(i18n::requiredFormat(
+        _textCatalog, i18n::TuiMessageId::EditorTagsMoreHidden, {{"count", _hiddenSuggestionCount}})));
     }
 
     return vbox(std::move(bodyElements));
@@ -488,8 +488,8 @@ namespace ao::tui
       return text(countText);
     }
 
-    auto const verbId =
-      tag.intent == TagIntent::AddToAll ? MessageId::TuiEditorTagsStateAdd : MessageId::TuiEditorTagsStateRemove;
+    auto const verbId = tag.intent == TagIntent::AddToAll ? i18n::SharedMessageId::EditorTagsStateAdd
+                                                          : i18n::SharedMessageId::EditorTagsStateRemove;
     return hbox({
       text(fitCellText(countText, std::max(kTagStatusColumns, cellWidth(countText) + 1))),
       text(i18n::requiredText(_textCatalog, verbId)) | bold,
@@ -505,8 +505,8 @@ namespace ao::tui
     auto const availableColumns = std::max(1, columns - kMarkerAndCheckboxColumns);
     auto const statusColumns =
       std::max(kTagStatusColumns, cellWidth(std::format("{}/{}", total, total)) + 1) +
-      std::max(cellWidth(i18n::requiredText(_textCatalog, i18n::MessageId::TuiEditorTagsStateAdd)),
-               cellWidth(i18n::requiredText(_textCatalog, i18n::MessageId::TuiEditorTagsStateRemove)));
+      std::max(cellWidth(i18n::requiredText(_textCatalog, i18n::SharedMessageId::EditorTagsStateAdd)),
+               cellWidth(i18n::requiredText(_textCatalog, i18n::SharedMessageId::EditorTagsStateRemove)));
     constexpr std::int32_t kMinimumTagColumns = 8;
     auto const nameColumnsWithStatus = availableColumns - statusColumns - 1;
     auto rows = std::vector<SelectableListRow>{};
@@ -546,8 +546,8 @@ namespace ao::tui
     if (_offersNewTag)
     {
       auto const isFocused = _focusedTagRow == _visibleTags.size();
-      auto const newTagText =
-        i18n::requiredFormat(_textCatalog, MessageId::TuiEditorTagsActionAddNew, {{"name", _tagQuery.value()}});
+      auto const newTagText = i18n::requiredFormat(
+        _textCatalog, i18n::SharedMessageId::EditorTagsActionAddNew, {{"name", _tagQuery.value()}});
 
       rows.push_back(SelectableListRow{
         .elementPtr = hbox({

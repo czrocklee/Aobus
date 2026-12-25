@@ -26,6 +26,7 @@
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
@@ -553,7 +554,7 @@ namespace
         appPtr,
         optDiagnosticMessage,
         i18n::requiredFormat(
-          textCatalog, i18n::MessageId::GtkStartupSelectLibraryFailed, {{"detail", pathsRes.error().message}}));
+          textCatalog, i18n::SharedMessageId::StartupSelectLibraryFailed, {{"detail", pathsRes.error().message}}));
       return;
     }
 
@@ -578,7 +579,7 @@ namespace
         appPtr,
         optDiagnosticMessage,
         i18n::requiredFormat(
-          textCatalog, i18n::MessageId::GtkStartupOpenLibraryFailed, {{"detail", windowRes.error().message}}));
+          textCatalog, i18n::SharedMessageId::StartupOpenLibraryFailed, {{"detail", windowRes.error().message}}));
       return;
     }
 
@@ -592,11 +593,11 @@ namespace
     if (auto const activatedRes = activateLibraryWindow(*appPtr, mainWindowPtr, restoreMode); !activatedRes)
     {
       mainWindowPtr.reset();
-      failStartup(
-        appPtr,
-        optDiagnosticMessage,
-        i18n::requiredFormat(
-          textCatalog, i18n::MessageId::GtkStartupActivateLibraryFailed, {{"detail", activatedRes.error().message}}));
+      failStartup(appPtr,
+                  optDiagnosticMessage,
+                  i18n::requiredFormat(textCatalog,
+                                       i18n::SharedMessageId::StartupActivateLibraryFailed,
+                                       {{"detail", activatedRes.error().message}}));
       return;
     }
 
@@ -923,17 +924,17 @@ int main(int argc, char* argv[])
         }
 
         auto const message = i18n::requiredFormat(
-          textCatalog, i18n::MessageId::GtkStartupLaunchLibraryFailed, {{"detail", launchedRes.error().message}});
+          textCatalog, i18n::SharedMessageId::StartupLaunchLibraryFailed, {{"detail", launchedRes.error().message}});
         APP_LOG_ERROR("{}", message);
         std::ignore = runDiagnosticApp(
-          gtkText(textCatalog, i18n::MessageId::GtkStartupFailedTitle), message, processSignalHandlers);
+          gtkText(textCatalog, i18n::SharedMessageId::StartupFailedTitle), message, processSignalHandlers);
         rt::Log::shutdown();
         return EXIT_FAILURE;
       }
     }
     else if (result.optDiagnosticMessage)
     {
-      std::ignore = runDiagnosticApp(gtkText(textCatalog, i18n::MessageId::GtkStartupFailedTitle),
+      std::ignore = runDiagnosticApp(gtkText(textCatalog, i18n::SharedMessageId::StartupFailedTitle),
                                      *result.optDiagnosticMessage,
                                      processSignalHandlers);
     }

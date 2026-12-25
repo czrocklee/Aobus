@@ -9,7 +9,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/library/LibraryEditing.h>
@@ -19,6 +19,11 @@
 #include <optional>
 #include <source_location>
 #include <string>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {
@@ -43,7 +48,7 @@ namespace ao::tui
 
     void expectCallbackExecutor(std::source_location location = std::source_location::current()) const;
     void post(rt::NotificationSeverity severity, std::string message);
-    void postText(rt::NotificationSeverity severity, i18n::MessageId id);
+    void postText(rt::NotificationSeverity severity, i18n::SharedMessageId id);
     void requestRefresh() const;
     void refreshPreviewFor(SmartListEditor& editor);
     /// Takes the editor away, keeping a submitted write's settlement path intact.

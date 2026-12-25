@@ -6,6 +6,7 @@
 #include "platform/StringResources.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/projection/TrackDetailProjection.h>
@@ -33,7 +34,7 @@
 
 namespace ao::winui
 {
-  using i18n::MessageId;
+  using i18n::SharedMessageId;
   namespace
   {
     using winrt::Microsoft::UI::Xaml::GridLength;
@@ -66,12 +67,12 @@ namespace ao::winui
 
     std::string metadataHeading(i18n::MessageCatalog const& textCatalog)
     {
-      return std::string{i18n::requiredText(textCatalog, MessageId::TrackMetadataHeading)};
+      return std::string{i18n::requiredText(textCatalog, SharedMessageId::TrackMetadataHeading)};
     }
 
     std::string technicalHeading(i18n::MessageCatalog const& textCatalog)
     {
-      return std::string{i18n::requiredText(textCatalog, MessageId::TrackAudioPropertiesHeading)};
+      return std::string{i18n::requiredText(textCatalog, SharedMessageId::TrackAudioPropertiesHeading)};
     }
 
     std::string fieldLabel(i18n::MessageCatalog const& textCatalog, rt::TrackField const field)
@@ -93,13 +94,13 @@ namespace ao::winui
         uimodel::formatTrackFieldDisplayText(textCatalog,
                                              rt::TrackField::Title,
                                              snapshot,
-                                             i18n::requiredText(textCatalog, MessageId::TrackMultipleValues),
+                                             i18n::requiredText(textCatalog, SharedMessageId::TrackMultipleValues),
                                              true);
       auto const artist =
         uimodel::formatTrackFieldDisplayText(textCatalog,
                                              rt::TrackField::Artist,
                                              snapshot,
-                                             i18n::requiredText(textCatalog, MessageId::TrackMultipleValues),
+                                             i18n::requiredText(textCatalog, SharedMessageId::TrackMultipleValues),
                                              true);
       return title.empty() && artist.empty() ? metadataHeading(textCatalog)
                                              : uimodel::formatMetadataHeader(title, artist);
@@ -374,7 +375,7 @@ namespace ao::winui
       }
 
       auto const text = uimodel::formatTrackFieldDisplayText(
-        _textCatalog, field, _snapshot, i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues), true);
+        _textCatalog, field, _snapshot, i18n::requiredText(_textCatalog, SharedMessageId::TrackMultipleValues), true);
       auto const visible =
         uimodel::shouldShowTrackFieldGridMetadataFieldRow(uimodel::TrackFieldGridMetadataFieldVisibility{
           .metadataExpanded = expanded,
@@ -413,7 +414,7 @@ namespace ao::winui
     for (auto const& item : _snapshot.customMetadata)
     {
       auto const text = uimodel::formatTrackCustomMetadataDisplayText(
-        item, i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues));
+        item, i18n::requiredText(_textCatalog, SharedMessageId::TrackMultipleValues));
       auto const visible =
         uimodel::shouldShowTrackFieldGridMetadataFieldRow(uimodel::TrackFieldGridMetadataFieldVisibility{
           .metadataExpanded = expanded,
@@ -429,14 +430,14 @@ namespace ao::winui
                   text,
                   false,
                   !item.presentOnAll,
-                  i18n::requiredText(_textCatalog, MessageId::TrackMissingOnSome));
+                  i18n::requiredText(_textCatalog, SharedMessageId::TrackMissingOnSome));
       }
     }
 
     if (uimodel::shouldShowTrackCredits(expanded, showEmpty, hasSelection(_snapshot), _snapshot.credits, false))
     {
       appendCreditsAction(
-        rows, i18n::requiredText(_textCatalog, MessageId::TrackCreditsAllKinds), uimodel::allTrackCreditKinds());
+        rows, i18n::requiredText(_textCatalog, SharedMessageId::TrackCreditsAllKinds), uimodel::allTrackCreditKinds());
 
       auto const creditRows = uimodel::formatTrackCreditDisplayRows(_textCatalog, _snapshot.credits);
 
@@ -480,7 +481,8 @@ namespace ao::winui
                                                std::bitset<library::kCreditKindCount> const scope)
   {
     auto text = TextBlock{};
-    text.Text(winrt::to_hstring(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", label}})));
+    text.Text(
+      winrt::to_hstring(i18n::requiredFormat(_textCatalog, SharedMessageId::TrackCreditsScope, {{"scope", label}})));
     text.TextWrapping(winrt::Microsoft::UI::Xaml::TextWrapping::Wrap);
 
     if (!_editCredits)
@@ -519,7 +521,7 @@ namespace ao::winui
         rows,
         fieldLabel(_textCatalog, field),
         uimodel::formatTrackFieldDisplayText(
-          _textCatalog, field, _snapshot, i18n::requiredText(_textCatalog, MessageId::TrackMultipleValues), true),
+          _textCatalog, field, _snapshot, i18n::requiredText(_textCatalog, SharedMessageId::TrackMultipleValues), true),
         true);
     }
   }
@@ -555,7 +557,8 @@ namespace ao::winui
       _showEmptyButton.Visibility(renderMetadataSection && _metadataExpanded ? Visibility::Visible
                                                                              : Visibility::Collapsed);
       _showEmptyButton.Content(winrt::box_value(winrt::to_hstring(i18n::requiredText(
-        _textCatalog, _showEmptyMetadata ? MessageId::TrackHideEmptyFields : MessageId::TrackShowEmptyFields))));
+        _textCatalog,
+        _showEmptyMetadata ? SharedMessageId::TrackHideEmptyFields : SharedMessageId::TrackShowEmptyFields))));
     }
 
     if (_metadataChevron)

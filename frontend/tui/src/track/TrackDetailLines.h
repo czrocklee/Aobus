@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -13,6 +12,11 @@
 #include <span>
 #include <string>
 #include <vector>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

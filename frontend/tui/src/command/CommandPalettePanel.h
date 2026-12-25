@@ -5,7 +5,6 @@
 
 #include "tui/input/Keymap.h"
 #include "tui/shell/ShellInteractionModel.h"
-#include <ao/i18n/MessageCatalog.h>
 
 #include <cstdint>
 #include <memory>
@@ -16,6 +15,11 @@ namespace ftxui
   class Node;
   using Element = std::shared_ptr<Node>;
 } // namespace ftxui
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

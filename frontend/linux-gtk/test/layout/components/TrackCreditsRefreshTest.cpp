@@ -11,6 +11,7 @@
 #include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/AppRuntime.h>
@@ -232,7 +233,7 @@ namespace ao::gtk::layout::test
     REQUIRE(save != nullptr);
     CHECK_FALSE(save->get_sensitive());
     emitClicked(*save);
-    auto const staleText = i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TrackEditStale);
+    auto const staleText = i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::TrackEditStale);
     REQUIRE(tryPumpGtkEventsUntil(
       [&]
       {

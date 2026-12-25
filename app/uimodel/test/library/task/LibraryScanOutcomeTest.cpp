@@ -7,6 +7,7 @@
 #include "uimodel/library/task/LibraryScanWorkflow.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/library/ScanPlan.h>
 #include <ao/uimodel/status/activity/ActivityPresentationText.h>
@@ -463,11 +464,11 @@ namespace ao::uimodel::test
       REQUIRE(catalogRes);
       auto const message = formatLibraryScanMessage(*catalogRes, outcome);
       auto const suffix =
-        i18n::requiredFormat(*catalogRes, i18n::MessageId::LibraryScanCueAdditionalIssues, {{"count", 2}});
+        i18n::requiredFormat(*catalogRes, i18n::SharedMessageId::LibraryScanCueAdditionalIssues, {{"count", 2}});
       CHECK(message.size() <= rt::NotificationFeedLimits::kDefaultMaxTextBytes);
       CHECK(utility::validateUtf8(message));
       CHECK(message.ends_with(suffix));
-      CHECK(message.contains(i18n::requiredText(*catalogRes, i18n::MessageId::LibraryScanNoticesNeedReview)));
+      CHECK(message.contains(i18n::requiredText(*catalogRes, i18n::SharedMessageId::LibraryScanNoticesNeedReview)));
       CHECK_FALSE(message.contains(issue.uri));
       CHECK_FALSE(message.contains("next.cue"));
       CHECK_FALSE(message.contains("alias.flac"));

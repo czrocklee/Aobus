@@ -7,6 +7,7 @@
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 
@@ -24,8 +25,10 @@ namespace ao::uimodel::test
     auto notifications = rt::NotificationService{asyncRuntime};
     auto const& catalog = ao::test::englishMessageCatalog();
 
-    reportNewerConfig(notifications, catalog, "shortcuts", i18n::MessageId::ConfigNewerShortcuts);
-    reportNewerConfig(notifications, catalog, "shortcuts", i18n::MessageId::ConfigNewerShortcuts);
+    constexpr auto kPending = i18n::SharedMessageId::ShortcutPendingCloseTitle;
+    constexpr auto kWarning = i18n::SharedMessageId::ConfigNewerShortcuts;
+    reportNewerConfig(notifications, catalog, "shortcuts", kPending);
+    reportNewerConfig(notifications, catalog, "shortcuts", kPending);
 
     auto const feed = notifications.feed();
     REQUIRE(feed.entries.size() == 1);
@@ -33,18 +36,17 @@ namespace ao::uimodel::test
     CHECK(entry.severity == rt::NotificationSeverity::Warning);
     CHECK(entry.lifetime == rt::NotificationLifetime::history());
     REQUIRE(std::holds_alternative<std::string>(entry.message));
-    CHECK(std::get<std::string>(entry.message) == i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts));
+    CHECK(std::get<std::string>(entry.message) == i18n::requiredText(catalog, kPending));
 
-    reportNewerConfig(notifications, catalog, "shortcuts", i18n::MessageId::TuiConfigNewerSettings);
+    reportNewerConfig(notifications, catalog, "shortcuts", kWarning);
 
     auto const replaced = notifications.feed();
     REQUIRE(replaced.entries.size() == 1);
     CHECK(replaced.entries.front().id == entry.id);
     REQUIRE(std::holds_alternative<std::string>(replaced.entries.front().message));
-    CHECK(std::get<std::string>(replaced.entries.front().message) ==
-          i18n::requiredText(catalog, i18n::MessageId::TuiConfigNewerSettings));
+    CHECK(std::get<std::string>(replaced.entries.front().message) == i18n::requiredText(catalog, kWarning));
 
-    reportNewerConfig(notifications, catalog, "layout", i18n::MessageId::GtkConfigNewerLayout);
+    reportNewerConfig(notifications, catalog, "other-shortcuts", kWarning);
 
     CHECK(notifications.feed().entries.size() == 2);
   }

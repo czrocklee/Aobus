@@ -5,6 +5,7 @@
 #include "track/TrackPropertiesCoordinator.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/Credits.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
@@ -29,7 +30,7 @@ namespace ao::winui
   {
     using namespace winrt::Microsoft::UI::Xaml;
     using namespace winrt::Microsoft::UI::Xaml::Controls;
-    using i18n::MessageId;
+    using i18n::SharedMessageId;
     using winrt::Windows::Foundation::IInspectable;
 
     Button textButton(std::string_view text)
@@ -55,7 +56,7 @@ namespace ao::winui
     refreshCreditsPreview();
 
     _discardClickRevokers.clear();
-    _reloadButton = textButton(i18n::requiredText(_textCatalog, MessageId::WinUiTrackPropertiesReload));
+    _reloadButton = textButton(i18n::requiredText(_textCatalog, SharedMessageId::TrackPropertiesReload));
     _reloadButton.Visibility(Visibility::Collapsed);
     _discardClickRevokers.push_back(_reloadButton.Click(
       winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { requestDiscard(true); }));
@@ -63,14 +64,14 @@ namespace ao::winui
     _discardPrompt.Spacing(kCreditsSectionSpacing);
     _discardPrompt.Visibility(Visibility::Collapsed);
     auto const question = TextBlock{};
-    question.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion)));
+    question.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, SharedMessageId::TrackPropertiesDiscardQuestion)));
     question.TextWrapping(TextWrapping::Wrap);
     _discardPrompt.Children().Append(question);
-    auto const discard = textButton(i18n::requiredText(_textCatalog, MessageId::CommonDiscardChanges));
+    auto const discard = textButton(i18n::requiredText(_textCatalog, SharedMessageId::CommonDiscardChanges));
     _discardClickRevokers.push_back(
       discard.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { confirmDiscard(); }));
     _discardPrompt.Children().Append(discard);
-    auto const cancel = textButton(i18n::requiredText(_textCatalog, MessageId::CommonKeepEditing));
+    auto const cancel = textButton(i18n::requiredText(_textCatalog, SharedMessageId::CommonKeepEditing));
     _discardClickRevokers.push_back(
       cancel.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { cancelDiscard(); }));
     _discardPrompt.Children().Append(cancel);
@@ -84,12 +85,13 @@ namespace ao::winui
     auto const appendScope = [this](std::string_view label, std::bitset<library::kCreditKindCount> scope)
     {
       auto const button =
-        textButton(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", label}}));
+        textButton(i18n::requiredFormat(_textCatalog, SharedMessageId::TrackCreditsScope, {{"scope", label}}));
       _creditClickRevokers.push_back(button.Click(
         winrt::auto_revoke, [this, scope](IInspectable const&, RoutedEventArgs const&) { beginCreditsEdit(scope); }));
       _creditsPreview.Children().Append(button);
     };
-    appendScope(i18n::requiredText(_textCatalog, MessageId::TrackCreditsAllKinds), uimodel::allTrackCreditKinds());
+    appendScope(
+      i18n::requiredText(_textCatalog, SharedMessageId::TrackCreditsAllKinds), uimodel::allTrackCreditKinds());
     auto const sections = _formModel.creditSections();
     auto const rows = uimodel::formatTrackCreditDisplayRows(_textCatalog, sections);
 

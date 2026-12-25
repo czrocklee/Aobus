@@ -7,6 +7,7 @@
 #include "linux-gtk/completion/EntryCompletionController.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/completion/CompletionResult.h>
@@ -95,7 +96,7 @@ namespace ao::gtk
     set_hexpand(true);
 
     _entry.add_css_class("ao-quick-filter-entry");
-    _entry.set_placeholder_text(gtkText(textCatalog, i18n::MessageId::GtkLibraryQuickFilterPlaceholder));
+    _entry.set_placeholder_text(gtkText(textCatalog, i18n::SharedMessageId::LibraryQuickFilterPlaceholder));
     _entry.set_hexpand(true);
     _entry.set_icon_from_icon_name("system-search-symbolic", Gtk::Entry::IconPosition::PRIMARY);
     _entry.set_icon_sensitive(Gtk::Entry::IconPosition::PRIMARY, false);
@@ -104,7 +105,7 @@ namespace ao::gtk
     _clearButton.add_css_class("ao-quick-filter-clear");
     _clearButton.set_icon_name("edit-clear-symbolic");
     _clearButton.set_has_frame(false);
-    setTooltipAndAccessibleLabel(_clearButton, gtkText(textCatalog, i18n::MessageId::GtkLibraryClearFilter));
+    setTooltipAndAccessibleLabel(_clearButton, gtkText(textCatalog, i18n::SharedMessageId::LibraryClearFilter));
     _clearButton.set_visible(false);
     _clearButton.signal_clicked().connect(sigc::mem_fun(*this, &TrackQuickFilter::handleClearClicked));
 
@@ -112,7 +113,8 @@ namespace ao::gtk
     _createSmartListButton.add_css_class("ao-quick-filter-create");
     _createSmartListButton.set_icon_name("list-add-symbolic");
     _createSmartListButton.set_has_frame(false);
-    setTooltipAndAccessibleLabel(_createSmartListButton, gtkText(textCatalog, i18n::MessageId::ListCreateFromFilter));
+    setTooltipAndAccessibleLabel(
+      _createSmartListButton, gtkText(textCatalog, i18n::SharedMessageId::ListCreateFromFilter));
     _createSmartListButton.set_sensitive(false);
     _createSmartListButton.signal_clicked().connect(
       sigc::mem_fun(*this, &TrackQuickFilter::handleCreateSmartListClicked));

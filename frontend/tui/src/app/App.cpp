@@ -42,6 +42,7 @@
 #include <ao/audio/Transport.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
@@ -602,7 +603,7 @@ namespace ao::tui
       },
       uimodel::ActivityStatusViewModelOptions{.libraryJobs = &runtime.jobProgress()}};
     runtime.notifications().post(rt::NotificationSeverity::Info,
-                                 chromeText(textCatalog, i18n::MessageId::CommonReady),
+                                 chromeText(textCatalog, i18n::SharedMessageId::CommonReady),
                                  rt::NotificationLifetime::transient());
 
     auto const playbackSub =

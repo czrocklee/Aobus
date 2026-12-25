@@ -16,6 +16,8 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -140,7 +142,7 @@ namespace ao::tui::test
       typeCommand(controller, "fil");
       auto const palette = renderPalette(fixture, library);
       auto const optEdit = findTextCells(
-        palette.screen, i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiShellDetailEditQuickFilter));
+        palette.screen, i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::ShellDetailEditQuickFilter));
       REQUIRE(optEdit);
       REQUIRE(controller.tryHandleEvent(clickBox(*optEdit)));
     }
@@ -150,7 +152,7 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.shell.isInputTouched());
     REQUIRE(fixture.shell.commandCompletion());
     auto const footer = i18n::requiredFormat(library.textCatalog(),
-                                             i18n::MessageId::TuiQuickFilterUnchangedFooter,
+                                             i18n::TuiMessageId::QuickFilterUnchangedFooter,
                                              {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
     CHECK(renderQuickFilter(controller, fixture.shell, library).contains(footer));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
@@ -181,7 +183,7 @@ namespace ao::tui::test
     {
       REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
       auto const footer = i18n::requiredFormat(library.textCatalog(),
-                                               i18n::MessageId::TuiQuickFilterClearedFooter,
+                                               i18n::TuiMessageId::QuickFilterClearedFooter,
                                                {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
       CHECK(renderQuickFilter(controller, fixture.shell, library).contains(footer));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
@@ -208,7 +210,7 @@ namespace ao::tui::test
       auto const optError = views.trackListState(library.activeViewId()).optFilterError;
       REQUIRE(optError);
       auto const error = i18n::requiredFormat(
-        library.textCatalog(), i18n::MessageId::TrackFilterError, {{"diagnostic", optError->message}});
+        library.textCatalog(), i18n::SharedMessageId::TrackFilterError, {{"diagnostic", optError->message}});
       CHECK(renderQuickFilter(controller, fixture.shell, library, 120).contains(error));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Backspace));
       CHECK_FALSE(renderQuickFilter(controller, fixture.shell, library, 120).contains(error));
@@ -275,7 +277,7 @@ namespace ao::tui::test
     enterQuickFilter(controller, "true");
     REQUIRE(library.tracks().empty());
     auto const expressionTitle =
-      i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiShellQuickFilterExpressionTitle);
+      i18n::requiredText(library.textCatalog(), i18n::SharedMessageId::ShellQuickFilterExpressionTitle);
     REQUIRE(controller.tryHandleEvent(Event::Character("/")));
     REQUIRE(controller.tryHandleEvent(Event::CtrlP));
     REQUIRE(fixture.shell.inputDraft() == "true");

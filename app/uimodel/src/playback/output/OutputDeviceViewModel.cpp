@@ -8,6 +8,7 @@
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PipeWireTargetIdentity.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
@@ -53,12 +54,12 @@ namespace ao::uimodel
       if (pending.backendId == audio::kBackendPipeWire && !pending.deviceId.empty() &&
           !audio::pipeWireTargetNodeName(pending.deviceId.raw()))
       {
-        return std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidPipeWireStatus)};
+        return std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceInvalidPipeWireStatus)};
       }
 
       if (pending.backendId == audio::kBackendAlsa && isLegacyAlsaDeviceId(pending.deviceId.raw()))
       {
-        return std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidAlsaStatus)};
+        return std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceInvalidAlsaStatus)};
       }
 
       auto name = outputDeviceName(catalog, output, pending).value_or(std::string{});
@@ -66,15 +67,15 @@ namespace ao::uimodel
       if (name.empty() && pending.backendId != audio::kBackendNone && pending.deviceId.empty() &&
           pending.profileId == audio::kProfileShared)
       {
-        name = i18n::requiredText(catalog, i18n::MessageId::SystemDefaultOutputDevice);
+        name = i18n::requiredText(catalog, i18n::SharedMessageId::SystemDefaultOutputDevice);
       }
 
       if (name.empty())
       {
-        return std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDevicePendingStatus)};
+        return std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDevicePendingStatus)};
       }
 
-      return i18n::requiredFormat(catalog, i18n::MessageId::OutputDevicePendingNamedStatus, {{"device", name}});
+      return i18n::requiredFormat(catalog, i18n::SharedMessageId::OutputDevicePendingNamedStatus, {{"device", name}});
     }
 
     void projectOutputStatus(OutputDeviceViewState& view,
@@ -83,7 +84,7 @@ namespace ao::uimodel
     {
       if (output.optPendingOutputSelection)
       {
-        view.outputBackendSummary = i18n::requiredText(catalog, i18n::MessageId::OutputDevicePendingSummary);
+        view.outputBackendSummary = i18n::requiredText(catalog, i18n::SharedMessageId::OutputDevicePendingSummary);
         view.outputDeviceStatus = pendingOutputDeviceStatus(catalog, output, *output.optPendingOutputSelection);
         view.rows.push_back(OutputDeviceRow{.kind = OutputDeviceRow::Kind::Status, .title = view.outputDeviceStatus});
         return;
@@ -107,7 +108,7 @@ namespace ao::uimodel
 
       if (allowReroute && !hasName)
       {
-        view.outputDeviceStatus = i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRerouteStatus);
+        view.outputDeviceStatus = i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceRerouteStatus);
         return;
       }
 
@@ -125,8 +126,9 @@ namespace ao::uimodel
       }
 
       view.outputDeviceStatus =
-        allowReroute ? i18n::requiredFormat(catalog, i18n::MessageId::OutputDevicePreferredStatus, {{"route", route}})
-                     : std::move(route);
+        allowReroute
+          ? i18n::requiredFormat(catalog, i18n::SharedMessageId::OutputDevicePreferredStatus, {{"route", route}})
+          : std::move(route);
     }
 
     void appendRoutingPolicyRow(std::vector<OutputDeviceRow>& rows,
@@ -136,16 +138,16 @@ namespace ao::uimodel
       if (auto const& requested = requestedOutputDevice(output); audio::supportsOutputRoutingPolicy(requested))
       {
         bool const allowReroute = requested.routingPolicy == audio::OutputRoutingPolicy::AllowSystemReroute;
-        auto const sharedDescriptionId = allowReroute ? i18n::MessageId::OutputDeviceRoutingPolicyAllowed
-                                                      : i18n::MessageId::OutputDeviceRoutingPolicyFixed;
+        auto const sharedDescriptionId = allowReroute ? i18n::SharedMessageId::OutputDeviceRoutingPolicyAllowed
+                                                      : i18n::SharedMessageId::OutputDeviceRoutingPolicyFixed;
         auto description = requested.profileId == audio::kProfileExclusive
                              ? i18n::requiredFormat(catalog,
-                                                    i18n::MessageId::OutputDeviceRoutingPolicyExclusive,
+                                                    i18n::SharedMessageId::OutputDeviceRoutingPolicyExclusive,
                                                     {{"rerouting", allowReroute ? "allowed" : "fixed"}})
                              : std::string{i18n::requiredText(catalog, sharedDescriptionId)};
         rows.push_back(OutputDeviceRow{
           .kind = OutputDeviceRow::Kind::RoutingPolicy,
-          .title = std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRoutingPolicyToggle)},
+          .title = std::string{i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceRoutingPolicyToggle)},
           .description = std::move(description),
           .isActive = allowReroute,
           .optRoutingPolicySelection = requested,
@@ -271,7 +273,7 @@ namespace ao::uimodel
 
           if (device.isDefault && device.id.empty() && deviceTitle.empty())
           {
-            deviceTitle = i18n::requiredText(_textCatalog, i18n::MessageId::SystemDefaultOutputDevice);
+            deviceTitle = i18n::requiredText(_textCatalog, i18n::SharedMessageId::SystemDefaultOutputDevice);
           }
 
           bool const isActive = view.hasActiveOutputDevice && descriptor.id == selected.backendId &&

@@ -12,6 +12,7 @@
 #include "tui/shell/PanelWidths.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
@@ -192,7 +193,7 @@ namespace ao::tui
       selectableList(std::move(rows),
                      {
                        .focusRow = model.selectedIndex(),
-                       .emptyText = i18n::requiredText(catalog, i18n::MessageId::TuiListSearchEmpty),
+                       .emptyText = i18n::requiredText(catalog, i18n::TuiMessageId::ListSearchEmpty),
                        .horizontalScroll = false,
                        .flex = true,
                        .viewportBox = regions == nullptr ? nullptr : &regions->panel.navigationBox,

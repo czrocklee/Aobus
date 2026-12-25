@@ -16,6 +16,8 @@
 #include "tui/status/StatusActionHitRegion.h"
 #include "tui/track/TrackDetailLines.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
@@ -135,14 +137,14 @@ namespace ao::tui
 
       auto const focusKey =
         state.navigationDocked ? keymapPlan.shortcutFor(KeyAction::SwitchWorkspaceFocus) : std::string_view{};
-      auto const focusLabel = i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusLists);
+      auto const focusLabel = i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusLists);
       auto const focusColumns = focusKey.empty() ? 0 : cellWidth(focusKey) + 1 + cellWidth(focusLabel) + 3;
 
-      auto const filterLabel = i18n::requiredText(textCatalog, i18n::MessageId::TuiShellFilterLabel);
+      auto const filterLabel = i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellFilterLabel);
 
       if (state.filterDraft.empty())
       {
-        appendActionChip(KeyAction::PlaySelection, i18n::requiredText(textCatalog, i18n::MessageId::TuiStatusPlay));
+        appendActionChip(KeyAction::PlaySelection, i18n::requiredText(textCatalog, i18n::TuiMessageId::StatusPlay));
         appendActionChip(KeyAction::OpenQuickFilter, filterLabel);
       }
       else
@@ -151,8 +153,8 @@ namespace ao::tui
         auto const clearKey = keymapPlan.shortcutFor(KeyAction::ClearFilter);
         auto const clearLabel = i18n::requiredText(textCatalog,
                                                    state.terminalColumns < kExpandedWorkspaceHintColumns
-                                                     ? i18n::MessageId::TuiStatusClear
-                                                     : i18n::MessageId::TuiShellStatusClearFilter);
+                                                     ? i18n::TuiMessageId::StatusClear
+                                                     : i18n::TuiMessageId::ShellStatusClearFilter);
         auto const clearColumns = clearKey.empty() ? 0 : cellWidth(clearKey) + 1 + cellWidth(clearLabel) + 3;
         auto const filterShortcut = keymapPlan.shortcutFor(KeyAction::EditQuickFilter);
         auto const filterKey = filterShortcut.empty() ? filterLabel : filterShortcut;
@@ -175,33 +177,33 @@ namespace ao::tui
       appendChip(KeyAction::SwitchWorkspaceFocus, focusKey, focusLabel);
 
       appendActionChip(
-        KeyAction::OpenCommandPalette, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusCommand));
+        KeyAction::OpenCommandPalette, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusCommand));
 
-      appendActionChip(KeyAction::OpenGoTo, i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToStatus));
+      appendActionChip(KeyAction::OpenGoTo, i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToStatus));
 
       if (!state.navigationDocked)
       {
-        appendActionChip(KeyAction::ToggleLists, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusLists));
+        appendActionChip(KeyAction::ToggleLists, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusLists));
       }
 
       if (state.navigationDocked || (state.shell != nullptr && state.shell->isDetailVisible()))
       {
         appendActionChip(
-          KeyAction::BeginPanelResize, i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeStatus));
+          KeyAction::BeginPanelResize, i18n::requiredText(textCatalog, i18n::TuiMessageId::PanelResizeStatus));
       }
 
-      appendActionChip(KeyAction::EditTags, i18n::requiredText(textCatalog, i18n::MessageId::TrackFieldTags));
+      appendActionChip(KeyAction::EditTags, i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackFieldTags));
 
       if (state.terminalColumns >= kExpandedWorkspaceHintColumns)
       {
         appendActionChip(
-          KeyAction::TogglePresentations, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusView));
+          KeyAction::TogglePresentations, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusView));
         appendActionChip(
-          KeyAction::ToggleDetails, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusDetail));
+          KeyAction::ToggleDetails, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusDetail));
 
         if (state.shell != nullptr && state.shell->isDetailVisible())
         {
-          appendActionChip(KeyAction::FocusDetails, i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailFocus));
+          appendActionChip(KeyAction::FocusDetails, i18n::requiredText(textCatalog, i18n::TuiMessageId::DetailFocus));
         }
       }
 
@@ -215,7 +217,7 @@ namespace ao::tui
       using namespace ftxui;
 
       auto settingsPtr = style::shortcutChip(keymapPlan.shortcutFor(KeyAction::OpenSettings),
-                                             i18n::requiredText(textCatalog, i18n::MessageId::SettingsTitle));
+                                             i18n::requiredText(textCatalog, i18n::SharedMessageId::SettingsTitle));
 
       if (state.settingsHovered)
       {
@@ -234,7 +236,7 @@ namespace ao::tui
       {
         entryPoints.push_back(style::mutedSeparator());
         entryPoints.push_back(statusAction(
-          style::shortcutChip(helpShortcut, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellStatusHelp)),
+          style::shortcutChip(helpShortcut, i18n::requiredText(textCatalog, i18n::TuiMessageId::ShellStatusHelp)),
           KeyAction::ShowHelp,
           state));
       }
@@ -253,7 +255,7 @@ namespace ao::tui
       }
 
       auto parts = Elements{
-        text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent(),
+        text(i18n::requiredText(textCatalog, i18n::TuiMessageId::LibraryVisualMode)) | style::accent(),
         filler(),
       };
       auto const keepKey = keymapPlan.shortcutFor(KeyAction::SelectVisual);
@@ -262,14 +264,14 @@ namespace ao::tui
       {
         parts.push_back(style::mutedSeparator());
         parts.push_back(statusAction(
-          style::shortcutChip(keepKey, i18n::requiredText(textCatalog, i18n::MessageId::TuiStatusKeepMarks)),
+          style::shortcutChip(keepKey, i18n::requiredText(textCatalog, i18n::TuiMessageId::StatusKeepMarks)),
           KeyAction::SelectVisual,
           state));
       }
 
       parts.push_back(style::mutedSeparator());
       auto cancelPtr =
-        style::shortcutChip("Esc", i18n::requiredText(textCatalog, i18n::MessageId::TuiStatusCancelRange));
+        style::shortcutChip("Esc", i18n::requiredText(textCatalog, i18n::TuiMessageId::StatusCancelRange));
 
       if (state.cancelSelectionBox != nullptr)
       {
@@ -381,9 +383,9 @@ namespace ao::tui
     std::string playbackModeLabel(i18n::MessageCatalog const& catalog, PlaybackModeChoice const choice)
     {
       auto const optPreset = playbackModePreset(choice.shuffle, choice.repeat);
-      return optPreset
-               ? i18n::requiredFormat(catalog, i18n::MessageId::TuiPlaybackMode, {{"mode", optPreset->labelSelector}})
-               : std::string{};
+      return optPreset ? i18n::requiredFormat(
+                           catalog, i18n::SharedMessageId::PlaybackMode, {{"mode", optPreset->labelSelector}})
+                       : std::string{};
     }
 
     ftxui::Element playbackModeStatus(i18n::MessageCatalog const& catalog, StatusBarViewState const& state)
@@ -399,7 +401,7 @@ namespace ao::tui
 
       auto const next = playbackModeLabel(catalog, nextPlaybackMode(mode.shuffle, mode.repeat));
       auto const fullHint =
-        i18n::requiredFormat(catalog, i18n::MessageId::TuiPlaybackModeHint, {{"current", current}, {"next", next}});
+        i18n::requiredFormat(catalog, i18n::TuiMessageId::PlaybackModeHint, {{"current", current}, {"next", next}});
       auto const availableActivityColumns =
         hasVisibleActivity(state.activityStatus)
           ? std::min(style::kClassicStatusSlotColumns, std::max(0, state.terminalColumns - cellWidth(current) - 3))
@@ -429,14 +431,14 @@ namespace ao::tui
       using namespace ftxui;
       auto const target =
         i18n::requiredText(textCatalog,
-                           divider == PanelDivider::Navigation ? i18n::MessageId::TuiShellOverlayLists
-                                                               : i18n::MessageId::TuiShellStatusDetail);
+                           divider == PanelDivider::Navigation ? i18n::TuiMessageId::ShellOverlayLists
+                                                               : i18n::TuiMessageId::ShellStatusDetail);
       auto const columns = std::max(
         0, state.terminalColumns - (hasActivity ? style::kClassicStatusSlotColumns : 0) - cellWidth(target) - 2);
-      auto const fullHint = i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeKeys);
+      auto const fullHint = i18n::requiredText(textCatalog, i18n::TuiMessageId::PanelResizeKeys);
       auto const hint = cellWidth(fullHint) <= columns
                           ? fullHint
-                          : i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeKeysCompact);
+                          : i18n::requiredText(textCatalog, i18n::TuiMessageId::PanelResizeKeysCompact);
       return hbox({
         hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
         text(target) | style::accent(),
@@ -471,13 +473,13 @@ namespace ao::tui
       }();
 
       auto hintColumns = std::max(0, state.terminalColumns - (hasActivity ? style::kClassicStatusSlotColumns : 0));
-      auto const compact = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeysCompact);
+      auto const compact = i18n::requiredText(textCatalog, i18n::TuiMessageId::DetailKeysCompact);
       auto parts = Elements{hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex};
 
       if (state.hasTrackSelection)
       {
         auto const compactColumns = cellWidth(compact);
-        auto const appendEdit = [&](KeyAction const action, i18n::MessageId const id)
+        auto const appendEdit = [&](KeyAction const action, i18n::SharedMessageId const id)
         {
           auto const key = keymap.shortcutFor(action, kPaneKeys);
           auto const label = i18n::requiredText(textCatalog, id);
@@ -490,11 +492,11 @@ namespace ao::tui
             hintColumns -= columns;
           }
         };
-        appendEdit(KeyAction::EditProperties, i18n::MessageId::TrackPropertiesTitle);
-        appendEdit(KeyAction::EditTags, i18n::MessageId::TrackFieldTags);
+        appendEdit(KeyAction::EditProperties, i18n::SharedMessageId::TrackPropertiesTitle);
+        appendEdit(KeyAction::EditTags, i18n::SharedMessageId::TrackFieldTags);
       }
 
-      auto const full = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeys);
+      auto const full = i18n::requiredText(textCatalog, i18n::TuiMessageId::DetailKeys);
       parts.push_back(text(ellipsizeToCellWidth(cellWidth(full) <= hintColumns ? full : compact, hintColumns)));
       return hbox(std::move(parts));
     }
@@ -506,7 +508,7 @@ namespace ao::tui
     {
       using namespace ftxui;
       auto hints = Elements{};
-      auto const title = i18n::requiredText(catalog, i18n::MessageId::TuiShellOverlayLists);
+      auto const title = i18n::requiredText(catalog, i18n::TuiMessageId::ShellOverlayLists);
       auto availableColumns = std::max(
         0, state.terminalColumns - cellWidth(title) - 2 - (hasActivity ? style::kClassicStatusSlotColumns : 0));
 
@@ -524,7 +526,7 @@ namespace ao::tui
 
       if (!returnKey.empty() && returnKey != "Esc")
       {
-        auto const hint = i18n::requiredFormat(catalog, i18n::MessageId::TuiNavigationReturn, {{"key", returnKey}});
+        auto const hint = i18n::requiredFormat(catalog, i18n::TuiMessageId::NavigationReturn, {{"key", returnKey}});
         hints.push_back(text(hint));
         hints.push_back(style::mutedSeparator());
         availableColumns = std::max(0, availableColumns - cellWidth(hint) - 3);
@@ -532,7 +534,7 @@ namespace ao::tui
 
       if (!state.navigationSearching)
       {
-        auto const searchLabel = i18n::requiredText(catalog, i18n::MessageId::TuiNavigationSearch);
+        auto const searchLabel = i18n::requiredText(catalog, i18n::TuiMessageId::NavigationSearch);
         auto searchPtr = text(searchLabel);
         availableColumns = std::max(0, availableColumns - cellWidth(searchLabel) - 3);
 
@@ -549,7 +551,7 @@ namespace ao::tui
 
       if (state.navigationSearching)
       {
-        keys = i18n::requiredText(catalog, i18n::MessageId::TuiListSearchHint);
+        keys = i18n::requiredText(catalog, i18n::TuiMessageId::ListSearchHint);
       }
       else
       {
@@ -575,7 +577,7 @@ namespace ao::tui
         auto const editKey = keymap.shortcutFor(KeyAction::EditProperties, paneKeys);
         keys = i18n::requiredFormat(
           catalog,
-          i18n::MessageId::TuiNavigationKeys,
+          i18n::TuiMessageId::NavigationKeys,
           {{"edit", editKey.empty() ? std::string_view{"none"} : std::string_view{"shown"}}, {"editKey", editKey}});
       }
 

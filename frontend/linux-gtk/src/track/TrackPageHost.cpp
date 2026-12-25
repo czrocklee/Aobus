@@ -12,6 +12,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackPresentation.h>
@@ -462,7 +463,7 @@ namespace ao::gtk
 
     auto const pageId = std::format("view-{}", viewId.raw());
 
-    auto listName = gtkText(_textCatalog, i18n::MessageId::LibraryUnnamedList);
+    auto listName = gtkText(_textCatalog, i18n::SharedMessageId::LibraryUnnamedList);
 
     if (!rt::isVirtualListId(listId))
     {
@@ -470,12 +471,13 @@ namespace ao::gtk
 
       if (auto optNode = scope.listNode(listId); optNode)
       {
-        listName = optNode->name.empty() ? gtkText(_textCatalog, i18n::MessageId::LibraryUnnamedList) : optNode->name;
+        listName =
+          optNode->name.empty() ? gtkText(_textCatalog, i18n::SharedMessageId::LibraryUnnamedList) : optNode->name;
       }
     }
     else if (listId == rt::kAllTracksListId)
     {
-      listName = gtkText(_textCatalog, i18n::MessageId::LibraryAllTracks);
+      listName = gtkText(_textCatalog, i18n::SharedMessageId::LibraryAllTracks);
     }
 
     _stack.add(*trackPagePtr, pageId, listName);

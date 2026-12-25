@@ -9,7 +9,9 @@
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/async/Runtime.h>
+#include <ao/i18n/AppKitMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/TrackField.h>
@@ -140,7 +142,7 @@ namespace ao::appkit::test
     model.save();
     REQUIRE_FALSE(model.state().busy);
     CHECK(model.state().optInvalidField == rt::TrackField::Year);
-    CHECK(model.state().error == i18n::requiredText(catalog, i18n::MessageId::TrackNumberInvalid));
+    CHECK(model.state().error == i18n::requiredText(catalog, i18n::SharedMessageId::TrackNumberInvalid));
     CHECK(year->text == "0655350");
     CHECK(model.state().dirty);
 
@@ -194,7 +196,7 @@ namespace ao::appkit::test
     list.editList("Unrelated", "", "");
 
     auto const revision = fixture.library().authoringAvailability().libraryRevision;
-    auto const reopen = i18n::requiredText(catalog, i18n::MessageId::AppKitPropertiesStale);
+    auto const reopen = i18n::requiredText(catalog, i18n::AppKitMessageId::PropertiesStale);
     auto expectedError = std::string{reopen};
     bool titleChanged = false;
 
@@ -215,7 +217,7 @@ namespace ao::appkit::test
       REQUIRE(executor.tryWaitUntilQueued());
       saveTitle();
       REQUIRE(executor.tryWaitUntilQueuedCount(2));
-      expectedError = i18n::requiredText(catalog, i18n::MessageId::AppKitEditorStale);
+      expectedError = i18n::requiredText(catalog, i18n::AppKitMessageId::EditorStale);
     }
 
     SECTION("a later revision cannot turn an accepted write into a refusal")

@@ -6,12 +6,16 @@
 #include "tui/common/Style.h"
 #include "tui/list/NavigationGeometry.h"
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
 
 #include <cstdint>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {

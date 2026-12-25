@@ -28,6 +28,7 @@
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
@@ -623,7 +624,7 @@ namespace
             auto const presentation = ao::uimodel::AudioQualityFormatter{*catalogRes}.presentation(pipeline.quality);
             check(!presentation.channelNote.empty(), "no-endpoint assessment produces a nonempty channel note");
             check(presentation.channelNote ==
-                    ao::i18n::requiredText(*catalogRes, ao::i18n::MessageId::AudioQualityUnknownChannelLayout),
+                    ao::i18n::requiredText(*catalogRes, ao::i18n::SharedMessageId::AudioQualityUnknownChannelLayout),
                   "published note is the catalog's Unknown-layout note");
             check(pipeline.plainTextFallback.ends_with("\n" + presentation.channelNote),
                   "actual VM fallback includes the published channel note");

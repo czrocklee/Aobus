@@ -7,7 +7,6 @@
 #include "tui/image/CoverArt.h"
 #include "tui/shell/DetailSectionState.h"
 #include <ao/CoreIds.h>
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
 #include <ftxui/screen/box.hpp>
@@ -27,6 +26,11 @@ namespace ftxui
   class Node;
   using Element = std::shared_ptr<Node>;
 } // namespace ftxui
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

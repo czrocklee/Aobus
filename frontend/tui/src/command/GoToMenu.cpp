@@ -9,6 +9,9 @@
 #include "tui/common/TextCell.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/MessageRef.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 
 #include <ftxui/dom/elements.hpp>
 
@@ -95,22 +98,20 @@ namespace ao::tui
     auto const labelColumns = std::max(0, ((columns - fixedColumns) / itemCount) - 1);
     auto parts = Elements{filler() | xflex};
 
-    auto const chip = [&](std::string const& key, i18n::MessageId const labelId)
+    auto const chip = [&](std::string const& key, i18n::MessageRef const labelId)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(textCatalog, labelId), labelColumns);
       return label.empty() ? text(key) | style::accent() : style::shortcutChip(key, label);
     };
-    auto const shortLabel = [](CommandAliasSpec const& command)
+    auto const shortLabel = [](CommandAliasSpec const& command) -> i18n::MessageRef
     {
-      using enum i18n::MessageId;
-
       switch (command.action)
       {
-        case CommandAction::RevealCurrentTrack: return TuiShellCategoryTrack;
-        case CommandAction::OpenCurrentArtist: return TrackFieldArtist;
-        case CommandAction::OpenCurrentAlbum: return TrackFieldAlbum;
-        case CommandAction::Back: return TuiGoToBack;
-        case CommandAction::Forward: return TuiGoToForward;
+        case CommandAction::RevealCurrentTrack: return i18n::TuiMessageId::ShellCategoryTrack;
+        case CommandAction::OpenCurrentArtist: return i18n::SharedMessageId::TrackFieldArtist;
+        case CommandAction::OpenCurrentAlbum: return i18n::SharedMessageId::TrackFieldAlbum;
+        case CommandAction::Back: return i18n::TuiMessageId::GoToBack;
+        case CommandAction::Forward: return i18n::TuiMessageId::GoToForward;
         default: return command.detail;
       }
     };
@@ -134,7 +135,7 @@ namespace ao::tui
       parts.push_back(text(" · ") | dim);
     }
 
-    auto cancelPtr = chip("Esc", i18n::MessageId::CommonCancel);
+    auto cancelPtr = chip("Esc", i18n::SharedMessageId::CommonCancel);
 
     if (hitRegions != nullptr)
     {
@@ -160,7 +161,7 @@ namespace ao::tui
 
     auto const bodyColumns = style::popupPanelBodyColumns(columns);
     auto rows = Elements{
-      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToNowPlaying), bodyColumns)) |
+      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToNowPlaying), bodyColumns)) |
         bold,
     };
     std::int32_t index = 0;
@@ -171,13 +172,13 @@ namespace ao::tui
       {
         rows.push_back(separator());
         rows.push_back(
-          text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToHistory), bodyColumns)) |
+          text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToHistory), bodyColumns)) |
           bold);
       }
 
       auto const enabled = canActivateGoTo(state, command.action);
       auto const detail = command.action == CommandAction::RevealCurrentTrack
-                            ? i18n::MessageId::TuiShellHelpCurrentTrack
+                            ? i18n::TuiMessageId::ShellHelpCurrentTrack
                             : command.detail;
       auto const label = std::string{command.goToKey} + "  " + std::string{i18n::requiredText(textCatalog, detail)};
       auto rowPtr = text(fitCellText(ellipsizeToCellWidth(label, bodyColumns), bodyColumns));
@@ -204,8 +205,8 @@ namespace ao::tui
 
     rows.push_back(separator());
     rows.push_back(
-      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToHint), bodyColumns)));
-    return style::titledPanel(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToTitle),
+      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToHint), bodyColumns)));
+    return style::titledPanel(i18n::requiredText(textCatalog, i18n::TuiMessageId::GoToTitle),
                               style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe)) |
            size(WIDTH, EQUAL, columns);
   }

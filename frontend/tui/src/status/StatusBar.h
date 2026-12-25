@@ -8,7 +8,6 @@
 #include "tui/shell/PanelResize.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/status/StatusActionHitRegion.h"
-#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
@@ -20,6 +19,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::rt
 {

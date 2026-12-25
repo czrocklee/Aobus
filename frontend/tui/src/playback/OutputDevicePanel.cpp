@@ -10,6 +10,7 @@
 #include "tui/playback/OutputDeviceRowHitRegion.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -62,7 +63,7 @@ namespace ao::tui
         return view.outputDeviceStatus;
       }
 
-      return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDeviceSelected)};
+      return std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackNoOutputDeviceSelected)};
     }
 
     ftxui::Element outputText(std::string_view const value, std::int32_t const columns)
@@ -114,7 +115,7 @@ namespace ao::tui
                                         KeymapPlan const& keymapPlan,
                                         std::int32_t const terminalColumns)
   {
-    auto const title = i18n::requiredText(textCatalog, i18n::MessageId::PlaybackOutputDevices);
+    auto const title = i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackOutputDevices);
     auto contentColumns = std::max({
       outputDeviceHeaderColumns(title, outputDeviceSummary(&view)) - (2 * style::kPanelBodyPaddingColumns),
       cellWidth(outputDeviceFooter(textCatalog, view)),
@@ -123,8 +124,9 @@ namespace ao::tui
 
     if (std::ranges::none_of(view.rows, isOutputDeviceListRow))
     {
-      contentColumns = std::max(
-        contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDevicesFound)));
+      contentColumns =
+        std::max(contentColumns,
+                 cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackNoOutputDevicesFound)));
     }
 
     for (auto const& row : view.rows)
@@ -251,22 +253,22 @@ namespace ao::tui
       }
     }
 
-    rows.push_back(style::scrollablePanelBody(
-      selectableList(std::move(listRows),
-                     SelectableListOptions{
-                       .focusRow = focusRow,
-                       .height = kOutputDeviceRows,
-                       .emptyText = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDevicesFound),
-                       .horizontalScroll = false,
-                       .viewportBox = viewportBox,
-                     })));
+    rows.push_back(style::scrollablePanelBody(selectableList(
+      std::move(listRows),
+      SelectableListOptions{
+        .focusRow = focusRow,
+        .height = kOutputDeviceRows,
+        .emptyText = i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackNoOutputDevicesFound),
+        .horizontalScroll = false,
+        .viewportBox = viewportBox,
+      })));
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(
       vbox(wrappedOutputLines(outputDeviceFooter(textCatalog, view), "", bodyColumns, kMaximumStatusLines))));
     rows.push_back(style::panelBody(
       vbox(wrappedOutputLines(overlayHint(textCatalog, keymapPlan, Overlay::OutputDevices), "", bodyColumns))));
 
-    auto const title = i18n::requiredText(textCatalog, i18n::MessageId::PlaybackOutputDevices);
+    auto const title = i18n::requiredText(textCatalog, i18n::SharedMessageId::PlaybackOutputDevices);
     auto const summary = outputDeviceSummary(&view);
     auto const headerColumns = columns - kPanelBorderColumns;
     // Keep the full title when the two labels compete for space; the footer carries the routing status.

@@ -14,6 +14,7 @@
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/playback/output/OutputSelection.h>
@@ -219,7 +220,8 @@ namespace ao::uimodel::test
     CHECK(recorded.empty());
     REQUIRE_FALSE(log.empty());
     auto const& pending = log.last();
-    CHECK(pending.outputDeviceStatus == i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidAlsaStatus));
+    CHECK(pending.outputDeviceStatus ==
+          i18n::requiredText(catalog, i18n::SharedMessageId::OutputDeviceInvalidAlsaStatus));
     CHECK_FALSE(pending.hasActiveOutputDevice);
     REQUIRE_FALSE(pending.rows.empty());
     CHECK(pending.rows.front().kind == OutputDeviceRow::Kind::Status);

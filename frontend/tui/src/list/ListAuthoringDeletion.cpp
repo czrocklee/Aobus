@@ -14,6 +14,8 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationState.h>
@@ -38,8 +40,6 @@ namespace ao::tui
 {
   namespace
   {
-    using i18n::MessageId;
-
     /// Removed Lists a delete confirmation names before counting the rest.
     constexpr std::size_t kDeleteEntryRowLimit = 6;
     /// Referencing Lists the tag warning names before counting the rest.
@@ -108,7 +108,7 @@ namespace ao::tui
         if (index >= kReferenceNameLimit)
         {
           references.append(i18n::requiredFormat(
-            textCatalog, MessageId::TuiListDeleteMore, {{"count", referenceCount - kReferenceNameLimit}}));
+            textCatalog, i18n::SharedMessageId::ListDeleteMore, {{"count", referenceCount - kReferenceNameLimit}}));
           break;
         }
 
@@ -152,7 +152,7 @@ namespace ao::tui
         // The deletion never landed, so the question returns to its
         // answerable state rather than claiming anything was removed.
         optDeleteConfirmation->deleting = false;
-        postText(rt::NotificationSeverity::Warning, MessageId::TuiListDeleteCancelled);
+        postText(rt::NotificationSeverity::Warning, i18n::SharedMessageId::ListDeleteCancelled);
         requestRefresh();
       }
 
@@ -188,7 +188,7 @@ namespace ao::tui
 
     if (!actions.canDelete && !actions.canDeleteSubtree)
     {
-      state.postText(rt::NotificationSeverity::Warning, MessageId::TuiListVirtualTarget);
+      state.postText(rt::NotificationSeverity::Warning, i18n::SharedMessageId::ListVirtualTarget);
       return false;
     }
 
@@ -401,8 +401,6 @@ namespace ao::tui
                                                            std::ptrdiff_t const entryBudget,
                                                            std::int32_t const entryColumns) const
   {
-    using i18n::MessageId;
-
     auto const& state = *_statePtr;
 
     // The subtree question names its entries inside the shared pattern, so
@@ -439,7 +437,8 @@ namespace ao::tui
         entries.append("\n");
       }
 
-      entries.append(i18n::requiredFormat(state.textCatalog, MessageId::TuiListDeleteMore, {{"count", hidden}}));
+      entries.append(
+        i18n::requiredFormat(state.textCatalog, i18n::SharedMessageId::ListDeleteMore, {{"count", hidden}}));
     }
 
     return entries;
@@ -540,7 +539,7 @@ namespace ao::tui
 
     if (confirmation.deleting)
     {
-      footer.push_back(text(i18n::requiredText(state.textCatalog, MessageId::TuiListStatusDeleting)) | bold);
+      footer.push_back(text(i18n::requiredText(state.textCatalog, i18n::SharedMessageId::ListStatusDeleting)) | bold);
     }
     else
     {
@@ -557,14 +556,14 @@ namespace ao::tui
         if (!confirmation.tagImpactQuestion.empty())
         {
           footer.push_back(state.confirmationMouseBindings.bind(
-            style::shortcutChip("Space", i18n::requiredText(state.textCatalog, MessageId::TuiEditorHintToggle)),
+            style::shortcutChip("Space", i18n::requiredText(state.textCatalog, i18n::TuiMessageId::EditorHintToggle)),
             Event::Character(" ")));
           footer.push_back(style::mutedSeparator());
         }
       }
 
       footer.push_back(state.confirmationMouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(state.textCatalog, MessageId::TuiEditorHintCancel)),
+        style::shortcutChip("Esc", i18n::requiredText(state.textCatalog, i18n::TuiMessageId::EditorHintCancel)),
         Event::Escape));
     }
 

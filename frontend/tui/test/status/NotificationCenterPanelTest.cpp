@@ -11,6 +11,7 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
@@ -35,7 +36,7 @@ namespace ao::tui::test
     std::string notificationHints(i18n::MessageCatalog const& catalog, std::string_view const target)
     {
       return i18n::requiredFormat(catalog,
-                                  i18n::MessageId::TuiShellNotificationFooter,
+                                  i18n::TuiMessageId::ShellNotificationFooter,
                                   {{"target", target}, {"hideKey", "x"}, {"closeKey", "Esc"}});
     }
 
@@ -194,7 +195,7 @@ namespace ao::tui::test
   TEST_CASE("Render - notification center wraps a long message beside its row chrome")
   {
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto const message = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiConfigNewerSettings)};
+    auto const message = std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::ConfigNewerSettings)};
     auto const state = uimodel::ActivityStatusViewState{
       .detail =
         uimodel::ActivityDetailState{

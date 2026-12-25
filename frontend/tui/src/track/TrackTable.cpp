@@ -14,6 +14,7 @@
 #include "tui/track/TrackTableRows.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/library/FileStatus.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -166,7 +167,8 @@ namespace ao::tui
         details.push_back(section.tertiaryText);
       }
 
-      details.push_back(i18n::requiredFormat(textCatalog, i18n::MessageId::TrackCount, {{"count", section.rowCount}}));
+      details.push_back(
+        i18n::requiredFormat(textCatalog, i18n::SharedMessageId::TrackCount, {{"count", section.rowCount}}));
 
       auto result = std::string{};
 
@@ -204,7 +206,7 @@ namespace ao::tui
     ftxui::Element emptyTrackTable(i18n::MessageCatalog const& textCatalog, std::string_view const message)
     {
       auto const emptyText =
-        message.empty() ? chromeText(textCatalog, i18n::MessageId::TuiLibraryNoTracksFound) : std::string{message};
+        message.empty() ? chromeText(textCatalog, i18n::SharedMessageId::LibraryNoTracksFound) : std::string{message};
       return ftxui::paragraph(emptyText) | ftxui::flex;
     }
 

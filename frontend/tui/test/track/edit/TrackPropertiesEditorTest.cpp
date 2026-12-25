@@ -9,6 +9,8 @@
 #include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 
 #include <catch2/catch_message.hpp>
@@ -52,13 +54,13 @@ namespace ao::tui::test
     for (auto const* locale : {"en", "zh-Hans", "zh-Hant", "ja", "de", "es", "fr"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const fallback = i18n::requiredFormat(catalog, i18n::MessageId::TrackFallback, {{"id", 42}});
+      auto const fallback = i18n::requiredFormat(catalog, i18n::SharedMessageId::TrackFallback, {{"id", 42}});
 
       for (auto const scope : {TrackSelectionScope::Focused, TrackSelectionScope::Marked})
       {
         CAPTURE(locale, scope);
-        auto const label = scope == TrackSelectionScope::Focused ? i18n::MessageId::TuiEditorFocusedTrack
-                                                                 : i18n::MessageId::TuiEditorMarkedTrack;
+        auto const label = scope == TrackSelectionScope::Focused ? i18n::TuiMessageId::EditorFocusedTrack
+                                                                 : i18n::TuiMessageId::EditorMarkedTrack;
 
         for (auto const& [title, expected] : {
                std::pair{"legacy-\xff.flac", fallback},
@@ -97,7 +99,7 @@ namespace ao::tui::test
     // belongs on the surface.
     CHECK_FALSE(text.contains("<Multiple Values>"));
     CHECK_FALSE(
-      text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiEditorMarkedTracks)));
+      text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::TuiMessageId::EditorMarkedTracks)));
     // A single target has nothing to review, so the page is not offered. The
     // strip is checked rather than the frame, because "Total Tracks" is an
     // ordinary metadata row label.
@@ -130,7 +132,7 @@ namespace ao::tui::test
 
     CHECK(editor.targetCount() == 3);
     CHECK(text.contains("Edit 3 tracks"));
-    CHECK(text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiEditorMarkedTracks)));
+    CHECK(text.contains(i18n::requiredText(ao::test::englishMessageCatalog(), i18n::TuiMessageId::EditorMarkedTracks)));
     // Album agrees across the batch, so it shows its real value; Title and Year
     // disagree, and neither may be shown as though it spoke for the selection.
     CHECK(text.contains("Kind of Blue"));

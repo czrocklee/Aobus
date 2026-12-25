@@ -10,6 +10,8 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/ScopedTimer.h>
 #include <ao/rt/TrackField.h>
@@ -199,27 +201,27 @@ namespace ao::tui
 
     if (!_filterError.empty())
     {
-      return chromeText(_textCatalog, i18n::MessageId::TuiLibraryFilterInvalid);
+      return chromeText(_textCatalog, i18n::SharedMessageId::LibraryFilterInvalid);
     }
 
     if (auto const stateRes = _views.findTrackListState(_activeViewId); stateRes && !stateRes->filterExpression.empty())
     {
-      return chromeText(_textCatalog, i18n::MessageId::TuiLibraryFilterEmpty);
+      return chromeText(_textCatalog, i18n::SharedMessageId::LibraryFilterEmpty);
     }
 
     if (_currentListId == rt::kAllTracksListId)
     {
-      return i18n::requiredFormat(_textCatalog, i18n::MessageId::TuiLibraryEmptyScan, {{"command", ":scan"}});
+      return i18n::requiredFormat(_textCatalog, i18n::TuiMessageId::LibraryEmptyScan, {{"command", ":scan"}});
     }
 
-    return chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoTracksFound);
+    return chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoTracksFound);
   }
 
   std::string LibraryController::currentListTitle() const
   {
     if (_currentListId == rt::kAllTracksListId)
     {
-      return std::string{i18n::requiredText(_textCatalog, i18n::MessageId::LibraryAllTracks)};
+      return std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::LibraryAllTracks)};
     }
 
     auto const optNode = _library.snapshot().listNode(_currentListId);
@@ -229,8 +231,9 @@ namespace ao::tui
       return {};
     }
 
-    return optNode->name.empty() ? std::string{i18n::requiredText(_textCatalog, i18n::MessageId::LibraryUnnamedList)}
-                                 : optNode->name;
+    return optNode->name.empty()
+             ? std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::LibraryUnnamedList)}
+             : optNode->name;
   }
 
   void LibraryController::setTextCatalog(i18n::MessageCatalog textCatalog)
@@ -242,8 +245,8 @@ namespace ao::tui
 
     if (auto const res = refreshActiveView(); !res)
     {
-      _viewSyncError =
-        i18n::requiredFormat(_textCatalog, i18n::MessageId::TuiNavigationSyncFailed, {{"detail", res.error().message}});
+      _viewSyncError = i18n::requiredFormat(
+        _textCatalog, i18n::SharedMessageId::NavigationSyncFailed, {{"detail", res.error().message}});
       return;
     }
 
@@ -445,7 +448,7 @@ namespace ao::tui
       _filterDraftPending = false;
       _filterError.clear();
       _viewSyncError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TuiNavigationSyncFailed, {{"detail", fallbackRes.error().message}});
+        _textCatalog, i18n::SharedMessageId::NavigationSyncFailed, {{"detail", fallbackRes.error().message}});
     }
 
     publishSelection();

@@ -12,7 +12,9 @@
 #include "linux-gtk/layout/editor/LayoutEditorText.h"
 #include "linux-gtk/layout/runtime/ActionRegistry.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
@@ -70,7 +72,8 @@
 namespace ao::gtk::layout::editor
 {
   using namespace uimodel;
-  using i18n::MessageId;
+  using i18n::GtkMessageId;
+  using i18n::SharedMessageId;
   namespace
   {
     // Blocks a scoped_connection for its lifetime so an exception between
@@ -141,14 +144,14 @@ namespace ao::gtk::layout::editor
       };
     }
 
-    set_title(gtkText(_textCatalog, MessageId::GtkLayoutEditorTitle));
+    set_title(gtkText(_textCatalog, GtkMessageId::LayoutEditorTitle));
     configureForParent(parent);
     set_default_size(-1, -1);
 
-    addCancelAction(gtkText(_textCatalog, MessageId::CommonCancel), Gtk::ResponseType::CANCEL);
+    addCancelAction(gtkText(_textCatalog, SharedMessageId::CommonCancel), Gtk::ResponseType::CANCEL);
     setCloseResponse(Gtk::ResponseType::CANCEL);
-    addPrimaryAction(gtkText(_textCatalog, MessageId::CommonApply), Gtk::ResponseType::APPLY);
-    addPrimaryAction(gtkText(_textCatalog, MessageId::CommonSave), Gtk::ResponseType::OK);
+    addPrimaryAction(gtkText(_textCatalog, SharedMessageId::CommonApply), Gtk::ResponseType::APPLY);
+    addPrimaryAction(gtkText(_textCatalog, SharedMessageId::CommonSave), Gtk::ResponseType::OK);
 
     buildUi();
 
@@ -186,7 +189,7 @@ namespace ao::gtk::layout::editor
 
             if (auto savedRes = _signalSaveRequest.emit(result); !savedRes)
             {
-              presentErrorDialog(gtkText(_textCatalog, MessageId::GtkLayoutUnableToSave), savedRes.error().message);
+              presentErrorDialog(gtkText(_textCatalog, SharedMessageId::LayoutUnableToSave), savedRes.error().message);
               return;
             }
 
@@ -247,8 +250,8 @@ namespace ao::gtk::layout::editor
     _treeStorePtr = Gtk::TreeStore::create(_columns);
     _treeView.set_model(_treeStorePtr);
 
-    _treeView.append_column(gtkText(_textCatalog, MessageId::GtkLayoutTreeNode), _columns.displayName);
-    _treeView.append_column(gtkText(_textCatalog, MessageId::GtkLayoutTreeType), _columns.type);
+    _treeView.append_column(gtkText(_textCatalog, SharedMessageId::LayoutTreeNode), _columns.displayName);
+    _treeView.append_column(gtkText(_textCatalog, SharedMessageId::LayoutTreeType), _columns.type);
 
     _selectionChangedConn = _treeView.get_selection()->signal_changed().connect(
       sigc::mem_fun(*this, &LayoutEditorDialog::handleSelectionChanged));
@@ -273,14 +276,14 @@ namespace ao::gtk::layout::editor
     headerBar().pack_end(_comboThemePresets);
     headerBar().pack_end(_btnReset);
 
-    _comboPresets.append("classic", gtkText(_textCatalog, MessageId::GtkLayoutClassicPreset));
-    _comboPresets.append("modern", gtkText(_textCatalog, MessageId::GtkLayoutModernPreset));
+    _comboPresets.append("classic", gtkText(_textCatalog, SharedMessageId::LayoutClassicPreset));
+    _comboPresets.append("modern", gtkText(_textCatalog, SharedMessageId::LayoutModernPreset));
 
-    _comboThemePresets.append("classic", gtkText(_textCatalog, MessageId::GtkLayoutClassicTheme));
-    _comboThemePresets.append("modern", gtkText(_textCatalog, MessageId::GtkLayoutModernTheme));
+    _comboThemePresets.append("classic", gtkText(_textCatalog, SharedMessageId::LayoutClassicTheme));
+    _comboThemePresets.append("modern", gtkText(_textCatalog, SharedMessageId::LayoutModernTheme));
 
     _btnReset.set_icon_name("view-refresh-symbolic");
-    setTooltipAndAccessibleLabel(_btnReset, gtkText(_textCatalog, MessageId::GtkLayoutResetPreset));
+    setTooltipAndAccessibleLabel(_btnReset, gtkText(_textCatalog, GtkMessageId::LayoutResetPreset));
     _btnReset.add_css_class("flat");
 
     _actionGroupPtr = Gio::SimpleActionGroup::create();
@@ -325,23 +328,23 @@ namespace ao::gtk::layout::editor
     }
 
     _btnAdd.set_icon_name("list-add-symbolic");
-    setTooltipAndAccessibleLabel(_btnAdd, gtkText(_textCatalog, MessageId::GtkLayoutAddChild));
+    setTooltipAndAccessibleLabel(_btnAdd, gtkText(_textCatalog, GtkMessageId::LayoutAddChild));
     _btnAdd.set_menu_model(addMenuPtr);
 
     _btnWrap.set_icon_name("object-group-symbolic");
-    setTooltipAndAccessibleLabel(_btnWrap, gtkText(_textCatalog, MessageId::GtkLayoutWrapNode));
+    setTooltipAndAccessibleLabel(_btnWrap, gtkText(_textCatalog, GtkMessageId::LayoutWrapNode));
     _btnWrap.set_menu_model(wrapMenuPtr);
 
     _btnRemove.set_icon_name("user-trash-symbolic");
-    setTooltipAndAccessibleLabel(_btnRemove, gtkText(_textCatalog, MessageId::GtkLayoutRemoveNode));
+    setTooltipAndAccessibleLabel(_btnRemove, gtkText(_textCatalog, GtkMessageId::LayoutRemoveNode));
     _btnRemove.signal_clicked().connect(sigc::mem_fun(*this, &LayoutEditorDialog::handleRemoveNodeClicked));
 
     _btnUp.set_icon_name("go-up-symbolic");
-    setTooltipAndAccessibleLabel(_btnUp, gtkText(_textCatalog, MessageId::GtkLayoutMoveUp));
+    setTooltipAndAccessibleLabel(_btnUp, gtkText(_textCatalog, GtkMessageId::LayoutMoveUp));
     _btnUp.signal_clicked().connect(sigc::mem_fun(*this, &LayoutEditorDialog::handleMoveUpClicked));
 
     _btnDown.set_icon_name("go-down-symbolic");
-    setTooltipAndAccessibleLabel(_btnDown, gtkText(_textCatalog, MessageId::GtkLayoutMoveDown));
+    setTooltipAndAccessibleLabel(_btnDown, gtkText(_textCatalog, GtkMessageId::LayoutMoveDown));
     _btnDown.signal_clicked().connect(sigc::mem_fun(*this, &LayoutEditorDialog::handleMoveDownClicked));
 
     _btnReset.signal_clicked().connect(sigc::mem_fun(*this, &LayoutEditorDialog::handleResetDefaultClicked));
@@ -891,9 +894,9 @@ namespace ao::gtk::layout::editor
 
         if (!preparedRes)
         {
-          presentErrorDialog(gtkText(_textCatalog, MessageId::GtkLayoutInvalidDocument),
+          presentErrorDialog(gtkText(_textCatalog, SharedMessageId::LayoutInvalidDocument),
                              i18n::requiredFormat(_textCatalog,
-                                                  MessageId::GtkLayoutValidationPreset,
+                                                  SharedMessageId::LayoutValidationPreset,
                                                   {{"preset", presetId}, {"detail", preparedRes.error().message}}));
           return false;
         }
@@ -907,9 +910,9 @@ namespace ao::gtk::layout::editor
                                  [](uimodel::LayoutNodeIdDiagnostic const& diagnostic)
                                  { return diagnostic.severity == uimodel::LayoutNodeIdDiagnosticSeverity::Error; });
           auto const& firstError = *firstErrorIt;
-          presentErrorDialog(gtkText(_textCatalog, MessageId::GtkLayoutInvalidComponentIds),
+          presentErrorDialog(gtkText(_textCatalog, SharedMessageId::LayoutInvalidComponentIds),
                              i18n::requiredFormat(_textCatalog,
-                                                  MessageId::GtkLayoutValidationComponent,
+                                                  SharedMessageId::LayoutValidationComponent,
                                                   {
                                                     {"preset", presetId},
                                                     {"component", firstError.componentId},
@@ -923,10 +926,10 @@ namespace ao::gtk::layout::editor
             optRejection)
         {
           presentErrorDialog(
-            gtkText(_textCatalog, MessageId::GtkLayoutInvalidDocument),
+            gtkText(_textCatalog, SharedMessageId::LayoutInvalidDocument),
             i18n::requiredFormat(
               _textCatalog,
-              MessageId::GtkLayoutValidationPreset,
+              SharedMessageId::LayoutValidationPreset,
               {{"preset", presetId}, {"detail", uimodel::describeLayoutRejection(layoutDialect(), *optRejection)}}));
           return false;
         }
@@ -943,7 +946,7 @@ namespace ao::gtk::layout::editor
                               message,
                               {
                                 AppDialogAction{
-                                  .label = gtkText(_textCatalog, MessageId::GtkCommonOk),
+                                  .label = gtkText(_textCatalog, SharedMessageId::CommonOk),
                                   .responseId = Gtk::ResponseType::OK,
                                   .role = AppDialogActionRole::Primary,
                                 },
@@ -1053,7 +1056,7 @@ namespace ao::gtk::layout::editor
   {
     auto* const hbox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 10);
 
-    auto* const label = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkLayoutId));
+    auto* const label = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, SharedMessageId::LayoutId));
     label->set_halign(Gtk::Align::START);
     label->set_size_request(100, -1);
 
@@ -1132,7 +1135,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::populateActionComboBox(Gtk::ComboBoxText* combo)
   {
-    combo->append("none", gtkText(_textCatalog, MessageId::GtkLayoutNone));
+    combo->append("none", gtkText(_textCatalog, SharedMessageId::LayoutNone));
 
     for (auto const& actionSchema : _actionRegistry.actions())
     {
@@ -1141,12 +1144,12 @@ namespace ao::gtk::layout::editor
 
       if (actionSchema.supports(ActionCapability::RequiresAnchor))
       {
-        caps.emplace_back(gtkText(_textCatalog, MessageId::GtkLayoutCapabilityAnchor));
+        caps.emplace_back(gtkText(_textCatalog, SharedMessageId::LayoutCapabilityAnchor));
       }
 
       if (actionSchema.supports(ActionCapability::PresentsMenu))
       {
-        caps.emplace_back(gtkText(_textCatalog, MessageId::GtkLayoutCapabilityMenu));
+        caps.emplace_back(gtkText(_textCatalog, SharedMessageId::LayoutCapabilityMenu));
       }
 
       if (!caps.empty())
@@ -1209,7 +1212,7 @@ namespace ao::gtk::layout::editor
 
       warning->set_markup(std::format("<span color='red' weight='bold'>{}</span>",
                                       Glib::Markup::escape_text(i18n::requiredFormat(
-                                        _textCatalog, MessageId::GtkLayoutUnknownId, {{"id", currentStr}}))));
+                                        _textCatalog, GtkMessageId::LayoutUnknownId, {{"id", currentStr}}))));
       rowBox->append(*warning);
     }
 
@@ -1252,7 +1255,7 @@ namespace ao::gtk::layout::editor
       default:
       {
         auto* const placeholder =
-          Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkLayoutUnsupportedEditor));
+          Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, GtkMessageId::LayoutUnsupportedEditor));
         return createPropertyRow(layoutEditorVocabularyText(_textCatalog, prop.label), *placeholder);
       }
     }
@@ -1269,7 +1272,7 @@ namespace ao::gtk::layout::editor
 
     if (node == nullptr)
     {
-      auto* const label = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, MessageId::GtkLayoutNoSelection));
+      auto* const label = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, GtkMessageId::LayoutNoSelection));
       _propertiesBox.append(*label);
       return;
     }
@@ -1298,7 +1301,7 @@ namespace ao::gtk::layout::editor
       list->append(*row);
     };
 
-    addSectionTitle(gtkText(_textCatalog, MessageId::GtkLayoutGeneral));
+    addSectionTitle(gtkText(_textCatalog, GtkMessageId::LayoutGeneral));
     auto* const generalList = Gtk::make_managed<Gtk::ListBox>();
     generalList->add_css_class("ao-boxed-list");
 
@@ -1395,7 +1398,7 @@ namespace ao::gtk::layout::editor
 
       if (!layoutProps.empty())
       {
-        addSectionTitle(gtkText(_textCatalog, MessageId::GtkLayoutProperties));
+        addSectionTitle(gtkText(_textCatalog, SharedMessageId::LayoutProperties));
         auto* const layoutList = Gtk::make_managed<Gtk::ListBox>();
         layoutList->add_css_class("ao-boxed-list");
 
@@ -1412,7 +1415,7 @@ namespace ao::gtk::layout::editor
     {
       auto* const label = Gtk::make_managed<Gtk::Label>(
         std::format("<i>{}</i>",
-                    Glib::Markup::escape_text(Glib::ustring{gtkText(_textCatalog, MessageId::GtkLayoutNoDescriptor)})));
+                    Glib::Markup::escape_text(Glib::ustring{gtkText(_textCatalog, GtkMessageId::LayoutNoDescriptor)})));
       label->set_use_markup(true);
       label->set_halign(Gtk::Align::START);
       label->add_css_class("ao-layout-editor-section-title");

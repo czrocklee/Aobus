@@ -8,6 +8,7 @@
 #include "linux-gtk/list/ListTreeModelBuilder.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
@@ -94,11 +95,11 @@ namespace ao::gtk
     _listView.set_header_factory(headerFactoryPtr);
 
     auto const menuModelPtr = Gio::Menu::create();
-    menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListNew), "win.list-new-smart-list");
-    menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::GtkListNewPlaylist), "win.list-new-playlist");
-    menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListEdit), "win.list-edit");
-    menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListDelete), "win.list-delete");
-    menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListDeleteSubtree), "win.list-delete-subtree");
+    menuModelPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::ListNew), "win.list-new-smart-list");
+    menuModelPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::ListNewPlaylist), "win.list-new-playlist");
+    menuModelPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::ListEdit), "win.list-edit");
+    menuModelPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::ListDelete), "win.list-delete");
+    menuModelPtr->append(gtkText(_textCatalog, i18n::SharedMessageId::ListDeleteSubtree), "win.list-delete-subtree");
     _listContextMenu.set_menu_model(menuModelPtr);
     _listContextMenu.set_parent(_listView);
   }
