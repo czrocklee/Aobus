@@ -14,6 +14,7 @@
 namespace ao::audio::backend::detail
 {
   struct PipeWireMonitorHooks;
+  struct PipeWireMonitorState;
 }
 
 namespace ao::audio::backend
@@ -49,7 +50,7 @@ namespace ao::audio::backend
                                                std::function<void(flow::Graph const&)> callback);
 
   private:
-    struct State;
+    using State = detail::PipeWireMonitorState;
     struct Worker;
     std::shared_ptr<State> _statePtr;
     std::shared_ptr<Worker> _workerPtr;

@@ -44,6 +44,7 @@ LINUX_BACKEND_HEADERS = [
     "src/backend/detail/PipeWireFormatParsing.h",
     "src/backend/detail/PipeWireMonitorHooks.h",
     "src/backend/detail/PipeWireMonitorParsing.h",
+    "src/backend/detail/PipeWireNodeCache.h",
     "src/backend/detail/PipeWireRuntime.h",
     "src/backend/detail/PipeWireTargetLookup.h",
 ]
@@ -226,6 +227,7 @@ cc_library(
             "src/backend/detail/AlsaPrewarmCache.cpp",
             "src/backend/detail/PipeWireFormatParsing.cpp",
             "src/backend/detail/PipeWireMonitorParsing.cpp",
+            "src/backend/detail/PipeWireNodeCache.cpp",
             "src/backend/detail/PipeWireRuntime.cpp",
             "src/backend/detail/PipeWireTargetLookup.cpp",
         ],

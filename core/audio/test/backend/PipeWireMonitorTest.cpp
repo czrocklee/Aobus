@@ -6,8 +6,10 @@
 #include "async/testing/AsyncTestSupport.h"
 #include "audio/backend/PipeWireProvider.h"
 #include "audio/backend/detail/PipeWireMonitorHooks.h"
+#include "audio/backend/detail/PipeWireNodeCache.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/NodeFormat.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 
@@ -16,6 +18,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <semaphore>
 #include <string>
@@ -65,6 +68,89 @@ namespace ao::audio::backend::test
       return hooksPtr;
     }
   } // namespace
+
+  TEST_CASE("PipeWireMonitor - cached format and volume belong to the live node bindings")
+  {
+    auto cache = detail::PipeWireNodeCache{};
+    constexpr std::uint32_t kId = 42;
+    cache.record(kId).nodeName = "Original";
+    cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kId));
+    cache.formats()[kId].format.sampleRate = 44100;
+    auto& props = cache.props(kId);
+    props.hasVolume = true;
+    props.volume = 0.5F;
+    props.isMuted = true;
+    auto const original = cache.convertToAudioNode(kId, kId, {});
+    REQUIRE(original.optFormat);
+    REQUIRE(original.isMuted);
+    REQUIRE(original.softwareVolumeNotUnity);
+    REQUIRE(original.maxSoftwareGain == 0.5F);
+
+    SECTION("A registry ID is reused")
+    {
+      REQUIRE(cache.tryRemoveNode(kId));
+      CHECK_FALSE(cache.records().contains(kId));
+      cache.record(kId).nodeName = "Replacement";
+    }
+
+    SECTION("A registry removal retires both bindings")
+    {
+      cache.bindSink(std::make_unique<detail::PipeWireNodeBinding>(kId));
+      REQUIRE(cache.tryRemoveNode(kId));
+      CHECK_FALSE(cache.hasSinkBinding(kId));
+      cache.record(kId).nodeName = "Replacement";
+    }
+
+    SECTION("The last stream binding is detached after losing its format")
+    {
+      cache.formats().erase(kId);
+      cache.detachUnsubscribedStreams({});
+      CHECK(cache.records().at(kId).nodeName == "Original");
+    }
+
+    SECTION("Only the unsubscribed stream is detached")
+    {
+      constexpr std::uint32_t kOtherId = 7;
+      cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kOtherId));
+      cache.bindSink(std::make_unique<detail::PipeWireNodeBinding>(kOtherId));
+      cache.record(kOtherId).nodeName = "Still playing";
+      cache.formats()[kOtherId].format.sampleRate = 96000;
+      cache.props(kOtherId).isMuted = true;
+      cache.detachUnsubscribedStreams({kOtherId});
+      CHECK(cache.hasStreamBinding(kOtherId));
+      auto const other = cache.convertToAudioNode(kOtherId, kOtherId, {});
+      REQUIRE(other.optFormat);
+      CHECK(signalFormat(*other.optFormat).sampleRate == 96000);
+      CHECK(other.isMuted);
+    }
+
+    SECTION("A sink binding still observes the same node")
+    {
+      cache.record(kId).mediaClass = "Audio/Sink";
+      cache.bindSink(std::make_unique<detail::PipeWireNodeBinding>(kId));
+      cache.detachUnsubscribedStreams({});
+      CHECK_FALSE(cache.hasStreamBinding(kId));
+      CHECK(cache.hasSinkBinding(kId));
+      auto const sink = cache.convertToAudioNode(kId, 7U, {});
+      CHECK(sink.type == flow::NodeType::Sink);
+      CHECK(sink.optFormat == original.optFormat);
+      CHECK(sink.isMuted);
+      CHECK(sink.unclassifiedVolumeNotUnity);
+      CHECK(sink.maxUnclassifiedGain == 0.5F);
+      return;
+    }
+
+    CHECK_FALSE(cache.hasStreamBinding(kId));
+    cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kId));
+    CHECK_FALSE(cache.convertToAudioNode(kId, kId, {}).optFormat);
+    cache.formats()[kId].format.sampleRate = 48000;
+    auto const next = cache.convertToAudioNode(kId, kId, {});
+    REQUIRE(next.optFormat);
+    CHECK(signalFormat(*next.optFormat).sampleRate == 48000);
+    CHECK_FALSE(next.isMuted);
+    CHECK_FALSE(next.softwareVolumeNotUnity);
+    CHECK(next.maxSoftwareGain == 0.0F);
+  }
 
   TEST_CASE("PipeWireMonitor - stop closes publication and later subscription admission", "[concurrency]")
   {
