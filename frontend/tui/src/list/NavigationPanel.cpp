@@ -38,7 +38,7 @@ namespace ao::tui
         rows.push_back(text(line));
       }
 
-      return vbox(std::move(rows)) | dim;
+      return vbox(std::move(rows));
     }
   } // namespace
 
@@ -170,7 +170,7 @@ namespace ao::tui
 
       if (row.id == activeList)
       {
-        labelPtr = std::move(labelPtr) | bold | style::accent();
+        labelPtr = std::move(labelPtr) | style::accent();
       }
 
       if (!row.matching)

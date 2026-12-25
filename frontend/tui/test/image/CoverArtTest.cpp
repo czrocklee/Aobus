@@ -5,14 +5,19 @@
 
 #include "tui/test/support/CoverArtTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
+#include <ao/utility/ByteView.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/color.hpp>
+#include <ftxui/screen/terminal.hpp>
+#include <stb_image.h>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -124,8 +129,9 @@ namespace ao::tui::test
     REQUIRE(optPreview);
     CHECK(optPreview->size() == static_cast<std::size_t>(kCoverArtRows));
     CHECK(optPreview->front().size() == static_cast<std::size_t>(kCoverArtDefaultColumns));
-    CHECK(renderCoverArtPreview(optPreview) != nullptr);
-    auto const painted = renderElement(renderCoverArtPreview(optPreview), kCoverArtDefaultColumns, kCoverArtRows);
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
+    auto const painted =
+      renderElement(renderCoverArtPreview(optPreview, false), kCoverArtDefaultColumns, kCoverArtRows);
 
     // A reserved box alone is not a painted cover: every half-block must carry
     // both the top and bottom red samples from the one-pixel source.
@@ -140,7 +146,8 @@ namespace ao::tui::test
       }
     }
 
-    CHECK(renderCoverArtPreview(std::nullopt) == nullptr);
+    CHECK(renderCoverArtPreview(std::nullopt, false) == nullptr);
+    CHECK(renderCoverArtPreview(std::nullopt, true) == nullptr);
   }
 
   TEST_CASE("CoverArt - trailing bytes leave a decodable image")
@@ -211,6 +218,8 @@ namespace ao::tui::test
       CHECK((*optPreview)[0][0].bottomRed == 18);
       CHECK((*optPreview)[0][0].bottomGreen == 18);
       CHECK((*optPreview)[0][0].bottomBlue == 18);
+      auto const painted = renderElement(renderCoverArtPreview(optPreview, true), 1, 1);
+      CHECK(painted.screen.PixelAt(0, 0).character == " ");
     }
   }
 
@@ -265,6 +274,54 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("CoverArt - dark blue stays distinct from black at every monochrome cell position")
+  {
+    auto const blue = CoverArtCell{.topBlue = 255, .bottomBlue = 255};
+    auto const black = CoverArtCell{};
+    auto const checker = CoverArtRows{
+      {blue, black, black, blue, CoverArtCell{.topBlue = 255}},
+      {black, blue, blue, black, CoverArtCell{.bottomBlue = 255}},
+    };
+    auto const painted = renderElement(renderCoverArtPreview(checker, true), 5, 2);
+    CHECK(painted.text.starts_with("░  ░░"));
+    CHECK(painted.text.ends_with(" ░░ ░"));
+  }
+
+  TEST_CASE("CoverArt - grayscale PNG preserves pixel positions and transparency across rows")
+  {
+    // Top-origin TGA in BGRA order: opaque red and blue above transparent red and half-opaque green.
+    constexpr auto kTga = std::to_array<std::uint8_t>({
+      0,    0, 2, 0,   0,   0,   0, 0, 0,   0, 0, 0,   2, 0, 2,   0, 32,
+      0x28, 0, 0, 255, 255, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 128,
+    });
+    auto const optPng = decodeCoverArtPng(toBytes(kTga), 2, 2, true);
+    REQUIRE(optPng);
+    std::int32_t width = 0;
+    std::int32_t height = 0;
+    std::int32_t channels = 0;
+    auto const pixelsPtr = std::unique_ptr<stbi_uc, decltype(&::stbi_image_free)>{
+      ::stbi_load_from_memory(utility::bytes::unsignedCharData(*optPng),
+                              static_cast<std::int32_t>(optPng->size()),
+                              &width,
+                              &height,
+                              &channels,
+                              STBI_default),
+      &::stbi_image_free,
+    };
+    REQUIRE(pixelsPtr != nullptr);
+    REQUIRE(width == 2);
+    REQUIRE(height == 2);
+    REQUIRE(channels == STBI_grey_alpha);
+    auto const pixels = std::span<stbi_uc const>{pixelsPtr.get(), 8U};
+    CHECK(pixels[0] == 76);
+    CHECK(pixels[1] == 255);
+    CHECK(pixels[2] == 28);
+    CHECK(pixels[3] == 255);
+    CHECK(pixels[5] == 0);
+    CHECK(pixels[6] == 149);
+    CHECK(pixels[7] == 128);
+  }
+
   TEST_CASE("CoverArt - malformed input and invalid dimensions are rejected")
   {
     auto const malformed = std::vector{std::byte{0x42}, std::byte{0x4D}};
@@ -295,13 +352,13 @@ namespace ao::tui::test
     SECTION("source pixel count is bounded")
     {
       auto const limits = CoverArtDecodeLimits{.maximumPixels = 3};
-      CHECK_FALSE(decodeCoverArtPng(source, 1, 1, limits));
+      CHECK_FALSE(decodeCoverArtPng(source, 1, 1, false, limits));
     }
 
     SECTION("PNG callback output stops retaining bytes at the configured limit")
     {
       auto const limits = CoverArtDecodeLimits{.maximumGeneratedBytes = 8};
-      CHECK_FALSE(decodeCoverArtPng(support::onePixelRedPng(), 8, 4, limits));
+      CHECK_FALSE(decodeCoverArtPng(support::onePixelRedPng(), 8, 4, false, limits));
     }
   }
 

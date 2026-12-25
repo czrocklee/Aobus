@@ -84,7 +84,8 @@ namespace ao::tui::test
         auto const& labelStart = rendered.screen.PixelAt(2, optTitle->y_min);
         CHECK_FALSE(labelStart.character.empty());
         CHECK(labelStart.character != " ");
-        CHECK(labelStart.dim);
+        checkDefaultSurface(labelStart);
+        checkSecondaryText(labelStart);
         CHECK(rendered.screen.PixelAt(optTitle->x_min - 1, optTitle->y_min).character == " ");
         CHECK(rendered.screen.PixelAt(optTitle->x_min - 2, optTitle->y_min).character == " ");
         CHECK_FALSE(rendered.text.contains("Title:"));
@@ -238,14 +239,16 @@ namespace ao::tui::test
         REQUIRE(optFilename);
         CHECK(optFilename->x_min > 4);
         CHECK(optFilename->x_max <= columns - 3);
-        CHECK(missing.screen.PixelAt(optFilename->x_min, optFilename->y_min).bold);
+        auto const& filename = missing.screen.PixelAt(optFilename->x_min, optFilename->y_min);
+        checkDefaultSurface(filename);
+        CHECK(filename.bold);
         // Labels may shorten to preserve value space; verify their visible text and column gap.
         auto const visibleLabel = ellipsizeToCellWidth(expectedLabel, optFilename->x_min - 2 - 2);
         auto const optLabel = findTextCells(missing.screen, visibleLabel);
         REQUIRE(optLabel);
         CHECK(optLabel->x_min == 2);
         CHECK(optLabel->y_min == optFilename->y_min);
-        CHECK(missing.screen.PixelAt(optLabel->x_min, optLabel->y_min).dim);
+        checkSecondaryText(missing.screen.PixelAt(optLabel->x_min, optLabel->y_min));
         CHECK(missing.screen.PixelAt(optFilename->x_min - 1, optFilename->y_min).character == " ");
         CHECK(missing.screen.PixelAt(optFilename->x_min - 2, optFilename->y_min).character == " ");
         CHECK_FALSE(missing.text.contains("/music/"));
@@ -255,8 +258,9 @@ namespace ao::tui::test
         auto const optTitle = findTextCells(titled.screen, "Real title");
         REQUIRE(optTitle);
         CHECK(optTitle->x_min == optFilename->x_min);
-        CHECK(titled.screen.PixelAt(optTitle->x_min, optTitle->y_min).foreground_color ==
-              missing.screen.PixelAt(optFilename->x_min, optFilename->y_min).foreground_color);
+        auto const& title = titled.screen.PixelAt(optTitle->x_min, optTitle->y_min);
+        checkDefaultSurface(title);
+        CHECK(title.bold);
         CHECK_FALSE(titled.text.contains("song.flac"));
       }
     }

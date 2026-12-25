@@ -540,12 +540,12 @@ namespace ao::tui
     {
       valuePtr = hbox({
         std::move(valuePtr),
-        text(i18n::requiredText(_textCatalog, field.placeholderId)) | style::muted(),
+        text(i18n::requiredText(_textCatalog, field.placeholderId)),
       });
     }
 
     auto cells = Elements{
-      text(focused ? "> " : "  ") | (focused ? bold : style::muted()),
+      text(focused ? "> " : "  ") | bold,
       text(fitCellText(label, labelColumns())),
       text(std::string(static_cast<std::size_t>(kLabelGapColumns), ' ')),
       std::move(valuePtr) | flex,
@@ -584,7 +584,7 @@ namespace ao::tui
       auto const label = std::string{i18n::requiredText(_textCatalog, labelId)};
       return hbox({
         text(std::string(static_cast<std::size_t>(kFocusMarkerColumns), ' ')),
-        text(fitCellText(label, labelColumns())) | style::muted(),
+        text(fitCellText(label, labelColumns())),
         text(std::string(static_cast<std::size_t>(kLabelGapColumns), ' ')),
         text(ellipsizeToCellWidth(
           uimodel::formatSmartListExpressionDisplayText(_textCatalog, expressionText), valueColumns)) |
@@ -660,14 +660,13 @@ namespace ao::tui
     {
       auto const isLastClippedRow = tracksClipped && index + 1 == trackRows;
       rows.push_back(
-        text(isLastClippedRow ? std::string{kCellEllipsis} : ellipsizeToCellWidth(_previewTracks[index], bodyColumns)) |
-        style::muted());
+        text(isLastClippedRow ? std::string{kCellEllipsis} : ellipsizeToCellWidth(_previewTracks[index], bodyColumns)));
     }
 
     if (!_viewState.membershipEditingText.empty())
     {
       rows.push_back(text(""));
-      rows.push_back(text(_viewState.membershipEditingText) | style::muted());
+      rows.push_back(text(_viewState.membershipEditingText));
     }
 
     if (showsError)

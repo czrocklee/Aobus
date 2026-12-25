@@ -372,7 +372,7 @@ namespace ao::tui
 
     if (state.detail.optLibraryTask)
     {
-      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)) | style::accent() | bold);
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)) | style::accent());
       rows.push_back(hbox({
         text(flattenCellText(state.detail.optLibraryTask->message)) | flex,
         text(" "),
@@ -406,16 +406,16 @@ namespace ao::tui
         {.optDetail = item, .elementIndex = rows.size(), .firstLine = firstLine, .lastLine = lineCount - 1});
 
       rows.push_back(hbox({
-        text(activityKindLabel(itemKind)) | activityKindColor(itemKind) | bold,
+        text(activityKindLabel(itemKind)) | bold,
         text(" "),
         vbox(std::move(bodyRows)) | flex,
-        item.dismissible ? text(" x") | dim : emptyElement(),
+        item.dismissible ? text(" x") : emptyElement(),
       }));
     }
 
     if (rows.empty())
     {
-      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)) | dim);
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)));
     }
 
     _lineCount = std::max(1, lineCount);

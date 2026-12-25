@@ -646,6 +646,7 @@ cc_test(
         ":signal_exit_watcher",
         ":system_media_none",
         "//core/utility:unicode_text",
+        "@aobus_native_deps//:stb",
         "@aobus_test_deps//:catch2",
         "@aobus_test_deps//:fakeit",
     ] + select({

@@ -114,6 +114,7 @@ namespace ao::tui
   std::optional<std::vector<std::byte>> decodeCoverArtPng(std::span<std::byte const> bytes,
                                                           std::int32_t pixelWidth,
                                                           std::int32_t pixelHeight,
+                                                          bool monochrome = false,
                                                           CoverArtDecodeLimits limits = {});
 
   std::string kittyDeleteImageEscape(std::uint32_t imageId);
@@ -123,5 +124,5 @@ namespace ao::tui
                                std::uint32_t imageId = kKittyCoverArtImageId);
 
   /// The block artwork alone, or nullptr when @p optPreview holds no transform.
-  ftxui::Element renderCoverArtPreview(std::optional<CoverArtRows> const& optPreview);
+  ftxui::Element renderCoverArtPreview(std::optional<CoverArtRows> const& optPreview, bool monochrome);
 } // namespace ao::tui

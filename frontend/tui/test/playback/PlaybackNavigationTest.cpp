@@ -38,7 +38,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 
 #include <algorithm>
 #include <array>
@@ -223,8 +222,8 @@ namespace ao::tui::test
         CHECK(hit.artist.x_max < hit.album.x_min);
         CHECK(rendered.screen.PixelAt(hit.title.x_min, 0).bold);
         CHECK_FALSE(rendered.screen.PixelAt(hit.artist.x_min, 0).bold);
-        CHECK_FALSE(rendered.screen.PixelAt(hit.artist.x_min, 0).dim);
-        CHECK(rendered.screen.PixelAt(hit.album.x_min, 0).dim);
+        checkSecondaryText(rendered.screen.PixelAt(hit.artist.x_min, 0));
+        checkSecondaryText(rendered.screen.PixelAt(hit.album.x_min, 0));
         CHECK_FALSE(rendered.screen.PixelAt(hit.album.x_min, 0).bold);
         CHECK(rendered.text.contains(" · "));
         CHECK(rendered.text.contains(" / "));
@@ -245,23 +244,35 @@ namespace ao::tui::test
     CHECK(hit.album.IsEmpty());
   }
 
-  TEST_CASE("PlaybackPanel - an album without an artist follows the title with a dot separator")
+  TEST_CASE("PlaybackPanel - separators distinguish artist-only and album-only links with the same name")
   {
-    auto const state = rt::PlaybackTransportSnapshot{
-      .nowPlaying = {.trackId = TrackId{42}, .title = "Title", .album = "Album"},
-    };
-    auto hit = PlaybackMetadataHitRegions{};
+    auto regions = HitRegions{};
+    auto& hit = regions.playbackMetadata;
 
     for (auto const columns : {80, 140})
     {
-      auto const rendered = renderPlaybackMetadata(state, hit, columns);
-      INFO(rendered.text);
-      CHECK(rendered.text.contains("Title · Album"));
-      CHECK_FALSE(rendered.text.contains(" / "));
+      auto state = rt::PlaybackTransportSnapshot{
+        .nowPlaying = {.trackId = TrackId{42}, .title = "Title", .artist = "Echo"},
+      };
+      auto const artist = renderPlaybackMetadata(state, hit, columns);
+      REQUIRE(artist.text.contains("Title · Echo"));
+      REQUIRE_FALSE(hit.title.IsEmpty());
+      REQUIRE_FALSE(hit.artist.IsEmpty());
+      CHECK(hit.album.IsEmpty());
+      auto const linkColumn = hit.artist.x_min;
+      REQUIRE(linkColumn == hit.title.x_max + 4);
+      CHECK(regions.hitTestButton(linkColumn, 0).hoveredButton == HoveredButton::PlaybackArtist);
+      checkSecondaryText(artist.screen.PixelAt(linkColumn - 2, 0));
+
+      state.nowPlaying = {.trackId = TrackId{42}, .title = "Title", .album = "Echo"};
+      auto const album = renderPlaybackMetadata(state, hit, columns);
+      REQUIRE(album.text.contains("Title / Echo"));
       REQUIRE_FALSE(hit.title.IsEmpty());
       REQUIRE_FALSE(hit.album.IsEmpty());
       CHECK(hit.artist.IsEmpty());
-      CHECK(hit.title.x_max < hit.album.x_min);
+      CHECK(hit.album.x_min == linkColumn);
+      CHECK(regions.hitTestButton(linkColumn, 0).hoveredButton == HoveredButton::PlaybackAlbum);
+      checkSecondaryText(album.screen.PixelAt(linkColumn - 2, 0));
     }
   }
 
@@ -316,16 +327,7 @@ namespace ao::tui::test
       {
         auto const& pixel = rendered.screen.PixelAt(boxes[field].x_min, 0);
 
-        if (field == index)
-        {
-          checkInteractiveSurface(pixel);
-        }
-        else
-        {
-          CHECK(pixel.background_color == ftxui::Color::Default);
-        }
-
-        CHECK_FALSE(pixel.underlined);
+        checkInteractiveSurface(pixel, field == index);
       }
 
       CHECK(regions.hitTestButton(boxes[0].x_max + 1, 0).hoveredButton == HoveredButton::None);

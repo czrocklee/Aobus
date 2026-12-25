@@ -41,7 +41,7 @@ namespace ao::tui
   {
     ftxui::Decorator trackSelectionStyle(bool const focused)
     {
-      return focused ? style::selected() : style::accent() | ftxui::bold;
+      return focused ? style::selected() : style::accent();
     }
 
     ftxui::Element fixedCell(std::string value, std::int32_t const width, bool const rightAligned = false)
@@ -98,7 +98,7 @@ namespace ao::tui
 
       if (playing)
       {
-        markerPtr = std::move(markerPtr) | ftxui::bold | style::success();
+        markerPtr = std::move(markerPtr) | style::success();
       }
 
       return markerPtr;
@@ -124,10 +124,6 @@ namespace ao::tui
 
       if (options.markedTrackIds != nullptr && options.markedTrackIds->contains(trackId))
       {
-        // The interactive surface is applied to the focused row afterwards, so the
-        // same reversal flips the terminal's own pair on an unfocused row and the
-        // interactive pair on the focused one. Both stay distinguishable without
-        // spending a gutter cell.
         rowPtr = std::move(rowPtr) | style::markedSurface();
       }
 
@@ -196,8 +192,8 @@ namespace ao::tui
 
       return hbox({
         text("─ ") | dim,
-        text(primary) | style::accent() | bold,
-        text(detail.empty() ? std::string{} : " · " + detail) | dim,
+        text(primary) | style::accent(),
+        text(detail.empty() ? std::string{} : " · " + detail),
         // The trailing rule closes the header row so each group reads as a
         // divider across the table rather than a line of loose text.
         text(" "),
@@ -209,7 +205,7 @@ namespace ao::tui
     {
       auto const emptyText =
         message.empty() ? chromeText(textCatalog, i18n::MessageId::TuiLibraryNoTracksFound) : std::string{message};
-      return ftxui::paragraph(emptyText) | ftxui::dim | ftxui::flex;
+      return ftxui::paragraph(emptyText) | ftxui::flex;
     }
 
     // A fixed-height, flexible-width empty box standing in for the off-window rows
@@ -412,7 +408,7 @@ namespace ao::tui
         auto const& column = columns[index];
         cells.push_back(text(index == 0 ? kTrackTableLeadingColumnSeparator : kTrackTableHeaderColumnSeparator) | dim);
 
-        auto cellPtr = trackHeaderCell(column, presentation) | style::accent() | bold;
+        auto cellPtr = trackHeaderCell(column, presentation) | style::accent();
 
         if (resizeHandles != nullptr)
         {

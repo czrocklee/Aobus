@@ -286,7 +286,7 @@ namespace ao::tui
   }
 
   ftxui::Element TrackTagEditor::render(bool const queryFocused,
-                                        std::optional<std::int32_t> const optColumns,
+                                        std::int32_t const columns,
                                         std::optional<std::int32_t> const optRows) const
   {
     using namespace ftxui;
@@ -298,7 +298,7 @@ namespace ao::tui
 
     if (optRows && *optRows <= 1 && !queryFocused && visibleRowCount() > 0)
     {
-      return renderTagsList(optColumns);
+      return renderTagsList(columns);
     }
 
     auto const& query = _tagQuery.value();
@@ -315,7 +315,7 @@ namespace ao::tui
     {
       // The caret occupies the placeholder's first cell, so the hint resumes
       // after it rather than sitting underneath it.
-      queryCells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)) | style::muted());
+      queryCells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)));
     }
 
     auto bodyElements = Elements{hbox(std::move(queryCells)) | ftxui::reflect(_queryBox)};
@@ -326,13 +326,12 @@ namespace ao::tui
       bodyElements.push_back(separator());
     }
 
-    bodyElements.push_back(renderTagsList(optColumns));
+    bodyElements.push_back(renderTagsList(columns));
 
     if (showHiddenCount)
     {
-      bodyElements.push_back(text(i18n::requiredFormat(
-                               _textCatalog, MessageId::TuiEditorTagsMoreHidden, {{"count", _hiddenSuggestionCount}})) |
-                             style::muted());
+      bodyElements.push_back(text(
+        i18n::requiredFormat(_textCatalog, MessageId::TuiEditorTagsMoreHidden, {{"count", _hiddenSuggestionCount}})));
     }
 
     return vbox(std::move(bodyElements));
@@ -450,20 +449,19 @@ namespace ao::tui
     }
   }
 
-  ftxui::Element TrackTagEditor::renderTagCheckbox(TagRow const& tag) const
+  ftxui::Element TrackTagEditor::renderTagCheckbox(TagRow const& tag, bool const compact) const
   {
     using namespace ftxui;
 
-    // The box shows what every target would carry after a submission, so a
-    // pending intent moves it now and colours it to say the move is pending.
+    // Compact rows omit the action verb, so the checkbox itself must distinguish a pending change.
     if (tag.intent == TagIntent::AddToAll)
     {
-      return text("[x] ") | style::success();
+      return text(compact ? "[+] " : "[x] ") | style::success();
     }
 
     if (tag.intent == TagIntent::RemoveFromAll)
     {
-      return text("[ ] ") | style::danger();
+      return text(compact ? "[-] " : "[ ] ") | style::danger();
     }
 
     if (tag.originalCount == 0)
@@ -492,49 +490,53 @@ namespace ao::tui
 
     auto const verbId =
       tag.intent == TagIntent::AddToAll ? MessageId::TuiEditorTagsStateAdd : MessageId::TuiEditorTagsStateRemove;
-    auto verbPtr = text(i18n::requiredText(_textCatalog, verbId));
-
     return hbox({
       text(fitCellText(countText, std::max(kTagStatusColumns, cellWidth(countText) + 1))),
-      tag.intent == TagIntent::AddToAll ? std::move(verbPtr) | style::success() : std::move(verbPtr) | style::danger(),
+      text(i18n::requiredText(_textCatalog, verbId)) | bold,
     });
   }
 
-  ftxui::Element TrackTagEditor::renderTagsList(std::optional<std::int32_t> const optColumns) const
+  ftxui::Element TrackTagEditor::renderTagsList(std::int32_t const columns) const
   {
     using namespace ftxui;
 
     auto const total = _targetCount;
-    constexpr std::int32_t kTagChromeColumns = 8;
+    constexpr std::int32_t kMarkerAndCheckboxColumns = 6;
+    auto const availableColumns = std::max(1, columns - kMarkerAndCheckboxColumns);
     auto const statusColumns =
       std::max(kTagStatusColumns, cellWidth(std::format("{}/{}", total, total)) + 1) +
       std::max(cellWidth(i18n::requiredText(_textCatalog, i18n::MessageId::TuiEditorTagsStateAdd)),
                cellWidth(i18n::requiredText(_textCatalog, i18n::MessageId::TuiEditorTagsStateRemove)));
     constexpr std::int32_t kMinimumTagColumns = 8;
-    auto const compact = optColumns && *optColumns < kMinimumTagColumns + statusColumns + kTagChromeColumns;
-    auto const tagColumns =
-      optColumns ? std::clamp(*optColumns - kTagChromeColumns - (compact ? 0 : statusColumns), 1, kTagColumns)
-                 : kTagColumns;
+    auto const nameColumnsWithStatus = availableColumns - statusColumns - 1;
     auto rows = std::vector<SelectableListRow>{};
     rows.reserve(_visibleTags.size() + (_offersNewTag ? 1 : 0));
 
     _rowBoxes.assign(_visibleTags.size() + (_offersNewTag ? 1 : 0), kEmptyMouseBox);
 
-    auto const marker = [](bool const focused)
-    { return text(focused ? "> " : "  ") | (focused ? bold : style::muted()); };
+    auto const marker = [](bool const focused) { return text(focused ? "> " : "  ") | bold; };
 
     for (std::size_t row = 0; row < _visibleTags.size(); ++row)
     {
       auto const& tag = _tags[_visibleTags[row]];
+      auto const name = uimodel::formatTagName(tag.name);
+      auto const width = cellWidth(name);
+      auto const compact = nameColumnsWithStatus < std::max(kMinimumTagColumns, width);
+      auto cells = Elements{marker(_focusedTagRow == row), renderTagCheckbox(tag, compact)};
+
+      if (compact)
+      {
+        cells.push_back(text(ellipsizeToCellWidth(name, availableColumns)));
+      }
+      else
+      {
+        auto const tagColumns = std::min(nameColumnsWithStatus, std::max(kTagColumns, width));
+        cells.push_back(text(fitCellText(name, tagColumns + 1)));
+        cells.push_back(renderTagStatus(tag, total));
+      }
 
       rows.push_back(SelectableListRow{
-        .elementPtr = hbox({
-          marker(_focusedTagRow == row),
-          renderTagCheckbox(tag),
-          text(fitCellText(uimodel::formatTagName(tag.name), tagColumns)),
-          text(" "),
-          compact ? text("") : renderTagStatus(tag, total),
-        }),
+        .elementPtr = hbox(std::move(cells)),
         .box = &_rowBoxes[row],
       });
     }

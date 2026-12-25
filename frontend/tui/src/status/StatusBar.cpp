@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -39,6 +40,8 @@ namespace ao::tui
   namespace
   {
     constexpr std::int32_t kExpandedWorkspaceHintColumns = 100;
+    constexpr std::int32_t kActivityFrameColumns = 4;
+    constexpr std::int32_t kMinimumActivityColumns = kActivityFrameColumns + 1;
 
     void clearStatusHitRegions(StatusBarViewState const& state)
     {
@@ -250,7 +253,7 @@ namespace ao::tui
       }
 
       auto parts = Elements{
-        text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent() | bold,
+        text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent(),
         filler(),
       };
       auto const keepKey = keymapPlan.shortcutFor(KeyAction::SelectVisual);
@@ -277,12 +280,30 @@ namespace ao::tui
       return hbox(std::move(parts));
     }
 
+    std::string_view narrowActivityMarker(uimodel::ActivityStatusKind const kind)
+    {
+      switch (kind)
+      {
+        case uimodel::ActivityStatusKind::Processing: return "…";
+        case uimodel::ActivityStatusKind::Warning: return "!";
+        case uimodel::ActivityStatusKind::Error: return "X";
+        case uimodel::ActivityStatusKind::Info:
+        case uimodel::ActivityStatusKind::Idle: return {};
+      }
+
+      return {};
+    }
+
     ftxui::Element activityStatusSlot(StatusBarViewState const& state,
                                       std::int32_t const minColumns = style::kClassicStatusSlotColumns)
     {
       using namespace ftxui;
 
-      auto bodyPtr = activityCompactLine(state.activityStatus->compact, state.activityStatusHovered);
+      auto const& compact = state.activityStatus->compact;
+      auto const marker = narrowActivityMarker(compact.kind);
+      auto const narrow =
+        minColumns > 0 && minColumns < kActivityFrameColumns + cellWidth(activityKindLabel(compact.kind));
+      auto bodyPtr = narrow && !marker.empty() ? text(marker) | bold : activityCompactLine(compact);
 
       if (state.activityStatusHovered)
       {
@@ -313,24 +334,18 @@ namespace ao::tui
 
       if (hasVisibleActivity(state.activityStatus))
       {
-        auto const& compact = state.activityStatus->compact;
-        auto const urgent = compact.kind == uimodel::ActivityStatusKind::Warning ||
-                            compact.kind == uimodel::ActivityStatusKind::Error ||
-                            compact.kind == uimodel::ActivityStatusKind::Processing;
         auto const narrowFilter = !state.filterDraft.empty() && state.terminalColumns < kExpandedWorkspaceHintColumns;
 
-        if (!narrowFilter)
+        if (!narrowFilter && workspaceColumns >= kMinimumActivityColumns)
         {
-          activityColumns = std::min(kMaximumActivityColumns, workspaceColumns / 3);
-          activityPtr = activityStatusSlot(state, 0) | size(WIDTH, EQUAL, activityColumns);
+          activityColumns = std::clamp(workspaceColumns / 3, kMinimumActivityColumns, kMaximumActivityColumns);
+          activityPtr = activityStatusSlot(state, activityColumns) | size(WIDTH, EQUAL, activityColumns);
         }
-        else if (urgent && workspaceColumns >= 16)
+        else if (auto const marker = narrowActivityMarker(state.activityStatus->compact.kind);
+                 !marker.empty() && workspaceColumns >= 16)
         {
           activityColumns = 3;
-          activityPtr = statusAction(text(compact.kind == uimodel::ActivityStatusKind::Processing ? " … " : " ! ") |
-                                       activityKindColor(compact.kind) | bold,
-                                     KeyAction::ToggleNotifications,
-                                     state);
+          activityPtr = statusAction(text(std::format(" {} ", marker)) | bold, KeyAction::ToggleNotifications, state);
 
           if (state.activityStatusHovered)
           {
@@ -385,7 +400,6 @@ namespace ao::tui
       auto const next = playbackModeLabel(catalog, nextPlaybackMode(mode.shuffle, mode.repeat));
       auto const fullHint =
         i18n::requiredFormat(catalog, i18n::MessageId::TuiPlaybackModeHint, {{"current", current}, {"next", next}});
-      constexpr std::int32_t kMinimumActivityColumns = 5; // Four frame cells and one content cell.
       auto const availableActivityColumns =
         hasVisibleActivity(state.activityStatus)
           ? std::min(style::kClassicStatusSlotColumns, std::max(0, state.terminalColumns - cellWidth(current) - 3))
@@ -397,7 +411,7 @@ namespace ao::tui
 
       if (activityColumns > 0)
       {
-        activityPtr = activityStatusSlot(state, 0) | size(WIDTH, EQUAL, activityColumns);
+        activityPtr = activityStatusSlot(state, activityColumns) | size(WIDTH, EQUAL, activityColumns);
       }
       else if (state.activityStatusBox != nullptr)
       {
@@ -425,9 +439,9 @@ namespace ao::tui
                           : i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeKeysCompact);
       return hbox({
         hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
-        text(target) | style::accent() | bold,
+        text(target) | style::accent(),
         text("  "),
-        text(ellipsizeToCellWidth(hint, columns)) | dim,
+        text(ellipsizeToCellWidth(hint, columns)),
       });
     }
 
@@ -481,7 +495,7 @@ namespace ao::tui
       }
 
       auto const full = i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeys);
-      parts.push_back(text(ellipsizeToCellWidth(cellWidth(full) <= hintColumns ? full : compact, hintColumns)) | dim);
+      parts.push_back(text(ellipsizeToCellWidth(cellWidth(full) <= hintColumns ? full : compact, hintColumns)));
       return hbox(std::move(parts));
     }
 
@@ -511,7 +525,7 @@ namespace ao::tui
       if (!returnKey.empty() && returnKey != "Esc")
       {
         auto const hint = i18n::requiredFormat(catalog, i18n::MessageId::TuiNavigationReturn, {{"key", returnKey}});
-        hints.push_back(text(hint) | dim);
+        hints.push_back(text(hint));
         hints.push_back(style::mutedSeparator());
         availableColumns = std::max(0, availableColumns - cellWidth(hint) - 3);
       }
@@ -519,7 +533,7 @@ namespace ao::tui
       if (!state.navigationSearching)
       {
         auto const searchLabel = i18n::requiredText(catalog, i18n::MessageId::TuiNavigationSearch);
-        auto searchPtr = text(searchLabel) | dim;
+        auto searchPtr = text(searchLabel);
         availableColumns = std::max(0, availableColumns - cellWidth(searchLabel) - 3);
 
         if (state.navigationSearchBox != nullptr)
@@ -565,10 +579,10 @@ namespace ao::tui
           {{"edit", editKey.empty() ? std::string_view{"none"} : std::string_view{"shown"}}, {"editKey", editKey}});
       }
 
-      hints.push_back(text(ellipsizeToCellWidth(keys, availableColumns)) | dim);
+      hints.push_back(text(ellipsizeToCellWidth(keys, availableColumns)));
       return hbox({
         hasActivity ? activityStatusSlot(state) | xflex : filler() | xflex,
-        text(title) | style::accent() | bold,
+        text(title) | style::accent(),
         text("  "),
         hbox(std::move(hints)),
       });
@@ -587,20 +601,6 @@ namespace ao::tui
     }
 
     return "info";
-  }
-
-  ftxui::Decorator activityKindColor(uimodel::ActivityStatusKind const kind)
-  {
-    switch (kind)
-    {
-      case uimodel::ActivityStatusKind::Processing:
-      case uimodel::ActivityStatusKind::Info: return style::accent();
-      case uimodel::ActivityStatusKind::Warning: return style::warning();
-      case uimodel::ActivityStatusKind::Error: return style::danger();
-      case uimodel::ActivityStatusKind::Idle: return ftxui::nothing;
-    }
-
-    return style::accent();
   }
 
   uimodel::ActivityStatusKind activityKindForSeverity(rt::NotificationSeverity const severity)
@@ -633,30 +633,29 @@ namespace ao::tui
     return rail;
   }
 
-  ftxui::Element activityCompactLine(uimodel::ActivityCompactState const& compact, bool const plain)
+  ftxui::Element activityCompactLine(uimodel::ActivityCompactState const& compact)
   {
-    auto parts = ftxui::Elements{};
-    auto const color = plain ? ftxui::nothing : activityKindColor(compact.kind);
-    parts.push_back(ftxui::text(activityKindLabel(compact.kind)) | color | ftxui::bold);
-    parts.push_back(ftxui::text(" "));
-    parts.push_back(ftxui::text(compact.text) | color);
+    auto parts = ftxui::Elements{ftxui::text(" "), ftxui::text(compact.text)};
 
     if (compact.optProgressFraction)
     {
       parts.push_back(ftxui::text(" "));
-      parts.push_back(ftxui::text(activityProgressRail(*compact.optProgressFraction, 8)) | color);
+      parts.push_back(ftxui::text(activityProgressRail(*compact.optProgressFraction, 8)));
     }
 
     if (compact.hasDetails)
     {
-      parts.push_back(ftxui::text(" …") | ftxui::dim);
+      parts.push_back(ftxui::text(" …"));
     }
     else if (compact.dismissible)
     {
-      parts.push_back(ftxui::text(" ×") | ftxui::dim);
+      parts.push_back(ftxui::text(" ×"));
     }
 
-    return ftxui::hbox(std::move(parts));
+    return ftxui::hbox({
+      ftxui::text(activityKindLabel(compact.kind)) | ftxui::bold,
+      ftxui::hbox(std::move(parts)) | ftxui::xflex_shrink,
+    });
   }
 
   bool hasVisibleActivity(uimodel::ActivityStatusViewState const* const state) noexcept
@@ -684,7 +683,7 @@ namespace ao::tui
       }
 
       return hbox({
-               text("/ ") | style::accent() | bold,
+               text("/ ") | style::accent(),
                textFieldValue(
                  shell.inputField(), state.inputHitRegions == nullptr ? nullptr : &state.inputHitRegions->inputOrigin) |
                  bold | flex | (state.inputHitRegions == nullptr ? nothing : reflect(state.inputHitRegions->inputBox)),

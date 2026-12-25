@@ -52,11 +52,12 @@ namespace ao::tui
     header.push_back(filler());
     header.push_back(_mouseBindings.bind(text(" × "), Event::Escape));
 
+    auto const bodyColumns = style::popupPanelBodyColumns(columns);
     auto bodyPtr = [&]
     {
       switch (_tab)
       {
-        case TrackEditorTab::Tags: return _tagEditor.render();
+        case TrackEditorTab::Tags: return _tagEditor.render(true, bodyColumns);
         case TrackEditorTab::Properties: return _metadataEditor.renderProperties();
         case TrackEditorTab::Tracks: return renderTargetBody();
         case TrackEditorTab::Metadata: break;
@@ -67,7 +68,7 @@ namespace ao::tui
 
     return vbox({
              style::panelBody(hbox(std::move(header))),
-             style::panelBody(renderTargetSummary(style::popupPanelBodyColumns(columns))),
+             style::panelBody(renderTargetSummary(bodyColumns)),
              style::panelBody(renderTabStrip()),
              style::panelBody(separator()),
              style::scrollablePanelBody(std::move(bodyPtr)) | ftxui::reflect(_bodyBox),
@@ -166,8 +167,7 @@ namespace ao::tui
 
       if (tab != _tab)
       {
-        parts.push_back(std::move(labelPtr) | style::muted() |
-                        ftxui::reflect(_tabBoxes[static_cast<std::size_t>(tab)]));
+        parts.push_back(std::move(labelPtr) | ftxui::reflect(_tabBoxes[static_cast<std::size_t>(tab)]));
         return;
       }
 
@@ -200,7 +200,7 @@ namespace ao::tui
       rows.push_back(SelectableListRow{
         .elementPtr = vbox({
           text(target.title),
-          hbox({text("  "), text(target.path) | style::muted()}),
+          hbox({text("  "), text(target.path)}),
         }),
       });
     }
@@ -416,8 +416,7 @@ namespace ao::tui
     }
 
     // Keep the scoped label on its own line so it does not crowd out Restore or Complete.
-    return _mouseBindings.bind(
-      hbox({text("Ctrl-D ") | style::accent() | bold, paragraph(*optLabel) | dim | flex}), Event::CtrlD);
+    return _mouseBindings.bind(hbox({text("Ctrl-D ") | style::accent(), paragraph(*optLabel) | flex}), Event::CtrlD);
   }
 
   ftxui::Element TrackPropertiesEditor::renderSaveSummary() const
@@ -468,8 +467,7 @@ namespace ao::tui
     if (targetCount() > 1 && !parts.empty())
     {
       parts.push_back(style::mutedSeparator());
-      parts.push_back(text(countedText(_textCatalog, MessageId::TuiEditorSummaryTargets, targetCount())) |
-                      style::muted());
+      parts.push_back(text(countedText(_textCatalog, MessageId::TuiEditorSummaryTargets, targetCount())));
     }
 
     return hbox(std::move(parts));

@@ -12,6 +12,8 @@ If you omit `--library`, the TUI uses the current directory, even if you set `AO
    aobus-tui --library /music
    ```
 
+   To use the TUI in monochrome, set `NO_COLOR` to a nonempty value before launching, for example `NO_COLOR=1 aobus-tui --library /music` in a POSIX shell. Covers appear in grayscale or as shaded characters. To hide them, use `--cover-art-mode off`. In **Tracks**, the focused row is underlined and marked rows use reverse video. A row can show both.
+
    If prompted to create a library, check the music folder and database paths. Press `Enter` to exit without writing anything, or type `y` and press `Enter` to create the library. At the next prompt, type `y` and press `Enter` to scan for music, or press `Enter` to open the empty library and run `:scan` later.
 
 2. Navigate rows with `Up`/`Down` (or `j`/`k`), `PageUp`/`PageDown`, `Home`/`End`, and `{`/`}` for previous/next group.
@@ -56,7 +58,7 @@ Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/
 Track Properties, Credits, and quick tags edit marked tracks, or the focused track if none are marked. Check the [target shown in the editor](../reference/tui/command.md#quick-tag-popover-and-track-properties-editor-keys) before saving, especially after moving away from a marked row.
 
 - `m` toggles the mark on the focused row; `v` starts or confirms a visual range (`Escape` cancels); `Shift+A` marks all rows in the view; `u` clears all marks (`Enter` still plays the focused row).
-- **Quick tags (`t` or `:tags`):** Type to filter or create a tag, move with `Up`/`Down`, press `Space` to toggle state, and press `Enter` to apply (`Escape` discards).
+- **Quick tags (`t` or `:tags`):** Type to filter or create a tag, move with `Up`/`Down`, press `Space` to toggle state, and press `Enter` to apply (`Escape` discards). In narrow rows, `[+]` means add to all selected tracks and `[-]` means remove from all.
 - **Track Properties (`e`, `:edit`, or `:properties`):**
   - `Tab`/`Shift+Tab` switches among **Metadata**, **Tags**, **Properties**, and multi-track **Tracks** pages (except while the Credits child editor is open, where `Tab` navigates its controls).
   - On **Metadata**, `Ctrl+D` clears a field across all target tracks and `Ctrl+G` restores that field's loaded state. Press `Enter` on **Conductor**, **Ensemble**, or **Soloist** to edit that category's Credits, or `Ctrl+O` to edit all Credit kinds (`Ctrl+S` stages Credits into **Track Properties**; `Escape` cancels only the Credits child; see [Edit Credits](edit-metadata.md#edit-credits)).

@@ -65,22 +65,14 @@ namespace ao::tui
       return std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDeviceSelected)};
     }
 
-    ftxui::Element outputText(std::string value, std::int32_t const columns, bool const dimmed = false)
+    ftxui::Element outputText(std::string_view const value, std::int32_t const columns)
     {
-      auto elementPtr = ftxui::text(fitCellText(value, columns)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
-
-      if (dimmed)
-      {
-        elementPtr = elementPtr | ftxui::dim;
-      }
-
-      return elementPtr;
+      return ftxui::text(fitCellText(value, columns)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
     }
 
     ftxui::Elements wrappedOutputLines(std::string_view const value,
                                        std::string_view const prefix,
                                        std::int32_t const columns,
-                                       bool const dimmed,
                                        std::size_t const maxLines = 0)
     {
       auto const prefixColumns = cellWidth(prefix);
@@ -91,8 +83,7 @@ namespace ao::tui
                                            std::max(1, columns - prefixColumns),
                                            {.lineBreaks = CellLineBreaks::Flatten, .maxLines = maxLines}))
       {
-        lines.push_back(
-          outputText(std::string{lines.empty() ? prefix : std::string_view{indent}} + line, columns, dimmed));
+        lines.push_back(outputText(std::string{lines.empty() ? prefix : std::string_view{indent}} + line, columns));
       }
 
       return lines;
@@ -103,19 +94,19 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto const elementPtr = text(" " + outputDeviceSummary(outputView) + " ");
+    auto elementPtr = text(" " + outputDeviceSummary(outputView) + " ");
 
     if (hovered)
     {
-      return elementPtr | style::buttonHover();
+      return std::move(elementPtr) | style::buttonHover();
     }
 
     if (outputView == nullptr || !outputView->hasActiveOutputDevice)
     {
-      return elementPtr | dim;
+      return elementPtr;
     }
 
-    return elementPtr | style::accent() | bold;
+    return std::move(elementPtr) | style::accent();
   }
 
   std::int32_t outputDevicePanelColumns(i18n::MessageCatalog const& textCatalog,
@@ -204,7 +195,7 @@ namespace ao::tui
 
       if (row.kind == RowKind::BackendHeader)
       {
-        listRows.push_back(SelectableListRow{.elementPtr = outputText(row.title, bodyColumns, true)});
+        listRows.push_back(SelectableListRow{.elementPtr = outputText(row.title, bodyColumns)});
         continue;
       }
 
@@ -234,12 +225,12 @@ namespace ao::tui
 
       if (isRoutingPolicy)
       {
-        auto titleLines = wrappedOutputLines(row.title, row.isActive ? "[x] " : "[ ] ", bodyColumns, false);
+        auto titleLines = wrappedOutputLines(row.title, row.isActive ? "[x] " : "[ ] ", bodyColumns);
         extraTitleRows += static_cast<std::int32_t>(titleLines.size()) - 1;
         listRows.push_back(
           SelectableListRow{.elementPtr = vbox(std::move(titleLines)), .selected = selected, .box = rowBox});
 
-        for (auto& linePtr : wrappedOutputLines(row.description, "  ", bodyColumns, true))
+        for (auto& linePtr : wrappedOutputLines(row.description, "  ", bodyColumns))
         {
           listRows.push_back(SelectableListRow{.elementPtr = std::move(linePtr)});
         }
@@ -247,9 +238,8 @@ namespace ao::tui
         continue;
       }
 
-      auto titleLine = std::string{row.isActive ? "* " : "  "} + row.title;
       listRows.push_back(SelectableListRow{
-        .elementPtr = outputText(std::move(titleLine), bodyColumns),
+        .elementPtr = outputText(std::string{row.isActive ? "* " : "• "} + row.title, bodyColumns),
         .selected = selected,
         .box = rowBox,
       });
@@ -257,7 +247,7 @@ namespace ao::tui
       if (!row.description.empty())
       {
         listRows.push_back(
-          SelectableListRow{.elementPtr = outputText("  " + row.description, bodyColumns, true), .box = secondaryBox});
+          SelectableListRow{.elementPtr = outputText("  " + row.description, bodyColumns), .box = secondaryBox});
       }
     }
 
@@ -272,9 +262,9 @@ namespace ao::tui
                      })));
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(
-      vbox(wrappedOutputLines(outputDeviceFooter(textCatalog, view), "", bodyColumns, true, kMaximumStatusLines))));
+      vbox(wrappedOutputLines(outputDeviceFooter(textCatalog, view), "", bodyColumns, kMaximumStatusLines))));
     rows.push_back(style::panelBody(
-      vbox(wrappedOutputLines(overlayHint(textCatalog, keymapPlan, Overlay::OutputDevices), "", bodyColumns, true))));
+      vbox(wrappedOutputLines(overlayHint(textCatalog, keymapPlan, Overlay::OutputDevices), "", bodyColumns))));
 
     auto const title = i18n::requiredText(textCatalog, i18n::MessageId::PlaybackOutputDevices);
     auto const summary = outputDeviceSummary(&view);

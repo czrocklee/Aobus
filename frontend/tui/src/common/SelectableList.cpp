@@ -51,7 +51,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      auto emptyPtr = text(options.emptyText) | dim;
+      auto emptyPtr = text(options.emptyText);
       auto listPtr = options.centerEmpty ? vbox({std::move(emptyPtr)}) | center : vbox({std::move(emptyPtr)});
       return applySelectableListChrome(std::move(listPtr), options);
     }

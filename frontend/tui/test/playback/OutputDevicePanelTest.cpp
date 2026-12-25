@@ -17,7 +17,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/dom/elements.hpp>
-#include <ftxui/screen/color.hpp>
 
 #include <cstdint>
 #include <format>
@@ -83,8 +82,9 @@ namespace ao::tui::test
 
     CHECK(text.contains("Output Devices"));
     CHECK(text.contains("PipeWire"));
-    CHECK(text.contains("Studio DAC"));
-    CHECK(text.contains("USB interface"));
+    CHECK(text.contains("* Studio DAC"));
+    CHECK(text.contains("  USB interface"));
+    CHECK(text.contains("• Studio DAC"));
     CHECK(text.contains("PipeWire: Studio DAC"));
     CHECK(text.contains("Enter select"));
     REQUIRE(rowHitRegions.size() == 2);
@@ -108,6 +108,15 @@ namespace ao::tui::test
             .deviceId = audio::DeviceId{"speakers"},
             .profileId = audio::kProfileShared,
             .title = "Speakers",
+            .description = "Built-in audio",
+          },
+          {
+            .kind = uimodel::OutputDeviceRow::Kind::DeviceProfile,
+            .backendId = audio::kBackendPipeWire,
+            .deviceId = audio::DeviceId{"headphones"},
+            .profileId = audio::kProfileShared,
+            .title = "Headphones",
+            .description = "USB audio",
           },
         },
       .outputBackendSummary = "Choose output",
@@ -118,14 +127,19 @@ namespace ao::tui::test
     {
       auto hits = std::vector<OutputDeviceRowHitRegion>{};
       auto const text =
-        renderText(englishOutputDevicePanel(view, 1, &hits, englishOutputDevicePanelColumns(view, width)), width);
+        renderText(englishOutputDevicePanel(view, -1, &hits, englishOutputDevicePanelColumns(view, width)), width);
       CHECK(text.contains(view.outputBackendSummary));
       REQUIRE(text.contains(view.outputDeviceStatus));
       CHECK(text.find(view.outputDeviceStatus) == text.rfind(view.outputDeviceStatus));
-      CHECK(text.contains("Speakers"));
-      REQUIRE(hits.size() == 1);
-      CHECK(hits.front().rowIndex == 1);
-      CHECK(hits.front().deviceId == audio::DeviceId{"speakers"});
+      REQUIRE(hits.size() == 2);
+      CHECK(hits[0].rowIndex == 1);
+      CHECK(hits[0].deviceId == audio::DeviceId{"speakers"});
+      CHECK(lineIndexContaining(text, "• Speakers") == hits[0].box.y_min);
+      CHECK(lineIndexContaining(text, "  Built-in audio") == hits[0].secondaryBox.y_min);
+      CHECK(hits[1].rowIndex == 2);
+      CHECK(hits[1].deviceId == audio::DeviceId{"headphones"});
+      CHECK(lineIndexContaining(text, "• Headphones") == hits[1].box.y_min);
+      CHECK(lineIndexContaining(text, "  USB audio") == hits[1].secondaryBox.y_min);
     }
   }
 
@@ -243,7 +257,9 @@ namespace ao::tui::test
     CHECK(rendered.text.contains("occupée."));
     CHECK(rendered.text.contains("accès."));
     CHECK(rendered.text.contains("Sortie demandée indisponible"));
-    CHECK(rendered.text.contains("Esc fermer"));
+    auto const optHint = findTextCells(rendered.screen, "Esc fermer");
+    REQUIRE(optHint);
+    checkSecondaryText(rendered.screen.PixelAt(optHint->x_min, optHint->y_min));
   }
 
   TEST_CASE("OutputDevicePanel - empty state uses the selected locale")
@@ -346,9 +362,9 @@ namespace ao::tui::test
     auto const selectedRow = regions.front().box;
     CHECK(selectedRow.x_min == 2);
     CHECK(selectedRow.x_max == 45);
-    CHECK(rendered.screen.PixelAt(1, selectedRow.y_min).background_color == ftxui::Color::Default);
-    CHECK(rendered.screen.PixelAt(2, selectedRow.y_min).background_color == ftxui::Color::Yellow);
-    CHECK(rendered.screen.PixelAt(45, selectedRow.y_min).background_color == ftxui::Color::Yellow);
-    CHECK(rendered.screen.PixelAt(46, selectedRow.y_min).background_color == ftxui::Color::Default);
+    checkDefaultSurface(rendered.screen.PixelAt(1, selectedRow.y_min));
+    checkInteractiveSurface(rendered.screen.PixelAt(2, selectedRow.y_min));
+    checkInteractiveSurface(rendered.screen.PixelAt(45, selectedRow.y_min));
+    checkDefaultSurface(rendered.screen.PixelAt(46, selectedRow.y_min));
   }
 } // namespace ao::tui::test

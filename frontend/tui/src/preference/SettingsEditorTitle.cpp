@@ -76,8 +76,8 @@ namespace ao::tui
     using namespace ftxui;
     using i18n::MessageId;
     auto rows = Elements{
-      text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitle)) | style::accent() | bold,
-      paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitleHint)) | dim,
+      text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitle)) | style::accent(),
+      paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsTerminalTitleHint)),
       separator(),
       textFieldValue(_titleInput, &_titleTextBox) | reflect(_titleInputBox),
       separator(),

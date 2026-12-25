@@ -98,7 +98,7 @@ namespace ao::tui
     auto const chip = [&](std::string const& key, i18n::MessageId const labelId)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(textCatalog, labelId), labelColumns);
-      return label.empty() ? text(key) | style::accent() | bold : style::shortcutChip(key, label);
+      return label.empty() ? text(key) | style::accent() : style::shortcutChip(key, label);
     };
     auto const shortLabel = [](CommandAliasSpec const& command)
     {
@@ -204,7 +204,7 @@ namespace ao::tui
 
     rows.push_back(separator());
     rows.push_back(
-      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToHint), bodyColumns)) | dim);
+      text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToHint), bodyColumns)));
     return style::titledPanel(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToTitle),
                               style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe)) |
            size(WIDTH, EQUAL, columns);

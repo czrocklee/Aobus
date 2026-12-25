@@ -26,7 +26,6 @@
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 
 #include <cstdint>
@@ -331,10 +330,10 @@ namespace ao::tui::test
     REQUIRE(optSelected);
     CHECK_FALSE(rendered.screen.PixelAt(optSelected->x_min, optSelected->y_min).inverted);
     checkInteractiveSurface(rendered.screen.PixelAt(optSelected->x_min, optSelected->y_min));
-    CHECK(rendered.screen.PixelAt(1, optSelected->y_min).background_color == ftxui::Color::Default);
+    checkDefaultSurface(rendered.screen.PixelAt(1, optSelected->y_min));
     checkInteractiveSurface(rendered.screen.PixelAt(2, optSelected->y_min));
     checkInteractiveSurface(rendered.screen.PixelAt(45, optSelected->y_min));
-    CHECK(rendered.screen.PixelAt(46, optSelected->y_min).background_color == ftxui::Color::Default);
+    checkDefaultSurface(rendered.screen.PixelAt(46, optSelected->y_min));
   }
 
   TEST_CASE("Render - command palette does not infer metadata for non-command items")

@@ -27,11 +27,9 @@ namespace ao::tui
     {
       using namespace ftxui;
       return hbox({
-        bindings.bind(
-          text(vertical ? "↑" : "←") | style::accent() | bold, vertical ? Event::ArrowUp : Event::ArrowLeft),
-        text("/") | style::accent() | bold,
-        bindings.bind(
-          text(vertical ? "↓" : "→") | style::accent() | bold, vertical ? Event::ArrowDown : Event::ArrowRight),
+        bindings.bind(text(vertical ? "↑" : "←") | style::accent(), vertical ? Event::ArrowUp : Event::ArrowLeft),
+        text("/") | style::accent(),
+        bindings.bind(text(vertical ? "↓" : "→") | style::accent(), vertical ? Event::ArrowDown : Event::ArrowRight),
         bindings.bind(text(" " + label), vertical ? Event::ArrowDown : Event::ArrowRight),
       });
     }

@@ -7,6 +7,8 @@
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/pixel.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
+#include <gsl-lite/gsl-lite.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -61,7 +63,16 @@ namespace ao::tui::test
   // Finds whole UTF-8 glyphs in terminal cells, including wide-glyph continuation cells.
   std::optional<ftxui::Box> findTextCells(ftxui::Screen const& screen, std::string_view needle);
 
-  void checkInteractiveSurface(ftxui::Pixel const& pixel);
+  inline auto usePalette(ftxui::Terminal::Color const palette)
+  {
+    auto const previous = ftxui::Terminal::ColorSupport();
+    ftxui::Terminal::SetColorSupport(palette);
+    return gsl_lite::finally([previous] { ftxui::Terminal::SetColorSupport(previous); });
+  }
+
+  void checkSecondaryText(ftxui::Pixel const& pixel);
+
+  void checkInteractiveSurface(ftxui::Pixel const& pixel, bool active = true);
 
   void checkMarkedSurface(ftxui::Pixel const& pixel);
 

@@ -39,6 +39,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -59,6 +61,7 @@ namespace ao::tui
   {
     constexpr int kDecodedChannels = 4; // stb decodes to RGBA below
     constexpr std::size_t kKittyPayloadChunkSize = 4096;
+    constexpr std::int32_t kBlockBackground = 18;
 
     struct Pixel final
     {
@@ -146,20 +149,48 @@ namespace ao::tui
       auto green = pixel[1];
       auto blue = pixel[2];
       auto const alpha = static_cast<std::int32_t>(pixel[3]);
-      constexpr int kBackground = 18;
       constexpr int kOpaqueAlpha = 255;
 
       if (alpha < kOpaqueAlpha)
       {
         red = static_cast<unsigned char>(
-          ((static_cast<std::int32_t>(red) * alpha) + (kBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
+          ((static_cast<std::int32_t>(red) * alpha) + (kBlockBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
         green = static_cast<unsigned char>(
-          ((static_cast<std::int32_t>(green) * alpha) + (kBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
+          ((static_cast<std::int32_t>(green) * alpha) + (kBlockBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
         blue = static_cast<unsigned char>(
-          ((static_cast<std::int32_t>(blue) * alpha) + (kBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
+          ((static_cast<std::int32_t>(blue) * alpha) + (kBlockBackground * (kOpaqueAlpha - alpha))) / kOpaqueAlpha);
       }
 
       return Pixel{.red = red, .green = green, .blue = blue};
+    }
+
+    std::uint8_t luma(std::uint8_t const red, std::uint8_t const green, std::uint8_t const blue)
+    {
+      // Fixed-point BT.601 weights sum to 256 so neutral samples stay unchanged.
+      constexpr std::uint32_t kRed = 77;
+      constexpr std::uint32_t kGreen = 150;
+      constexpr std::uint32_t kBlue = 29;
+      return static_cast<std::uint8_t>(((kRed * red) + (kGreen * green) + (kBlue * blue)) >> 8U);
+    }
+
+    std::string_view cellShade(CoverArtCell const& cell)
+    {
+      auto const top = luma(cell.topRed, cell.topGreen, cell.topBlue);
+      auto const bottom = luma(cell.bottomRed, cell.bottomGreen, cell.bottomBlue);
+      constexpr std::int32_t kHalfRange = 128;
+
+      if (std::abs(top - bottom) >= kHalfRange)
+      {
+        return top > bottom ? "▀" : "▄";
+      }
+
+      constexpr auto kShades = std::to_array<std::string_view>({" ", "░", "▒", "▓", "█"});
+      constexpr std::size_t kShadeStep = 256 / (kShades.size() - 1);
+      auto const mean = (static_cast<std::size_t>(top) + bottom) / 2;
+
+      auto const shade = (mean + (kShadeStep / 2)) / kShadeStep;
+      // Rounding alone loses blue on black. Keep a visible sample above the transparency matte.
+      return kShades[shade == 0 && std::max(top, bottom) > kBlockBackground ? 1 : shade];
     }
 
     ftxui::Decorator cellColor(CoverArtCell const& cell)
@@ -256,6 +287,7 @@ namespace ao::tui
   std::optional<std::vector<std::byte>> decodeCoverArtPng(std::span<std::byte const> const bytes,
                                                           std::int32_t const pixelWidth,
                                                           std::int32_t const pixelHeight,
+                                                          bool const monochrome,
                                                           CoverArtDecodeLimits const limits)
   {
     if (pixelWidth <= 0 || pixelHeight <= 0 || pixelWidth > std::numeric_limits<int>::max() / kDecodedChannels)
@@ -306,6 +338,16 @@ namespace ao::tui
       return std::nullopt;
     }
 
+    if (monochrome)
+    {
+      // Pack gray and alpha into the same buffer, behind the unread RGBA pixels.
+      for (std::size_t offset = 0; offset < scaled.size(); offset += kDecodedChannels)
+      {
+        scaled[offset / 2] = luma(scaled[offset], scaled[offset + 1], scaled[offset + 2]);
+        scaled[(offset / 2) + 1] = scaled[offset + 3];
+      }
+    }
+
     auto png = PngOutput{
       .bytes = {},
       .maximumBytes = limits.maximumGeneratedBytes,
@@ -327,9 +369,10 @@ namespace ao::tui
       out->bytes.insert(out->bytes.end(), chunk.begin(), chunk.end());
     };
 
+    auto const channels = monochrome ? STBI_grey_alpha : STBI_rgb_alpha;
+
     if (::stbi_write_png_to_func(
-          appendChunk, &png, pixelWidth, pixelHeight, kDecodedChannels, scaled.data(), pixelWidth * kDecodedChannels) ==
-          0 ||
+          appendChunk, &png, pixelWidth, pixelHeight, channels, scaled.data(), pixelWidth * channels) == 0 ||
         png.exceeded)
     {
       return std::nullopt;
@@ -410,7 +453,7 @@ namespace ao::tui
     return std::clamp(static_cast<std::int32_t>(std::round(rawCols)), kMinimumCoverArtColumns, kMaximumCoverArtColumns);
   }
 
-  ftxui::Element renderCoverArtPreview(std::optional<CoverArtRows> const& optPreview)
+  ftxui::Element renderCoverArtPreview(std::optional<CoverArtRows> const& optPreview, bool const monochrome)
   {
     using namespace ftxui;
 
@@ -432,7 +475,7 @@ namespace ao::tui
 
       for (auto const& cell : row)
       {
-        cells.push_back(text("▀") | cellColor(cell));
+        cells.push_back(monochrome ? text(cellShade(cell)) : text("▀") | cellColor(cell));
       }
 
       lines.push_back(hbox(std::move(cells)));

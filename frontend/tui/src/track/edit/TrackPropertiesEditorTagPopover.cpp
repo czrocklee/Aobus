@@ -181,7 +181,7 @@ namespace ao::tui
 
     if (!compact)
     {
-      rows.push_back(style::panelBody(text(title) | style::accent() | bold | xflex));
+      rows.push_back(style::panelBody(text(title) | style::accent() | xflex));
     }
 
     auto const bodyColumns = style::popupPanelBodyColumns(columns);
@@ -290,7 +290,7 @@ namespace ao::tui
       pairedHints(hint("Enter", applyLabel, Event::Return), hint("Esc", cancelLabel, Event::Escape));
 
     auto arrowsPtr = hbox({
-      _mouseBindings.bind(text("↑ ") | style::accent() | bold, Event::ArrowUp),
+      _mouseBindings.bind(text("↑ ") | style::accent(), Event::ArrowUp),
       hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown),
     });
     auto const toggleLabel = _tagEditor.isCreatingTag() ? MessageId::TuiEditorHintAdd : MessageId::TuiEditorHintToggle;

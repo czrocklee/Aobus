@@ -24,8 +24,10 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/box.hpp>
+#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/screen/string.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -463,7 +465,7 @@ namespace ao::tui::test
           CHECK(optCells->x_min + cellWidth(chunk) <= kNarrowColumns - 2);
           CHECK(
             (optCells->y_min > previousRow || (optCells->y_min == previousRow && optCells->x_min > previousColumn)));
-          CHECK(narrow.screen.PixelAt(optCells->x_min, optCells->y_min).dim == isNote);
+          checkSecondaryText(narrow.screen.PixelAt(optCells->x_min, optCells->y_min));
 
           if (firstRow < 0)
           {
@@ -488,14 +490,90 @@ namespace ao::tui::test
     }
   }
 
-  TEST_CASE("QualityPanel - indicators use the Soul quality colors")
+  TEST_CASE("QualityPanel - categories pair monochrome symbols with Soul colors")
   {
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Medal) == uimodel::kAobusSoulRadiant);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Positive) == uimodel::kAobusSoulFlowing);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Diagnostic) == uimodel::kAobusSoulTurbulent);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Warning) == uimodel::kAobusSoulTurbulent);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Informational) == uimodel::kAobusSoulVeiled);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Unknown) == uimodel::kAobusSoulVeiled);
-    CHECK(qualityIndicatorColor(uimodel::AudioQualityCategory::Clipped) == uimodel::kAobusSoulBurning);
+    using uimodel::AudioQualityCategory;
+    auto const check =
+      [](AudioQualityCategory const category, std::string_view const symbol, uimodel::AobusSoulRgb const color)
+    {
+      CAPTURE(category);
+      auto const indicator = qualityIndicatorStyle(category);
+      CHECK(indicator.symbol == symbol);
+      CHECK(indicator.color == color);
+    };
+
+    check(AudioQualityCategory::Medal, "*", uimodel::kAobusSoulRadiant);
+    check(AudioQualityCategory::Positive, "+", uimodel::kAobusSoulFlowing);
+    check(AudioQualityCategory::Diagnostic, "~", uimodel::kAobusSoulTurbulent);
+    check(AudioQualityCategory::Warning, "!", uimodel::kAobusSoulTurbulent);
+    check(AudioQualityCategory::Clipped, "X", uimodel::kAobusSoulBurning);
+    check(AudioQualityCategory::Informational, "i", uimodel::kAobusSoulVeiled);
+    check(AudioQualityCategory::Unknown, "?", uimodel::kAobusSoulVeiled);
+  }
+
+  TEST_CASE("QualityPanel - monochrome distinguishes findings without moving the headline")
+  {
+    auto const state = rt::PlaybackTransportSnapshot{
+      .quality =
+        {
+          .sourceQuality = audio::Quality::LossySource,
+          .pipelineQuality = audio::Quality::LinearIntervention,
+          .overall = audio::Quality::LossySource,
+          .assessments =
+            {
+              {
+                .nodeType = audio::flow::NodeType::Source,
+                .findings = {{.kind = audio::QualityFindingKind::LossySource, .quality = audio::Quality::LossySource}},
+              },
+              {
+                .nodeType = audio::flow::NodeType::Sink,
+                .findings =
+                  {
+                    {
+                      .kind = audio::QualityFindingKind::Truncation,
+                      .quality = audio::Quality::LinearIntervention,
+                    },
+                  },
+              },
+            },
+        },
+    };
+
+    auto const render = [&]
+    {
+      auto const panel = englishQualityPanel(state, 96);
+      return renderElementFit(panel.elementPtr, panel.columns);
+    };
+    auto const restorePalette = usePalette(ftxui::Terminal::Color::Palette1);
+    auto const mono = render();
+    auto const restoreMono = usePalette(ftxui::Terminal::Color::TrueColor);
+    auto const color = render();
+    REQUIRE(mono.screen.dimx() == color.screen.dimx());
+    REQUIRE(mono.screen.dimy() == color.screen.dimy());
+
+    auto const checkIndicator =
+      [&](std::string_view const label, uimodel::AudioQualityCategory const category, std::int32_t const column)
+    {
+      CAPTURE(label);
+      auto const [symbol, rgb] = qualityIndicatorStyle(category);
+      auto const optCells = findParagraphCells(mono.screen, label);
+      REQUIRE(optCells);
+      auto const optColorCells = findParagraphCells(color.screen, label);
+      REQUIRE(optColorCells);
+      CHECK(optCells->x_min == optColorCells->x_min);
+      CHECK(optCells->y_min == optColorCells->y_min);
+      checkSecondaryText(mono.screen.PixelAt(optCells->x_min, optCells->y_min));
+      checkSecondaryText(color.screen.PixelAt(optColorCells->x_min, optColorCells->y_min));
+      auto const& indicator = mono.screen.PixelAt(column, optCells->y_min);
+      CHECK(indicator.character == symbol);
+      checkSecondaryText(indicator);
+      auto const& dot = color.screen.PixelAt(column, optColorCells->y_min);
+      CHECK(dot.character == "●");
+      CHECK(dot.foreground_color == ftxui::Color::RGB(rgb.red, rgb.green, rgb.blue));
+    };
+
+    checkIndicator("Lossy source", uimodel::AudioQualityCategory::Informational, 4);
+    checkIndicator("Precision truncated", uimodel::AudioQualityCategory::Diagnostic, 4);
+    checkIndicator("Pipeline intervention", uimodel::AudioQualityCategory::Diagnostic, 2);
   }
 } // namespace ao::tui::test

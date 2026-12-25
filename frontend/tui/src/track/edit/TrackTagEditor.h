@@ -45,8 +45,8 @@ namespace ao::tui
     void handleEvent(ftxui::Event const& event);
     bool isQueryHit(ftxui::Mouse const& mouse) const;
     std::int32_t visibleRowCount() const noexcept;
-    ftxui::Element render(bool queryFocused = true,
-                          std::optional<std::int32_t> optColumns = std::nullopt,
+    ftxui::Element render(bool queryFocused,
+                          std::int32_t columns,
                           std::optional<std::int32_t> optRows = std::nullopt) const;
 
   private:
@@ -72,9 +72,9 @@ namespace ao::tui
     void refreshVisibleTags();
     void focusTag(std::size_t tagIndex);
     void cycleTagIntent(TagRow& tag) const noexcept;
-    ftxui::Element renderTagCheckbox(TagRow const& tag) const;
+    ftxui::Element renderTagCheckbox(TagRow const& tag, bool compact) const;
     ftxui::Element renderTagStatus(TagRow const& tag, std::size_t total) const;
-    ftxui::Element renderTagsList(std::optional<std::int32_t> optColumns) const;
+    ftxui::Element renderTagsList(std::int32_t columns) const;
 
     i18n::MessageCatalog _textCatalog;
     std::size_t _targetCount;

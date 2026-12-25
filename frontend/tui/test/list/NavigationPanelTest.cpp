@@ -27,7 +27,6 @@
 #include <ftxui/component/mouse.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
-#include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 
 #include <cstdint>
@@ -104,10 +103,10 @@ namespace ao::tui::test
       auto const selectedRow = regions.rows.front().row;
       CHECK(selectedRow.x_min == 2);
       CHECK(selectedRow.x_max == 23);
-      CHECK(rendered.screen.PixelAt(1, selectedRow.y_min).background_color == Color::Default);
-      CHECK(rendered.screen.PixelAt(2, selectedRow.y_min).background_color == Color::Yellow);
-      CHECK(rendered.screen.PixelAt(23, selectedRow.y_min).background_color == Color::Yellow);
-      CHECK(rendered.screen.PixelAt(24, selectedRow.y_min).background_color == Color::Default);
+      checkDefaultSurface(rendered.screen.PixelAt(1, selectedRow.y_min));
+      checkInteractiveSurface(rendered.screen.PixelAt(2, selectedRow.y_min));
+      checkInteractiveSurface(rendered.screen.PixelAt(23, selectedRow.y_min));
+      checkDefaultSurface(rendered.screen.PixelAt(24, selectedRow.y_min));
       auto const& scrollbar = rendered.screen.PixelAt(24, selectedRow.y_min).character;
       CHECK((!scrollbar.empty() && scrollbar != " ") == (columns == 101));
       auto const optMarker = findTextCells(rendered.screen, "* ");
@@ -224,7 +223,7 @@ namespace ao::tui::test
     REQUIRE(optExpression);
     CHECK(optExpression->x_min == regions.rows.front().row.x_min);
     CHECK(optExpression->y_min == 10);
-    CHECK(caption.screen.PixelAt(optExpression->x_min, optExpression->y_min).dim);
+    checkSecondaryText(caption.screen.PixelAt(optExpression->x_min, optExpression->y_min));
     CHECK_FALSE(caption.text.contains("Tab"));
     CHECK_FALSE(caption.text.contains("tracks"));
 
@@ -253,8 +252,6 @@ namespace ao::tui::test
     auto const render = [&](bool const focused)
     { return renderElement(navigationPanel(catalog, model, ListId{1}, {.columns = 26, .focused = focused}), 26, 8); };
 
-    // The active List's accent would otherwise survive the selection surface
-    // and render cyan on yellow.
     auto const focused = render(true);
     auto const optFocusedLabel = findTextCells(focused.screen, "Favorite");
     REQUIRE(optFocusedLabel);
@@ -263,11 +260,12 @@ namespace ao::tui::test
     auto const unfocused = render(false);
     auto const optUnfocusedLabel = findTextCells(unfocused.screen, "Favorite");
     REQUIRE(optUnfocusedLabel);
-    CHECK(unfocused.screen.PixelAt(optUnfocusedLabel->x_min, optUnfocusedLabel->y_min).foreground_color ==
-          ftxui::Color::Cyan);
+    auto const& label = unfocused.screen.PixelAt(optUnfocusedLabel->x_min, optUnfocusedLabel->y_min);
+    checkDefaultSurface(label);
+    CHECK(label.bold);
   }
 
-  TEST_CASE("NavigationPanel - long expressions wrap into two dim rows with explicit truncation")
+  TEST_CASE("NavigationPanel - long expressions wrap into two rows with explicit truncation")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto model = ListNavigationModel{};
@@ -289,8 +287,8 @@ namespace ao::tui::test
     CHECK(optFirst->x_min == optSecond->x_min);
     CHECK(optEllipsis->y_min == optSecond->y_min);
     CHECK_FALSE(rendered.text.contains("#其他"));
-    CHECK(rendered.screen.PixelAt(optFirst->x_min, optFirst->y_min).dim);
-    CHECK(rendered.screen.PixelAt(optSecond->x_min, optSecond->y_min).dim);
+    checkSecondaryText(rendered.screen.PixelAt(optFirst->x_min, optFirst->y_min));
+    checkSecondaryText(rendered.screen.PixelAt(optSecond->x_min, optSecond->y_min));
   }
 
   TEST_CASE("NavigationPanel - expression controls flatten without corrupting Unicode")

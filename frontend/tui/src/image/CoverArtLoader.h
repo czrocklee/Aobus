@@ -77,6 +77,7 @@ namespace ao::tui
     static async::Task<void> loadAsync(CoverArtLoader* loader,
                                        async::Runtime* runtime,
                                        CoverArtDeliveryMode mode,
+                                       bool monochrome,
                                        std::int32_t columns,
                                        rt::ResourceBytes bytes,
                                        std::stop_token stopToken);

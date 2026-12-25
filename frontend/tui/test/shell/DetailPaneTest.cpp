@@ -21,6 +21,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
+#include <ftxui/screen/terminal.hpp>
 
 #include <chrono>
 #include <cstddef>
@@ -47,7 +48,7 @@ namespace ao::tui::test
       return detailPane(ao::test::englishMessageCatalog(), selectedTrack, std::move(coverElementPtr), columns);
     }
 
-    /// The upper-half block a Blocks-mode cover paints its cells with.
+    /// The upper-half block a color preview paints its cells with.
     constexpr std::string_view kBlockArtworkGlyph = "▀";
     /// The cap the pane puts on a field label, matching the GTK detail grid.
     constexpr std::int32_t kDetailLabelColumns = 12;
@@ -291,6 +292,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - detail artwork carries no frame of its own")
   {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
     auto const columns = englishDetailPaneColumns(120);
     auto const populated = fullyPopulatedRow();
     auto artworkBox = ftxui::Box{};
@@ -309,8 +311,38 @@ namespace ao::tui::test
 
     CHECK_FALSE(rendered.text.contains("Track Detail"));
     CHECK_FALSE(rendered.text.contains("Cover Art"));
+    CHECK(rendered.text.contains(kBlockArtworkGlyph));
     CHECK(boxColumns(artworkBox) == kCoverArtDefaultColumns);
     CHECK(boxRows(artworkBox) == kCoverArtRows);
+  }
+
+  TEST_CASE("Render - monochrome block artwork preserves shades and vertical edges without color")
+  {
+    auto const restore = usePalette(ftxui::Terminal::Color::Palette1);
+    auto preview = solidPreview();
+    auto& row = preview.front();
+    row[1] = CoverArtCell{.topRed = 255, .bottomRed = 255};
+    row[2] = CoverArtCell{.topGreen = 255, .bottomGreen = 255};
+    row[3] = CoverArtCell{.topGreen = 255, .topBlue = 255, .bottomGreen = 255, .bottomBlue = 255};
+    row[4] = CoverArtCell{255, 255, 255, 255, 255, 255};
+    row[5] = CoverArtCell{.topRed = 255, .topGreen = 255, .topBlue = 255};
+    row[6] = CoverArtCell{.bottomRed = 255, .bottomGreen = 255, .bottomBlue = 255};
+    auto artworkBox = ftxui::Box{};
+    auto coverPtr = detailCoverArt(ao::test::englishMessageCatalog(),
+                                   CoverArtDeliveryMode::Blocks,
+                                   preview,
+                                   std::nullopt,
+                                   kCoverArtDefaultColumns,
+                                   &artworkBox);
+    auto const rendered = renderElement(std::move(coverPtr), kCoverArtDefaultColumns, kCoverArtRows);
+    REQUIRE(boxColumns(artworkBox) == kCoverArtDefaultColumns);
+    REQUIRE(boxRows(artworkBox) == kCoverArtRows);
+    CHECK(rendered.text.starts_with(" ░▒▓█▀▄"));
+
+    for (std::int32_t column = 0; column < kCoverArtDefaultColumns; ++column)
+    {
+      checkDefaultSurface(rendered.screen.PixelAt(column, 0));
+    }
   }
 
   TEST_CASE("Render - block and Kitty artwork claim the same cells")
@@ -472,6 +504,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - detail without a selection says so and shows nothing else")
   {
+    auto const restore = usePalette(ftxui::Terminal::Color::TrueColor);
     auto const columns = englishDetailPaneColumns(120);
     auto paneBox = ftxui::Box{};
     auto const rendered = renderBesideWorkspace(englishDetailPane(nullptr,

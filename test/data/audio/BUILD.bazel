@@ -5,6 +5,7 @@ filegroup(
         "basic_metadata.flac",
         "basic_metadata.m4a",  # audioFixtureDirectory() resolves this marker first.
         "vbr_no_seek_table.mp3",
+        "with_cover.flac",
     ],
     visibility = ["//frontend/tui:__pkg__"],
 )

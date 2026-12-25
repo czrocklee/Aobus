@@ -14,7 +14,7 @@ namespace ao::tui::style
   inline constexpr std::int32_t kClassicStatusSlotColumns = 24;
   inline constexpr std::int32_t kPanelBodyPaddingColumns = 1;
 
-  ftxui::Decorator muted();
+  bool isMonochrome();
   ftxui::Decorator accent();
   ftxui::Decorator success();
   ftxui::Decorator warning();
