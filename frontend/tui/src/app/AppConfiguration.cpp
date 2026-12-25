@@ -45,14 +45,10 @@ namespace ao::tui::detail
 {
   namespace
   {
-    bool supportsKittyGraphics()
+    std::string environmentValue(char const* name)
     {
-      auto const* term = std::getenv("TERM");
-      auto const* termProgram = std::getenv("TERM_PROGRAM");
-
-      return std::getenv("KITTY_WINDOW_ID") != nullptr || std::getenv("WEZTERM_EXECUTABLE") != nullptr ||
-             (term != nullptr && std::string_view{term}.contains("xterm-kitty")) ||
-             (termProgram != nullptr && std::string_view{termProgram} == "WezTerm");
+      auto const* const value = std::getenv(name);
+      return value != nullptr ? value : "";
     }
   } // namespace
 
@@ -167,7 +163,16 @@ namespace ao::tui::detail
       return *mode->optDeliveryMode;
     }
 
-    return supportsKittyGraphics() ? CoverArtDeliveryMode::Kitty : CoverArtDeliveryMode::Blocks;
+    return automaticCoverArtMode({
+      .term = environmentValue("TERM"),
+      .termProgram = environmentValue("TERM_PROGRAM"),
+      .inVimTerminal = !environmentValue("VIM_TERMINAL").empty(),
+      .inTmux = !environmentValue("TMUX").empty(),
+      .inScreen = !environmentValue("STY").empty(),
+      .inZellij = !environmentValue("ZELLIJ").empty(),
+      .hasKittyWindowId = !environmentValue("KITTY_WINDOW_ID").empty(),
+      .hasWezTermExecutable = !environmentValue("WEZTERM_EXECUTABLE").empty(),
+    });
   }
 
   std::string coverModeDescription(CoverArtDeliveryMode mode, bool overridden)

@@ -452,9 +452,7 @@ namespace ao::tui
     if (!shouldShow && state.visible)
     {
       sink(kittyDeleteImageEscape(kKittyCoverArtImageId));
-      state.visible = false;
-      state.paintedCoverArtId = kInvalidResourceId;
-      state.paintedCoverBox = {};
+      state = {};
     }
   }
 

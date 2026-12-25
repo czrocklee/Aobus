@@ -200,6 +200,39 @@ namespace ao::tui
     }
   } // namespace
 
+  CoverArtDeliveryMode automaticCoverArtMode(CoverArtEnvironment const& environment) noexcept
+  {
+    using enum CoverArtDeliveryMode;
+    auto const& term = environment.term;
+    auto const& program = environment.termProgram;
+
+    if (environment.inVimTerminal || environment.inTmux || environment.inScreen || environment.inZellij ||
+        term.starts_with("tmux") || term.starts_with("screen") || program == "tmux")
+    {
+      return Blocks;
+    }
+
+    constexpr auto kGraphicsTerms =
+      std::to_array<std::string_view>({"xterm-ghostty", "ghostty", "kitty", "kitty-direct", "wezterm"});
+
+    if (term.contains("xterm-kitty") || std::ranges::contains(kGraphicsTerms, term))
+    {
+      return Kitty;
+    }
+
+    if (!term.empty() && !term.starts_with("xterm"))
+    {
+      return Blocks;
+    }
+
+    if (!program.empty())
+    {
+      return program == "kitty" || program == "WezTerm" ? Kitty : Blocks;
+    }
+
+    return environment.hasKittyWindowId || environment.hasWezTermExecutable ? Kitty : Blocks;
+  }
+
   std::optional<CoverArtRows> decodeCoverArtPreview(std::span<std::byte const> const bytes,
                                                     std::size_t const columns,
                                                     std::size_t const rows,

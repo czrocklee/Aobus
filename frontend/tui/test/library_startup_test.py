@@ -109,13 +109,13 @@ class LibraryStartupTest(unittest.TestCase):
                 self.child.stdin.write(piped)
                 self.child.stdin.close()
 
-        def receive(self, marker: bytes | None = None) -> bytes:
+        def receive(self, *markers: bytes) -> bytes:
             deadline = time.monotonic() + 15
             output = bytearray()
-            while marker is None or marker not in output:
+            while True:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or not select.select([self.master], [], [], remaining)[0]:
-                    self.fail(f"Timed out waiting for {marker!r}: {output[-1024:]!r}")
+                    self.fail(f"Timed out waiting for {markers!r}: {output[-1024:]!r}")
                 try:
                     block = os.read(self.master, 65536)
                 except OSError as error:
@@ -125,8 +125,10 @@ class LibraryStartupTest(unittest.TestCase):
                 if not block:
                     break
                 output.extend(block)
-            if marker is not None:
-                self.assertIn(marker, output)
+                if any(marker in output for marker in markers):
+                    return bytes(output)
+            if markers:
+                self.fail(f"Terminal closed before {markers!r}: {output[-1024:]!r}")
             return bytes(output)
 
         def finish(self, status: int) -> bytes:
@@ -241,6 +243,80 @@ class LibraryStartupTest(unittest.TestCase):
             if music != self.root and (self.root / "tsan.supp").exists():
                 shutil.copyfile(self.root / "tsan.supp", music / "tsan.supp")
             subprocess.run([runfile(sys.argv[2]), "-C", ".", "scan"], cwd=music, env=self.env, timeout=15, check=True)
+
+        def open_cover(self, mode: str, **terminal: str) -> bytes:
+            self.save_language("en")
+            self.add_song("with_cover.flac")
+            self.cli_scan(self.root)
+            for key in (
+                "NO_COLOR",
+                "TERM_PROGRAM",
+                "KITTY_WINDOW_ID",
+                "WEZTERM_EXECUTABLE",
+                "VIM_TERMINAL",
+                "TMUX",
+                "STY",
+                "ZELLIJ",
+                "SSH_TTY",
+                "SSH_CONNECTION",
+            ):
+                self.env.pop(key, None)
+            self.env.update(terminal)
+            self.launch(cover_mode=mode)
+            output = self.receive(b"Test Title")
+            os.write(self.master, b"d")
+            return output + self.receive(b"\x1b_G", "▀".encode())
+
+        def quit_tui(self) -> bytes:
+            os.write(self.master, b"Q")
+            return self.finish(0)
+
+        def assert_one_inline_kitty_image(self, output: bytes) -> None:
+            headers = [header.split(b",") for header in re.findall(rb"\x1b_G([^;\x1b]+);", output)]
+            images = [header for header in headers if b"a=T" in header]
+            self.assertEqual(len(images), 1, headers)
+            self.assertIn(b"t=d", images[0])
+
+        def test_auto_sends_inline_kitty_artwork_to_ghostty_over_ssh(self) -> None:
+            output = self.open_cover(
+                "auto",
+                TERM="xterm-ghostty",
+                TMUX="",
+                SSH_TTY="/dev/pts/1",
+                SSH_CONNECTION="192.0.2.1 1234 192.0.2.2 22",
+            )
+            output += self.quit_tui()
+            self.assert_one_inline_kitty_image(output)
+
+        def test_auto_uses_blocks_in_tmux_despite_inherited_kitty_environment(self) -> None:
+            output = self.open_cover("auto", TMUX="0", TERM="xterm-kitty", KITTY_WINDOW_ID="1")
+            output += self.quit_tui()
+            self.assertIn("▀".encode(), output)
+            self.assertNotIn(b"\x1b_G", output)
+
+        def test_auto_uses_blocks_in_vim_terminal_despite_inherited_ghostty_term(self) -> None:
+            output = self.open_cover("auto", TERM="xterm-ghostty", VIM_TERMINAL="901")
+            output += self.quit_tui()
+            self.assertIn("▀".encode(), output)
+            self.assertNotIn(b"\x1b_G", output)
+
+        def test_forced_kitty_sends_raw_inline_artwork_in_tmux(self) -> None:
+            output = self.open_cover("kitty", TMUX="/tmp/tmux,1,0", TERM="tmux-256color")
+            output += self.quit_tui()
+            self.assert_one_inline_kitty_image(output)
+            self.assertNotIn(b"\x1bPtmux;", output)
+            self.assertNotIn("▀".encode(), output)
+
+        def test_kitty_repaints_the_same_cover_when_ctrl_z_reopens_the_alternate_screen(self) -> None:
+            output = self.open_cover("kitty")
+            os.write(self.master, b"D")
+            output += self.receive(b"[Ctrl-K]")
+            # The new session's orphaned process group ignores SIGTSTP, so FTXUI resumes without a shell.
+            os.write(self.master, b"\x1a")
+            output += self.receive(b"\x1b[?1049h") + self.quit_tui()
+            before, _, resumed = output.rpartition(b"\x1b[?1049h")
+            self.assert_one_inline_kitty_image(before)
+            self.assert_one_inline_kitty_image(resumed)
 
         def test_nonempty_no_color_keeps_kitty_artwork_without_terminal_colors(self) -> None:
             self.save_language("en")

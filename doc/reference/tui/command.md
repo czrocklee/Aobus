@@ -15,6 +15,18 @@ Command aliases and fixed modal keys are unversioned; modal workflows and render
 | `--log-level <level>`     | `trace`, `debug`, `info`, `warn`, `error`, `critical`, or `off` (case-insensitive)                                                                         |
 | `--version`               | Prints `Aobus TUI <version>` and exits                                                                                                                     |
 
+In `auto` mode, the first matching rule selects the cover renderer. SSH alone does not change the choice. The TUI does not probe whether images reach the display.
+
+1. Use `blocks` in a detected Vim terminal or multiplexer: `VIM_TERMINAL`, `TMUX`, `STY`, or `ZELLIJ` is nonempty, `TERM` starts with `tmux` or `screen`, or `TERM_PROGRAM=tmux`.
+2. Use `kitty` if `TERM` contains `xterm-kitty` or equals `xterm-ghostty`, `ghostty`, `kitty`, `kitty-direct`, or `wezterm`.
+3. Use `blocks` for any other nonempty `TERM` that does not start with `xterm`.
+4. Use `kitty` if `TERM_PROGRAM` is `kitty` or `WezTerm`. If `TERM_PROGRAM` is unset or empty, a nonempty `KITTY_WINDOW_ID` or `WEZTERM_EXECUTABLE` also selects `kitty`.
+5. Otherwise use `blocks`.
+
+Ghostty detection relies on `TERM`. Nested terminals such as Neovim's `:terminal` can inherit `TERM_PROGRAM=ghostty` and `GHOSTTY_RESOURCES_DIR` without supporting graphics.
+
+Selecting `kitty`, `blocks`, or `off` in Settings or on the command line bypasses detection. The command line takes precedence. Forcing `kitty` does not enable multiplexer passthrough.
+
 A nonempty `NO_COLOR` environment variable (including `0`) selects monochrome mode without changing the cover renderer. `kitty` displays a grayscale image, `blocks` uses shaded characters in the terminal's default colors, and `off` still hides covers. In `blocks` mode, brighter pixels use denser characters, so the image looks inverted on a light background. The saved preference and system media artwork are unaffected. Unset `NO_COLOR` or leave it empty for normal color output.
 
 The TUI normalizes all three paths to absolute paths. Relative overrides resolve against the working directory, not the music folder. `--database` and `--config` are independent.
