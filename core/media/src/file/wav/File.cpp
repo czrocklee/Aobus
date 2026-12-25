@@ -187,26 +187,7 @@ namespace ao::media::file::wav
 
       copyText(TextField::Movement, metadata.movement());
 
-      // Copy unresolved candidates in traversal order; temporary chunk strings
-      // cannot survive this call, and Ensemble precedence is whole-file.
-      auto const credits = metadata.credits();
-      auto const orchestraCandidates = metadata.orchestraCandidates();
-      std::size_t candidateIndex = 0;
-
-      for (std::size_t creditIndex = 0; creditIndex <= credits.size(); ++creditIndex)
-      {
-        while (candidateIndex < orchestraCandidates.size() &&
-               orchestraCandidates[candidateIndex].precedingCredits == creditIndex)
-        {
-          target.metadata().orchestra(orchestraCandidates[candidateIndex++].name);
-        }
-
-        if (creditIndex < credits.size())
-        {
-          auto const& entry = credits[creditIndex];
-          target.metadata().credit(entry.name, entry.kind, entry.role);
-        }
-      }
+      target.metadata().appendCredits(metadata);
 
       if (metadata.year() != 0)
       {

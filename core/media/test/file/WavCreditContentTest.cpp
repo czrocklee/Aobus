@@ -175,11 +175,17 @@ namespace ao::media::file::wav::test
   TEST_CASE("WAV credit content - blank explicit Ensemble retains copied fallbacks in cross-chunk traversal order")
   {
     auto const blank = makeTextTag({{"TXXX", std::string_view{"ensemble\0 \t\n\r\f\v", 15}}});
-    auto const first = makeTextTag({{"TXXX", std::string_view{"orchestra\0Andr\xE9", 15}}, {"TPE3", "Conductor"}});
+    auto const first = makeTextTag({
+      {"TXXX", std::string_view{"orchestra\0Andr\xE9", 15}},
+      {"TPE3", "Conductor"},
+      {"TXXX", std::string_view{"orchestra\0Fallback A", 20}},
+    });
     auto const second = makeTextTag({
+      {"TXXX", std::string_view{"orchestra\0Fallback B", 20}},
       {"TXXX", std::string_view{"soloist\0Soloist", 15}},
       {"TXXX", std::string_view{"orchestra\0Fallback B", 20}},
       {"TMCL", std::string_view{"Piano\0Ada", 9}},
+      {"TXXX", std::string_view{"orchestra\0Fallback C", 20}},
     });
 
     for (bool const blankFirst : {false, true})
@@ -196,11 +202,11 @@ namespace ao::media::file::wav::test
 
         for (auto const& credit : content.credits)
         {
-          CHECK(hasOwnedText(content, credit.name));
+          REQUIRE(hasOwnedText(content, credit.name));
 
           if (!credit.role.empty())
           {
-            CHECK(hasOwnedText(content, credit.role));
+            REQUIRE(hasOwnedText(content, credit.role));
           }
         }
 
@@ -209,9 +215,12 @@ namespace ao::media::file::wav::test
       CHECK(owned == std::vector<Credit>{
                        {.name = "Andr\xC3\xA9", .kind = CreditKind::Ensemble},
                        {.name = "Conductor", .kind = CreditKind::Conductor},
+                       {.name = "Fallback A", .kind = CreditKind::Ensemble},
+                       {.name = "Fallback B", .kind = CreditKind::Ensemble},
                        {.name = "Soloist", .kind = CreditKind::Soloist},
                        {.name = "Fallback B", .kind = CreditKind::Ensemble},
                        {.name = "Ada", .kind = CreditKind::Performer, .role = "Piano"},
+                       {.name = "Fallback C", .kind = CreditKind::Ensemble},
                      });
     }
   }

@@ -4,6 +4,7 @@
 #include "media/file/detail/Content.h"
 
 #include <ao/AudioCodec.h>
+#include <ao/Contract.h>
 #include <ao/PictureType.h>
 #include <ao/media/file/Visitor.h>
 #include <ao/utility/String.h>
@@ -195,10 +196,7 @@ namespace ao::media::file::detail
 
     if (!name.empty())
     {
-      _content.ownedStrings.emplace_back(name);
-      auto const ownedName = std::string_view{_content.ownedStrings.back()};
-      _content.ownedStrings.emplace_back(role);
-      _content.credits.push_back({.name = ownedName, .kind = kind, .role = _content.ownedStrings.back()});
+      storeCredit({.name = name, .kind = kind, .role = role});
     }
 
     return *this;
@@ -210,9 +208,25 @@ namespace ao::media::file::detail
 
     if (!value.empty())
     {
-      _content.ownedStrings.emplace_back(value);
-      _state.orchestraCandidates.push_back(
-        {.name = _content.ownedStrings.back(), .precedingCredits = _content.credits.size()});
+      storeOrchestra(value, _content.credits.size());
+    }
+
+    return *this;
+  }
+
+  ContentBuilder::MetadataBuilder& ContentBuilder::MetadataBuilder::appendCredits(MetadataBuilder const& source)
+  {
+    AO_EXPECTS(&_content != &source._content);
+    auto const base = _content.credits.size();
+
+    for (auto const& entry : source.credits())
+    {
+      storeCredit(entry);
+    }
+
+    for (auto const& candidate : source._state.orchestraCandidates)
+    {
+      storeOrchestra(candidate.name, base + candidate.precedingCredits);
     }
 
     return *this;
@@ -256,6 +270,19 @@ namespace ao::media::file::detail
   ContentBuilder::MetadataBuilder::MetadataBuilder(Content& content, BuildState& state)
     : _content{content}, _state{state}
   {
+  }
+
+  void ContentBuilder::MetadataBuilder::storeCredit(CreditView entry)
+  {
+    entry.name = _content.ownedStrings.emplace_back(entry.name);
+    entry.role = _content.ownedStrings.emplace_back(entry.role);
+    _content.credits.push_back(entry);
+  }
+
+  void ContentBuilder::MetadataBuilder::storeOrchestra(std::string_view name, std::size_t precedingCredits)
+  {
+    _state.orchestraCandidates.push_back(
+      {.name = _content.ownedStrings.emplace_back(name), .precedingCredits = precedingCredits});
   }
 
   ContentBuilder::MetadataBuilder& ContentBuilder::MetadataBuilder::join(TextField field, std::string_view value)
