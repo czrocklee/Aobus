@@ -340,6 +340,16 @@ namespace ao::tui
              (isModalOverlay(shell.overlay()) && hasCoverIntersection(regions.coverBox, regions.overlayPanel.box));
     }
 
+    void invalidateKittyCoverOnResume(KittyPaintState& paintState, ftxui::ScreenInteractive const& screen)
+    {
+      // FTXUI 7 resets both dimensions on suspend and restores them after the renderer returns.
+      // The previous image belonged to the discarded alternate screen.
+      if (screen.dimx() == 0 && screen.dimy() == 0)
+      {
+        paintState = {};
+      }
+    }
+
     void syncKittyCoverArt(KittyPaintState& paintState,
                            CoverArtLoader const& coverArt,
                            ftxui::Box const& coverBox,
@@ -811,8 +821,9 @@ namespace ao::tui
     };
     auto turnPacing = TurnPacing{};
     auto const rendererPtr = ftxui::Renderer(
-      [&frameRenderer, &turnPacing]
+      [&frameRenderer, &turnPacing, &screen, &kittyPaintState]
       {
+        invalidateKittyCoverOnResume(kittyPaintState, screen);
         turnPacing.redrew = true;
         return frameRenderer();
       });

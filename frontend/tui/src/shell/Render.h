@@ -93,8 +93,9 @@ namespace ao::tui
    * an invalid box is how a frame says the image has no place any more and
    * the terminal must be told to drop it.
    *
-   * An unchanged image emits nothing. A replacement emits its delete and its
-   * draw as one sink write bracketed by a synchronized update, so a terminal
+   * An unchanged image emits nothing on the same alternate screen. Reset
+   * @p state before painting on a new screen. A replacement emits its delete
+   * and draw as one sink write bracketed by a synchronized update, so a terminal
    * honoring that mode cannot render the moment between them; one that ignores
    * the mode falls back to the ordinary two-escape sequence.
    */

@@ -265,11 +265,17 @@ class LibraryStartupTest(unittest.TestCase):
             self.launch(cover_mode=mode)
             output = self.receive(b"Test Title")
             os.write(self.master, b"d")
-            return output + self.receive(b"\x1b_Ga=T", "▀".encode())
+            return output + self.receive(b"\x1b_G", "▀".encode())
 
         def quit_tui(self) -> bytes:
             os.write(self.master, b"Q")
             return self.finish(0)
+
+        def assert_one_inline_kitty_image(self, output: bytes) -> None:
+            headers = [header.split(b",") for header in re.findall(rb"\x1b_G([^;\x1b]+);", output)]
+            images = [header for header in headers if b"a=T" in header]
+            self.assertEqual(len(images), 1, headers)
+            self.assertIn(b"t=d", images[0])
 
         def test_auto_sends_inline_kitty_artwork_to_ghostty_over_ssh(self) -> None:
             output = self.open_cover(
@@ -280,10 +286,10 @@ class LibraryStartupTest(unittest.TestCase):
                 SSH_CONNECTION="192.0.2.1 1234 192.0.2.2 22",
             )
             output += self.quit_tui()
-            self.assertRegex(output, rb"\x1b_Ga=T,[^;]*,t=d,")
+            self.assert_one_inline_kitty_image(output)
 
         def test_auto_uses_blocks_in_tmux_despite_inherited_kitty_environment(self) -> None:
-            output = self.open_cover("auto", TMUX="/tmp/tmux,1,0", TERM="xterm-kitty", KITTY_WINDOW_ID="1")
+            output = self.open_cover("auto", TMUX="0", TERM="xterm-kitty", KITTY_WINDOW_ID="1")
             output += self.quit_tui()
             self.assertIn("▀".encode(), output)
             self.assertNotIn(b"\x1b_G", output)
@@ -297,9 +303,20 @@ class LibraryStartupTest(unittest.TestCase):
         def test_forced_kitty_sends_raw_inline_artwork_in_tmux(self) -> None:
             output = self.open_cover("kitty", TMUX="/tmp/tmux,1,0", TERM="tmux-256color")
             output += self.quit_tui()
-            self.assertRegex(output, rb"\x1b_Ga=T,[^;]*,t=d,")
+            self.assert_one_inline_kitty_image(output)
             self.assertNotIn(b"\x1bPtmux;", output)
             self.assertNotIn("▀".encode(), output)
+
+        def test_kitty_repaints_the_same_cover_when_ctrl_z_reopens_the_alternate_screen(self) -> None:
+            output = self.open_cover("kitty")
+            os.write(self.master, b"D")
+            output += self.receive(b"[Ctrl-K]")
+            # The new session's orphaned process group ignores SIGTSTP, so FTXUI resumes without a shell.
+            os.write(self.master, b"\x1a")
+            output += self.receive(b"\x1b[?1049h") + self.quit_tui()
+            before, _, resumed = output.rpartition(b"\x1b[?1049h")
+            self.assert_one_inline_kitty_image(before)
+            self.assert_one_inline_kitty_image(resumed)
 
         def test_nonempty_no_color_keeps_kitty_artwork_without_terminal_colors(self) -> None:
             self.save_language("en")
