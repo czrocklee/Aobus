@@ -20,11 +20,8 @@
 
 namespace ao::i18n::test
 {
-  TEST_CASE("AppKit messages - every message resolves in every maintained locale without English fallback")
+  TEST_CASE("AppKit messages - AppKit inventory and migrated messages resolve without English fallback")
   {
-    // Maintained locales are sparse by policy, but the AppKit desktop is
-    // translated as one unit. A missing override would fall back silently, and
-    // a new message with arguments fails here until it gains a sample.
     struct ArgumentSample final
     {
       MessageRef id;
@@ -46,6 +43,7 @@ namespace ao::i18n::test
       {SharedMessageId::ActivityDetailLabel, {{"severity", "S"}, {"message", "M"}}},
     };
 
+    // The two shared commands replace AppKit keys, so the appkit_ prefix alone would miss them.
     auto messages = std::views::filter(detail::kMessageDefinitions,
                                        [](detail::MessageDefinition const& message)
                                        {
