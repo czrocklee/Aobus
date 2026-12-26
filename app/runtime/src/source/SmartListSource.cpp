@@ -15,14 +15,17 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 namespace ao::rt
 {
-  SmartListSource::SmartListSource(TrackSourceLease sourceLease, SmartListEvaluator& evaluator)
+  SmartListSource::SmartListSource(TrackSourceLease sourceLease,
+                                   SmartListEvaluator& evaluator,
+                                   std::string initialExpression)
     : _sourceLease{std::move(sourceLease)}, _evaluator{&evaluator}
   {
-    setExpression("");
+    setExpression(std::move(initialExpression));
     _evaluator->registerList(*this);
   }
 

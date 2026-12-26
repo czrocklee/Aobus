@@ -12,7 +12,6 @@
 #include <optional>
 #include <ranges>
 #include <span>
-#include <vector>
 
 namespace ao::rt
 {
@@ -36,45 +35,42 @@ namespace ao::rt
     _updates.push_back(IndexedTrack{.index = finalIndex, .trackId = trackId});
   }
 
-  std::optional<delta::RegularTrackEditScript> TrackSourceDeltaBuilder::build() const
+  std::optional<delta::RegularTrackEditScript> TrackSourceDeltaBuilder::build()
   {
     if (_removals.empty() && _insertions.empty() && _updates.empty())
     {
       return std::nullopt;
     }
 
-    auto removals = _removals;
-    auto insertions = _insertions;
-    auto updates = _updates;
-    std::ranges::sort(removals, {}, &IndexedTrack::index);
-    std::ranges::sort(insertions, {}, &IndexedTrack::index);
-    std::ranges::sort(updates, {}, &IndexedTrack::index);
+    std::ranges::sort(_removals, {}, &IndexedTrack::index);
+    std::ranges::sort(_insertions, {}, &IndexedTrack::index);
+    std::ranges::sort(_updates, {}, &IndexedTrack::index);
 
-    for (std::size_t index = 0; index < removals.size(); ++index)
+    for (std::size_t index = 0; index < _removals.size(); ++index)
     {
-      auto const& removal = removals[index];
+      auto const& removal = _removals[index];
       AO_INVARIANT(removal.index < _initialSize);
-      AO_INVARIANT(index == 0 || removal.index != removals[index - 1].index);
+      AO_INVARIANT(index == 0 || removal.index != _removals[index - 1].index);
     }
 
-    for (std::size_t index = 1; index < insertions.size(); ++index)
+    for (std::size_t index = 1; index < _insertions.size(); ++index)
     {
-      AO_INVARIANT(insertions[index].index > insertions[index - 1].index);
+      AO_INVARIANT(_insertions[index].index > _insertions[index - 1].index);
     }
 
     auto coalescer = delta::Coalescer{};
 
-    for (auto const& removal : removals | std::views::reverse)
+    for (auto const& removal : _removals | std::views::reverse)
     {
       coalescer.appendRemove(removal.index, std::span{&removal.trackId, 1});
     }
 
-    for (auto const& insertion : insertions)
+    for (auto const& insertion : _insertions)
     {
       coalescer.appendInsert(insertion.index, std::span{&insertion.trackId, 1});
     }
 
-    for (auto const& update : updates)
+    for (auto const& update : _updates)
     {
       coalescer.appendUpdate(update.index, std::span{&update.trackId, 1});
     }

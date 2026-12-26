@@ -6,9 +6,11 @@
 #include <ao/CoreIds.h>
 #include <ao/compat/MoveOnlyFunction.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -81,14 +83,34 @@ namespace ao::rt
     void recordTransition(TrackId leavingTrackId, TrackId arrivingTrackId, TransitionOrigin origin);
 
     /** Scans for a valid history candidate without changing the stack. */
-    bool hasPrevious(std::span<TrackId const> projection, TrackId currentTrackId) const noexcept;
+    template<typename IsProjected>
+    bool hasPrevious(TrackId const currentTrackId, IsProjected const& isProjected) const
+    {
+      return std::ranges::any_of(
+        _history | std::views::reverse, [&](TrackId const id) { return id != currentTrackId && isProjected(id); });
+    }
 
     /**
      * Pops until a projected candidate different from the current track is
      * found. The returned entry is already removed, so a failed start is
      * discarded and the caller may continue the ordinary bounded failure walk.
      */
-    std::optional<TrackId> popPrevious(std::span<TrackId const> projection, TrackId currentTrackId);
+    template<typename IsProjected>
+    std::optional<TrackId> popPrevious(TrackId const currentTrackId, IsProjected const& isProjected)
+    {
+      while (!_history.empty())
+      {
+        auto const candidate = _history.back();
+        _history.pop_back();
+
+        if (candidate != currentTrackId && isProjected(candidate))
+        {
+          return candidate;
+        }
+      }
+
+      return std::nullopt;
+    }
 
     /** Clears transient candidate and history state on session invalidation. */
     void clear() noexcept;

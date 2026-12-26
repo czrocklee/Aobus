@@ -321,8 +321,7 @@ namespace ao::rt
       return std::unexpected{baseRes.error()};
     }
 
-    auto sourcePtr = std::make_shared<SmartListSource>(*baseRes, _smartEvaluator);
-    sourcePtr->setExpression(spec.filterExpression);
+    auto sourcePtr = std::make_shared<SmartListSource>(*baseRes, _smartEvaluator, spec.filterExpression);
     sourcePtr->reload();
     _adHocSources.insert_or_assign(spec, sourcePtr);
     return TrackSourceLease{std::move(sourcePtr)};
@@ -512,8 +511,7 @@ namespace ao::rt
   std::unique_ptr<ListOrderSource> TrackSourceCache::Impl::buildImplementation(library::ListView const& view,
                                                                                TrackSourceLease const& parentLease)
   {
-    auto filterSourcePtr = std::make_shared<SmartListSource>(parentLease, _smartEvaluator);
-    filterSourcePtr->setExpression(std::string{view.filter()});
+    auto filterSourcePtr = std::make_shared<SmartListSource>(parentLease, _smartEvaluator, std::string{view.filter()});
     filterSourcePtr->reload();
     auto filterLease = TrackSourceLease{std::move(filterSourcePtr)};
     auto const order = view.orderTrackIds();

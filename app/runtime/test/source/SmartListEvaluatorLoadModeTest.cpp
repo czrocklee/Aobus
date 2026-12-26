@@ -26,14 +26,25 @@ namespace ao::rt::test
     auto const sourcePtr = makeMutableTrackSource({both, second, first});
     auto engine = SmartListEvaluator{libraryFixture.library()};
 
-    auto invalidList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
-    auto hotList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
-    auto coldList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
-    invalidList.setExpression("   ");
-    hotList.setExpression("$year >= 2020");
-    coldList.setExpression("@duration >= 3m");
+    auto invalidList = SmartListSource{TrackSourceLease{sourcePtr}, engine, "   "};
+    auto hotList = SmartListSource{TrackSourceLease{sourcePtr}, engine, "$year >= 2020"};
+    auto coldList = SmartListSource{TrackSourceLease{sourcePtr}, engine, "@duration >= 3m"};
 
-    hotList.reload();
+    for (auto const* list : {&invalidList, &hotList, &coldList})
+    {
+      CHECK_FALSE(list->hasError());
+      CHECK(list->size() == 0);
+    }
+
+    SECTION("the metadata filter triggers the shared reload")
+    {
+      hotList.reload();
+    }
+
+    SECTION("the invalid filter triggers the shared reload")
+    {
+      invalidList.reload();
+    }
 
     CHECK(invalidList.hasError());
     CHECK(invalidList.size() == 0);
