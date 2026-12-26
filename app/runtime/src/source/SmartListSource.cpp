@@ -15,14 +15,18 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace ao::rt
 {
-  SmartListSource::SmartListSource(TrackSourceLease sourceLease, SmartListEvaluator& evaluator)
+  SmartListSource::SmartListSource(TrackSourceLease sourceLease,
+                                   SmartListEvaluator& evaluator,
+                                   std::string initialExpression)
     : _sourceLease{std::move(sourceLease)}, _evaluator{&evaluator}
   {
-    setExpression("");
+    setExpression(std::move(initialExpression));
     _evaluator->registerList(*this);
   }
 
@@ -46,7 +50,8 @@ namespace ao::rt
       _optPending->optError = std::move(error);
     };
 
-    auto parsedRes = query::parse(_optPending->expression.empty() ? "true" : _optPending->expression);
+    auto const expression = std::string_view{_optPending->expression};
+    auto parsedRes = query::parse(expression.empty() ? "true" : expression);
 
     if (!parsedRes)
     {

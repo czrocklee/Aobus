@@ -465,14 +465,12 @@ namespace ao::rt
 
   bool PlaybackCursorSession::hasShufflePrevious(TrackId const currentTrackId) const
   {
-    auto const projection = projectionSnapshot();
-    return _shuffleHistory.hasPrevious(projection, currentTrackId);
+    return _shuffleHistory.hasPrevious(currentTrackId, [this](TrackId const id) { return indexOf(id).has_value(); });
   }
 
   std::optional<TrackId> PlaybackCursorSession::popShufflePrevious(TrackId const currentTrackId)
   {
-    auto const projection = projectionSnapshot();
-    return _shuffleHistory.popPrevious(projection, currentTrackId);
+    return _shuffleHistory.popPrevious(currentTrackId, [this](TrackId const id) { return indexOf(id).has_value(); });
   }
 
   void PlaybackCursorSession::invalidateShuffleForwardCandidate() noexcept

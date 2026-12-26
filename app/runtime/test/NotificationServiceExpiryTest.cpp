@@ -21,9 +21,9 @@ namespace ao::rt::test
   {
     struct NotificationExpiryFixture final
     {
-      NotificationExpiryFixture()
+      explicit NotificationExpiryFixture(NotificationFeedLimits limits = {})
         : runtime{executor, 1, &sleeper}
-        , service{runtime}
+        , service{runtime, limits}
         , updateSub{
             service.onFeedUpdated([this](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); }),
           }
@@ -62,6 +62,32 @@ namespace ao::rt::test
     REQUIRE(fixture.updates.size() == 2);
     CHECK(fixture.updates.back().mutationKind == NotificationFeedMutationKind::Expired);
     CHECK(fixture.updates.back().id == id);
+  }
+
+  TEST_CASE("NotificationService expiry - history eviction preserves a transient entry and its timer", "[concurrency]")
+  {
+    auto fixture = NotificationExpiryFixture{{.maxEntries = 2}};
+    auto& service = fixture.service;
+    service.post(NotificationSeverity::Info, "temporary", NotificationLifetime::transient(std::chrono::seconds{30}));
+    REQUIRE(fixture.sleeper.tryWaitForCallCount(1));
+    service.post(NotificationSeverity::Info, "older", NotificationLifetime::history());
+
+    service.post(NotificationSeverity::Info, "incoming", NotificationLifetime::history());
+
+    auto const feed = service.feed();
+    REQUIRE(feed.entries.size() == 2);
+    REQUIRE(feed.entries[0].id == NotificationId{1});
+    CHECK(feed.entries[1].id == NotificationId{3});
+
+    REQUIRE(fixture.sleeper.tryFire(0));
+    fixture.executor.checkQueued();
+    fixture.executor.drain();
+
+    REQUIRE(fixture.updates.size() == 4);
+    CHECK(fixture.updates.back().mutationKind == NotificationFeedMutationKind::Expired);
+    CHECK(fixture.updates.back().id == NotificationId{1});
+    REQUIRE(service.feed().entries.size() == 1);
+    CHECK(service.feed().entries.front().id == NotificationId{3});
   }
 
   TEST_CASE("NotificationService expiry - retained lifetimes do not schedule expiry")

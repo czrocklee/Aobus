@@ -106,7 +106,8 @@ namespace ao::rt
         seenFields[index] = true;
       }
 
-      auto parsedRes = query::parse(state.quickFilterExpression.empty() ? "true" : state.quickFilterExpression);
+      auto const expression = std::string_view{state.quickFilterExpression};
+      auto parsedRes = query::parse(expression.empty() ? "true" : expression);
 
       if (!parsedRes)
       {

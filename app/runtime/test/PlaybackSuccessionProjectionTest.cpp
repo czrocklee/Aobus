@@ -152,6 +152,32 @@ namespace ao::rt::test
     CHECK(fixture.playbackTransport.clearPreparedNext().has_value() == refresh);
   }
 
+  TEST_CASE("PlaybackSuccession - shuffle Previous skips history excluded by the captured quick filter")
+  {
+    auto fixture = PlaybackSuccessionFixture{};
+    fixture.buildThreeTrackManualView(TrackListViewConfig{.filterExpression = "$year >= 1990"});
+    auto& succession = *fixture.successionPtr;
+    REQUIRE(fixture.playAndWait(fixture.firstTrackId));
+    REQUIRE(succession.tryMoveNext());
+    REQUIRE(succession.state().currentTrackId == fixture.secondTrackId);
+    REQUIRE(succession.tryMoveNext());
+    REQUIRE(succession.state().currentTrackId == fixture.thirdTrackId);
+    succession.setShuffleMode(ShuffleMode::On);
+
+    REQUIRE(fixture.commandsFixture.updateMetadata(
+      std::array{fixture.firstTrackId}, MetadataPatch{.optYear = std::uint16_t{1980}}));
+    auto const base = ao::test::requireValue(fixture.sources.acquire(fixture.listId));
+    REQUIRE(base->indexOf(fixture.firstTrackId));
+    REQUIRE(succession.state().hasPrevious);
+
+    REQUIRE(succession.tryMovePrevious());
+    REQUIRE(succession.state().currentTrackId == fixture.secondTrackId);
+    CHECK_FALSE(succession.state().hasPrevious);
+    CHECK_FALSE(succession.tryMovePrevious());
+    CHECK(succession.state().currentTrackId == fixture.secondTrackId);
+    CHECK(fixture.playbackTransport.state().nowPlaying.trackId == fixture.secondTrackId);
+  }
+
   TEST_CASE("PlaybackSuccession - smart membership changes retain current audio and a gap anchor")
   {
     auto fixture = PlaybackSuccessionFixture{};

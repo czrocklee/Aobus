@@ -29,7 +29,7 @@ namespace ao::rt
   class SmartListSource final : public TrackSource
   {
   public:
-    SmartListSource(TrackSourceLease sourceLease, SmartListEvaluator& evaluator);
+    SmartListSource(TrackSourceLease sourceLease, SmartListEvaluator& evaluator, std::string initialExpression = {});
     ~SmartListSource() override;
 
     SmartListSource(SmartListSource const&) = delete;
