@@ -51,10 +51,40 @@ namespace ao::i18n::detail::test
     REQUIRE_FALSE(changedRes);
     CHECK(changedRes.error().message.contains("different argument signature"));
 
-    auto const unknown = std::array{CatalogMessage{.id = "extension", .pattern = "Text"}};
+    auto const unknown = std::array{CatalogMessage{.id = "extension", .pattern = "{0}"}};
     auto unknownRes = validateTranslationCatalog(root, unknown);
     REQUIRE_FALSE(unknownRes);
     CHECK(unknownRes.error().message.contains("unknown message id"));
+  }
+
+  TEST_CASE("CatalogPattern - validates every root in order before checking translations")
+  {
+    auto const root = std::array{
+      CatalogMessage{.id = "known", .pattern = "{name}"},
+      CatalogMessage{.id = "untranslated", .pattern = "{0}"},
+      CatalogMessage{.id = "another", .pattern = "{0}"},
+    };
+    auto const translation = std::array{CatalogMessage{.id = "known", .pattern = "{wrong}"}};
+    auto const res = validateTranslationCatalog(root, translation);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::FormatRejected);
+    CHECK(res.error().message.starts_with("Root message 'untranslated':"));
+  }
+
+  TEST_CASE("CatalogPattern - duplicate root IDs use the first signature but still validate later patterns")
+  {
+    auto root = std::array{
+      CatalogMessage{.id = "title", .pattern = "{name}"},
+      CatalogMessage{.id = "other", .pattern = "Plain"},
+      CatalogMessage{.id = "title", .pattern = "{different}"},
+    };
+    auto const translation = std::array{CatalogMessage{.id = "title", .pattern = "{name}"}};
+    CHECK(validateTranslationCatalog(root, translation));
+
+    root.back().pattern = "{0}";
+    auto const res = validateTranslationCatalog(root, translation);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().message.starts_with("Root message 'title':"));
   }
 
   TEST_CASE("CatalogPattern - pseudo-localization preserves MessageFormat structure")

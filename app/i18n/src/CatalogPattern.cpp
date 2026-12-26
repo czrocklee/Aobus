@@ -24,6 +24,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -495,32 +496,30 @@ namespace ao::i18n::detail
   Result<> validateTranslationCatalog(std::span<CatalogMessage const> const root,
                                       std::span<CatalogMessage const> const translation)
   {
+    auto rootSignatures = std::unordered_map<std::string_view, std::vector<MessageArgumentSignature>>{};
+    rootSignatures.reserve(root.size());
+
     for (auto const& message : root)
     {
-      auto const signatureRes = messageArgumentSignature(message.pattern);
+      auto signatureRes = messageArgumentSignature(message.pattern);
 
       if (!signatureRes)
       {
         return makeError(
           signatureRes.error().code, std::format("Root message '{}': {}", message.id, signatureRes.error().message));
       }
+
+      rootSignatures.try_emplace(message.id, std::move(*signatureRes));
     }
 
     for (auto const& translated : translation)
     {
-      auto const rootEntry = std::ranges::find(root, translated.id, &CatalogMessage::id);
+      auto const rootEntry = rootSignatures.find(translated.id);
 
-      if (rootEntry == root.end())
+      if (rootEntry == rootSignatures.end())
       {
         return makeError(
           Error::Code::FormatRejected, std::format("Translation defines unknown message id '{}'", translated.id));
-      }
-
-      auto const rootSignatureRes = messageArgumentSignature(rootEntry->pattern);
-
-      if (!rootSignatureRes)
-      {
-        return std::unexpected{rootSignatureRes.error()};
       }
 
       auto const translatedSignatureRes = messageArgumentSignature(translated.pattern);
@@ -532,7 +531,7 @@ namespace ao::i18n::detail
           std::format("Translation message '{}': {}", translated.id, translatedSignatureRes.error().message));
       }
 
-      if (*rootSignatureRes != *translatedSignatureRes)
+      if (rootEntry->second != *translatedSignatureRes)
       {
         return makeError(Error::Code::FormatRejected,
                          std::format("Translation message '{}' has a different argument signature", translated.id));

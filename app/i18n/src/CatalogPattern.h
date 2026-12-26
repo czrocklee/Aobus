@@ -54,6 +54,7 @@ namespace ao::i18n::detail
   Result<std::vector<CatalogMessage>> projectWinUiResources(std::span<CatalogMessage const> messages,
                                                             MissingWinUiMessagePolicy missingMessagePolicy);
 
+  // Returns messages in ascending order by ID.
   Result<std::vector<CatalogMessage>> loadCompiledCatalog(std::string_view resourceDirectory, std::string_view locale);
   std::string renderIcuResource(std::string_view locale, std::span<CatalogMessage const> messages);
   std::string renderResw(std::span<CatalogMessage const> messages);
