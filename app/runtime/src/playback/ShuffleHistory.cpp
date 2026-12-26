@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -157,31 +156,6 @@ namespace ao::rt
     }
 
     _history.push_back(leavingTrackId);
-  }
-
-  bool ShuffleHistory::hasPrevious(std::span<TrackId const> const projection,
-                                   TrackId const currentTrackId) const noexcept
-  {
-    return std::ranges::any_of(_history | std::views::reverse,
-                               [&](TrackId const trackId)
-                               { return trackId != currentTrackId && containsTrack(projection, trackId); });
-  }
-
-  std::optional<TrackId> ShuffleHistory::popPrevious(std::span<TrackId const> const projection,
-                                                     TrackId const currentTrackId)
-  {
-    while (!_history.empty())
-    {
-      auto const candidate = _history.back();
-      _history.pop_back();
-
-      if (candidate != currentTrackId && containsTrack(projection, candidate))
-      {
-        return candidate;
-      }
-    }
-
-    return std::nullopt;
   }
 
   void ShuffleHistory::clear() noexcept

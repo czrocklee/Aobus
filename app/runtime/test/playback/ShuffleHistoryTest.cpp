@@ -23,6 +23,11 @@ namespace ao::rt::test
     constexpr auto kThirdTrack = TrackId{3};
     constexpr auto kFourthTrack = TrackId{4};
 
+    bool isAlwaysProjected(TrackId /*id*/) noexcept
+    {
+      return true;
+    }
+
     struct ScriptedCandidateChooser final
     {
       std::vector<TrackId> selections = {};
@@ -138,63 +143,75 @@ namespace ao::rt::test
   TEST_CASE("ShuffleHistory - forward and sequential previous transitions record the actual path")
   {
     auto history = ShuffleHistory{chooseFirst};
-    constexpr auto kProjection = std::array{kFirstTrack, kSecondTrack, kThirdTrack};
 
     history.recordTransition(kFirstTrack, kThirdTrack, ShuffleHistory::TransitionOrigin::Forward);
     history.recordTransition(kThirdTrack, kSecondTrack, ShuffleHistory::TransitionOrigin::SequentialPrevious);
 
     CHECK(history.historySize() == 2);
-    CHECK(history.popPrevious(kProjection, kSecondTrack) == kThirdTrack);
-    CHECK(history.popPrevious(kProjection, kSecondTrack) == kFirstTrack);
-    CHECK_FALSE(history.popPrevious(kProjection, kSecondTrack));
+    CHECK(history.popPrevious(kSecondTrack, isAlwaysProjected) == kThirdTrack);
+    CHECK(history.popPrevious(kSecondTrack, isAlwaysProjected) == kFirstTrack);
+    CHECK_FALSE(history.popPrevious(kSecondTrack, isAlwaysProjected));
   }
 
   TEST_CASE("ShuffleHistory - successful history previous walks backward without bouncing")
   {
     auto history = ShuffleHistory{chooseFirst};
-    constexpr auto kProjection = std::array{kFirstTrack, kSecondTrack, kThirdTrack};
     history.recordTransition(kFirstTrack, kSecondTrack, ShuffleHistory::TransitionOrigin::Forward);
     history.recordTransition(kSecondTrack, kThirdTrack, ShuffleHistory::TransitionOrigin::Forward);
 
-    auto const optFirstPrevious = history.popPrevious(kProjection, kThirdTrack);
+    auto const optFirstPrevious = history.popPrevious(kThirdTrack, isAlwaysProjected);
     REQUIRE(optFirstPrevious == kSecondTrack);
     history.recordTransition(kThirdTrack, *optFirstPrevious, ShuffleHistory::TransitionOrigin::HistoryPrevious);
 
     CHECK(history.historySize() == 1);
-    CHECK(history.popPrevious(kProjection, kSecondTrack) == kFirstTrack);
-    CHECK_FALSE(history.popPrevious(kProjection, kFirstTrack));
+    CHECK(history.popPrevious(kSecondTrack, isAlwaysProjected) == kFirstTrack);
+    CHECK_FALSE(history.popPrevious(kFirstTrack, isAlwaysProjected));
   }
 
   TEST_CASE("ShuffleHistory - hasPrevious scans membership without mutating stale or current entries")
   {
     auto history = ShuffleHistory{chooseFirst};
-    history.recordTransition(kFirstTrack, kSecondTrack, ShuffleHistory::TransitionOrigin::Forward);
-    history.recordTransition(kSecondTrack, kThirdTrack, ShuffleHistory::TransitionOrigin::Forward);
+    history.recordTransition(kFourthTrack, kSecondTrack, ShuffleHistory::TransitionOrigin::Forward);
+    history.recordTransition(kSecondTrack, kFirstTrack, ShuffleHistory::TransitionOrigin::Forward);
+    history.recordTransition(kFirstTrack, kThirdTrack, ShuffleHistory::TransitionOrigin::Forward);
     history.recordTransition(kThirdTrack, kFirstTrack, ShuffleHistory::TransitionOrigin::Forward);
-    constexpr auto kWithOlderCandidate = std::array{kFirstTrack, kSecondTrack};
-    constexpr auto kOnlyCurrent = std::array{kFirstTrack};
+    auto queries = std::vector<TrackId>{};
+    auto const isProjected = [&](TrackId const id)
+    {
+      queries.push_back(id);
+      return id != kThirdTrack;
+    };
+    auto const onlyCurrent = [&](TrackId const id)
+    {
+      queries.push_back(id);
+      return id == kFirstTrack;
+    };
 
-    CHECK(history.hasPrevious(kWithOlderCandidate, kFirstTrack));
-    CHECK_FALSE(history.hasPrevious(kOnlyCurrent, kFirstTrack));
-    CHECK(history.historySize() == 3);
+    CHECK(history.hasPrevious(kFirstTrack, isProjected));
+    queries.clear();
+    CHECK_FALSE(history.hasPrevious(kFirstTrack, onlyCurrent));
+    std::ranges::sort(queries);
+    CHECK(queries == std::vector{kSecondTrack, kThirdTrack, kFourthTrack});
+    CHECK(history.historySize() == 4);
 
-    CHECK(history.popPrevious(kWithOlderCandidate, kFirstTrack) == kSecondTrack);
+    queries.clear();
+    CHECK(history.popPrevious(kFirstTrack, isProjected) == kSecondTrack);
+    CHECK(queries == std::vector{kThirdTrack, kSecondTrack});
     CHECK(history.historySize() == 1);
-    CHECK_FALSE(history.popPrevious(kOnlyCurrent, kFirstTrack));
+    CHECK_FALSE(history.popPrevious(kFirstTrack, onlyCurrent));
     CHECK(history.historySize() == 0);
   }
 
   TEST_CASE("ShuffleHistory - failed history candidate remains popped so the walk can continue")
   {
     auto history = ShuffleHistory{chooseFirst};
-    constexpr auto kProjection = std::array{kFirstTrack, kSecondTrack, kThirdTrack};
     history.recordTransition(kFirstTrack, kSecondTrack, ShuffleHistory::TransitionOrigin::Forward);
     history.recordTransition(kSecondTrack, kThirdTrack, ShuffleHistory::TransitionOrigin::Forward);
 
-    auto const optFailedCandidate = history.popPrevious(kProjection, kThirdTrack);
+    auto const optFailedCandidate = history.popPrevious(kThirdTrack, isAlwaysProjected);
     REQUIRE(optFailedCandidate == kSecondTrack);
 
-    CHECK(history.popPrevious(kProjection, kThirdTrack) == kFirstTrack);
+    CHECK(history.popPrevious(kThirdTrack, isAlwaysProjected) == kFirstTrack);
     CHECK(history.historySize() == 0);
   }
 
@@ -224,18 +241,12 @@ namespace ao::rt::test
 
     CHECK_FALSE(history.pendingForwardCandidate());
     CHECK(history.historySize() == 0);
-    CHECK_FALSE(history.hasPrevious(kProjection, kSecondTrack));
+    CHECK_FALSE(history.hasPrevious(kSecondTrack, isAlwaysProjected));
   }
 
   TEST_CASE("ShuffleHistory - navigation history retains only the newest 64 entries")
   {
     auto history = ShuffleHistory{chooseFirst};
-    auto projection = std::vector<TrackId>{};
-
-    for (std::uint32_t value = 1; value <= 66; ++value)
-    {
-      projection.emplace_back(value);
-    }
 
     for (std::uint32_t value = 1; value <= 65; ++value)
     {
@@ -243,16 +254,12 @@ namespace ao::rt::test
     }
 
     REQUIRE(history.historySize() == ShuffleHistory::kHistoryCapacity);
-    auto popped = std::vector<TrackId>{};
 
-    while (auto const optTrackId = history.popPrevious(projection, TrackId{66}))
+    for (std::uint32_t expected = 65; expected > 1; --expected)
     {
-      popped.push_back(*optTrackId);
+      CHECK(history.popPrevious(TrackId{66}, isAlwaysProjected) == TrackId{expected});
     }
 
-    REQUIRE(popped.size() == ShuffleHistory::kHistoryCapacity);
-    CHECK(popped.front() == TrackId{65});
-    CHECK(popped.back() == TrackId{2});
-    CHECK_FALSE(std::ranges::contains(popped, TrackId{1}));
+    CHECK_FALSE(history.popPrevious(TrackId{66}, isAlwaysProjected));
   }
 } // namespace ao::rt::test

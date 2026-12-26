@@ -97,14 +97,16 @@ namespace ao::rt::test
       {
         beforeQuery();
         ++_shufflePreviousQueries;
-        return _shuffleHistory.hasPrevious(_trackIds, currentTrackId);
+        return _shuffleHistory.hasPrevious(
+          currentTrackId, [this](TrackId const id) { return std::ranges::contains(_trackIds, id); });
       }
 
       std::optional<TrackId> popShufflePrevious(TrackId const currentTrackId) override
       {
         beforeQuery();
         ++_shufflePreviousQueries;
-        return _shuffleHistory.popPrevious(_trackIds, currentTrackId);
+        return _shuffleHistory.popPrevious(
+          currentTrackId, [this](TrackId const id) { return std::ranges::contains(_trackIds, id); });
       }
 
       void invalidateShuffleForwardCandidate() noexcept override
