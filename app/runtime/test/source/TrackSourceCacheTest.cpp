@@ -3,6 +3,8 @@
 
 #include <ao/rt/source/TrackSourceCache.h>
 
+#include "async/testing/AsyncTestSupport.h"
+#include "async/testing/ExecutorTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/RuntimeOperationProbe.h"
@@ -25,6 +27,7 @@
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryAuthoring.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceDelta.h>
@@ -34,9 +37,12 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -47,6 +53,26 @@
 namespace ao::rt::test
 {
   using namespace ao::library;
+
+  namespace
+  {
+    ListId createRankedList(MusicLibrary& storage, std::initializer_list<TrackId> const order)
+    {
+      auto transaction = library::test::writeTransaction(storage);
+      auto builder = ListBuilder::makeEmpty();
+      builder.name("Ranked");
+
+      for (auto const id : order)
+      {
+        builder.orderTrackIds().add(id);
+      }
+
+      auto const listId = ao::test::requireValue(
+        transaction.apply([&builder](LibraryWrite& write) { return write.lists().create(builder); }));
+      REQUIRE(transaction.commit());
+      return listId;
+    }
+  } // namespace
 
   TEST_CASE("TrackSourceCache - acquire resolves only the explicit All Tracks virtual id")
   {
@@ -1011,6 +1037,95 @@ namespace ao::rt::test
     CHECK(removal.start == 0);
     CHECK(removal.trackIds == std::vector{deleted});
     CHECK(sourceTrackIds(lease.source()) == expected);
+
+    auto const nextBinding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, expected));
+    auto const nextMove =
+      ao::test::requireValue(commandsFixture.runTask(commands.moveListOrderAsync(nextBinding, {third}, first)));
+    REQUIRE(nextMove.status == AuthoringStatus::Applied);
+    CHECK(sourceTrackIds(lease.source()) == std::vector{third, first});
+  }
+
+  TEST_CASE("TrackSourceCache - first acquisition from All Tracks sees the deletion of the only saved rank")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const deleted = libraryFixture.addTrack("Deleted");
+    auto& storage = libraryFixture.library();
+    auto const listId = createRankedList(storage, {deleted});
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto commandsFixture = LibraryCommandsFixture{storage, changes, executor};
+    auto cache = TrackSourceCache{storage, changes};
+    cache.reloadAllTracks();
+    auto const allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
+    auto optLease = std::optional<TrackSourceLease>{};
+    auto optSpy = std::optional<TrackSourceBatchSpy>{};
+    std::size_t sizeAtAcquisition = 0;
+    auto const subscription = allTracks->subscribe(
+      [&](TrackSourceDelta const&)
+      {
+        if (auto leaseRes = cache.acquire(listId); leaseRes)
+        {
+          sizeAtAcquisition = (*leaseRes)->size();
+          optLease = std::move(*leaseRes);
+          optSpy.emplace(optLease->source());
+        }
+      });
+
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().deleteTrackAsync(deleted)));
+
+    REQUIRE(optLease);
+    CHECK(sizeAtAcquisition == 0);
+    CHECK((*optLease)->state() == TrackSourceState::Live);
+    CHECK((*optLease)->size() == 0);
+    REQUIRE(optSpy);
+    CHECK(optSpy->batches.empty());
+    auto const reacquired = ao::test::requireValue(cache.acquire(listId));
+    CHECK(&reacquired.source() == &optLease->source());
+  }
+
+  TEST_CASE("TrackSourceCache - first acquisition between commit and publication retains the new saved order",
+            "[concurrency]")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const first = libraryFixture.addTrack("First");
+    auto const deleted = libraryFixture.addTrack("Deleted");
+    auto const last = libraryFixture.addTrack("Last");
+    auto& storage = libraryFixture.library();
+    auto const listId = createRankedList(storage, {deleted, last});
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto commandsFixture = LibraryCommandsFixture{storage, changes, executor};
+    auto& commands = commandsFixture.commands();
+    auto cache = TrackSourceCache{storage, changes};
+    cache.reloadAllTracks();
+    auto const allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
+    auto const completedPtr = std::make_shared<std::atomic_bool>(false);
+    auto deletion =
+      commandsFixture.runtime().spawn(flagCompletionAsync(completedPtr, commands.deleteTrackAsync(deleted)));
+    REQUIRE(executor.tryWaitUntilQueued());
+    auto const committed = storage.libraryRevision(storage.readTransaction());
+    REQUIRE(committed == changes.appliedRevision() + 1);
+    REQUIRE(allTracks->indexOf(deleted));
+
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
+    auto const expected = std::vector{last, first};
+    CHECK(sourceTrackIds(lease.source()) == expected);
+    auto const spy = TrackSourceBatchSpy{lease.source()};
+    REQUIRE(executor.tryDrainUntil([&] { return completedPtr->load(); }));
+    REQUIRE(deletion.get());
+
+    CHECK(changes.appliedRevision() == committed);
+    CHECK(lease->state() == TrackSourceState::Live);
+    CHECK(sourceTrackIds(lease.source()) == expected);
+    CHECK(spy.batches.empty());
+
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, expected));
+    auto const move =
+      ao::test::requireValue(commandsFixture.runTask(commands.moveListOrderAsync(binding, {first}, last)));
+    REQUIRE(move.status == AuthoringStatus::Applied);
+    CHECK(sourceTrackIds(lease.source()) == std::vector{first, last});
+    REQUIRE(spy.batches.size() == 1);
+    CHECK(std::holds_alternative<delta::RegularTrackEditScript>(spy.batches.front()));
   }
 
   TEST_CASE("TrackSourceCache - explicit List removal publishes one final visible removal")

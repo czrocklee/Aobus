@@ -14,6 +14,7 @@
 #include <ao/utility/StrongTypeFormatter.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <optional>
@@ -44,9 +45,11 @@ namespace ao::rt
     return std::nullopt;
   }
 
-  CachedListSource::CachedListSource(CachedListSourceDefinition definition,
+  CachedListSource::CachedListSource(std::uint64_t const initialRevision,
+                                     CachedListSourceDefinition definition,
                                      std::unique_ptr<ListOrderSource> implementationPtr)
-    : _definition{std::move(definition)}
+    : _initialRevision{initialRevision}
+    , _definition{std::move(definition)}
     , _implementationPtr{std::move(implementationPtr)}
     , _lastPublishedSize{_implementationPtr ? _implementationPtr->size() : 0}
   {
@@ -120,8 +123,14 @@ namespace ao::rt
     invalidate();
   }
 
-  void CachedListSource::applyOrderEditScript(delta::RegularTrackEditScript const& script)
+  void CachedListSource::applyOrderEditScript(std::uint64_t const revision, delta::RegularTrackEditScript const& script)
   {
+    // A first acquisition after commit but before or during publication already read the edited ranks.
+    if (revision == _initialRevision)
+    {
+      return;
+    }
+
     _implementationPtr->applyOrderEditScript(script);
     syncOrderDefinition(*_implementationPtr);
   }
