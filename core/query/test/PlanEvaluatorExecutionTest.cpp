@@ -78,6 +78,27 @@ namespace ao::query::test
     CHECK_FALSE(evaluator.matchesFullPlan(falsePlan, emptyView));
   }
 
+  TEST_CASE("PlanEvaluator - switching plan sizes and rows does not carry over an earlier match")
+  {
+    auto const longPlan = compileOk(parseOk("$year = 2020 && @duration >= 180000"));
+    auto const shortPlan = compileOk(parseOk("$year = 2019"));
+    auto empty = ExecutionPlan{};
+    auto const current = TestTrack{TrackSpec{.year = 2020}};
+    auto const previous = TestTrack{TrackSpec{.year = 2019}};
+    auto const evaluator = PlanEvaluator{};
+
+    CHECK(evaluator.matches(longPlan, current.view()));
+    CHECK_FALSE(evaluator.matches(shortPlan, current.view()));
+    CHECK_FALSE(evaluator.matches(longPlan, previous.view()));
+    CHECK(evaluator.matches(shortPlan, previous.view()));
+    CHECK_FALSE(evaluator.matchesFullPlan(empty, previous.view()));
+    CHECK(evaluator.matches(longPlan, current.view()));
+    CHECK_FALSE(evaluator.matches(empty, current.view()));
+
+    empty.matchesAll = true;
+    CHECK(evaluator.matchesFullPlan(empty, previous.view()));
+  }
+
   TEST_CASE("PlanEvaluator - executes cold-only plans with cold-only track views")
   {
     auto const expr = parseOk("@duration >= 180000");
