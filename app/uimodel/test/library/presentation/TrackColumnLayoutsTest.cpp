@@ -82,20 +82,18 @@ namespace ao::uimodel::test
     layouts.restore(
       {{parentId, state}, {childId, state}, {unrelatedId, state}}, std::vector{parentId, childId, unrelatedId});
     auto removed = std::vector<ListId>{};
-    // A persisting observer snapshots from inside this callback, so the entry
-    // must already be gone by the time the change is announced.
+    auto const expected = TrackColumnLayouts::Snapshot{{unrelatedId, state}};
     auto const sub = layouts.signalChanged().connect(
-      [&removed, &layouts](ListId const listId) noexcept
+      [&removed, &layouts, &expected](ListId const listId) noexcept
       {
-        CHECK_FALSE(layouts.snapshot().contains(listId));
+        CHECK(layouts.snapshot() == expected);
         removed.push_back(listId);
       });
 
     REQUIRE(commandsFixture.runTask(commands.deleteListAndDescendantsAsync(parentId)));
 
     CHECK(removed == std::vector{parentId, childId});
-    REQUIRE(layouts.snapshot().size() == 1);
-    CHECK(layouts.snapshot().contains(unrelatedId));
+    CHECK(layouts.snapshot() == expected);
   }
 
   TEST_CASE("TrackColumnLayouts - library reset clears every layout")
@@ -107,12 +105,10 @@ namespace ao::uimodel::test
     auto const state = std::vector{TrackColumnState{.field = rt::TrackField::Duration, .width = 17}};
     layouts.restore({{ListId{42}, state}, {ListId{43}, state}}, std::vector{ListId{42}, ListId{43}});
     auto removed = std::vector<ListId>{};
-    // A persisting observer snapshots from inside this callback, so the entry
-    // must already be gone by the time the change is announced.
     auto const sub = layouts.signalChanged().connect(
       [&removed, &layouts](ListId const listId) noexcept
       {
-        CHECK_FALSE(layouts.snapshot().contains(listId));
+        CHECK(layouts.snapshot().empty());
         removed.push_back(listId);
       });
 

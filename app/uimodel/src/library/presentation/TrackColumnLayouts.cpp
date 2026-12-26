@@ -39,19 +39,8 @@ namespace ao::uimodel
 
   TrackColumnLayouts::TrackColumnLayouts(rt::LibraryChanges const& changes)
   {
-    _changesSubscription = changes.onChanged(
-      [this](rt::LibraryChangeSet const& changeSet)
-      {
-        auto const removedListIds = pruneChangedLists(_listLayouts, changeSet);
-
-        // An observer may destroy this owner; retain the signal for the whole batch.
-        auto const changedPtr = _changedPtr;
-
-        for (auto const listId : removedListIds)
-        {
-          changedPtr->emit(listId);
-        }
-      });
+    _changesSubscription = changes.onChanged([this](rt::LibraryChangeSet const& changeSet)
+                                             { pruneChangedLists(_listLayouts, changeSet, _changedPtr); });
   }
 
   TrackColumnLayouts::~TrackColumnLayouts() = default;

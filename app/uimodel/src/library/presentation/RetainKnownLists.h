@@ -4,20 +4,24 @@
 #pragma once
 
 #include <ao/CoreIds.h>
+#include <ao/async/Signal.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryChanges.h>
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <ranges>
 #include <span>
 #include <vector>
 
 namespace ao::uimodel
 {
-  // Finish pruning before observers can persist the remaining state or destroy its owner.
+  // The first observer can persist the whole map or destroy its owner. Retain the signal through the batch.
   template<typename Value>
-  std::vector<ListId> pruneChangedLists(std::map<ListId, Value>& entries, rt::LibraryChangeSet const& changeSet)
+  void pruneChangedLists(std::map<ListId, Value>& entries,
+                         rt::LibraryChangeSet const& changeSet,
+                         std::shared_ptr<async::Signal<ListId>> const changedPtr)
   {
     auto removedListIds = std::vector<ListId>{};
 
@@ -25,20 +29,24 @@ namespace ao::uimodel
     {
       removedListIds.append_range(entries | std::views::keys);
       entries.clear();
-      return removedListIds;
     }
-
-    removedListIds.reserve(changeSet.listsDeleted.size());
-
-    for (auto const listId : changeSet.listsDeleted)
+    else
     {
-      if (entries.erase(listId) > 0)
+      removedListIds.reserve(changeSet.listsDeleted.size());
+
+      for (auto const listId : changeSet.listsDeleted)
       {
-        removedListIds.push_back(listId);
+        if (entries.erase(listId) > 0)
+        {
+          removedListIds.push_back(listId);
+        }
       }
     }
 
-    return removedListIds;
+    for (auto const listId : removedListIds)
+    {
+      changedPtr->emit(listId);
+    }
   }
 
   /**
