@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ao.core import bazel_native as native
+from ao.policy import bazel_contract
 from ao.portal import bazel_validation, bazel_verify
 
 _TARGET = "//:native_policy_inputs"
@@ -66,8 +67,9 @@ if action == fixture['failed_action']:
         self.enterContext(patch.object(native, "require_supported_source"))
         self.enterContext(patch.object(bazel_verify, "PROJECT_ROOT", self.checkout))
         self.enterContext(patch.object(bazel_verify, "_expected_hardening_environment", return_value=_POLICY))
-        # Command-flow tests don't restate the lower-level compile/link policy.
-        self.validator = self.enterContext(patch.object(bazel_validation, "validate_native_policy", return_value=[]))
+
+    def stub_policy(self, *errors):
+        return self.enterContext(patch.object(bazel_validation, "validate_native_policy", return_value=list(errors)))
 
     def child(self, path, code):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,6 +123,8 @@ if action == fixture['failed_action']:
         self.write_facts(
             compiles=[
                 ("//tool:tool", ["external/tool/g++", "-c", "source.cpp"], True),
+                ("//app:c", [_COMPILER, "-c", "resource.c"], False),
+                ("//app:cpp", [_COMPILER, "-x", "c++", "-c", "resource.c"], False),
                 ("//app:generated", [_COMPILER, "-c", "bazel-out/configured/generated.cpp"], False),
                 ("//app:source", argv, False),
             ]
@@ -139,35 +143,54 @@ pathlib.Path({str(observed)!r}).touch()
 print({cc1!r}, file=sys.stderr)
 """,
         )
-        with patch.dict(os.environ, {"AMBIENT_DRIVER": "must not leak"}):
+        with (
+            patch.dict(os.environ, {"AMBIENT_DRIVER": "must not leak"}),
+            patch.object(bazel_validation, "_compile_actions", wraps=bazel_validation._compile_actions) as project,
+            patch.object(bazel_verify, "_expected_archive", return_value="ar"),
+            patch.object(bazel_verify, "_gcc_version", return_value="16"),
+            patch.object(bazel_contract, "compile_contract_errors", return_value=[]) as policy,
+            patch.object(bazel_contract, "link_archive_contract_errors", return_value=([], {})),
+        ):
             self.assertEqual(self.verify(), 0, self.diagnostics.getvalue())
+        project.assert_called_once()
+        self.assertEqual(
+            [action.label for action in policy.call_args.args[0]],
+            ["//tool:tool", "//app:cpp", "//app:generated", "//app:source"],
+        )
+        (receipt_path,) = self.tree.glob("contracts/debug/verify-*/receipt.json")
+        receipt = json.loads(receipt_path.read_bytes())
+        self.assertEqual(receipt["counts"], {"compiles": 4, "first_party": 4, "execution_compiles": 1, "spa": 0})
+        self.assertEqual(receipt["driver"]["label"], "//app:source")
         self.assertTrue(observed.is_file())
         self.assertIn("info", self.calls.read_text().splitlines())
 
     def test_failed_output_query_preserves_the_native_exit_and_diagnostic(self):
+        validator = self.stub_policy()
         self.assertEqual(self.verify(failed_action="cquery"), 29)
-        self.validator.assert_not_called()
+        validator.assert_not_called()
         self.assertEqual(self.calls.read_text().splitlines(), ["build", "cquery"])
         log = next(self.tree.glob("contracts/debug/verify-*/files.stderr.log"))
         self.assertIn("native child failure at cquery", log.read_text())
         self.assertIn(str(log), self.diagnostics.getvalue())
 
     def test_wrong_configured_facts_cannot_yield_a_green_verdict(self):
+        validator = self.stub_policy()
         self.write_facts(mode="fastbuild")
         self.assertEqual(self.verify(), 1)
         self.assertIn("fastbuild", self.diagnostics.getvalue())
         self.assertIn("debug", self.diagnostics.getvalue())
-        self.validator.assert_not_called()
+        validator.assert_not_called()
 
     def test_policy_violations_fail_without_starting_the_driver(self):
         self.write_facts()
         violation = "//app:source uses a downgraded language standard"
-        self.validator.return_value = [violation]
+        self.stub_policy(violation)
         self.assertEqual(self.verify(reported_facts=str(self.facts)), 1)
         self.assertIn(violation, self.diagnostics.getvalue())
         self.assertEqual(self.calls.read_text().splitlines(), ["build", "cquery"])
 
     def test_windows_release_uses_the_frozen_toolset_not_the_ambient_one(self):
+        validator = self.stub_policy()
         self.write_facts(platform="windows", mode="opt", profile="release")
         (self.prepared / "request.json").write_text(
             '{"compiler_environment": {"VCToolsVersion": "14.51.11111"}}', encoding="utf-8"
@@ -177,7 +200,7 @@ print({cc1!r}, file=sys.stderr)
             patch.dict(os.environ, {"VCToolsVersion": "14.50.11111"}),
         ):
             self.assertEqual(self.verify("release", reported_facts=str(self.facts)), 0, self.diagnostics.getvalue())
-        self.assertEqual(self.validator.call_args.kwargs["windows_tools_version"], "14.51.11111")
+        self.assertEqual(validator.call_args.kwargs["windows_tools_version"], "14.51.11111")
         self.assertEqual(self.calls.read_text().splitlines(), ["build", "cquery"])
 
     def test_successful_driver_exit_does_not_hide_disabled_gcc_stack_protection(self):

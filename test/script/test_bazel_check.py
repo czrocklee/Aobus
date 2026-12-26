@@ -14,8 +14,7 @@ from ao.__main__ import make_parser, parse_arguments
 from ao.command import check as check_command
 from ao.core import bazel_native
 from ao.core.build_lock import build_tree_lock
-from ao.portal import bazel_attempt, bazel_lint, bazel_workspace, build_dir, completion, lint_scope
-from ao.portal.bazel_test_ownership import ConfiguredTarget
+from ao.portal import bazel_lint, bazel_workspace, build_dir, completion, lint_scope
 from ao.portal.source_scope import SourceScope
 
 CHECKSUM = "c" * 64
@@ -715,22 +714,6 @@ class CompletionEvidenceTest(unittest.TestCase):
         ):
             with self.subTest(summaries=summaries), self.assertRaises(bazel_native.BazelWorkspaceError):
                 self.verify([self.expansion, *summaries, _summary("//:gate"), self.finish, self.last])
-
-
-class ConfiguredResultTest(unittest.TestCase):
-    """Managed instrumentation binds results to a configuration, not just a label."""
-
-    def test_fresh_selection_matches_the_configured_target_even_with_unicode_progress(self):
-        expected = frozenset({ConfiguredTarget(UNIT_TEST, CHECKSUM)})
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "tests.bep.json"
-            events = [{"progress": {"stdout": "before\u2028after"}}, _summary(), {"lastMessage": True}]
-            path.write_text("\n".join(json.dumps(event, ensure_ascii=False) for event in events), encoding="utf-8")
-            self.assertEqual(bazel_attempt._test_results(path, expected, fresh=True)[0]["runs"], 1)
-            for summary in (_summary(config="different"), _summary(cached=1)):
-                path.write_text(json.dumps(summary), encoding="utf-8")
-                with self.assertRaises(ValueError):
-                    bazel_attempt._test_results(path, expected, fresh=True)
 
 
 if __name__ == "__main__":

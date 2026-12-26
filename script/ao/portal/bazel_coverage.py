@@ -252,6 +252,7 @@ def _bep_producer(event: Mapping[str, Any]) -> None:
 
 
 def _events(path: Path) -> list[dict[str, Any]]:
+    # BEP records use LF; Unicode separators can occur inside JSON strings.
     result = [json.loads(row) for row in path.read_text(encoding="utf-8").split("\n") if row.strip(" \t\r")]
     if not result or not all(isinstance(item, dict) for item in result) or result[-1].get("lastMessage") is not True:
         raise ValueError("incomplete coverage BEP")
@@ -696,12 +697,12 @@ def _expand(arguments: list[str], params: dict[str, Any], active: tuple[str, ...
 def _action_proof(document: dict[str, Any], require_application: bool) -> dict[str, int]:
     vocabulary = bazel_contract.coverage_vocabulary()
     compiles = bazel_contract.extract_compile_actions(document)
-    target = [
-        action
-        for action in compiles
+    selected = {
+        index: action
+        for index, action in enumerate(compiles)
         if not action.is_tool and re.match(_INSTRUMENTATION_FILTER, action.label.lstrip("@"))
-    ]
-    if not target:
+    }
+    if not selected:
         raise ValueError("coverage analysis has no production/test compile actions")
     instrumentation = vocabulary.counter_flags
 
@@ -730,12 +731,12 @@ def _action_proof(document: dict[str, Any], require_application: bool) -> dict[s
                 raise ValueError(f"forwarded coverage option cannot prove safe counters: {label}: {argument}")
             forwarded = is_wrapper and not separator
 
-    for action in compiles:
+    for index, action in enumerate(compiles):
         flags = set(action.argv)
         reject_forwarded(action.argv, action.label)
         if action.is_tool and any(coverage_option(argument) for argument in action.argv):
             raise ValueError(f"coverage leaked into exec compilation: {action.label}")
-        if action in target and not instrumentation <= flags:
+        if index in selected and not instrumentation <= flags:
             raise ValueError(f"owned target compile is not gcov instrumented: {action.label}")
         measured = bool(flags & (instrumentation | vocabulary.driver_flags))
         if measured and not action.is_tool:
@@ -754,7 +755,7 @@ def _action_proof(document: dict[str, Any], require_application: bool) -> dict[s
     if require_application and not any(
         _application_path(action.label.lstrip("@").removeprefix("//").partition(":")[0])
         and any(arg.endswith(".cpp") and _application_path(arg) for arg in action.argv)
-        for action in target
+        for action in selected.values()
     ):
         raise ValueError("coverage analysis has no actual app implementation compile")
     configurations = bazel_contract._unique_pairs(
@@ -793,7 +794,11 @@ def _action_proof(document: dict[str, Any], require_application: bool) -> dict[s
             links += 1
     if not links:
         raise ValueError("coverage analysis has no instrumented link action")
-    return {"target_compiles": len(target), "exec_compiles": sum(action.is_tool for action in compiles), "links": links}
+    return {
+        "target_compiles": len(selected),
+        "exec_compiles": sum(action.is_tool for action in compiles),
+        "links": links,
+    }
 
 
 def _action_graph(
@@ -1517,7 +1522,7 @@ def _measure(
         raise ValueError("coverage diagnostic archive retention was incomplete; see receipt")
     if _sha(actions) != actions_sha256 or _source_identity(PROJECT_ROOT) != identity:
         raise ValueError("configured source mapping evidence or authored sources changed during coverage")
-    results = bazel_attempt._test_results(bep, expected, fresh=True)
+    results = bazel_attempt._test_results(events, expected, fresh=True)
     if any(result["runs"] != 1 for result in results):
         raise ValueError("coverage tests did not execute exactly once")
     artifacts = _test_artifacts(events, expected, root=attempt.tree)

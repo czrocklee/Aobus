@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -66,13 +66,11 @@ def _labels(text: str) -> list[str]:
 
 
 def _test_results(
-    path: Path, expected: frozenset[bazel_test_ownership.ConfiguredTarget], *, fresh: bool
+    events: Sequence[dict[str, Any]], expected: frozenset[bazel_test_ownership.ConfiguredTarget], *, fresh: bool
 ) -> list[dict[str, Any]]:
     """Bind passing BEP summaries and their execution/cache counts to the exact selection."""
     if not expected:
         raise ValueError("completion selected no compatible test executables")
-    # BEP records use LF; Unicode separators can occur inside JSON strings.
-    events = [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip(" \t\r")]
     observed: dict[bazel_test_ownership.ConfiguredTarget, dict[str, Any]] = {}
     for event in events:
         if "testSummary" not in event:

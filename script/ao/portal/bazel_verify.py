@@ -446,12 +446,13 @@ def verify(
                 )
             windows_tools_version = version
             receipt["vc_tools_version"] = version
+        actions = bazel_validation._compile_actions(document["records"])
         errors = bazel_validation.validate_native_policy(
             document,
+            actions,
             compiler_include_roots=compiler_include_roots,
             windows_tools_version=windows_tools_version,
         )
-        actions = bazel_validation._compile_actions(document["records"])
         first_party = [action for action in actions if _first_party(action)]
         receipt["counts"] = {
             "compiles": len(actions),
@@ -470,7 +471,7 @@ def verify(
             return 1
         if host == "linux":
             representative, driver_configuration, primary, expected_environment = bazel_validation._driver_inputs(
-                document, PROJECT_ROOT
+                document, actions, PROJECT_ROOT
             )
             captured_compiler = representative.argv[0]
             if Path(captured_compiler).is_absolute():
