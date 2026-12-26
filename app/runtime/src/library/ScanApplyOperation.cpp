@@ -1581,7 +1581,7 @@ namespace ao::rt
     auto builder = library::FileManifestBuilder::fromView(*optManifest);
     builder.status(library::FileStatus::Missing);
 
-    if (auto res = trackWriter.updateManifest(item.uri, builder); !res)
+    if (auto res = trackWriter.updateManifest(item.uri, std::move(builder)); !res)
     {
       reportFailure(item.uri, "update manifest for", res.error().message);
       return;

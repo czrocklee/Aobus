@@ -115,6 +115,9 @@ namespace ao::library
     Result<> validateResourceReferences(TrackBuilder const& track) const;
     Result<CurrentTrack> validateStructure(TrackId id, TrackBuilder const& track, bool hotOnly = false) const;
     Result<> updateValidated(TrackId id, TrackBuilder const& track, CurrentTrack const& current);
+    Result<> updateExistingManifest(std::string_view uri,
+                                    FileManifestView const& current,
+                                    FileManifestBuilder const& manifestBuilder);
     Result<> replaceWhole(TrackId id,
                           TrackBuilder const& track,
                           FileManifestBuilder const& manifest,

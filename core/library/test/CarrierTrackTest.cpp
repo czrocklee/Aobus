@@ -459,6 +459,76 @@ namespace ao::library::test
     CHECK(std::ranges::equal(manifest.segmentTrackIds(), std::array{ids[1], ids[0]}));
   }
 
+  TEST_CASE("Carrier Track - same-URI relink updates file facts without rebinding members")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const ids = createCarrier(library);
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [](LibraryWrite& write)
+      {
+        auto manifest = FileManifestBuilder::makeEmpty();
+        manifest.trackId(TrackId{999}).fileSize(54321).status(FileStatus::Missing);
+        return write.tracks().relinkCarrier("disc.flac", "disc.flac", manifest);
+      }));
+    REQUIRE(transaction.commit());
+
+    auto const read = library.readTransaction();
+    auto const optManifest = library.manifest().reader(read).get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->fileSize() == 54321);
+    CHECK(optManifest->status() == FileStatus::Missing);
+    CHECK(optManifest->trackId() == kInvalidTrackId);
+    CHECK(optManifest->totalFrames() == 2000);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
+
+    auto const tracks = library.tracks().reader(read);
+    auto const optFirst = tracks.get(ids[1]);
+    auto const optLast = tracks.get(ids[0]);
+    REQUIRE(optFirst);
+    REQUIRE(optLast);
+    CHECK(optFirst->property().uri() == "disc.flac");
+    CHECK(optLast->property().uri() == "disc.flac");
+    CHECK(optFirst->property().segment() == TrackSegment{.startFrame = 0, .frameCount = 588, .ordinal = 2});
+    CHECK(optLast->property().segment() == TrackSegment{.startFrame = 1000, .frameCount = 588, .ordinal = 9});
+  }
+
+  TEST_CASE("Carrier Track - manifest updates check the target before rejecting invalid file facts")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const ids = createCarrier(library);
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        auto writer = write.tracks();
+        auto invalid = FileManifestBuilder::makeEmpty();
+        invalid.audioPayloadLength(1);
+        auto const missingIdRes = writer.updateManifest(TrackId{999}, invalid);
+        REQUIRE_FALSE(missingIdRes);
+        CHECK(missingIdRes.error().code == Error::Code::NotFound);
+        auto const missingUriRes = writer.updateManifest("missing.flac", invalid);
+        REQUIRE_FALSE(missingUriRes);
+        CHECK(missingUriRes.error().code == Error::Code::NotFound);
+        auto const rejectedRes = writer.updateManifest(ids[0], invalid);
+        REQUIRE_FALSE(rejectedRes);
+        CHECK(rejectedRes.error().code == Error::Code::CorruptData);
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+
+    auto const read = library.readTransaction();
+    auto const manifests = library.manifest().reader(read);
+    CHECK_FALSE(manifests.get("missing.flac"));
+    auto const optManifest = manifests.get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->fileSize() == 12345);
+    CHECK(optManifest->audioPayloadLength() == 0);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
+  }
+
   TEST_CASE("Carrier Track - whole file conflicts and conversions cannot bypass aggregate creation")
   {
     auto const temp = ao::test::TempDir{};
@@ -482,6 +552,9 @@ namespace ao::library::test
         CHECK_FALSE(writer.replace(id, tracks[0], FileManifestBuilder::makeEmpty()));
         CHECK_FALSE(writer.relink(id, tracks[0], FileManifestBuilder::makeEmpty()));
         CHECK_FALSE(writer.relinkCarrier("disc.flac", "other.flac", FileManifestBuilder::makeEmpty()));
+        auto const sameUriRes = writer.relinkCarrier("disc.flac", "disc.flac", FileManifestBuilder::makeEmpty());
+        REQUIRE_FALSE(sameUriRes);
+        CHECK(sameUriRes.error().code == Error::Code::InvalidInput);
         CHECK_FALSE(writer.get(id)->property().segment());
         CHECK(writer.manifest("disc.flac")->trackId() == id);
         return {};
@@ -492,7 +565,7 @@ namespace ao::library::test
     CHECK(library.manifest().reader(read).get("disc.flac")->segmentCount() == 0);
   }
 
-  TEST_CASE("Carrier Track - relink onto a taken URI conflicts and noncanonical URIs are input errors")
+  TEST_CASE("Carrier Track - relink retries with a borrowed URI after a conflict and noncanonical input")
   {
     auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
@@ -526,11 +599,36 @@ namespace ao::library::test
           CHECK(updateRes.error().code == Error::Code::InvalidInput);
         }
 
-        CHECK(writer.manifest("disc.flac")->segmentCount() == 2);
-        CHECK(writer.get(ids[0])->property().uri() == "disc.flac");
-        CHECK(writer.manifest("taken.flac")->segmentCount() == 0);
-        return {};
+        auto const optCurrent = writer.manifest("disc.flac");
+        REQUIRE(optCurrent);
+        CHECK(optCurrent->segmentCount() == 2);
+        auto const optTaken = writer.manifest("taken.flac");
+        REQUIRE(optTaken);
+        CHECK(optTaken->segmentCount() == 0);
+        auto const optMember = writer.get(ids[0]);
+        REQUIRE(optMember);
+        auto const oldUri = optMember->property().uri();
+        REQUIRE(oldUri == "disc.flac");
+        return writer.relinkCarrier(oldUri, "moved.flac", FileManifestBuilder::makeEmpty());
       }));
+    REQUIRE(transaction.commit());
+
+    auto const read = library.readTransaction();
+    auto const manifests = library.manifest().reader(read);
+    CHECK_FALSE(manifests.get("disc.flac"));
+    CHECK(manifests.get("taken.flac"));
+    auto const optMoved = manifests.get("moved.flac");
+    REQUIRE(optMoved);
+    CHECK(std::ranges::equal(optMoved->segmentTrackIds(), std::array{ids[1], ids[0]}));
+
+    auto const tracks = library.tracks().reader(read);
+
+    for (auto const id : ids)
+    {
+      auto const optTrack = tracks.get(id);
+      REQUIRE(optTrack);
+      CHECK(optTrack->property().uri() == "moved.flac");
+    }
   }
 
   TEST_CASE("Carrier Track - a later root failure rolls back aggregate membership relink and removal")
