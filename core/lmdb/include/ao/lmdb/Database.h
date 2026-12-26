@@ -115,6 +115,8 @@ namespace ao::lmdb
       std::span<std::byte const> _bytes;
 
       friend class Iterator;
+      friend class Reader;
+      friend class Writer;
     };
 
     struct EndSentinel
