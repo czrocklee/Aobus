@@ -89,7 +89,7 @@ namespace ao::uimodel
                                                              rt::NotificationFeedState const& initialFeed)
     : _textCatalog{std::move(textCatalog)}
   {
-    projectDetail(initialFeed);
+    projectNotificationDetails(initialFeed);
     projectPersistentCompact(initialFeed);
   }
 
@@ -106,7 +106,7 @@ namespace ao::uimodel
     }
 
     auto const& feed = *update.feedPtr;
-    projectDetail(feed);
+    projectNotificationDetails(feed);
 
     if (isLibraryTaskActive())
     {
@@ -206,7 +206,7 @@ namespace ao::uimodel
       return;
     }
 
-    projectDetail(feed);
+    projectNotificationDetails(feed);
 
     if (isLibraryTaskActive())
     {
@@ -214,6 +214,7 @@ namespace ao::uimodel
     }
     else
     {
+      _state.detail.optLibraryTask.reset();
       projectPersistentCompact(feed);
     }
   }
@@ -222,7 +223,7 @@ namespace ao::uimodel
   {
     rememberHiddenCompactSources();
     setCompact({});
-    projectDetail(feed);
+    projectNotificationDetails(feed);
   }
 
   void ActivityStatusFeedProjection::hideDetailNotification(rt::NotificationId const id,
@@ -241,7 +242,7 @@ namespace ao::uimodel
     }
 
     bool const compactReferencedHiddenSource = std::ranges::contains(_compactSourceNotificationIds, id);
-    projectDetail(feed);
+    projectNotificationDetails(feed);
 
     if (compactReferencedHiddenSource && !isLibraryTaskActive())
     {
@@ -251,7 +252,7 @@ namespace ao::uimodel
 
   void ActivityStatusFeedProjection::autoDismissCompact(rt::NotificationFeedState const& feed)
   {
-    projectDetail(feed);
+    projectNotificationDetails(feed);
     projectPersistentCompact(feed);
   }
 
@@ -260,7 +261,7 @@ namespace ao::uimodel
     return _state;
   }
 
-  void ActivityStatusFeedProjection::projectDetail(rt::NotificationFeedState const& feed)
+  void ActivityStatusFeedProjection::projectNotificationDetails(rt::NotificationFeedState const& feed)
   {
     pruneHiddenSources(feed);
 
@@ -284,18 +285,7 @@ namespace ao::uimodel
 
     std::ranges::sort(items, [](auto const& lhs, auto const& rhs) { return lhs.id > rhs.id; });
 
-    auto optLibraryTask = std::optional<ActivityTaskDetail>{};
-
-    if (isLibraryTaskActive())
-    {
-      auto const& progress = _libraryProgressStates.back();
-      optLibraryTask = ActivityTaskDetail{
-        .message = libraryTaskProgressDetail(_textCatalog, progress.kind, progress.subject),
-        .progressFraction = progress.fraction,
-      };
-    }
-
-    _state.detail = ActivityDetailState{.items = std::move(items), .optLibraryTask = std::move(optLibraryTask)};
+    _state.detail.items = std::move(items);
   }
 
   void ActivityStatusFeedProjection::projectPersistentCompact(rt::NotificationFeedState const& feed,
@@ -417,7 +407,7 @@ namespace ao::uimodel
                                                     rt::NotificationFeedState const& feed)
   {
     _textCatalog = std::move(textCatalog);
-    projectDetail(feed);
+    projectNotificationDetails(feed);
 
     if (isLibraryTaskActive())
     {

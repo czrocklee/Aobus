@@ -37,12 +37,17 @@ namespace ao::uimodel::test
     projection.handleLibraryTaskProgress(
       libraryTaskProgress(rt::LibraryTaskProgressKind::Scanning, "track.flac", 0.625));
     auto const previous = projection.viewState().compact.text;
+    auto const& optTask = projection.viewState().detail.optLibraryTask;
+    REQUIRE(optTask);
+    auto const previousDetail = optTask->message;
     projection.setTextCatalog(ao::test::messageCatalog("de"), feed({}));
     CHECK(projection.viewState().compact.text != previous);
     CHECK(projection.viewState().compact.kind == ActivityStatusKind::Processing);
     CHECK(projection.viewState().compact.optProgressFraction == 0.625);
-    REQUIRE(projection.viewState().detail.optLibraryTask);
-    CHECK(projection.viewState().detail.optLibraryTask->progressFraction == 0.625);
+    REQUIRE(optTask);
+    CHECK(optTask->message != previousDetail);
+    CHECK(optTask->message.contains("track.flac"));
+    CHECK(optTask->progressFraction == 0.625);
   }
 
   TEST_CASE("ActivityStatusFeedProjection - projects compact state from runtime priority")
@@ -146,7 +151,7 @@ namespace ao::uimodel::test
     }
   }
 
-  TEST_CASE("ActivityStatusFeedProjection - finishing an overlapping export restores active scan progress")
+  TEST_CASE("ActivityStatusFeedProjection - overlapping tasks retain detail until both finish")
   {
     auto feedProjection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), feed({})};
     auto const scanId = rt::LibraryTaskProgressId{11};
@@ -156,20 +161,41 @@ namespace ao::uimodel::test
     feedProjection.handleLibraryTaskProgress(
       libraryTaskProgress(rt::LibraryTaskProgressKind::Exporting, "backup.yaml", 0.0, exportId));
 
-    REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Processing);
-    CHECK(feedProjection.viewState().compact.text == "Exporting: backup.yaml");
+    auto const& compact = feedProjection.viewState().compact;
+    REQUIRE(compact.kind == ActivityStatusKind::Processing);
+    CHECK(compact.text == "Exporting: backup.yaml");
 
-    feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(exportId), feed({}));
+    auto const notifications = feed({entry(rt::NotificationId{1}, rt::NotificationSeverity::Warning, "Warning")});
+    feedProjection.handleFeedUpdated(postedUpdate(notifications, rt::NotificationId{1}));
+    auto const& detail = feedProjection.viewState().detail;
+    REQUIRE(detail.items.size() == 1);
+    REQUIRE(detail.optLibraryTask);
+    CHECK(detail.optLibraryTask->message == "Exporting: backup.yaml");
 
-    CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Processing);
-    CHECK(feedProjection.viewState().compact.text == "Scanning library");
-    CHECK(feedProjection.viewState().compact.optProgressFraction == 0.4);
-    REQUIRE(feedProjection.viewState().detail.optLibraryTask);
-    CHECK(feedProjection.viewState().detail.optLibraryTask->progressFraction == 0.4);
+    SECTION("finishing the foreground export restores the scan")
+    {
+      feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(exportId), notifications);
+      CHECK(compact.kind == ActivityStatusKind::Processing);
+      CHECK(compact.text == "Scanning library");
+      CHECK(compact.optProgressFraction == 0.4);
+      REQUIRE(detail.optLibraryTask);
+      CHECK(detail.optLibraryTask->message == "Scanning: album.flac");
+      CHECK(detail.optLibraryTask->progressFraction == 0.4);
+      feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(scanId), notifications);
+    }
 
-    feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(scanId), feed({}));
+    SECTION("finishing the background scan leaves the export visible")
+    {
+      feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(scanId), notifications);
+      CHECK(compact.kind == ActivityStatusKind::Processing);
+      CHECK(compact.text == "Exporting: backup.yaml");
+      REQUIRE(detail.optLibraryTask);
+      CHECK(detail.optLibraryTask->message == "Exporting: backup.yaml");
+      feedProjection.handleLibraryProgressFinished(libraryTaskProgressFinished(exportId), notifications);
+    }
 
-    CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Idle);
-    CHECK_FALSE(feedProjection.viewState().detail.optLibraryTask);
+    CHECK(compact.kind == ActivityStatusKind::Warning);
+    CHECK(compact.text == "Warning");
+    CHECK_FALSE(detail.optLibraryTask);
   }
 } // namespace ao::uimodel::test

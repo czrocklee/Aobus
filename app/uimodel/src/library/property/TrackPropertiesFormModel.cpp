@@ -19,7 +19,6 @@
 #include <ao/uimodel/library/track/TrackAuthoring.h>
 
 #include <algorithm>
-#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -286,23 +285,24 @@ namespace ao::uimodel
 
   TrackCreditSections TrackPropertiesFormModel::creditSections() const
   {
-    auto sections = _capturedCredits;
-
-    if (_optPendingCredits)
+    if (!_optPendingCredits)
     {
-      auto entriesByKind = std::array<std::vector<library::Credit>, library::kCreditKindCount>{};
+      return _capturedCredits;
+    }
 
-      for (auto const& entry : _optPendingCredits->entries)
+    auto sections = TrackCreditSections{};
+
+    for (std::size_t i = 0; i < sections.size(); ++i)
+    {
+      if (_optPendingCredits->kinds.test(i))
       {
-        entriesByKind[static_cast<std::size_t>(entry.kind)].push_back(entry);
+        auto const entries = std::ranges::equal_range(
+          _optPendingCredits->entries, static_cast<library::CreditKind>(i), {}, &library::Credit::kind);
+        sections[i].optValue.emplace(entries.begin(), entries.end());
       }
-
-      for (std::size_t i = 0; i < sections.size(); ++i)
+      else
       {
-        if (_optPendingCredits->kinds.test(i))
-        {
-          sections[i] = {.optValue = std::move(entriesByKind[i])};
-        }
+        sections[i] = _capturedCredits[i];
       }
     }
 
