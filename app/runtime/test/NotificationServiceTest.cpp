@@ -206,6 +206,78 @@ namespace ao::rt::test
     CHECK(service.feed().entries[2].id == thirdPinnedId);
   }
 
+  TEST_CASE("NotificationService - eviction skips a pinned head and removes the oldest history entry")
+  {
+    auto fixture = NotificationServiceFixture{{.maxEntries = 3}};
+    auto& service = fixture.service;
+    service.post(NotificationSeverity::Warning, "pinned", NotificationLifetime::pinned());
+    service.post(NotificationSeverity::Info, "older", NotificationLifetime::history());
+    service.post(NotificationSeverity::Info, "newer", NotificationLifetime::history());
+
+    service.post(NotificationSeverity::Info, "incoming", NotificationLifetime::history());
+
+    auto const feed = service.feed();
+    REQUIRE(feed.entries.size() == 3);
+    CHECK(feed.entries[0].id == NotificationId{1});
+    CHECK(feed.entries[1].id == NotificationId{3});
+    CHECK(feed.entries[2].id == NotificationId{4});
+  }
+
+  TEST_CASE("NotificationService - zero capacity rejects history without publishing")
+  {
+    auto fixture = NotificationServiceFixture{{.maxEntries = 0}};
+    auto& service = fixture.service;
+    bool published = false;
+    auto const sub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { published = true; });
+
+    service.post(NotificationSeverity::Info, "no room", NotificationLifetime::history());
+
+    CHECK_FALSE(published);
+    CHECK(service.feed().entries.empty());
+  }
+
+  TEST_CASE("NotificationService - a sole keyed report becomes evictable only after changing to history")
+  {
+    auto fixture = NotificationServiceFixture{{.maxEntries = 1}};
+    auto& service = fixture.service;
+    auto updates = std::vector<NotificationFeedUpdate>{};
+    auto const sub =
+      service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
+    auto const key = NotificationReportKey{"runtime.operation.current"};
+    auto request = NotificationRequest{.message = "report", .lifetime = NotificationLifetime::pinned()};
+    service.createOrUpdate(key, request);
+    REQUIRE(updates.size() == 1);
+    REQUIRE(updates.front().feedPtr);
+
+    service.post(NotificationSeverity::Info, "incoming", NotificationLifetime::history());
+
+    REQUIRE(updates.size() == 1);
+    CHECK(service.feed().entries == updates.front().feedPtr->entries);
+    request.lifetime = NotificationLifetime::history();
+    service.createOrUpdate(key, request);
+    service.post(NotificationSeverity::Info, "incoming", NotificationLifetime::history());
+
+    REQUIRE(updates.size() == 3);
+
+    for (auto const& update : updates)
+    {
+      REQUIRE(update.feedPtr);
+      REQUIRE(update.feedPtr->entries.size() == 1);
+      CHECK(update.feedPtr->entries.front().id == update.id);
+    }
+
+    CHECK(updates[0].mutationKind == NotificationFeedMutationKind::Posted);
+    CHECK(updates[0].id == NotificationId{1});
+    CHECK(updates[0].feedPtr->entries.front().lifetime == NotificationLifetime::pinned());
+    CHECK(updates[1].mutationKind == NotificationFeedMutationKind::ReportUpdated);
+    CHECK(updates[1].id == NotificationId{1});
+    CHECK(updates[1].feedPtr->entries.front().lifetime == NotificationLifetime::history());
+    CHECK(updates[2].mutationKind == NotificationFeedMutationKind::Posted);
+    CHECK(updates[2].id == NotificationId{2});
+    CHECK(std::get<std::string>(updates[2].feedPtr->entries.front().message) == "incoming");
+    CHECK(service.feed().entries == updates[2].feedPtr->entries);
+  }
+
   TEST_CASE("NotificationService - keyed report coalesces and suppresses identical updates")
   {
     auto fixture = NotificationServiceFixture{};

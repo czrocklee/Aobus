@@ -32,7 +32,6 @@
 #include <unordered_map>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace ao::rt
 {
@@ -177,6 +176,8 @@ namespace ao::rt
         throw;
       }
 
+      AO_INVARIANT(expiryRegistrations.size() == immutableFeedPtr->entries.size());
+
       // Reentrant observers see the new snapshot, id watermark, and expiry identities together.
       feedPtr = std::move(immutableFeedPtr);
       nextId = committedNextId;
@@ -250,35 +251,6 @@ namespace ao::rt
       return registrationPtr;
     }
 
-    bool isFeedWithinCapacity(NotificationFeedState const& candidate) const noexcept
-    {
-      return candidate.entries.size() <= limits.maxEntries;
-    }
-
-    std::optional<std::vector<NotificationId>> evictHistoryToFit(NotificationFeedState& candidate,
-                                                                 NotificationId const protectedId) const
-    {
-      auto evictedIds = std::vector<NotificationId>{};
-
-      while (!isFeedWithinCapacity(candidate))
-      {
-        auto const entryIter = std::ranges::find_if(
-          candidate.entries,
-          [&](NotificationEntry const& entry)
-          { return entry.id != protectedId && entry.lifetime.kind() == NotificationLifetimeKind::History; });
-
-        if (entryIter == candidate.entries.end())
-        {
-          return std::nullopt;
-        }
-
-        evictedIds.push_back(entryIter->id);
-        candidate.entries.erase(entryIter);
-      }
-
-      return evictedIds;
-    }
-
     void rejectMutation(NotificationFeedMutationKind const mutationKind,
                         NotificationId const id,
                         std::string_view const reason) const
@@ -347,18 +319,34 @@ namespace ao::rt
         return;
       }
 
-      auto candidatePtr = mutableFeedCopy();
-      candidatePtr->entries.push_back(std::move(entry));
-      auto optEvictedIds = evictHistoryToFit(*candidatePtr, id);
+      auto const& entries = feedPtr->entries;
+      auto oldestHistory = entries.end();
 
-      if (!optEvictedIds)
+      if (entries.size() == limits.maxEntries)
       {
-        rejectMutation(NotificationFeedMutationKind::Posted,
-                       kInvalidNotificationId,
-                       "feed capacity is exhausted by non-evictable entries");
-        return;
+        oldestHistory = std::ranges::find_if(entries,
+                                             [](NotificationEntry const& existing)
+                                             { return existing.lifetime.kind() == NotificationLifetimeKind::History; });
+
+        if (oldestHistory == entries.end())
+        {
+          rejectMutation(NotificationFeedMutationKind::Posted,
+                         kInvalidNotificationId,
+                         "feed capacity is exhausted by non-evictable entries");
+          return;
+        }
       }
 
+      auto candidatePtr = mutableFeedCopy();
+      auto optEvictedId = std::optional<NotificationId>{};
+
+      if (oldestHistory != entries.end())
+      {
+        optEvictedId = oldestHistory->id;
+        candidatePtr->entries.erase(candidatePtr->entries.begin() + (oldestHistory - entries.begin()));
+      }
+
+      candidatePtr->entries.push_back(std::move(entry));
       auto expiryRegistrationPtr = prepareExpiry(candidatePtr->entries.back());
       commit(std::move(candidatePtr),
              NotificationFeedMutationKind::Posted,
@@ -369,16 +357,16 @@ namespace ao::rt
                auto const inserted = expiryRegistrations.try_emplace(id, std::move(expiryRegistrationPtr)).second;
                AO_INVARIANT(inserted);
 
-               for (auto const evictedId : *optEvictedIds)
+               if (optEvictedId)
                {
-                 expiryRegistrations.erase(evictedId);
+                 expiryRegistrations.erase(*optEvictedId);
                }
              });
     }
 
     async::Runtime& runtime;
     async::Executor& executor;
-    NotificationFeedLimits limits;
+    NotificationFeedLimits const limits;
     std::shared_ptr<NotificationFeedState const> feedPtr;
     std::uint64_t nextId = 0;
     std::deque<NotificationFeedUpdate> pendingUpdates;
