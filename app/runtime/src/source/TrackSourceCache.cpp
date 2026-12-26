@@ -260,13 +260,13 @@ namespace ao::rt
       }
 
       std::visit(
-        [&sourcePtr, listId = contentChange.listId, this](auto const& operation)
+        [&sourcePtr, listId = contentChange.listId, revision = event.libraryRevision, this](auto const& operation)
         {
           using Operation = std::remove_cvref_t<decltype(operation)>;
 
           if constexpr (std::same_as<Operation, delta::RegularTrackEditScript>)
           {
-            sourcePtr->applyOrderEditScript(operation);
+            sourcePtr->applyOrderEditScript(revision, operation);
           }
           else
           {
@@ -493,7 +493,8 @@ namespace ao::rt
     auto definition = definitionOf(listId, *optView);
     auto const parentId = definition.parentId;
     auto implementationPtr = buildImplementation(*optView, *parentRes);
-    auto sourcePtr = std::make_shared<CachedListSource>(std::move(definition), std::move(implementationPtr));
+    auto sourcePtr = std::make_shared<CachedListSource>(
+      _library.libraryRevision(transaction), std::move(definition), std::move(implementationPtr));
     _sources.insert_or_assign(listId, sourcePtr);
     linkGraph(listId, parentId);
     return TrackSourceLease{std::move(sourcePtr)};

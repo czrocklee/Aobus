@@ -11,6 +11,7 @@
 #include <ao/rt/source/TrackSourceDelta.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,7 +37,9 @@ namespace ao::rt
   class CachedListSource final : public TrackSource
   {
   public:
-    CachedListSource(CachedListSourceDefinition definition, std::unique_ptr<ListOrderSource> implementationPtr);
+    CachedListSource(std::uint64_t initialRevision,
+                     CachedListSourceDefinition definition,
+                     std::unique_ptr<ListOrderSource> implementationPtr);
     ~CachedListSource() override;
 
     CachedListSource(CachedListSource const&) = delete;
@@ -51,7 +54,7 @@ namespace ao::rt
     bool trySynchronizeOrderDefinition(CachedListSourceDefinition const& definition);
     void semanticInvalidate();
 
-    void applyOrderEditScript(delta::RegularTrackEditScript const& script);
+    void applyOrderEditScript(std::uint64_t revision, delta::RegularTrackEditScript const& script);
 
     std::size_t size() const override;
     TrackId trackIdAt(std::size_t index) const override;
@@ -63,6 +66,7 @@ namespace ao::rt
     void subscribeToImplementation();
     void handleImplementationBatch(TrackSourceDelta const& batch);
 
+    std::uint64_t const _initialRevision;
     CachedListSourceDefinition _definition{};
     std::unique_ptr<ListOrderSource> _implementationPtr;
     async::Subscription _implementationSubscription;
