@@ -10,13 +10,14 @@
 #include <iterator>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace ao::uimodel
 {
-  bool TrackDisplayIndex::tryReset(std::size_t const rowCount, std::span<TrackDisplaySection const> const sections)
+  namespace
   {
-    if (!sections.empty())
+    bool isValidMapping(std::size_t const rowCount, std::span<TrackDisplaySection const> const sections)
     {
       std::size_t expectedStart = 0;
 
@@ -30,14 +31,19 @@ namespace ao::uimodel
         expectedStart += section.count;
       }
 
-      if (expectedStart != rowCount)
-      {
-        return false;
-      }
+      return sections.empty() || expectedStart == rowCount;
+    }
+  } // namespace
+
+  bool TrackDisplayIndex::tryReset(std::size_t const rowCount, std::span<TrackDisplaySection const> const sections)
+  {
+    if (!isValidMapping(rowCount, sections))
+    {
+      return false;
     }
 
-    _rowCount = rowCount;
     _sections.assign(sections.begin(), sections.end());
+    _rowCount = rowCount;
     return true;
   }
 
@@ -53,7 +59,16 @@ namespace ao::uimodel
       sections.push_back({.start = rows.start, .count = rows.count});
     }
 
-    return tryReset(projection.size(), sections);
+    auto const rowCount = projection.size();
+
+    if (!isValidMapping(rowCount, sections))
+    {
+      return false;
+    }
+
+    _sections = std::move(sections);
+    _rowCount = rowCount;
+    return true;
   }
 
   void TrackDisplayIndex::clear() noexcept

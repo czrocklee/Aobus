@@ -94,6 +94,13 @@ namespace ao::uimodel::test
     CHECK(optRow->kind == TrackDisplayItemKind::TrackRow);
     CHECK(projection.trackIdAt(optRow->sourceIndex) == last);
 
+    auto const incomplete = std::to_array<TrackDisplaySection>({{.start = 0, .count = 1}});
+    CHECK_FALSE(index.tryReset(2, incomplete));
+    CHECK(index.rowCount() == 3);
+    CHECK(index.itemAt(3) ==
+          TrackDisplayItem{.kind = TrackDisplayItemKind::GroupHeader, .sourceIndex = 2, .groupIndex = 1});
+    CHECK(index.displayIndexOfSourceRow(2) == 4);
+
     projection.setPresentation({});
     REQUIRE(index.tryReset(projection));
     CHECK(index.displayCount() == 3);
