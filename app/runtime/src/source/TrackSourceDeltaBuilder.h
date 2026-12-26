@@ -34,7 +34,7 @@ namespace ao::rt
     void insert(std::size_t postRemovalIndex, TrackId trackId);
     void update(std::size_t finalIndex, TrackId trackId);
 
-    std::optional<delta::RegularTrackEditScript> build() const;
+    std::optional<delta::RegularTrackEditScript> build();
 
   private:
     struct IndexedTrack final
