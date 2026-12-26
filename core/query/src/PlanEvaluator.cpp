@@ -376,13 +376,6 @@ namespace ao::query
         return;
       }
 
-      if (field == Field::Tag)
-      {
-        auto const tagId = boundDictionaryId(dictionaryIds, instr.dictionarySymbol);
-        reg(registers, instr.operand - 1) = tagId != kInvalidDictionaryId && track.tags().has(tagId) ? 1 : 0;
-        return;
-      }
-
       if (isStringField(field))
       {
         auto const optFieldText = readStringFieldValue(track, field, dictionaryIds, instr.dictionarySymbol);
