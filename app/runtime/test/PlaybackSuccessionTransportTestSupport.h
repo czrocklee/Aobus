@@ -112,12 +112,19 @@ namespace ao::rt::test::playback_succession
     std::shared_ptr<audio::test::BlockingPreparationGate> _gatePtr;
   };
 
+  enum class BlockedPreparationFailure : std::uint8_t
+  {
+    Never,
+    Once,
+    Always,
+  };
+
   struct PlaybackSuccessionTransportFixtureConfig final
   {
     std::shared_ptr<audio::test::BlockingPreparationGate> blockingGatePtr{};
     std::filesystem::path blockedFileName{};
     std::shared_ptr<DecoderActivationGate> activationGatePtr{};
-    bool failBlockedPreparation = false;
+    BlockedPreparationFailure blockedPreparationFailure = BlockedPreparationFailure::Never;
     bool blockEveryLookahead = false;
     std::vector<std::filesystem::path> finalOpenFailureFileNames{};
     std::vector<std::filesystem::path> stagedFailureFileNames{};

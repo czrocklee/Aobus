@@ -28,6 +28,7 @@
 #include <atomic>
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -196,6 +197,63 @@ namespace ao::rt::test
       std::vector<ReportCount> reports;
     };
   } // namespace
+
+  TEST_CASE("PlaybackService - a start from a track open failure observer settles exactly once", "[concurrency]")
+  {
+    auto const retrySameTrack = GENERATE(false, true);
+    CAPTURE(retrySameTrack);
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto tracks = playback_succession::PlaybackSuccessionTransportFixture{
+      playback_succession::PlaybackSuccessionTransportFixtureConfig{
+        .blockingGatePtr = gatePtr,
+        .blockedFileName = "transport-playable-0.flac",
+        .blockedPreparationFailure = playback_succession::BlockedPreparationFailure::Once,
+      }};
+    tracks.buildTwoTrackManualView();
+    auto const replacementTrackId = retrySameTrack ? tracks.firstTrackId : tracks.secondTrackId;
+    auto playback = tracks.createPlayback();
+    auto guard = playback_succession::PreparationReleaseGuard{gatePtr};
+    auto& executor = tracks.transport.executor;
+    auto failures = std::vector<TrackId>{};
+    auto settlements = std::vector<TrackId>{};
+    bool admitted = false;
+    auto const settled = tracks.successionPtr->onExplicitStartSettled(
+      [&] { settlements.push_back(tracks.successionPtr->state().currentTrackId); });
+    auto const subscription = tracks.transport.notificationService.onFeedUpdated(
+      [&](NotificationFeedUpdate const& update)
+      {
+        auto const* report = changedReport(update);
+
+        if (report == nullptr || report->templateId != NotificationReportTemplate::PlaybackTrackOpenFailed)
+        {
+          return;
+        }
+
+        failures.push_back(report->trackId);
+
+        if (failures.size() == 1 && report->trackId == tracks.firstTrackId)
+        {
+          admitted = playback.commands().startFromView(tracks.viewId, replacementTrackId).has_value();
+        }
+      });
+
+    REQUIRE(playback.commands().startFromView(tracks.viewId, tracks.firstTrackId));
+    REQUIRE(gatePtr->tryWaitForEntry());
+    guard.release();
+    REQUIRE(executor.tryDrainUntil([&] { return !failures.empty(); }));
+    REQUIRE(admitted);
+    executor.drain();
+    tracks.settleLookaheadPreparation();
+
+    CHECK(failures == std::vector{tracks.firstTrackId});
+    CHECK(settlements == std::vector{replacementTrackId});
+    auto const& state = playback.snapshot();
+    CHECK(state.succession.sourceState == PlaybackSourceState::Live);
+    CHECK(state.succession.currentTrackId == replacementTrackId);
+    CHECK(state.transport.nowPlaying.trackId == replacementTrackId);
+    CHECK(state.transport.transport == audio::Transport::Playing);
+    CHECK(state.transport.occurrenceId != PlaybackOccurrenceId{});
+  }
 
   TEST_CASE("PlaybackService - grouped skip observer commands follow recovery to the next track", "[concurrency]")
   {

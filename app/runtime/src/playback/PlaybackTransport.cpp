@@ -1871,6 +1871,9 @@ namespace ao::rt
 
         if (!preparedRes)
         {
+          // Retire the failed candidate before a notification observer can start its replacement inline.
+          completion(std::unexpected{preparedRes.error()});
+
           if (preparedRes.error().code != Error::Code::Conflict)
           {
             impl->postOrUpdateFailureNotification(PlaybackFailure{
@@ -1883,7 +1886,6 @@ namespace ao::rt
             });
           }
 
-          completion(std::unexpected{preparedRes.error()});
           return;
         }
 
