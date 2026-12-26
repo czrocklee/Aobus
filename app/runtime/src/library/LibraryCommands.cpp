@@ -133,8 +133,9 @@ namespace ao::rt
 
     library::ListBuilder listWithOrder(library::ListView const& view, std::span<TrackId const> orderTrackIds)
     {
-      auto builder = library::ListBuilder::fromView(view);
-      builder.orderTrackIds().clear();
+      AO_EXPECTS(view.isValid(), "Cannot prepare a List from an invalid view");
+      auto builder = library::ListBuilder::makeEmpty();
+      builder.parentId(view.parentId()).name(view.name()).description(view.description()).filter(view.filter());
 
       for (auto const trackId : orderTrackIds)
       {

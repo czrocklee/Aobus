@@ -15,6 +15,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/FileManifestView.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackLayout.h>
@@ -50,54 +51,19 @@ namespace ao::library
       return std::string{optView->property().uri()};
     }
 
-    void requireManifestBinding(FileManifestStore::Writer const& writer, std::string_view const uri, TrackId const id)
+    void requireManifestBinding(FileManifestView const& manifest, std::string_view const uri, TrackId const id)
     {
-      auto const optManifest = writer.get(uri);
-
-      AO_INVARIANT(optManifest, "Track {} has no manifest binding for '{}' after library validation", id.raw(), uri);
-      AO_INVARIANT(optManifest->trackId() == id || std::ranges::contains(optManifest->segmentTrackIds(), id),
-                   "Manifest '{}' refers to Track {} instead of {} after library validation",
+      AO_INVARIANT(manifest.trackId() == id || std::ranges::contains(manifest.segmentTrackIds(), id),
+                   "Manifest '{}' does not bind Track {} after library validation",
                    uri,
-                   optManifest->trackId().raw(),
                    id.raw());
     }
 
-    struct CarrierMember final
+    void requireManifestBinding(FileManifestStore::Writer const& writer, std::string_view const uri, TrackId const id)
     {
-      TrackId id{};
-      TrackSegment segment{};
-      SampleRate sampleRate{};
-    };
-
-    Result<> validateCarrier(std::vector<CarrierMember>& members, std::uint64_t totalFrames)
-    {
-      if (members.empty() || members.size() > kMaxTrackSegmentOrdinal || totalFrames == 0)
-      {
-        return makeError(Error::Code::InvalidInput, "Carrier must have 1..99 members and a positive extent");
-      }
-
-      std::ranges::sort(members, {}, [](CarrierMember const& member) { return member.segment.ordinal; });
-      std::uint16_t previousOrdinal = 0;
-      std::uint64_t previousEnd = 0;
-      auto const rate = members.front().sampleRate;
-
-      for (auto const& member : members)
-      {
-        auto const& segment = member.segment;
-
-        if (segment.ordinal == 0 || segment.ordinal > kMaxTrackSegmentOrdinal || segment.ordinal <= previousOrdinal ||
-            segment.startFrame < previousEnd || segment.startFrame > totalFrames || segment.frameCount == 0 ||
-            segment.frameCount > totalFrames - segment.startFrame || member.sampleRate != rate ||
-            !segmentDuration(segment.frameCount, rate))
-        {
-          return makeError(Error::Code::InvalidInput, "Carrier ranges, ordinals, extent, or sample rates disagree");
-        }
-
-        previousOrdinal = segment.ordinal;
-        previousEnd = segment.startFrame + segment.frameCount;
-      }
-
-      return {};
+      auto const optManifest = writer.get(uri);
+      AO_INVARIANT(optManifest, "Track {} has no manifest binding for '{}' after library validation", id.raw(), uri);
+      requireManifestBinding(*optManifest, uri, id);
     }
 
     void throwAfterMutation(Error error)
@@ -105,6 +71,50 @@ namespace ao::library
       lmdb::detail::throwTransactionFailure(std::move(error));
     }
   } // namespace
+
+  struct TrackWriter::CurrentTrack final
+  {
+    std::string uri;
+    bool isSegment;
+  };
+
+  struct TrackWriter::CarrierMember final
+  {
+    std::variant<TrackId, std::size_t> idSource;
+    TrackSegment segment{};
+    SampleRate sampleRate{};
+  };
+
+  Result<> TrackWriter::validateCarrier(std::span<CarrierMember> members, std::uint64_t totalFrames)
+  {
+    if (members.empty() || members.size() > kMaxTrackSegmentOrdinal || totalFrames == 0)
+    {
+      return makeError(Error::Code::InvalidInput, "Carrier must have 1..99 members and a positive extent");
+    }
+
+    std::ranges::sort(members, {}, [](CarrierMember const& member) { return member.segment.ordinal; });
+    std::uint16_t previousOrdinal = 0;
+    std::uint64_t previousEnd = 0;
+    auto const rate = members.front().sampleRate;
+
+    for (auto const& member : members)
+    {
+      auto const& segment = member.segment;
+
+      if (segment.ordinal == 0 || segment.ordinal > kMaxTrackSegmentOrdinal || segment.ordinal <= previousOrdinal ||
+          segment.startFrame < previousEnd || segment.startFrame > totalFrames || segment.frameCount == 0 ||
+          segment.frameCount > totalFrames - segment.startFrame || member.sampleRate != rate ||
+          !segmentDuration(segment.frameCount, rate))
+      {
+        return makeError(Error::Code::InvalidInput, "Carrier ranges, ordinals, extent, or sample rates disagree");
+      }
+
+      previousOrdinal = segment.ordinal;
+      previousEnd = segment.startFrame + segment.frameCount;
+    }
+
+    return {};
+  }
 
   TrackWriter::TrackWriter(WriteTransaction& transaction)
     : _transaction{&transaction}
@@ -133,7 +143,9 @@ namespace ao::library
     return validateResourceReferences(track);
   }
 
-  Result<> TrackWriter::validateStructure(TrackId id, TrackBuilder const& track, bool hotOnly) const
+  Result<TrackWriter::CurrentTrack> TrackWriter::validateStructure(TrackId id,
+                                                                   TrackBuilder const& track,
+                                                                   bool hotOnly) const
   {
     auto const optCurrent = get(id);
 
@@ -156,7 +168,7 @@ namespace ao::library
         Error::Code::InvalidInput, "Track mutation cannot change segment structure, URI, or sample rate");
     }
 
-    return {};
+    return CurrentTrack{.uri = std::string{property.uri()}, .isSegment = optSegment.has_value()};
   }
 
   Result<> TrackWriter::validateResourceReferences(TrackBuilder const& track) const
@@ -293,7 +305,7 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "Carrier URI is not canonical");
     }
 
-    auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     if (manifestWriter.get(uri))
     {
@@ -302,8 +314,10 @@ namespace ao::library
 
     auto members = std::vector<CarrierMember>{};
 
-    for (auto const& track : tracks)
+    for (std::size_t index = 0; index < tracks.size(); ++index)
     {
+      auto const& track = tracks[index];
+
       if (auto validationRes = validate(track); !validationRes)
       {
         return std::unexpected{validationRes.error()};
@@ -316,7 +330,7 @@ namespace ao::library
         return makeError(Error::Code::InvalidInput, "Carrier members must be segments of the same URI");
       }
 
-      members.push_back({.segment = *optSegment, .sampleRate = track.property().sampleRate()});
+      members.push_back({.idSource = index, .segment = *optSegment, .sampleRate = track.property().sampleRate()});
     }
 
     if (auto validationRes = validateCarrier(members, totalFrames); !validationRes)
@@ -324,42 +338,7 @@ namespace ao::library
       return std::unexpected{validationRes.error()};
     }
 
-    auto const prepared =
-      detail::TrackPreparation::stageValidatedMembers(tracks, *_transaction, _transaction->resourceStore()).finish();
-
-    auto ids = std::vector<TrackId>{};
-    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-
-    for (std::size_t index = 0; index < prepared.size(); ++index)
-    {
-      auto idRes = createPreparedTrackRecord(writer, prepared[index].first, prepared[index].second);
-
-      if (!idRes)
-      {
-        throwAfterMutation(std::move(idRes.error()));
-      }
-
-      ids.push_back(*idRes);
-      auto const optSegment = tracks[index].property().segment();
-      AO_INVARIANT(optSegment, "Validated carrier builder lost its segment");
-      auto const ordinal = optSegment->ordinal;
-      std::ranges::find_if(members, [ordinal](auto const& member) { return member.segment.ordinal == ordinal; })->id =
-        *idRes;
-    }
-
-    auto orderedIds = std::vector<TrackId>{};
-
-    for (auto const& member : members)
-    {
-      orderedIds.push_back(member.id);
-    }
-
-    if (auto putRes = manifestWriter.put(std::move(*unboundRes).bindCarrier(orderedIds, totalFrames)); !putRes)
-    {
-      throwAfterMutation(std::move(putRes.error()));
-    }
-
-    return ids;
+    return createCarrierMembers(tracks, members, std::move(*unboundRes), totalFrames);
   }
 
   Result<std::vector<TrackId>> TrackWriter::addCarrierMembers(std::string_view uri,
@@ -395,11 +374,13 @@ namespace ao::library
       AO_INVARIANT(optView, "Validated carrier references a missing Track");
       auto const optSegment = optView->property().segment();
       AO_INVARIANT(optSegment, "Validated carrier member lost its segment");
-      members.push_back({.id = id, .segment = *optSegment, .sampleRate = optView->property().sampleRate()});
+      members.push_back({.idSource = id, .segment = *optSegment, .sampleRate = optView->property().sampleRate()});
     }
 
-    for (auto const& track : tracks)
+    for (std::size_t index = 0; index < tracks.size(); ++index)
     {
+      auto const& track = tracks[index];
+
       if (auto validationRes = validate(track); !validationRes)
       {
         return std::unexpected{validationRes.error()};
@@ -412,7 +393,7 @@ namespace ao::library
         return makeError(Error::Code::InvalidInput, "New carrier members must name the carrier URI");
       }
 
-      members.push_back({.segment = *optSegment, .sampleRate = track.property().sampleRate()});
+      members.push_back({.idSource = index, .segment = *optSegment, .sampleRate = track.property().sampleRate()});
     }
 
     if (auto validationRes = validateCarrier(members, totalFrames); !validationRes)
@@ -422,15 +403,25 @@ namespace ao::library
 
     auto unboundRes = manifestBuilder.validate(uri);
     AO_INVARIANT(unboundRes);
+    return createCarrierMembers(tracks, members, std::move(*unboundRes), totalFrames);
+  }
+
+  std::vector<TrackId> TrackWriter::createCarrierMembers(std::span<TrackBuilder const> tracks,
+                                                         std::span<CarrierMember const> members,
+                                                         FileManifestBuilder::Unbound manifest,
+                                                         std::uint64_t totalFrames)
+  {
+    auto ids = std::vector<TrackId>{};
+    ids.reserve(tracks.size());
+    auto orderedIds = std::vector<TrackId>{};
+    orderedIds.reserve(members.size());
     auto const prepared =
       detail::TrackPreparation::stageValidatedMembers(tracks, *_transaction, _transaction->resourceStore()).finish();
-
-    auto ids = std::vector<TrackId>{};
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
 
-    for (std::size_t index = 0; index < prepared.size(); ++index)
+    for (auto const& [hot, cold] : prepared)
     {
-      auto idRes = createPreparedTrackRecord(writer, prepared[index].first, prepared[index].second);
+      auto idRes = createPreparedTrackRecord(writer, hot, cold);
 
       if (!idRes)
       {
@@ -438,22 +429,16 @@ namespace ao::library
       }
 
       ids.push_back(*idRes);
-      auto const optSegment = tracks[index].property().segment();
-      AO_INVARIANT(optSegment, "Validated carrier builder lost its segment");
-      auto const ordinal = optSegment->ordinal;
-      std::ranges::find_if(members, [ordinal](auto const& member) { return member.segment.ordinal == ordinal; })->id =
-        *idRes;
     }
-
-    auto orderedIds = std::vector<TrackId>{};
 
     for (auto const& member : members)
     {
-      orderedIds.push_back(member.id);
+      auto const* const existingId = std::get_if<TrackId>(&member.idSource);
+      orderedIds.push_back(existingId != nullptr ? *existingId : ids[std::get<std::size_t>(member.idSource)]);
     }
 
     if (auto putRes = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction)
-                        .put(std::move(*unboundRes).bindCarrier(orderedIds, totalFrames));
+                        .put(std::move(manifest).bindCarrier(orderedIds, totalFrames));
         !putRes)
     {
       throwAfterMutation(std::move(putRes.error()));
@@ -574,28 +559,26 @@ namespace ao::library
   Result<> TrackWriter::update(TrackId const id, TrackBuilder const& track)
   {
     requireActiveOperation();
+    auto const currentRes = validateStructure(id, track);
 
-    if (auto structureRes = validateStructure(id, track); !structureRes)
+    if (!currentRes)
     {
-      return structureRes;
+      return std::unexpected{currentRes.error()};
     }
 
-    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto currentUriRes = requireTrackUri(writer, id);
-
-    if (!currentUriRes)
-    {
-      return std::unexpected{currentUriRes.error()};
-    }
-
-    if (*currentUriRes != track.property().uri())
+    if (currentRes->uri != track.property().uri())
     {
       return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    requireManifestBinding(manifestWriter, currentRes->uri, id);
+    return updateValidated(id, track, *currentRes);
+  }
 
-    requireManifestBinding(manifestWriter, *currentUriRes, id);
+  Result<> TrackWriter::updateValidated(TrackId id, TrackBuilder const& track, CurrentTrack const& current)
+  {
+    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
 
     if (auto resourceRes = validateResourceReferences(track); !resourceRes)
     {
@@ -610,7 +593,7 @@ namespace ao::library
     }
 
     auto const& [hot, cold] = *preparedRes;
-    AO_INVARIANT(cold.uri() == *currentUriRes, "Validated Track update changed its URI");
+    AO_INVARIANT(cold.uri() == current.uri, "Validated Track update changed its URI");
 
     if (auto updateRes = updatePreparedTrackRecord(writer, id, hot, cold); !updateRes)
     {
@@ -623,23 +606,16 @@ namespace ao::library
   Result<> TrackWriter::updateHot(TrackId const id, TrackBuilder const& track)
   {
     requireActiveOperation();
+    auto const currentRes = validateStructure(id, track, true);
 
-    if (auto structureRes = validateStructure(id, track, true); !structureRes)
+    if (!currentRes)
     {
-      return structureRes;
+      return std::unexpected{currentRes.error()};
     }
 
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto currentUriRes = requireTrackUri(writer, id);
-
-    if (!currentUriRes)
-    {
-      return std::unexpected{currentUriRes.error()};
-    }
-
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-
-    requireManifestBinding(manifestWriter, *currentUriRes, id);
+    requireManifestBinding(manifestWriter, currentRes->uri, id);
 
     auto preparedRes = track.prepareHot(*_transaction);
 
@@ -659,28 +635,21 @@ namespace ao::library
   Result<> TrackWriter::updateCold(TrackId const id, TrackBuilder const& track)
   {
     requireActiveOperation();
+    auto const currentRes = validateStructure(id, track);
 
-    if (auto structureRes = validateStructure(id, track); !structureRes)
+    if (!currentRes)
     {
-      return structureRes;
+      return std::unexpected{currentRes.error()};
     }
 
-    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto currentUriRes = requireTrackUri(writer, id);
-
-    if (!currentUriRes)
-    {
-      return std::unexpected{currentUriRes.error()};
-    }
-
-    if (*currentUriRes != track.property().uri())
+    if (currentRes->uri != track.property().uri())
     {
       return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
+    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-
-    requireManifestBinding(manifestWriter, *currentUriRes, id);
+    requireManifestBinding(manifestWriter, currentRes->uri, id);
 
     if (auto resourceRes = validateResourceReferences(track); !resourceRes)
     {
@@ -694,7 +663,7 @@ namespace ao::library
       return std::unexpected{preparedRes.error()};
     }
 
-    AO_INVARIANT(preparedRes->uri() == *currentUriRes, "Validated cold Track update changed its URI");
+    AO_INVARIANT(preparedRes->uri() == currentRes->uri, "Validated cold Track update changed its URI");
 
     if (auto updateRes = updatePreparedColdTrackRecord(writer, id, *preparedRes); !updateRes)
     {
@@ -719,64 +688,64 @@ namespace ao::library
   Result<> TrackWriter::replace(TrackId const id, TrackBuilder const& track, FileManifestBuilder manifestBuilder)
   {
     requireActiveOperation();
+    auto const currentRes = validateStructure(id, track);
 
-    if (auto structureRes = validateStructure(id, track); !structureRes)
+    if (!currentRes)
     {
-      return structureRes;
+      return std::unexpected{currentRes.error()};
     }
 
-    if (track.property().segment())
+    if (!currentRes->isSegment)
     {
-      auto const uri = std::string{track.property().uri()};
-      auto unboundRes = manifestBuilder.validate(uri);
-
-      if (!unboundRes)
+      if (currentRes->uri != track.property().uri())
       {
-        return std::unexpected{unboundRes.error()};
+        return makeError(Error::Code::InvalidInput, "A Track replacement cannot change its URI; use relink");
       }
 
-      auto const optCurrent = manifest(uri);
-      AO_INVARIANT(optCurrent, "Validated segment Track has no carrier manifest");
-      auto const preparedManifest =
-        std::move(*unboundRes).bindCarrier(optCurrent->segmentTrackIds(), optCurrent->totalFrames());
-
-      if (auto updateRes = update(id, track); !updateRes)
-      {
-        return updateRes;
-      }
-
-      if (auto putRes = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction).put(preparedManifest);
-          !putRes)
-      {
-        throwAfterMutation(std::move(putRes.error()));
-      }
-
-      return {};
+      return replaceWhole(id, track, manifestBuilder, *currentRes);
     }
 
+    auto unboundRes = manifestBuilder.validate(currentRes->uri);
+
+    if (!unboundRes)
+    {
+      return std::unexpected{unboundRes.error()};
+    }
+
+    auto const optCurrent = manifest(currentRes->uri);
+    AO_INVARIANT(optCurrent, "Validated segment Track has no carrier manifest");
+    auto const preparedManifest =
+      std::move(*unboundRes).bindCarrier(optCurrent->segmentTrackIds(), optCurrent->totalFrames());
+    requireManifestBinding(*optCurrent, currentRes->uri, id);
+
+    if (auto updateRes = updateValidated(id, track, *currentRes); !updateRes)
+    {
+      return updateRes;
+    }
+
+    if (auto putRes = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction).put(preparedManifest); !putRes)
+    {
+      throwAfterMutation(std::move(putRes.error()));
+    }
+
+    return {};
+  }
+
+  Result<> TrackWriter::replaceWhole(TrackId id,
+                                     TrackBuilder const& track,
+                                     FileManifestBuilder const& manifestBuilder,
+                                     CurrentTrack const& current)
+  {
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto currentUriRes = requireTrackUri(writer, id);
-
-    if (!currentUriRes)
-    {
-      return std::unexpected{currentUriRes.error()};
-    }
-
-    if (*currentUriRes != track.property().uri())
-    {
-      return makeError(Error::Code::InvalidInput, "A Track replacement cannot change its URI; use relink");
-    }
-
     auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-
-    requireManifestBinding(manifestWriter, *currentUriRes, id);
+    requireManifestBinding(manifestWriter, current.uri, id);
 
     if (auto resourceRes = validateResourceReferences(track); !resourceRes)
     {
       return resourceRes;
     }
 
-    auto unboundManifestRes = manifestBuilder.validate(*currentUriRes);
+    auto unboundManifestRes = manifestBuilder.validate(current.uri);
 
     if (!unboundManifestRes)
     {
@@ -791,7 +760,7 @@ namespace ao::library
     }
 
     auto const& [hot, cold] = *preparedTrackRes;
-    AO_INVARIANT(cold.uri() == *currentUriRes, "Validated Track replacement changed its URI");
+    AO_INVARIANT(cold.uri() == current.uri, "Validated Track replacement changed its URI");
 
     if (auto updateRes = updatePreparedTrackRecord(writer, id, hot, cold); !updateRes)
     {
@@ -828,36 +797,26 @@ namespace ao::library
   Result<> TrackWriter::relink(TrackId const id, TrackBuilder const& track, FileManifestBuilder manifestBuilder)
   {
     requireActiveOperation();
+    auto const currentRes = validateStructure(id, track);
 
-    if (auto structureRes = validateStructure(id, track); !structureRes)
+    if (!currentRes)
     {
-      return structureRes;
+      return std::unexpected{currentRes.error()};
     }
 
-    auto const optCurrent = get(id);
-    AO_INVARIANT(optCurrent, "Validated relink target disappeared");
-
-    if (optCurrent->property().segment())
+    if (currentRes->isSegment)
     {
       return makeError(Error::Code::InvalidInput, "A segment must be relinked through relinkCarrier");
     }
 
+    if (currentRes->uri == track.property().uri())
+    {
+      return replaceWhole(id, track, manifestBuilder, *currentRes);
+    }
+
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto oldUriRes = requireTrackUri(writer, id);
-
-    if (!oldUriRes)
-    {
-      return std::unexpected{oldUriRes.error()};
-    }
-
-    if (*oldUriRes == track.property().uri())
-    {
-      return replace(id, track, std::move(manifestBuilder));
-    }
-
     auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-
-    requireManifestBinding(manifestWriter, *oldUriRes, id);
+    requireManifestBinding(manifestWriter, currentRes->uri, id);
 
     auto unboundManifestRes = manifestBuilder.validate(track.property().uri());
 
@@ -891,7 +850,7 @@ namespace ao::library
       throwAfterMutation(std::move(updateRes.error()));
     }
 
-    auto const removedOldManifest = manifestWriter.tryRemove(*oldUriRes);
+    auto const removedOldManifest = manifestWriter.tryRemove(currentRes->uri);
     AO_INVARIANT(removedOldManifest, "Validated old manifest binding disappeared during relink");
 
     if (auto putRes = manifestWriter.put(std::move(*unboundManifestRes).bind(id)); !putRes)

@@ -4,6 +4,7 @@
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/testing/AudioFixtureSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/ResourceStoreTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "media/testing/ogg/TestOgg.h"
@@ -13,29 +14,37 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/PictureType.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/FileStatus.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/ResourceLayout.h>
+#include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackStore.h>
+#include <ao/library/TrackView.h>
 #include <ao/library/TrackWriter.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/ScanPlan.h>
+#include <ao/utility/ByteView.h>
+#include <ao/utility/Sha256.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -48,6 +57,29 @@ namespace ao::rt::test
     constexpr auto kSheet = "TITLE \"Disc\"\nPERFORMER \"Orchestra\"\nFILE \"rip.wav\" WAVE\n"
                             "TRACK 01 AUDIO\nTITLE \"First\"\nINDEX 01 00:00:00\n"
                             "TRACK 03 AUDIO\nTITLE \"Third\"\nINDEX 01 00:01:00\n";
+
+    constexpr auto kPictures = std::array{
+      ScanFlacPicture{.type = PictureType::BackCover, .bytes = "back"},
+      ScanFlacPicture{.type = PictureType::FrontCover, .bytes = "front"},
+    };
+
+    void checkPictures(library::CoverArtProxy covers,
+                       library::ResourceStore::Reader const& resources,
+                       std::span<ScanFlacPicture const> expected)
+    {
+      REQUIRE(covers.count() == expected.size());
+
+      for (std::uint16_t index = 0; index < covers.count(); ++index)
+      {
+        CAPTURE(index);
+        auto const cover = covers.at(index);
+        CHECK(cover.type == expected[index].type);
+        auto const optDescriptor = resources.get(cover.resourceId);
+        REQUIRE(optDescriptor);
+        CHECK(optDescriptor->digest == utility::computeSha256(utility::bytes::view(expected[index].bytes)));
+        CHECK(optDescriptor->byteLength == expected[index].bytes.size());
+      }
+    }
 
     void writeSheet(std::filesystem::path const& path, std::string_view text = kSheet)
     {
@@ -69,7 +101,13 @@ namespace ao::rt::test
       std::filesystem::path musicRoot = makeMusicRoot(temp.path());
       library::MusicLibrary library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
 
-      CueScanFixture()
+      explicit CueScanFixture(std::span<ScanFlacPicture const> pictures = {})
+      {
+        writeCarrier(pictures);
+        writeSheet(musicRoot / "image.cue");
+      }
+
+      void writeCarrier(std::span<ScanFlacPicture const> pictures) const
       {
         writeScanFlacMetadataFixture(musicRoot / "image.flac",
                                      {
@@ -84,8 +122,8 @@ namespace ao::rt::test
                                        "DISCTOTAL=4",
                                        "WORK=Carrier work",
                                      },
-                                     88200);
-        writeSheet(musicRoot / "image.cue");
+                                     88200,
+                                     pictures);
       }
 
       ScanPlan plan() const
@@ -155,6 +193,76 @@ namespace ao::rt::test
     CHECK(spec.work == "Carrier work");
     CHECK(spec.trackNumber == 3);
     CHECK(spec.trackTotal == 2);
+  }
+
+  TEST_CASE("CUE scan - new and missing members keep observed carrier pictures in file order")
+  {
+    auto const missing = GENERATE(false, true);
+    CAPTURE(missing);
+    auto previous = kPictures;
+    previous[0].bytes = "BACK";
+    previous[1].bytes = "FRONT";
+    auto fixture = CueScanFixture{missing ? previous : kPictures};
+    auto survivor = kInvalidTrackId;
+
+    if (missing)
+    {
+      auto const imported = fixture.scan();
+      REQUIRE(imported.insertedIds.size() == 2);
+      survivor = imported.insertedIds.front();
+      fixture.remove(imported.insertedIds.back());
+
+      // Keep the carrier stat-equal so the scan adds a member without refreshing the survivor.
+      auto const path = fixture.musicRoot / "image.flac";
+      auto const time = std::filesystem::last_write_time(path);
+      fixture.writeCarrier(kPictures);
+      std::filesystem::last_write_time(path, time);
+    }
+
+    auto declaration = library::test::writeTransaction(fixture.library);
+    auto const declaredRes = library::test::physicalWriter(fixture.library.resources(), declaration)
+                               .getOrCreate(library::ResourceDescriptor{
+                                 .digest = utility::computeSha256(utility::bytes::view(kPictures.front().bytes)),
+                                 .byteLength = 4096,
+                               });
+    REQUIRE(declaredRes);
+    REQUIRE(declaration.commit());
+
+    auto plan = fixture.plan();
+    REQUIRE(plan.count(missing ? ScanClassification::MissingSegments : ScanClassification::New) == 1);
+    auto operation = ScanApplyOperation{fixture.library, std::move(plan), {}, {}};
+    requirePrepared(operation);
+    {
+      auto const read = fixture.library.readTransaction();
+      auto const optDeclared = fixture.library.resources().reader(read).get(*declaredRes);
+      REQUIRE(optDeclared);
+      REQUIRE(optDeclared->byteLength == 4096);
+    }
+
+    auto const res = operation.run();
+    REQUIRE(res);
+    REQUIRE(res->failureCount == 0);
+    REQUIRE(res->insertedIds.size() == (missing ? 1 : 2));
+    CHECK(res->mutatedIds.empty());
+    auto const transaction = fixture.library.readTransaction();
+    auto const tracks = fixture.library.tracks().reader(transaction);
+    auto const resources = fixture.library.resources().reader(transaction);
+
+    for (auto const id : res->insertedIds)
+    {
+      auto const optTrack = tracks.get(id);
+      REQUIRE(optTrack);
+      auto const covers = optTrack->coverArt();
+      checkPictures(covers, resources, kPictures);
+      CHECK(covers.at(0).resourceId == *declaredRes);
+    }
+
+    if (missing)
+    {
+      auto const optSurvivor = tracks.get(survivor);
+      REQUIRE(optSurvivor);
+      checkPictures(optSurvivor->coverArt(), resources, previous);
+    }
   }
 
   TEST_CASE("CUE scan - byte edits with unchanged sheet size and timestamp stale prepared imports", "[concurrency]")
@@ -604,7 +712,7 @@ namespace ao::rt::test
 
   TEST_CASE("CUE add file - creates and publishes every segment ID through the ordinary command")
   {
-    auto fixture = CueScanFixture{};
+    auto fixture = CueScanFixture{kPictures};
     auto executor = QueuedExecutor{};
     auto changes = makeLibraryChanges(executor, fixture.library);
     auto commandsFixture = LibraryCommandsFixture{fixture.library, changes, executor};
@@ -621,10 +729,26 @@ namespace ao::rt::test
     REQUIRE(optManifest);
     CHECK(optManifest->segmentCount() == 2);
     CHECK(optManifest->totalFrames() == 88200);
-    auto optThird = fixture.library.tracks().reader(transaction).get(res->trackIds[1]);
+    auto const tracks = fixture.library.tracks().reader(transaction);
+    auto const optFirst = tracks.get(res->trackIds[0]);
+    auto const optThird = tracks.get(res->trackIds[1]);
+    REQUIRE(optFirst);
     REQUIRE(optThird);
+    CHECK(optFirst->property().uri() == "image.flac");
+    CHECK(optThird->property().uri() == "image.flac");
     CHECK(optThird->metadata().title() == "Third");
+    REQUIRE(optThird->property().segment());
     CHECK(optThird->property().segment()->ordinal == 3);
+    auto const firstCovers = optFirst->coverArt();
+    auto const thirdCovers = optThird->coverArt();
+    auto const resources = fixture.library.resources().reader(transaction);
+    checkPictures(firstCovers, resources, kPictures);
+    checkPictures(thirdCovers, resources, kPictures);
+
+    for (std::uint16_t index = 0; index < firstCovers.count(); ++index)
+    {
+      CHECK(thirdCovers.at(index).resourceId == firstCovers.at(index).resourceId);
+    }
   }
 
   TEST_CASE("CUE add file - malformed external binding rejects creation without publication")

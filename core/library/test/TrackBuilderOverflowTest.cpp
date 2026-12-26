@@ -50,6 +50,9 @@ namespace ao::library::test
       auto const res = context.trySerializeHot(builder);
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::ValueTooLarge);
+
+      builder.property().uri("track.flac");
+      REQUIRE(context.trySerializeCold(builder));
       CHECK_FALSE(context.dictionary().findId("staged artist"));
     }
 

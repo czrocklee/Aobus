@@ -99,14 +99,6 @@ namespace ao::rt
       bool _cancelled = false;
     };
 
-    void throwIfCancelled(std::stop_token const& stopToken)
-    {
-      if (stopToken.stop_requested())
-      {
-        async::throwOperationCancelled();
-      }
-    }
-
     /// The picture @p uri carries for @p digest, or nothing. A failed source is
     /// evidence that this candidate did not answer, never a failed request.
     std::optional<std::vector<std::byte>> readMatchingPicture(std::string_view const uri,
@@ -169,7 +161,7 @@ namespace ao::rt
 
     for (auto const& uri : context.candidateUris)
     {
-      throwIfCancelled(stopToken);
+      async::throwIfStopRequested(stopToken);
       auto optBytes = readMatchingPicture(uri, context.musicRoot, context.descriptor.digest, stopToken);
 
       if (!optBytes)

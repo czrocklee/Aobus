@@ -54,14 +54,6 @@ namespace ao::library::test
 
     static_assert(!HasPublicStagingFactory<detail::TrackPreparation>);
 
-    template<typename Prepared>
-    std::vector<std::byte> serializedBytes(Prepared const& prepared)
-    {
-      auto bytes = std::vector<std::byte>(prepared.size());
-      prepared.writeTo(bytes);
-      return bytes;
-    }
-
     ResourceId createCoverDeclaration(MusicLibrary& library, std::string_view uri, ResourceDescriptor const& descriptor)
     {
       auto builder = TrackBuilder::makeEmpty();

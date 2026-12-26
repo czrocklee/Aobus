@@ -70,25 +70,6 @@ namespace ao::library::detail
       return builder.prepareCold(transaction, resources);
     }
 
-    static auto serializeTrack(TrackBuilder const& builder,
-                               WriteTransaction& transaction,
-                               ResourceStore const& resources)
-    {
-      return builder.serialize(transaction, resources);
-    }
-
-    static auto serializeHotTrack(TrackBuilder const& builder, WriteTransaction& transaction)
-    {
-      return builder.serializeHot(transaction);
-    }
-
-    static auto serializeColdTrack(TrackBuilder const& builder,
-                                   WriteTransaction& transaction,
-                                   ResourceStore const& resources)
-    {
-      return builder.serializeCold(transaction, resources);
-    }
-
     static TrackStore::Writer writer(TrackStore const& store, WriteTransaction& transaction)
     {
       return store.writer(transaction);

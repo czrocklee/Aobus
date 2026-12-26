@@ -11,13 +11,16 @@
 #include <ao/media/flac/MetadataBlockLayout.h>
 #include <ao/rt/library/LibraryScan.h>
 
+#include <boost/endian/buffers.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,7 +53,8 @@ namespace ao::rt::test
 
   void writeScanFlacMetadataFixture(std::filesystem::path const& path,
                                     std::vector<std::string> const& comments,
-                                    std::uint64_t const totalSamples)
+                                    std::uint64_t const totalSamples,
+                                    std::span<ScanFlacPicture const> const pictures)
   {
     constexpr std::uint64_t kSampleRate = 44100;
 
@@ -78,6 +82,19 @@ namespace ao::rt::test
     streamInfo.packedFields = (kSampleRate << 44) | (1ULL << 41) | (15ULL << 36) | totalSamples;
     auto const* streamInfoBytes = reinterpret_cast<std::uint8_t const*>(&streamInfo);
     data.insert(data.end(), streamInfoBytes, streamInfoBytes + media::flac::StreamInfoLayout::kSize);
+
+    for (auto const& picture : pictures)
+    {
+      auto header = std::array<boost::endian::big_uint32_buf_t, 8>{};
+      header.front() = static_cast<std::uint32_t>(picture.type);
+      header.back() = static_cast<std::uint32_t>(picture.bytes.size());
+      appendBlockHeader(media::flac::MetadataBlockType::Picture,
+                        false,
+                        static_cast<std::uint32_t>(sizeof(header) + picture.bytes.size()));
+      auto const* const headerBytes = reinterpret_cast<std::uint8_t const*>(&header);
+      data.insert(data.end(), headerBytes, headerBytes + sizeof(header));
+      data.insert(data.end(), picture.bytes.begin(), picture.bytes.end());
+    }
 
     auto commentBlock = std::vector<std::uint8_t>{};
     auto const appendString = [&commentBlock](std::string_view const text)

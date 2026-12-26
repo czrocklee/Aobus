@@ -603,7 +603,10 @@ namespace ao::rt
       return {};
     }
 
-    for (auto const& segmentBuilder : makeCueTracks(media, binding))
+    AO_INVARIANT(prepared.optBuilder, "Prepared carrier has no media builder");
+    auto const carrier = prepared.optBuilder->makeBuilder();
+
+    for (auto const& segmentBuilder : makeCueTracks(carrier, binding))
     {
       auto const optSegment = segmentBuilder.property().segment();
       AO_INVARIANT(optSegment, "Prepared CUE member lost its range");

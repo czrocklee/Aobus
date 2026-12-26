@@ -31,7 +31,9 @@
 #include <ao/utility/ByteView.h>
 #include <ao/utility/Sha256.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -875,18 +877,99 @@ namespace ao::library::test
     CHECK_FALSE(library.manifest().reader(readTransaction).get("after.flac"));
   }
 
-  TEST_CASE("TrackWriter - relink replaces the manifest key while preserving Track identity")
+  TEST_CASE("TrackWriter - relink checks the target and destination before resolving covers")
   {
     auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto const trackId = addTrack(library, TrackSpec{.title = "Moved", .uri = "old.flac"});
+    auto const id = addTrack(library, TrackSpec{.uri = "old.flac"});
+    auto const taken = addTrack(library, TrackSpec{.uri = "taken.flac"});
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        auto writer = write.tracks();
+        auto track = loadForEdit(writer, id);
+        track.property().uri("taken.flac");
+        track.coverArt().add(PictureType::FrontCover, ResourceId{123456});
+        auto const missingRes = writer.relink(TrackId{999}, track, FileManifestBuilder::makeEmpty());
+        REQUIRE_FALSE(missingRes);
+        CHECK(missingRes.error().code == Error::Code::NotFound);
+        CHECK(missingRes.error().message == "Track does not exist");
+        auto const conflictRes = writer.relink(id, track, FileManifestBuilder::makeEmpty());
+        REQUIRE_FALSE(conflictRes);
+        CHECK(conflictRes.error().code == Error::Code::Conflict);
+        auto const optTaken = writer.manifest("taken.flac");
+        auto const optOld = writer.manifest("old.flac");
+        REQUIRE(optTaken);
+        REQUIRE(optOld);
+        CHECK(optTaken->trackId() == taken);
+        CHECK(optOld->trackId() == id);
+        return {};
+      }));
+  }
+
+  TEST_CASE("TrackWriter - relink rejects a missing cover without changing the Track or manifest")
+  {
+    auto const sameUri = GENERATE(false, true);
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const id = addTrack(library, TrackSpec{.title = "Before", .uri = "old.flac"});
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        auto writer = write.tracks();
+        auto track = loadForEdit(writer, id);
+        track.metadata().title("Rejected");
+        track.property().uri(sameUri ? "old.flac" : "new.flac");
+        track.coverArt().add(PictureType::FrontCover, ResourceId{123456});
+        auto const res = writer.relink(id, track, FileManifestBuilder::makeEmpty().fileSize(999));
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::NotFound);
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+
+    auto const read = library.readTransaction();
+    auto const optTrack = library.tracks().reader(read).get(id);
+    REQUIRE(optTrack);
+    CHECK(optTrack->metadata().title() == "Before");
+    CHECK(optTrack->property().uri() == "old.flac");
+    CHECK(optTrack->coverArt().empty());
+    auto const manifests = library.manifest().reader(read);
+    CHECK_FALSE(manifests.get("new.flac"));
+    auto const optManifest = manifests.get("old.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->trackId() == id);
+    CHECK(optManifest->fileSize() == 0);
+  }
+
+  TEST_CASE("TrackWriter - relink replaces Track and manifest while preserving identity")
+  {
+    auto const sameUri = GENERATE(false, true);
+    auto const stageColdUpdate = GENERATE(false, true);
+    CAPTURE(sameUri, stageColdUpdate);
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const trackId = addTrack(library, TrackSpec{.title = "Before", .uri = "old.flac"});
+    auto const destination = std::string_view{sameUri ? "old.flac" : "new.flac"};
     auto transaction = writeTransaction(library);
     REQUIRE(transaction.apply(
       [&](LibraryWrite& write) -> Result<>
       {
         auto writer = write.tracks();
         auto track = loadForEdit(writer, trackId);
-        track.property().uri("new.flac");
+
+        if (stageColdUpdate)
+        {
+          track.property().duration(std::chrono::seconds{210});
+          REQUIRE(writer.updateCold(trackId, track));
+          track = loadForEdit(writer, trackId);
+          REQUIRE(track.property().duration() == std::chrono::seconds{210});
+        }
+
+        track.metadata().title("Moved");
+        track.property().uri(destination).duration(std::chrono::seconds{230});
         auto optManifest = writer.manifest("old.flac");
         REQUIRE(optManifest);
         auto manifest = FileManifestBuilder::fromView(*optManifest);
@@ -898,9 +981,16 @@ namespace ao::library::test
     auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
-    CHECK(optTrack->property().uri() == "new.flac");
-    CHECK_FALSE(library.manifest().reader(readTransaction).get("old.flac"));
-    auto const optManifest = library.manifest().reader(readTransaction).get("new.flac");
+    CHECK(optTrack->metadata().title() == "Moved");
+    CHECK(optTrack->property().duration() == std::chrono::seconds{230});
+    CHECK(optTrack->property().uri() == destination);
+
+    if (!sameUri)
+    {
+      CHECK_FALSE(library.manifest().reader(readTransaction).get("old.flac"));
+    }
+
+    auto const optManifest = library.manifest().reader(readTransaction).get(destination);
     REQUIRE(optManifest);
     CHECK(optManifest->trackId() == trackId);
     CHECK(optManifest->fileSize() == 999);
