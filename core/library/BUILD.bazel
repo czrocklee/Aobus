@@ -179,7 +179,10 @@ cc_library(
     srcs = ["testing/PhysicalStoreTestSupport.cpp"],
     hdrs = ["testing/PhysicalStoreTestSupport.h"],
     features = ["aobus_test_warnings"],
-    implementation_deps = [":shared_headers"],
+    implementation_deps = [
+        ":runtime_headers",
+        ":shared_headers",
+    ],
     include_prefix = "library/testing",
     linkstatic = True,
     strip_include_prefix = "testing",
@@ -295,6 +298,7 @@ cc_binary(
     visibility = ["//test:__pkg__"],
     deps = STORAGE_TEST_DEPS + [
         ":library_probe_scenario_headers",
+        ":physical_store_test_support",
         ":shared_headers",
     ],
 )

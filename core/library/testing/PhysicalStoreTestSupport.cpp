@@ -3,10 +3,12 @@
 
 #include "library/testing/PhysicalStoreTestSupport.h"
 
+#include "library/FileManifestValidation.h"
 #include "library/PhysicalStoreAccess.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
+#include <ao/library/FileManifestStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListStore.h>
 #include <ao/library/ResourceStore.h>
@@ -15,8 +17,44 @@
 #include <ao/library/WriteTransaction.h>
 
 #include <cstddef>
+#include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+namespace ao::library::detail
+{
+  bool PhysicalStoreAccess::tryOverwriteManifestRecordForTest(FileManifestStore const& store,
+                                                              WriteTransaction& transaction,
+                                                              std::string_view uri,
+                                                              std::span<std::byte const> bytes)
+  {
+    auto const key = PaddedFileManifestKey{uri};
+    auto writer = store._db.writer(transaction.native(*store._identity));
+    auto const optRecord = writer.get(key.bytes());
+    return optRecord && optRecord->size() == bytes.size() && writer.update(key.bytes(), bytes);
+  }
+
+  bool PhysicalStoreAccess::tryCorruptManifestKeyPaddingForTest(FileManifestStore const& store,
+                                                                WriteTransaction& transaction,
+                                                                std::string_view uri)
+  {
+    auto const key = PaddedFileManifestKey{uri};
+    auto const bytes = key.bytes();
+    auto writer = store._db.writer(transaction.native(*store._identity));
+    auto const optRecord = writer.get(bytes);
+
+    if (!optRecord || bytes.size() < uri.size() + 2)
+    {
+      return false;
+    }
+
+    auto corruptKey = std::vector<std::byte>{bytes.begin(), bytes.end()};
+    corruptKey.back() = std::byte{1};
+    auto const payload = std::vector<std::byte>{optRecord->begin(), optRecord->end()};
+    return writer.tryDelete(bytes) && writer.create(corruptKey, payload);
+  }
+} // namespace ao::library::detail
 
 namespace ao::library::test
 {

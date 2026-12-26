@@ -254,6 +254,7 @@ namespace ao::library::test
 
     SECTION("URI between stored keys")
     {
+      CHECK_FALSE(reader.get("ab"));
       auto const it = reader.lowerBound("ab");
       REQUIRE(it != reader.end());
       CHECK((*it).first == "abcd");

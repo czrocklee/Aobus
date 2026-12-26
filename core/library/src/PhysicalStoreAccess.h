@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <span>
+#include <string_view>
 
 namespace ao::library::detail
 {
@@ -136,6 +137,15 @@ namespace ao::library::detail
     }
 
     static DictionaryStore::Writer& dictionary(LibraryWrite& write) { return dictionary(transaction(write)); }
+
+    static bool tryOverwriteManifestRecordForTest(FileManifestStore const& store,
+                                                  WriteTransaction& transaction,
+                                                  std::string_view uri,
+                                                  std::span<std::byte const> bytes);
+
+    static bool tryCorruptManifestKeyPaddingForTest(FileManifestStore const& store,
+                                                    WriteTransaction& transaction,
+                                                    std::string_view uri);
 
     static Result<> overwriteListRecordForTest(ListStore const& store,
                                                LibraryWrite& write,
