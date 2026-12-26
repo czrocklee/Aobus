@@ -145,7 +145,7 @@ namespace ao::rt::test
       auto otherTrackBuilder = library::TrackBuilder::makeEmpty();
       otherTrackBuilder.metadata().title("Another Song");
       otherTrackBuilder.property().uri("other.flac");
-      otherTrackBuilder.tags().add("Favorite").add("Jazz");
+      otherTrackBuilder.tags().add("Favorite").add("acoustic").add("Acoustic");
       auto orderedListBuilder = library::ListBuilder::makeEmpty();
       auto filteredListBuilder = library::ListBuilder::makeEmpty();
       auto trackId = kInvalidTrackId;
@@ -490,7 +490,7 @@ namespace ao::rt::test
     CHECK(freshBoundRes->revision() == fresh.revision());
   }
 
-  TEST_CASE("LibrarySnapshot - snapshots tag DTOs")
+  TEST_CASE("LibrarySnapshot - counts repeated selections and orders global tags by frequency then name")
   {
     auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
@@ -498,15 +498,17 @@ namespace ao::rt::test
     auto const& reads = runtimePtr->library();
 
     auto const scope = reads.snapshot();
-    auto const selectedIds = std::array{seeded.trackId, seeded.otherTrackId};
+    auto const selectedIds = std::array{seeded.trackId, seeded.otherTrackId, seeded.trackId};
 
     CHECK(scope.selectionTags(selectedIds) == std::vector<std::string>{"Favorite"});
 
     auto const tagCounts = scope.selectionTagCounts(selectedIds);
-    CHECK(tagCounts == std::vector<std::pair<std::string, std::size_t>>{{"Favorite", 2}, {"Jazz", 1}, {"Live", 1}});
+    CHECK(tagCounts == std::vector<std::pair<std::string, std::size_t>>{
+                         {"Acoustic", 1}, {"Favorite", 3}, {"Live", 2}, {"acoustic", 1}});
 
     auto const byFrequency = scope.allTagsByFrequency();
-    CHECK(byFrequency == std::vector<std::pair<std::string, std::size_t>>{{"Favorite", 2}, {"Jazz", 1}, {"Live", 1}});
+    CHECK(byFrequency == std::vector<std::pair<std::string, std::size_t>>{
+                           {"Favorite", 2}, {"Acoustic", 1}, {"Live", 1}, {"acoustic", 1}});
 
     // A stale id in the selection contributes no tags, collapsing the intersection.
     auto const selectionWithMissing = std::array{seeded.trackId, TrackId{999999}};
