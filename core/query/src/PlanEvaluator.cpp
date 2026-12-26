@@ -35,7 +35,6 @@ namespace ao::query
 {
   namespace
   {
-    constexpr std::size_t kReservedRegisters = 16;
     constexpr std::uint32_t kBloomBitMask = 31;
     constexpr std::size_t kCaselessDictionaryCacheSlots = 256;
 
@@ -377,13 +376,6 @@ namespace ao::query
         return;
       }
 
-      if (field == Field::Tag)
-      {
-        auto const tagId = boundDictionaryId(dictionaryIds, instr.dictionarySymbol);
-        reg(registers, instr.operand - 1) = tagId != kInvalidDictionaryId && track.tags().has(tagId) ? 1 : 0;
-        return;
-      }
-
       if (isStringField(field))
       {
         auto const optFieldText = readStringFieldValue(track, field, dictionaryIds, instr.dictionarySymbol);
@@ -702,15 +694,16 @@ namespace ao::query
       return true;
     }
 
-    // Each row runs the whole plan straight through, with no instruction
-    // skipped, and every register an instruction reads was written earlier in
-    // that run. A same-sized plan therefore needs no clearing between rows; only
-    // a resize zero-initializes.
-    auto const neededRegisters = plan.instructions.size() + kReservedRegisters;
-
-    if (_registers.size() != neededRegisters)
+    if (plan.instructions.empty())
     {
-      _registers.assign(neededRegisters, 0);
+      return false;
+    }
+
+    // Each register push emits an instruction. Straight-line plans write each
+    // register before reading it, so reusing the buffer needs no clearing.
+    if (auto const registerUpperBound = plan.instructions.size(); _registers.size() < registerUpperBound)
+    {
+      _registers.resize(registerUpperBound);
     }
 
     for (auto const& instr : plan.instructions)
@@ -818,7 +811,7 @@ namespace ao::query
       }
     }
 
-    return _registers.empty() || _registers[0] != 0;
+    return _registers[0] != 0;
   }
 
   bool PlanEvaluator::matchesFullPlan(ExecutionPlan const& plan, library::TrackView const& track) const

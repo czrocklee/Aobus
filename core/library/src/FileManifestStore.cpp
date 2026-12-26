@@ -31,15 +31,14 @@ namespace ao::library
       AO_EXPECTS(parsedRes->value() == uri, "File manifest URI is not canonical");
     }
 
-    std::pair<std::string_view, FileManifestView> checkedEntry(std::span<std::byte const> key,
-                                                               std::span<std::byte const> payload)
+    FileManifestView checkedPayload(std::span<std::byte const> payload)
     {
-      auto const uriRes = validateFileManifestEntry(key, payload);
-      AO_INVARIANT(uriRes, "File manifest entry failed validation");
+      auto const payloadRes = validateFileManifestPayload(payload);
+      AO_INVARIANT(payloadRes, "File manifest entry failed validation");
 
       auto const view = FileManifestView{payload};
       AO_INVARIANT(view.isValid(), "File manifest entry is misaligned");
-      return {*uriRes, view};
+      return view;
     }
   } // namespace
 
@@ -69,8 +68,7 @@ namespace ao::library
 
     auto const key = detail::PaddedFileManifestKey{uri};
 
-    return _reader.get(key.bytes())
-      .transform([&key](auto const payload) { return checkedEntry(key.bytes(), payload).second; });
+    return _reader.get(key.bytes()).transform(checkedPayload);
   }
 
   FileManifestStore::Reader::Iterator& FileManifestStore::Reader::Iterator::operator++()
@@ -82,7 +80,9 @@ namespace ao::library
   std::pair<std::string_view, FileManifestView> FileManifestStore::Reader::Iterator::operator*() const
   {
     auto const [key, payload] = *_it;
-    return checkedEntry(key, payload);
+    auto const uriRes = validateFileManifestKey(key);
+    AO_INVARIANT(uriRes, "File manifest entry failed validation");
+    return {*uriRes, checkedPayload(payload)};
   }
 
   FileManifestStore::Reader::Iterator FileManifestStore::Reader::begin() const
@@ -103,8 +103,7 @@ namespace ao::library
 
     auto const key = detail::PaddedFileManifestKey{uri};
 
-    return _writer.get(key.bytes())
-      .transform([&key](auto const payload) { return checkedEntry(key.bytes(), payload).second; });
+    return _writer.get(key.bytes()).transform(checkedPayload);
   }
 
   Result<> FileManifestStore::Writer::put(FileManifestBuilder::Prepared const& prepared)

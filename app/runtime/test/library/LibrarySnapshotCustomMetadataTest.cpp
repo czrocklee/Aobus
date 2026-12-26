@@ -15,9 +15,12 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <concepts>
+#include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 
@@ -95,5 +98,28 @@ namespace ao::rt::test
       CHECK(storage.dictionary().size() == sizeBefore);
       CHECK(storage.dictionary().generation() == generationBefore);
     }
+  }
+
+  TEST_CASE("LibrarySnapshot - custom metadata distinguishes empty and absent values at 63 and 64 entries")
+  {
+    auto const count = GENERATE(63U, 64U);
+    auto storage = MusicLibraryFixture{};
+    auto spec = library::test::TrackSpec{.tags = {"TagOnly"}, .customMetadata = {{"Notes", ""}}};
+
+    for (std::size_t index = 1; index < count - 1; ++index)
+    {
+      spec.customMetadata.emplace_back(std::format("Key{}", index), "Other");
+    }
+
+    spec.customMetadata.emplace_back("Mood", "Calm");
+    auto const trackId = storage.addTrack(spec);
+    auto changes = makeStateOnlyLibraryChanges(storage.library());
+    auto commands = LibraryCommandsFixture{storage.library(), changes};
+    auto const snapshot = commands.library().snapshot();
+
+    REQUIRE(storage.library().dictionary().findId("TagOnly"));
+    CHECK_FALSE(snapshot.trackCustomMetadataValue(trackId, "TagOnly"));
+    CHECK(snapshot.trackCustomMetadataValue(trackId, "Notes") == "");
+    CHECK(snapshot.trackCustomMetadataValue(trackId, "Mood") == "Calm");
   }
 } // namespace ao::rt::test

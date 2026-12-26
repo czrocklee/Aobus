@@ -32,7 +32,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -68,6 +67,34 @@ namespace ao::rt
         if (auto const optTag = dictionary.findText(tagId); optTag)
         {
           result.emplace_back(*optTag);
+        }
+      }
+
+      return result;
+    }
+
+    using TagCountsById = std::unordered_map<DictionaryId, std::size_t>;
+
+    void countTags(library::TrackView::TagProxy tags, TagCountsById& counts)
+    {
+      // Admission and Track preparation guarantee unique tag IDs within each Track.
+      for (auto const tagId : tags)
+      {
+        ++counts[tagId];
+      }
+    }
+
+    std::vector<std::pair<std::string, std::size_t>> resolveTagCounts(TagCountsById const& counts,
+                                                                      library::DictionaryStore const& dictionary)
+    {
+      auto result = std::vector<std::pair<std::string, std::size_t>>{};
+      result.reserve(counts.size());
+
+      for (auto const& [tagId, count] : counts)
+      {
+        if (auto const optTag = dictionary.findText(tagId); optTag)
+        {
+          result.emplace_back(*optTag, count);
         }
       }
 
@@ -212,9 +239,7 @@ namespace ao::rt
       }
 
       auto const reader = library.tracks().reader(transaction);
-      auto const& dictionary = library.dictionary();
-      auto membershipCounts = std::unordered_map<DictionaryId, std::size_t>{};
-      auto tagsOnTrack = std::vector<DictionaryId>{};
+      auto membershipCounts = TagCountsById{};
 
       for (auto const trackId : trackIds)
       {
@@ -225,31 +250,10 @@ namespace ao::rt
           continue;
         }
 
-        tagsOnTrack.clear();
-
-        for (auto const tagId : optView->tags())
-        {
-          if (!std::ranges::contains(tagsOnTrack, tagId))
-          {
-            tagsOnTrack.push_back(tagId);
-            ++membershipCounts[tagId];
-          }
-        }
+        countTags(optView->tags(), membershipCounts);
       }
 
-      // Dictionary identities are unique. Resolve each name only once after
-      // counting, and keep the byte-order presentation independent of hashing.
-      auto counts = std::vector<std::pair<std::string, std::size_t>>{};
-      counts.reserve(membershipCounts.size());
-
-      for (auto const& [tagId, count] : membershipCounts)
-      {
-        if (auto const optTag = dictionary.findText(tagId); optTag)
-        {
-          counts.emplace_back(*optTag, count);
-        }
-      }
-
+      auto counts = resolveTagCounts(membershipCounts, library.dictionary());
       std::ranges::sort(counts, {}, &std::pair<std::string, std::size_t>::first);
       return counts;
     }
@@ -471,15 +475,7 @@ namespace ao::rt
       return std::nullopt;
     }
 
-    for (auto const& [keyId, value] : optView->customMetadata())
-    {
-      if (keyId == *optKeyId)
-      {
-        return std::string{value};
-      }
-    }
-
-    return std::nullopt;
+    return std::optional<std::string>{optView->customMetadata().get(*optKeyId)};
   }
 
   std::string LibrarySnapshot::resolve(DictionaryId id) const
@@ -567,9 +563,7 @@ namespace ao::rt
   {
     auto const& library = _implPtr->library;
     auto const reader = library.tracks().reader(_implPtr->transaction);
-    auto const& dictionary = library.dictionary();
-
-    auto frequencyByTag = std::map<std::string, std::size_t>{};
+    auto frequencyByTag = TagCountsById{};
 
     for (auto const& [_, view] : reader.hot())
     {
@@ -578,23 +572,10 @@ namespace ao::rt
         continue;
       }
 
-      for (auto const tagId : view.tags())
-      {
-        if (auto const optTag = dictionary.findText(tagId); optTag)
-        {
-          ++frequencyByTag[std::string{*optTag}];
-        }
-      }
+      countTags(view.tags(), frequencyByTag);
     }
 
-    auto byFrequency = std::vector<std::pair<std::string, std::size_t>>{};
-    byFrequency.reserve(frequencyByTag.size());
-
-    for (auto const& [tag, frequency] : frequencyByTag)
-    {
-      byFrequency.emplace_back(tag, frequency);
-    }
-
+    auto byFrequency = resolveTagCounts(frequencyByTag, library.dictionary());
     std::ranges::sort(byFrequency,
                       [](auto const& lhs, auto const& rhs)
                       { return lhs.second > rhs.second || (lhs.second == rhs.second && lhs.first < rhs.first); });

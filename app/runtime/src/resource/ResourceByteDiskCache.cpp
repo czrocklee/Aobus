@@ -164,19 +164,10 @@ namespace ao::rt
       return;
     }
 
-    auto const path = entryPath(digest);
-    auto errorCode = std::error_code{};
-    std::filesystem::create_directories(path.parent_path(), errorCode);
-
-    if (errorCode)
-    {
-      return;
-    }
-
     // Two processes may write one entry at once, which content addressing makes
     // harmless: both write identical bytes under identical names, so whichever
     // replacement lands last is the same file either way.
-    if (!utility::publishAtomically(path, utility::bytes::stringView(bytes)))
+    if (!utility::publishAtomically(entryPath(digest), utility::bytes::stringView(bytes)))
     {
       return;
     }

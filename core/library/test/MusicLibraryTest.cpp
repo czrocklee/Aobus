@@ -1288,7 +1288,7 @@ namespace ao::library::test
       auto const invalidKey = utility::bytes::view(std::string_view{"../x"});
       auto const validPayload = FileManifestBuilder::makeEmpty().trackId(TrackId{1}).serialize();
       createRawBlobRow(temp.path(), "file_manifest", invalidKey, validPayload);
-      requireCorruptLibrary(temp.path());
+      requireCorruptOpen(temp.path(), "File manifest key '../x' is not canonical");
     }
 
     // A later version's sub-file Track key continues its file's whole-file key
@@ -1299,10 +1299,7 @@ namespace ao::library::test
     {
       auto const validPayload = FileManifestBuilder::makeEmpty().trackId(TrackId{1}).serialize();
       createRawBlobRow(temp.path(), "file_manifest", utility::bytes::view(reservedKey), validPayload);
-      auto const res = openTestMusicLibrary(temp.path(), temp.path());
-      REQUIRE_FALSE(res);
-      CHECK(res.error().code == Error::Code::CorruptData);
-      CHECK(res.error().message == "File manifest key is not minimally zero padded");
+      requireCorruptOpen(temp.path(), "File manifest key is not minimally zero padded");
     };
 
     SECTION("a manifest key continued after a URI that fills its last block is reserved")
@@ -1320,7 +1317,16 @@ namespace ao::library::test
       auto const validKey = utility::bytes::view(std::string_view{"song"});
       auto const invalidPayload = std::array{std::byte{0x42}};
       createRawBlobRow(temp.path(), "file_manifest", validKey, invalidPayload);
-      requireCorruptLibrary(temp.path());
+      requireCorruptOpen(temp.path(), "File manifest payload has an invalid size");
+    }
+
+    SECTION("a correctly bound manifest cannot have a payload length without an audio signature")
+    {
+      constexpr auto kUri = std::string_view{"song"};
+      createRawTrackPair(temp.path(), TrackId{1}, kUri);
+      auto const payload = FileManifestBuilder::makeEmpty().trackId(TrackId{1}).audioPayloadLength(1).serialize();
+      createRawBlobRow(temp.path(), "file_manifest", utility::bytes::view(kUri), payload);
+      requireCorruptOpen(temp.path(), "File manifest payload contains an inconsistent audio identity");
     }
   }
 

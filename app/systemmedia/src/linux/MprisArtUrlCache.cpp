@@ -240,15 +240,7 @@ namespace ao::systemmedia
   std::optional<MprisArtUrlCache::CacheEntry> MprisArtUrlCache::exportResource(std::filesystem::path const& cacheDir,
                                                                                std::span<std::byte const> const bytes)
   {
-    if (bytes.empty())
-    {
-      return std::nullopt;
-    }
-
-    auto ec = std::error_code{};
-    std::filesystem::create_directories(cacheDir, ec);
-
-    if (ec)
+    if (cacheDir.empty() || bytes.empty())
     {
       return std::nullopt;
     }

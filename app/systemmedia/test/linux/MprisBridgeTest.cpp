@@ -42,6 +42,7 @@
 #include <giomm/file.h>
 #include <giomm/init.h>
 #include <glibmm/variant.h>
+#include <gsl-lite/gsl-lite.hpp>
 
 #include <array>
 #include <atomic>
@@ -61,6 +62,7 @@
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -443,6 +445,52 @@ namespace ao::systemmedia::test
     CHECK(hasExpectedFileBytes(exportedPath, kPngBytes));
     runtime.requestStop();
     runtime.join();
+  }
+
+  TEST_CASE("MprisArtUrlCache - publishes only under a usable cache root", "[concurrency]")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const previous = std::filesystem::current_path();
+    auto restoreError = std::error_code{};
+    {
+      auto const restoreDirectory = gsl_lite::finally([&] { std::filesystem::current_path(previous, restoreError); });
+      std::filesystem::current_path(tempDir.path());
+      auto const bytes = std::vector{std::byte{0xFF}, std::byte{0xD8}, std::byte{0xFF}};
+      auto executor = rt::test::QueuedExecutor{};
+      auto runtime = async::Runtime{executor, 1};
+      auto byteCache = rt::ResourceByteMemoryCache{runtime, std::bind_front(readMprisResourceAsync, bytes)};
+      auto const requestUrl = [&](MprisArtUrlCache& cache)
+      {
+        auto optUrl = std::optional<std::string>{};
+        auto const request = cache.requestUrl(ResourceId{51}, [&](std::string url) { optUrl = std::move(url); });
+        REQUIRE(executor.tryDrainUntil([&] { return optUrl.has_value(); }));
+        return *optUrl;
+      };
+
+      auto disabledCache = MprisArtUrlCache{byteCache, runtime, {}};
+      auto const disabledUrl = requestUrl(disabledCache);
+      CHECK(disabledUrl.empty());
+      CHECK(std::filesystem::is_empty(tempDir.path()));
+
+      auto const root = tempDir.path() / "mpris-art";
+      std::ofstream{root} << "blocked";
+      REQUIRE(std::filesystem::is_regular_file(root));
+      auto cache = MprisArtUrlCache{byteCache, runtime, root};
+      auto const blockedUrl = requestUrl(cache);
+      CHECK(blockedUrl.empty());
+      CHECK(ao::test::readFile(root) == "blocked");
+
+      REQUIRE(std::filesystem::remove(root));
+      REQUIRE(std::filesystem::is_empty(tempDir.path()));
+      auto const url = requestUrl(cache);
+      REQUIRE(url.starts_with("file://"));
+      auto const exportedPath = pathFromFileUrl(url);
+      CHECK(exportedPath.parent_path() == root);
+      CHECK(hasExpectedFileBytes(exportedPath, bytes));
+      runtime.requestStop();
+      runtime.join();
+    }
+    REQUIRE_FALSE(restoreError);
   }
 
   TEST_CASE("MprisArtUrlCache - invalid and missing resources complete without a URL", "[concurrency]")

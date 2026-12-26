@@ -12,6 +12,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestBuilder.h>
+#include <ao/library/FileManifestStore.h>
 #include <ao/library/FileManifestView.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
@@ -912,7 +913,7 @@ namespace ao::library::test
       return 3;
     }
 
-    std::int32_t runPostOpenManifestBindingBreach(std::string_view const scratchName)
+    std::int32_t runManifestProbe(std::string_view const scratchName, std::string_view const scenario)
     {
       if (scratchName.empty())
       {
@@ -936,30 +937,76 @@ namespace ao::library::test
         return 3;
       }
 
-      auto track = TrackBuilder::makeEmpty();
-      track.property().uri("probe.flac");
-      auto createTransaction = writableRes->writeTransaction();
-      auto idRes = createTransaction.apply([&track](LibraryWrite& write)
-                                           { return write.tracks().create(track, FileManifestBuilder::makeEmpty()); });
+      auto const& store = library.manifest();
+      auto const optId = createProbeTrack(*writableRes);
 
-      if (!idRes || !createTransaction.commit())
+      if (!optId)
       {
         return 3;
       }
 
-      auto corruptTransaction = writableRes->writeTransaction();
-      auto const removed =
-        detail::PhysicalStoreAccess::writer(library.manifest(), corruptTransaction).tryRemove("probe.flac");
-
-      if (!removed || !corruptTransaction.commit())
+      if (scenario == "post-open-manifest-binding-breach")
       {
+        auto transaction = writableRes->writeTransaction();
+
+        if (!detail::PhysicalStoreAccess::writer(store, transaction).tryRemove("probe.flac") || !transaction.commit())
+        {
+          return 3;
+        }
+
+        auto update = TrackBuilder::makeEmpty();
+        auto triggerTransaction = writableRes->writeTransaction();
+        std::ignore = triggerTransaction.apply([id = *optId, &update](LibraryWrite& write)
+                                               { return write.tracks().updateHot(id, update); });
         return 3;
       }
 
-      auto update = TrackBuilder::makeEmpty();
-      auto triggerTransaction = writableRes->writeTransaction();
-      std::ignore = triggerTransaction.apply([id = *idRes, &update](LibraryWrite& write)
-                                             { return write.tracks().updateHot(id, update); });
+      if (scenario.ends_with("-bad-key-padding"))
+      {
+        auto transaction = writableRes->writeTransaction();
+
+        if (!detail::PhysicalStoreAccess::tryCorruptManifestKeyPaddingForTest(store, transaction, "probe.flac") ||
+            !transaction.commit())
+        {
+          return 3;
+        }
+      }
+      else if (scenario.ends_with("-bad-payload"))
+      {
+        auto transaction = writableRes->writeTransaction();
+        auto const bytes = FileManifestBuilder::makeEmpty().trackId(*optId).audioPayloadLength(1).serialize();
+
+        if (!detail::PhysicalStoreAccess::tryOverwriteManifestRecordForTest(store, transaction, "probe.flac", bytes) ||
+            !transaction.commit())
+        {
+          return 3;
+        }
+      }
+
+      auto const uri = std::string_view{scenario.ends_with("-bad-uri") ? "folder/../probe.flac" : "probe.flac"};
+
+      if (scenario.starts_with("manifest-writer-"))
+      {
+        auto transaction = writableRes->writeTransaction();
+        std::ignore = detail::PhysicalStoreAccess::writer(store, transaction).get(uri);
+        return 3;
+      }
+
+      auto const read = library.readTransaction();
+      auto const reader = store.reader(read);
+
+      if (scenario.starts_with("manifest-cursor-"))
+      {
+        if (auto const it = reader.begin(); it != reader.end())
+        {
+          std::ignore = *it;
+        }
+      }
+      else
+      {
+        std::ignore = reader.get(uri);
+      }
+
       return 3;
     }
 
@@ -2215,9 +2262,10 @@ namespace ao::library::test
       return runPostOpenListParentCycle(scratchName, true);
     }
 
-    if (name == "post-open-manifest-binding-breach")
+    if (name == "post-open-manifest-binding-breach" || name.starts_with("manifest-reader-") ||
+        name.starts_with("manifest-writer-") || name.starts_with("manifest-cursor-"))
     {
-      return runPostOpenManifestBindingBreach(scratchName);
+      return runManifestProbe(scratchName, name);
     }
 
     if (name == "revision-exhaustion")
