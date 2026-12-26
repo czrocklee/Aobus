@@ -34,13 +34,14 @@ coalesces lower-layer audio and library observations, and publishes coherent
 
 ## Command serialization and supersession
 
-The service command boundary spans active commits, snapshot or event publication turns, and
-automatic succession (failure recovery walks or natural-Idle resolution).
+The playback command boundary spans active commits, `PlaybackEvents` delivery, seek
+settlement callbacks, and automatic succession (failure recovery walks or natural-Idle
+resolution). `NotificationService` delivery does not itself enter this boundary, so
+`startFromView` can admit a preparation task before a notification observer returns.
 
-- An ordinary public command runs synchronously only when admitted outside the command
-  boundary with an empty FIFO. Otherwise it joins the tail of a single executor-confined
-  FIFO; observer-issued commands never execute inline on the observer stack, and later
-  public commands never overtake a non-empty queue. One deferred executor task drains one
+- An ordinary public command runs synchronously only when admitted outside the boundary
+  with an empty FIFO. Otherwise it joins the tail of a single executor-confined FIFO.
+  Later commands never overtake a non-empty queue. One deferred executor task drains one
   command and schedules the next drain after settlement.
 - `stop`, replacement `startFromView`, admitted `next` or `previous`,
   `restorePlaybackSession`, `setOutputDevice`, `clearSequence`, and `shutdown` advance the
@@ -125,12 +126,13 @@ only when no route is configured or pending.
 
 ## Explicit start, navigation, and quick mutations
 
-`startFromView` reports synchronous view, membership, request, readiness, and worker-task
-admission (or queue admission when called reentrantly). While `Player` inspects the file,
-queries `Backend::prewarmFormatHint` on the callback executor, and prewarms an optimistic
-`StreamingSource` on a worker, the existing session, transport subject, snapshot, and audio
-generation remain authoritative; lower preparing states never publish a `Preparing` snapshot
-([audio execution](audio-execution.md)).
+When `startFromView` runs inline, success means the view, membership, request, and readiness
+checks passed and `Player` accepted the preparation task. For a queued call, success means
+only that the command entered the FIFO.
+While `Player` inspects the file, queries `Backend::prewarmFormatHint` on the callback
+executor, and prewarms an optimistic `StreamingSource` on a worker, the existing session,
+transport subject, snapshot, and audio generation remain authoritative; lower preparing
+states never publish a `Preparing` snapshot ([audio execution](audio-execution.md)).
 
 On callback-executor completion, cancellation and stop-token checks run first; succession
 revalidates its pending candidate, live source, and membership (reapplying current `shuffle`

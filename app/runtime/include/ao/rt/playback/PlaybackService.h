@@ -23,8 +23,9 @@ namespace ao::rt
    * narrow `PlaybackCommands` and `PlaybackEvents` roles, and hides the
    * transport and succession collaborators. Its private implementation is the
    * playback commit authority: one logical mutation produces at most one
-   * coherent snapshot, and observer-issued commands enter a later executor
-   * turn. Every method and returned role is callback-executor-affine.
+   * coherent snapshot. The service queues ordinary commands from `PlaybackEvents`
+   * observers for a later executor turn. Every method and returned role is
+   * callback-executor-affine.
    */
   class PlaybackService final
   {
