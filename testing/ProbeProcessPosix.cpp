@@ -268,22 +268,8 @@ namespace ao::test
     auto startPipe = std::array<int, 2>{-1, -1};
     auto const pipeCleanup = PipeFileDescriptorCleanup{standardOutputPipe, standardErrorPipe, startPipe};
 
-    if (::pipe(standardOutputPipe.data()) != 0)
-    {
-      result.launchError = std::strerror(errno);
-      return result;
-    }
-
-    if (::pipe(standardErrorPipe.data()) != 0)
-    {
-      auto const pipeError = errno;
-      closeFileDescriptor(standardOutputPipe[0]);
-      closeFileDescriptor(standardOutputPipe[1]);
-      result.launchError = std::strerror(pipeError);
-      return result;
-    }
-
-    if (::pipe(startPipe.data()) != 0)
+    if (::pipe(standardOutputPipe.data()) != 0 || ::pipe(standardErrorPipe.data()) != 0 ||
+        ::pipe(startPipe.data()) != 0)
     {
       result.launchError = std::strerror(errno);
       return result;
@@ -307,29 +293,15 @@ namespace ao::test
       actionStatus = ::posix_spawn_file_actions_adddup2(&actions, standardErrorPipe[1], STDERR_FILENO);
     }
 
-    if (actionStatus == 0)
+    for (auto const descriptor :
+         {standardOutputPipe[0], standardOutputPipe[1], standardErrorPipe[0], standardErrorPipe[1], startPipe[0]})
     {
-      actionStatus = ::posix_spawn_file_actions_addclose(&actions, standardOutputPipe[0]);
-    }
+      if (actionStatus != 0)
+      {
+        break;
+      }
 
-    if (actionStatus == 0)
-    {
-      actionStatus = ::posix_spawn_file_actions_addclose(&actions, standardOutputPipe[1]);
-    }
-
-    if (actionStatus == 0)
-    {
-      actionStatus = ::posix_spawn_file_actions_addclose(&actions, standardErrorPipe[0]);
-    }
-
-    if (actionStatus == 0)
-    {
-      actionStatus = ::posix_spawn_file_actions_addclose(&actions, standardErrorPipe[1]);
-    }
-
-    if (actionStatus == 0)
-    {
-      actionStatus = ::posix_spawn_file_actions_addclose(&actions, startPipe[0]);
+      actionStatus = ::posix_spawn_file_actions_addclose(&actions, descriptor);
     }
 
     if (actionStatus != 0)
@@ -339,10 +311,6 @@ namespace ao::test
         [[maybe_unused]] auto const destroyResult = ::posix_spawn_file_actions_destroy(&actions);
       }
 
-      closeFileDescriptor(standardOutputPipe[0]);
-      closeFileDescriptor(standardOutputPipe[1]);
-      closeFileDescriptor(standardErrorPipe[0]);
-      closeFileDescriptor(standardErrorPipe[1]);
       result.launchError = std::strerror(actionStatus);
       return result;
     }
@@ -371,8 +339,6 @@ namespace ao::test
 
     if (spawnStatus != 0)
     {
-      closeFileDescriptor(standardOutputPipe[0]);
-      closeFileDescriptor(standardErrorPipe[0]);
       result.launchError = std::strerror(spawnStatus);
       return result;
     }
@@ -434,8 +400,6 @@ namespace ao::test
 
     standardOutputReader.join();
     standardErrorReader.join();
-    closeFileDescriptor(standardOutputPipe[0]);
-    closeFileDescriptor(standardErrorPipe[0]);
 
     if (childReaped && WIFEXITED(waitStatus))
     {
