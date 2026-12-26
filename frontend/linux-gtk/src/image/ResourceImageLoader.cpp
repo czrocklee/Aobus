@@ -26,6 +26,7 @@
 #include <span>
 #include <stop_token>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace ao::gtk
@@ -206,7 +207,7 @@ namespace ao::gtk
 
   void ResourceImageLoader::prefetchThumbnail(ResourceId const resourceId, std::int32_t const physicalPixelSize)
   {
-    prefetch(ImageCacheKey::thumbnail(resourceId, std::max(1, physicalPixelSize)));
+    std::ignore = requestThumbnail(resourceId, physicalPixelSize, {});
   }
 
   Glib::RefPtr<Gdk::Pixbuf> ResourceImageLoader::get(ImageCacheKey const key)
@@ -252,23 +253,6 @@ namespace ao::gtk
 
     return _requests.request(
       key, std::move(callback), [this, key](Requests::FlightToken token) { requestBytes(key, std::move(token)); });
-  }
-
-  void ResourceImageLoader::prefetch(ImageCacheKey const key)
-  {
-    if (key.resourceId == kInvalidResourceId)
-    {
-      return;
-    }
-
-    auto const cachedPtr = key.fullSize ? getFull(key.resourceId) : getThumbnail(key.resourceId, key.physicalPixelSize);
-
-    if (cachedPtr)
-    {
-      return;
-    }
-
-    _requests.prefetch(key, [this, key](Requests::FlightToken token) { requestBytes(key, std::move(token)); });
   }
 
   void ResourceImageLoader::requestBytes(ImageCacheKey const key, Requests::FlightToken token)

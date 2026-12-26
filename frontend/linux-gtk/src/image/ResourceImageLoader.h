@@ -71,7 +71,6 @@ namespace ao::gtk
 
     Glib::RefPtr<Gdk::Pixbuf> get(ImageCacheKey key);
     Request request(ImageCacheKey key, OnImageReady onReady);
-    void prefetch(ImageCacheKey key);
     void requestBytes(ImageCacheKey key, Requests::FlightToken token);
     void spawnDecode(ImageCacheKey key, Requests::FlightToken token, rt::ResourceBytes bytes);
     static async::Task<void> decodeAsync(ResourceImageLoader* loader,

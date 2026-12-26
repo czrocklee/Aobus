@@ -73,7 +73,6 @@ namespace ao::gtk::test
       co_return std::optional<std::vector<std::byte>>{};
     }
 
-#ifdef AOBUS_HAS_SYSTEM_MEDIA
     async::Task<Result<std::optional<std::vector<std::byte>>>> readResourceAfterReleaseAsync(
       rt::test::AsyncTestState<std::size_t> readCount,
       rt::test::AsyncBarrier* release,
@@ -86,7 +85,6 @@ namespace ao::gtk::test
       async::throwIfStopRequested(stopToken);
       co_return std::optional{std::move(bytes)};
     }
-#endif
   } // namespace
 
   TEST_CASE("ResourceImageLoader - resolves image sources into pixbuf results", "[concurrency]")
@@ -264,27 +262,6 @@ namespace ao::gtk::test
 
       REQUIRE(tryPumpGtkEventsUntil([&] { return static_cast<bool>(loader.getThumbnail(resourceId, kPixelSize)); }));
       CHECK(loader.getThumbnail(resourceId, kPixelSize));
-    }
-
-    SECTION("prefetch is a no-op for invalid, cached, and already in-flight requests")
-    {
-      auto const resourceId = validResourceId;
-
-      loader.prefetchThumbnail(kInvalidResourceId, kPixelSize);
-      CHECK_FALSE(loader.getThumbnail(kInvalidResourceId, kPixelSize));
-
-      std::int32_t callbackCount = 0;
-      auto request =
-        loader.requestThumbnail(resourceId, kPixelSize, [&](Glib::RefPtr<Gdk::Pixbuf> const&) { ++callbackCount; });
-      REQUIRE(request);
-      loader.prefetchThumbnail(resourceId, kPixelSize);
-
-      REQUIRE(tryPumpGtkEventsUntil([&] { return callbackCount == 1; }));
-      auto const firstCachedPtr = loader.getThumbnail(resourceId, kPixelSize);
-      REQUIRE(firstCachedPtr);
-
-      loader.prefetchThumbnail(resourceId, kPixelSize);
-      CHECK(loader.getThumbnail(resourceId, kPixelSize).get() == firstCachedPtr.get());
     }
 
     SECTION("a cache hit invokes the callback synchronously")
@@ -466,6 +443,62 @@ namespace ao::gtk::test
       REQUIRE(tryPumpGtkEventsUntil([&] { return replacementCallbackCount == 1; }));
       CHECK(callbackCount == 0);
     }
+  }
+
+  TEST_CASE("ResourceImageLoader - thumbnail prefetch shares a normalized flight with a later waiter", "[concurrency]")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    constexpr auto kResourceId = ResourceId{8182};
+    auto release = rt::test::AsyncBarrier{};
+    auto executor = rt::test::ManualExecutor{};
+    auto runtime = async::Runtime{executor, 1};
+    auto const readCount = rt::test::AsyncTestState<std::size_t>::create(0);
+    // A one-byte budget prevents a raw cache hit from hiding work on a warm thumbnail.
+    auto byteCache = rt::ResourceByteMemoryCache{
+      runtime, std::bind_front(readResourceAfterReleaseAsync, readCount, &release, encodePng(makePixbuf(64))), 1, 1};
+    auto cache = ImageCache{};
+    auto optLoader = std::optional<ResourceImageLoader>{std::in_place, byteCache, cache, runtime};
+    auto releaseRead = utility::ScopedRegistration{[&] { release.release(); }};
+
+    optLoader->prefetchThumbnail(kResourceId, 0);
+    REQUIRE(readCount.tryWaitUntil(1));
+    auto received = std::vector<Glib::RefPtr<Gdk::Pixbuf>>{};
+    auto request = optLoader->requestThumbnail(
+      kResourceId, 1, [&](Glib::RefPtr<Gdk::Pixbuf> const& imagePtr) { received.push_back(imagePtr); });
+    REQUIRE(request);
+    optLoader->prefetchThumbnail(kResourceId, 1);
+    releaseRead.reset();
+    REQUIRE(executor.tryWaitUntilQueued());
+    REQUIRE(executor.tryRunOne());
+    REQUIRE(executor.tryWaitUntilQueued());
+    CHECK(received.empty());
+
+    SECTION("the waiter receives the cached thumbnail and warm or invalid prefetch does no work")
+    {
+      REQUIRE(executor.tryRunOne());
+      REQUIRE(received.size() == 1);
+      REQUIRE(received.front());
+      CHECK(received.front()->get_width() == 1);
+      CHECK(received.front()->get_height() == 1);
+
+      optLoader->prefetchThumbnail(kResourceId, 0);
+      optLoader->prefetchThumbnail(kInvalidResourceId, 1);
+      CHECK(optLoader->getThumbnail(kResourceId, 1) == received.front());
+      CHECK_FALSE(cache.get(ImageCacheKey::thumbnail(kInvalidResourceId, 1)));
+    }
+
+    SECTION("retiring the loader before queued delivery silences the live waiter")
+    {
+      optLoader.reset();
+      REQUIRE(executor.tryRunOne());
+      CHECK(received.empty());
+      CHECK_FALSE(cache.get(ImageCacheKey::thumbnail(kResourceId, 1)));
+    }
+
+    // Fence the single worker so extra reads or decode deliveries cannot race these checks.
+    runtime.spawn(runtime.resumeOnWorkerAsync()).get();
+    CHECK(executor.queuedCount() == 0);
+    CHECK(readCount.load() == 1);
   }
 
   TEST_CASE("ResourceImageLoader - failed resource reads terminate their request flight", "[concurrency]")
