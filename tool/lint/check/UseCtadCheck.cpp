@@ -77,11 +77,6 @@ namespace clang::tidy::readability
       return spec->getSpecializedTemplate()->getQualifiedNameAsString();
     }
 
-    std::string getConstructedTemplateName(CXXConstructExpr const* construct)
-    {
-      return construct == nullptr ? "" : getConstructedTemplateName(construct->getType());
-    }
-
     QualType getTemplateArgumentType(CXXConstructExpr const* construct, std::uint32_t index)
     {
       auto const* spec = getTemplateSpecialization(construct->getType());
@@ -297,14 +292,12 @@ namespace clang::tidy::readability
       return sourceExpr == nullptr || !hasSameUnqualifiedCanonicalType(sourceExpr->getType(), valueType);
     }
 
-    bool isInitializerListWithTypeChangingElements(CXXConstructExpr const* construct)
+    bool isInitializerListWithTypeChangingElements(CXXConstructExpr const* construct, std::string const& templateName)
     {
-      if (construct == nullptr || !construct->isStdInitListInitialization())
+      if (!construct->isStdInitListInitialization())
       {
         return false;
       }
-
-      auto const templateName = getConstructedTemplateName(construct);
 
       if (templateName != "std::vector" && templateName != "std::set" && templateName != "std::multiset" &&
           templateName != "std::flat_set")
@@ -328,11 +321,6 @@ namespace clang::tidy::readability
 
     bool isPointerSizeConstructor(CXXConstructExpr const* construct)
     {
-      if (construct == nullptr || countSourceArgs(construct) != 2)
-      {
-        return false;
-      }
-
       auto const* firstSourceArgument = getSourceArgument(construct, 0);
       auto const* secondSourceArgument = getSourceArgument(construct, 1);
 
@@ -355,35 +343,12 @@ namespace clang::tidy::readability
       return (firstType->isPointerType() || firstType->isNullPtrType()) && secondType->isIntegerType();
     }
 
-    bool isParenSizeConstructor(CXXConstructExpr const* construct)
+    bool isSequenceSizeConstructor(CXXConstructExpr const* construct, std::uint32_t sourceArgCount)
     {
-      if (construct == nullptr || construct->isListInitialization() || countSourceArgs(construct) != 2 ||
-          !isSequenceTemplateName(getConstructedTemplateName(construct)))
-      {
-        return false;
-      }
+      bool const sizeOnly = sourceArgCount == 1 && !construct->isStdInitListInitialization();
+      bool const sizeAndValue = sourceArgCount == 2 && !construct->isListInitialization();
 
-      auto const* firstSourceArgument = getSourceArgument(construct, 0);
-
-      if (firstSourceArgument == nullptr)
-      {
-        return false;
-      }
-
-      auto const* firstExpression = firstSourceArgument->IgnoreImplicit();
-
-      if (firstExpression == nullptr)
-      {
-        return false;
-      }
-
-      return firstExpression->getType().getCanonicalType()->isIntegerType();
-    }
-
-    bool isSingleSizeConstructor(CXXConstructExpr const* construct)
-    {
-      if (construct == nullptr || construct->isStdInitListInitialization() || countSourceArgs(construct) != 1 ||
-          !isSequenceTemplateName(getConstructedTemplateName(construct)))
+      if (!sizeOnly && !sizeAndValue)
       {
         return false;
       }
@@ -407,11 +372,6 @@ namespace clang::tidy::readability
 
     bool isSingleSameTypeConstructor(CXXConstructExpr const* construct)
     {
-      if (construct == nullptr || countSourceArgs(construct) != 1)
-      {
-        return false;
-      }
-
       auto const* firstSourceArgument = getSourceArgument(construct, 0);
 
       if (firstSourceArgument == nullptr)
@@ -429,15 +389,8 @@ namespace clang::tidy::readability
       return hasSameUnqualifiedCanonicalType(firstExpression->getType(), construct->getType());
     }
 
-    bool isPairWithTypeChangingArgs(CXXConstructExpr const* construct)
+    bool isPairWithTypeChangingArgs(CXXConstructExpr const* construct, std::uint32_t sourceArgCount)
     {
-      if (construct == nullptr || getConstructedTemplateName(construct) != "std::pair")
-      {
-        return false;
-      }
-
-      auto const sourceArgCount = countSourceArgs(construct);
-
       if (sourceArgCount != 2)
       {
         return false;
@@ -896,8 +849,6 @@ namespace clang::tidy::readability
         return true;
       }
 
-      auto const templateName = getConstructedTemplateName(construct);
-
       // Braced initialization that resolved to a non-initializer-list constructor
       // on a type that also has an initializer_list constructor: after removing
       // the template arguments, CTAD would re-resolve the braced list to the
@@ -911,12 +862,21 @@ namespace clang::tidy::readability
 
       // std::pair is excluded from the generic non-deducible-parameter check because it is
       // already covered by isPairWithTypeChangingArgs, which understands pair-specific CTAD.
-      return isAlwaysUnsafeTemplateName(templateName) ||
-             (templateName != "std::pair" &&
-              hasExplicitNonDeducibleTemplateParameter(construct, explicitTemplateArgCount)) ||
-             isPointerSizeConstructor(construct) || isParenSizeConstructor(construct) ||
-             isSingleSizeConstructor(construct) || isSingleSameTypeConstructor(construct) ||
-             isPairWithTypeChangingArgs(construct) || isInitializerListWithTypeChangingElements(construct);
+      auto const templateName = getConstructedTemplateName(construct->getType());
+      bool const isPair = templateName == "std::pair";
+
+      if (isAlwaysUnsafeTemplateName(templateName) ||
+          (!isPair && hasExplicitNonDeducibleTemplateParameter(construct, explicitTemplateArgCount)))
+      {
+        return true;
+      }
+
+      auto const sourceArgCount = countSourceArgs(construct);
+      return (sourceArgCount == 2 && isPointerSizeConstructor(construct)) ||
+             (isSequenceTemplateName(templateName) && isSequenceSizeConstructor(construct, sourceArgCount)) ||
+             (sourceArgCount == 1 && isSingleSameTypeConstructor(construct)) ||
+             (isPair && isPairWithTypeChangingArgs(construct, sourceArgCount)) ||
+             isInitializerListWithTypeChangingElements(construct, templateName);
     }
 
     // Diagnostic only: removing the argument list can change the deduced type, so

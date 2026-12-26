@@ -452,6 +452,31 @@ void earlyReturnDoesNotReachLaterFatalOnEveryPath(bool const shouldReturn)
   }
 }
 
+void firstUnconditionalExitDeterminesCatchFlow()
+{
+  try
+  {
+    mayThrow();
+  }
+  // NEGATIVE
+  catch (...)
+  {
+    throw;
+    return;
+  }
+
+  try
+  {
+    mayThrow();
+  }
+  // POSITIVE | broad catch must rethrow
+  catch (...)
+  {
+    return;
+    throw;
+  }
+}
+
 void declarationDefaultArgumentDoesNotCrashChecker(
   // POSITIVE
   int value = (throw std::runtime_error{"default argument carrier is not approved"}, 0));

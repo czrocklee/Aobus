@@ -202,6 +202,11 @@ namespace clang::tidy::readability
 
         for (auto const* child : block->body())
         {
+          if (!flow.fallsThrough)
+          {
+            break;
+          }
+
           if (child != nullptr)
           {
             flow = sequenceFlow(flow, statementFlow(*child));
