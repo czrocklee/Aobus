@@ -176,14 +176,6 @@ namespace ao::library
 
       std::memcpy(out.data() + offset, &value, sizeof(T));
     }
-
-    template<typename Prepared>
-    std::vector<std::byte> materializePrepared(Prepared const& prepared)
-    {
-      auto bytes = std::vector<std::byte>(prepared.size());
-      prepared.writeTo(bytes);
-      return bytes;
-    }
   } // namespace
 
   TrackBuilder TrackBuilder::makeEmpty()
@@ -821,46 +813,6 @@ namespace ao::library
     {
       return std::unexpected{error.error()};
     }
-  }
-
-  Result<std::vector<std::byte>> TrackBuilder::serializeHot(WriteTransaction& transaction) const
-  {
-    auto preparedRes = prepareHot(transaction);
-
-    if (!preparedRes)
-    {
-      return std::unexpected{std::move(preparedRes.error())};
-    }
-
-    return materializePrepared(*preparedRes);
-  }
-
-  Result<std::vector<std::byte>> TrackBuilder::serializeCold(WriteTransaction& transaction,
-                                                             ResourceStore const& resources) const
-  {
-    auto preparedRes = prepareCold(transaction, resources);
-
-    if (!preparedRes)
-    {
-      return std::unexpected{std::move(preparedRes.error())};
-    }
-
-    return materializePrepared(*preparedRes);
-  }
-
-  Result<std::pair<std::vector<std::byte>, std::vector<std::byte>>> TrackBuilder::serialize(
-    WriteTransaction& transaction,
-    ResourceStore const& resources) const
-  {
-    auto preparedRes = prepare(transaction, resources);
-
-    if (!preparedRes)
-    {
-      return std::unexpected{std::move(preparedRes.error())};
-    }
-
-    auto const& [hot, cold] = *preparedRes;
-    return std::pair{materializePrepared(hot), materializePrepared(cold)};
   }
 
   void TrackBuilder::PreparedHot::setTitle(std::string title, bool explicitClear)

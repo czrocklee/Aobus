@@ -366,14 +366,9 @@ namespace ao::rt
 
       if (prepared.binding.state == CueBindingState::Bound)
       {
-        auto builders = makeCueTracks(mediaTrack, prepared.binding);
+        auto const builders = makeCueTracks(builder, prepared.binding);
         title = builders.front().metadata().title();
         artist = builders.front().metadata().artist();
-
-        for (auto& segmentBuilder : builders)
-        {
-          segmentBuilder.property().uri(target.uri);
-        }
 
         auto const optTotalFrames = mediaTrack.optTotalFrames();
         AO_INVARIANT(optTotalFrames, "Bound CUE import lost its exact carrier extent");

@@ -3,6 +3,7 @@
 
 #include "library/FileManifestValidation.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackStoreTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "lmdb/testing/LmdbTestSupport.h"
 #include "testing/TestFixtureSupport.h"
@@ -44,6 +45,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace ao::library::test
@@ -71,6 +73,7 @@ namespace ao::library::test
         [&](LibraryWrite& write)
         { return write.tracks().createCarrier(tracks, FileManifestBuilder::makeEmpty().fileSize(12345), 2000); });
       REQUIRE(idsRes);
+      REQUIRE(idsRes->size() == tracks.size());
       REQUIRE(transaction.commit());
       return *idsRes;
     }
@@ -123,6 +126,7 @@ namespace ao::library::test
     {
       auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
       ids = createCarrier(library);
+      REQUIRE(ids == std::vector{TrackId{1}, TrackId{2}});
       auto transaction = writeTransaction(library);
       REQUIRE(transaction.apply(
         [&](LibraryWrite& write) -> Result<>
@@ -197,6 +201,37 @@ namespace ao::library::test
     auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 0);
+  }
+
+  TEST_CASE("Carrier Track - empty creation is invalid but empty append preserves the existing carrier")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const ids = createCarrier(library);
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        auto writer = write.tracks();
+        auto const createRes = writer.createCarrier({}, FileManifestBuilder::makeEmpty(), 2000);
+        REQUIRE_FALSE(createRes);
+        CHECK(createRes.error().code == Error::Code::InvalidInput);
+        auto const missingRes = writer.addCarrierMembers("missing.flac", {});
+        REQUIRE_FALSE(missingRes);
+        CHECK(missingRes.error().code == Error::Code::NotFound);
+        auto const appendRes = writer.addCarrierMembers("disc.flac", {});
+        REQUIRE(appendRes);
+        CHECK(appendRes->empty());
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+    auto const read = library.readTransaction();
+    CHECK(library.tracks().reader(read).entryCount() == 2);
+    auto const optManifest = library.manifest().reader(read).get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->fileSize() == 12345);
+    CHECK(optManifest->totalFrames() == 2000);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
   }
 
   TEST_CASE("Carrier Track - aggregate preflight rejects invalid final layouts without writing")
@@ -344,6 +379,11 @@ namespace ao::library::test
         {
           builder.property().uri("other.flac");
           return writer.replace(ids[0], builder, FileManifestBuilder::makeEmpty());
+        }
+
+        SECTION("single relink to the same URI")
+        {
+          return writer.relink(ids[0], builder, FileManifestBuilder::makeEmpty());
         }
 
         SECTION("single relink")
@@ -561,6 +601,11 @@ namespace ao::library::test
       append[0] = segmentTrack(2, 600, 300);
     }
 
+    SECTION("different URI")
+    {
+      append[0].property().uri("another.flac");
+    }
+
     SECTION("different rate")
     {
       append[0].property().sampleRate(SampleRate{48000});
@@ -663,6 +708,55 @@ namespace ao::library::test
     CHECK(dictionary.findId("Fifth member") == DictionaryId{2});
     CHECK(dictionary.size() == 2);
     CHECK(library.resources().reader(read).maxKey() == kInvalidResourceId);
+  }
+
+  TEST_CASE("Carrier Track - exhausting IDs on the second append aborts the first allocation")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const path = temp.path() / "db";
+    auto ids = std::vector<TrackId>{};
+    {
+      auto library = makeTestMusicLibrary(temp.path(), path);
+      ids = createCarrier(library);
+    }
+    {
+      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto transaction = lmdb::test::beginWriteTransaction(environment);
+      coverRawIdSpace(transaction, UINT32_MAX - 1U);
+      REQUIRE(transaction.commit());
+    }
+
+    auto library = makeTestMusicLibrary(temp.path(), path);
+    auto append = std::array{segmentTrack(7, 800, 100), segmentTrack(5, 600, 100)};
+    append[1].metadata().artist("Rolled back");
+    auto transaction = writeTransaction(library);
+    auto const failureRes = transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        std::ignore = write.tracks().addCarrierMembers("disc.flac", append);
+        return {};
+      });
+    REQUIRE_FALSE(failureRes);
+    CHECK(failureRes.error().code == Error::Code::ResourceExhausted);
+    CHECK_FALSE(library.dictionary().findId("Rolled back"));
+    {
+      auto const read = library.readTransaction();
+      CHECK(library.tracks().reader(read).entryCount() == 2);
+      auto const optManifest = library.manifest().reader(read).get("disc.flac");
+      REQUIRE(optManifest);
+      CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
+    }
+
+    auto retry = writeTransaction(library);
+    auto const retryRes = retry.apply(
+      [&](LibraryWrite& write) { return write.tracks().addCarrierMembers("disc.flac", std::span{append}.first(1)); });
+    REQUIRE(retryRes);
+    CHECK(*retryRes == std::vector{TrackId{UINT32_MAX}});
+    REQUIRE(retry.commit());
+    auto const read = library.readTransaction();
+    auto const optManifest = library.manifest().reader(read).get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], TrackId{UINT32_MAX}, ids[0]}));
   }
 
   TEST_CASE("Carrier Track - open rejects malformed persisted carrier structures")

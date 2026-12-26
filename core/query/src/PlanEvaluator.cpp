@@ -28,6 +28,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -589,7 +590,10 @@ namespace ao::query
         return;
       }
 
-      readContext->bind(sourcePlan.dictionarySymbols, dictionaryIds);
+      if (!sourcePlan.dictionarySymbols.empty())
+      {
+        std::ignore = readContext->bind(sourcePlan.dictionarySymbols, dictionaryIds);
+      }
 
       for (std::size_t index = 0; index < sourcePlan.inSets.size(); ++index)
       {

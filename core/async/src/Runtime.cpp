@@ -15,7 +15,6 @@
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/dispatch.hpp>
-#include <boost/asio/error.hpp>
 #include <boost/asio/execution/occupancy.hpp>
 #include <boost/asio/post.hpp>
 #include <boost/asio/query.hpp>
@@ -148,11 +147,7 @@ namespace ao::async
 
     [[noreturn]] void translateBoostCancellation(boost::system::system_error const& error)
     {
-      if (error.code() == boost::asio::error::operation_aborted)
-      {
-        throwOperationCancelled();
-      }
-
+      rethrowIfOperationCancelled(error);
       throw;
     }
 

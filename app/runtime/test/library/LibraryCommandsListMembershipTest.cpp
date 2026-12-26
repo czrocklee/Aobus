@@ -47,10 +47,12 @@ namespace ao::rt::test
       ListId seedList(std::string_view const name,
                       std::string_view const expression,
                       ListId const parentId = kInvalidListId,
-                      std::span<TrackId const> const order = {})
+                      std::span<TrackId const> const order = {},
+                      std::string_view const description = {})
       {
         auto transaction = library::test::writeTransaction(storage.library());
-        auto builder = library::ListBuilder::makeEmpty().name(name).filter(expression).parentId(parentId);
+        auto builder = library::ListBuilder::makeEmpty();
+        builder.name(name).filter(expression).parentId(parentId).description(description);
 
         for (auto const trackId : order)
         {
@@ -284,7 +286,9 @@ namespace ao::rt::test
     auto fixture = ListMembershipFixture{};
     auto const selected = fixture.addTrack("Selected");
     auto const hidden = fixture.addTrack("Hidden");
-    auto const listId = fixture.seedList("Road Trip", R"(#"road-trip")", kInvalidListId, std::array{hidden, selected});
+    auto const parentId = fixture.seedList("Travel", "");
+    auto const listId =
+      fixture.seedList("Road Trip", R"(#"road-trip")", parentId, std::array{hidden, selected}, "Driving music");
     auto const roadTrip = std::array{std::string{"road-trip"}};
     fixture.editTags(std::array{selected}, roadTrip, {});
     auto const targets = fixture.bind(std::array{selected});
@@ -298,8 +302,15 @@ namespace ao::rt::test
     CHECK(res->reply.tag == "road-trip");
     CHECK(res->reply.forgottenPositionTrackIds == std::vector{selected});
     CHECK_FALSE(fixture.hasTag(selected, "road-trip"));
-    CHECK(fixture.storedOrder(listId) == std::vector{hidden});
-    CHECK(fixture.revision() == beforeRevision + 1);
+    auto const read = fixture.storage.library().readTransaction();
+    CHECK(fixture.storage.library().libraryRevision(read) == beforeRevision + 1);
+    auto const optList = fixture.storage.library().lists().reader(read).get(listId);
+    REQUIRE(optList);
+    CHECK(std::ranges::equal(optList->orderTrackIds(), std::array{hidden}));
+    CHECK(optList->parentId() == parentId);
+    CHECK(optList->name() == "Road Trip");
+    CHECK(optList->description() == "Driving music");
+    CHECK(optList->filter() == R"(#"road-trip")");
     REQUIRE(fixture.events.size() == 1);
     CHECK(fixture.events.front().tracksMutated == std::vector{selected});
     CHECK(fixture.events.front().listsUpserted == std::vector{listId});

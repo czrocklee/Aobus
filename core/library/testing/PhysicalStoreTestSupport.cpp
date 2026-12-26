@@ -76,19 +76,27 @@ namespace ao::library::test
   Result<std::pair<std::vector<std::byte>, std::vector<std::byte>>>
   physicalSerializeTrack(TrackBuilder const& builder, WriteTransaction& transaction, ResourceStore const& resources)
   {
-    return detail::PhysicalStoreAccess::serializeTrack(builder, transaction, resources);
+    return detail::PhysicalStoreAccess::prepareTrack(builder, transaction, resources)
+      .transform(
+        [](auto const& prepared)
+        {
+          auto const& [hot, cold] = prepared;
+          return std::pair{serializedBytes(hot), serializedBytes(cold)};
+        });
   }
 
   Result<std::vector<std::byte>> physicalSerializeHotTrack(TrackBuilder const& builder, WriteTransaction& transaction)
   {
-    return detail::PhysicalStoreAccess::serializeHotTrack(builder, transaction);
+    return detail::PhysicalStoreAccess::prepareHotTrack(builder, transaction)
+      .transform(serializedBytes<TrackBuilder::PreparedHot>);
   }
 
   Result<std::vector<std::byte>> physicalSerializeColdTrack(TrackBuilder const& builder,
                                                             WriteTransaction& transaction,
                                                             ResourceStore const& resources)
   {
-    return detail::PhysicalStoreAccess::serializeColdTrack(builder, transaction, resources);
+    return detail::PhysicalStoreAccess::prepareColdTrack(builder, transaction, resources)
+      .transform(serializedBytes<TrackBuilder::PreparedCold>);
   }
 
   bool tryRemoveColdTrackRecord(TrackStore const& store, WriteTransaction& transaction, TrackId const id)

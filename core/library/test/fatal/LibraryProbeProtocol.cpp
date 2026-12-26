@@ -205,6 +205,15 @@ namespace ao::library::test
         true,
       },
       LibraryFatalProbeExpectation{
+        "post-open-carrier-binding-breach",
+        "invariant",
+        "manifest.trackId() == id || std::ranges::contains(manifest.segmentTrackIds(), id)",
+        "Manifest 'probe.flac' does not bind Track 1 after library validation",
+        "TrackWriter.cpp:",
+        "requireManifestBinding",
+        true,
+      },
+      LibraryFatalProbeExpectation{
         "revision-exhaustion",
         "invariant",
         "revision < std::numeric_limits<std::uint64_t>::max() - 1U",

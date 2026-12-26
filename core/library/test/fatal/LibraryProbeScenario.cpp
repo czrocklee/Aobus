@@ -9,6 +9,7 @@
 #include "lmdb/detail/ReadFaultInjection.h"
 #include "lmdb/detail/TransactionFailure.h"
 #include "lmdb/detail/UnvalidatedDatabase.h"
+#include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/FileManifestBuilder.h>
@@ -23,6 +24,7 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/ReadTransaction.h>
 #include <ao/library/TrackBuilder.h>
+#include <ao/library/TrackLayout.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackWriter.h>
 #include <ao/library/WritableMusicLibrary.h>
@@ -913,6 +915,53 @@ namespace ao::library::test
       return 3;
     }
 
+    std::int32_t runCarrierBindingBreach(WritableMusicLibrary& writable, FileManifestStore const& store)
+    {
+      auto member = TrackBuilder::makeEmpty();
+      member.property()
+        .uri("probe.flac")
+        .sampleRate(SampleRate{44100})
+        .segment(TrackSegment{.frameCount = 44100, .ordinal = 1});
+      auto other = member;
+      other.property().uri("other.flac");
+
+      auto transaction = writable.writeTransaction();
+      auto const createCarrier = [&transaction](TrackBuilder const& track)
+      {
+        return transaction.apply(
+          [&track](LibraryWrite& write)
+          { return write.tracks().createCarrier(std::span{&track, 1}, FileManifestBuilder::makeEmpty(), 44100); });
+      };
+      auto const idsRes = createCarrier(member);
+
+      if (!idsRes || idsRes->size() != 1 || !createCarrier(other))
+      {
+        return 3;
+      }
+
+      auto const optOther = detail::PhysicalStoreAccess::writer(store, transaction).get("other.flac");
+
+      if (!optOther)
+      {
+        return 3;
+      }
+
+      auto const payload = optOther->rawData();
+      auto const bytes = std::vector<std::byte>{payload.begin(), payload.end()};
+
+      if (!detail::PhysicalStoreAccess::tryOverwriteManifestRecordForTest(store, transaction, "probe.flac", bytes) ||
+          !transaction.commit())
+      {
+        return 3;
+      }
+
+      auto triggerTransaction = writable.writeTransaction();
+      std::ignore =
+        triggerTransaction.apply([id = idsRes->front(), &member](LibraryWrite& write)
+                                 { return write.tracks().replace(id, member, FileManifestBuilder::makeEmpty()); });
+      return 3;
+    }
+
     std::int32_t runManifestProbe(std::string_view const scratchName, std::string_view const scenario)
     {
       if (scratchName.empty())
@@ -938,6 +987,12 @@ namespace ao::library::test
       }
 
       auto const& store = library.manifest();
+
+      if (scenario == "post-open-carrier-binding-breach")
+      {
+        return runCarrierBindingBreach(*writableRes, store);
+      }
+
       auto const optId = createProbeTrack(*writableRes);
 
       if (!optId)
@@ -2262,8 +2317,9 @@ namespace ao::library::test
       return runPostOpenListParentCycle(scratchName, true);
     }
 
-    if (name == "post-open-manifest-binding-breach" || name.starts_with("manifest-reader-") ||
-        name.starts_with("manifest-writer-") || name.starts_with("manifest-cursor-"))
+    if (name == "post-open-manifest-binding-breach" || name == "post-open-carrier-binding-breach" ||
+        name.starts_with("manifest-reader-") || name.starts_with("manifest-writer-") ||
+        name.starts_with("manifest-cursor-"))
     {
       return runManifestProbe(scratchName, name);
     }

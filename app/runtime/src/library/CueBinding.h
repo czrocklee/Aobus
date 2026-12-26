@@ -65,12 +65,16 @@ namespace ao::rt
     std::span<std::string_view const> embeddedSheets{};
   };
 
-  CueBinding bindCueSheet(std::string_view audioName, CueMediaFacts media, std::span<CueSheetSnapshot const> sheets);
+  // Embedded sheets borrow the media and must not outlive it.
+  CueMediaFacts cueMediaFactsFor(MediaTrack const& media);
+  // Precomputed evidence must describe this file in the supplied directory snapshot.
+  CueBinding bindCueSheet(ScanCueEvidence evidence, CueMediaFacts media, std::span<CueSheetSnapshot const> sheets);
   CueBinding bindCueSheet(std::string_view audioName,
                           MediaTrack const& media,
                           std::span<CueSheetSnapshot const> sheets);
-  // Returned builders borrow metadata from both the media and binding.
-  std::vector<library::TrackBuilder> makeCueTracks(MediaTrack const& media, CueBinding const& binding);
+  // Returned builders borrow from the carrier's backing storage and the binding.
+  std::vector<library::TrackBuilder> makeCueTracks(library::TrackBuilder const& carrierBuilder,
+                                                   CueBinding const& binding);
   // Classifies intrinsic binding diagnostics/layout against the item's stored form.
   // No media or sheet I/O; existing intrinsic diagnostics take precedence over form notes.
   void classifyStoredCueBinding(ScanItem& item);

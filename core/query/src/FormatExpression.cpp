@@ -365,12 +365,10 @@ namespace ao::query
       AO_EXPECTS(!sourcePlan.requiresDictionary || readContext != nullptr);
       dictionaryIds.resize(sourcePlan.dictionarySymbols.size(), kInvalidDictionaryId);
 
-      if (readContext == nullptr)
+      if (readContext != nullptr && !sourcePlan.dictionarySymbols.empty())
       {
-        return;
+        std::ignore = readContext->bind(sourcePlan.dictionarySymbols, dictionaryIds);
       }
-
-      std::ignore = readContext->bind(sourcePlan.dictionarySymbols, dictionaryIds);
     }
 
     FormatPlan const* plan;

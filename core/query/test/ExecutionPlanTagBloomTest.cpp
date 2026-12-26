@@ -43,6 +43,20 @@ namespace ao::query::test
       CHECK(plan.dictionarySymbols[symbol] == "rock");
     }
 
+    SECTION("Repeated required tags keep their first source order across branches")
+    {
+      auto const plan = compileOk(parseOk("(#rock and #jazz) or (#jazz and #rock)"));
+      CHECK(plan.dictionarySymbols == std::vector<std::string>{"rock", "jazz"});
+      CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0, 1});
+    }
+
+    SECTION("Required tags are ordered by first occurrence even when negated")
+    {
+      auto const plan = compileOk(parseOk("(not #rock or #blues) and #jazz and #rock"));
+      CHECK(plan.dictionarySymbols == std::vector<std::string>{"rock", "jazz", "blues"});
+      CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0, 1});
+    }
+
     SECTION("NOT has no positive required tag")
     {
       auto const plan = compileOk(parseOk("not #rock"));

@@ -107,10 +107,23 @@ namespace ao::library
     Result<> clear();
 
   private:
+    struct CurrentTrack;
+    struct CarrierMember;
+
     explicit TrackWriter(WriteTransaction& transaction);
     void requireActiveOperation() const;
     Result<> validateResourceReferences(TrackBuilder const& track) const;
-    Result<> validateStructure(TrackId id, TrackBuilder const& track, bool hotOnly = false) const;
+    Result<CurrentTrack> validateStructure(TrackId id, TrackBuilder const& track, bool hotOnly = false) const;
+    Result<> updateValidated(TrackId id, TrackBuilder const& track, CurrentTrack const& current);
+    Result<> replaceWhole(TrackId id,
+                          TrackBuilder const& track,
+                          FileManifestBuilder const& manifest,
+                          CurrentTrack const& current);
+    static Result<> validateCarrier(std::span<CarrierMember> members, std::uint64_t totalFrames);
+    std::vector<TrackId> createCarrierMembers(std::span<TrackBuilder const> tracks,
+                                              std::span<CarrierMember const> members,
+                                              FileManifestBuilder::Unbound manifest,
+                                              std::uint64_t totalFrames);
 
     WriteTransaction* _transaction;
 

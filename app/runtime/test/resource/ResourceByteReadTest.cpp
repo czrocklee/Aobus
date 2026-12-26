@@ -29,6 +29,7 @@
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/utility/Sha256.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
@@ -271,10 +272,17 @@ namespace ao::rt::test
     // Every carrier is gone, so a hit now proves the cache answered alone: a valid
     // entry keeps a cover displayable until it is evicted.
     std::filesystem::remove(fixture.temp.path() / fixture.uris[0]);
-    auto res = readResourceBytes(context, {});
-    REQUIRE(res);
-    REQUIRE(*res);
-    CHECK(**res == fixture.pictureBytes);
+    auto stopSource = std::stop_source{};
+    REQUIRE(stopSource.request_stop());
+
+    for (auto const& token : {std::stop_token{}, stopSource.get_token()})
+    {
+      CAPTURE(token.stop_requested());
+      auto const res = readResourceBytes(context, token);
+      REQUIRE(res);
+      REQUIRE(*res);
+      CHECK(**res == fixture.pictureBytes);
+    }
   }
 
   TEST_CASE("readResourceBytes - a stale reference no file can satisfy is not rewritten")
@@ -382,8 +390,9 @@ namespace ao::rt::test
 
   TEST_CASE("readResourceBytes - cancellation before the first candidate stops the walk", "[concurrency]")
   {
-    auto const fixture = CarrierFixture{3};
+    auto const fixture = CarrierFixture{1};
     auto const index = fixture.buildIndex();
+    REQUIRE(std::filesystem::remove(fixture.temp.path() / fixture.uris.front()));
     auto const cache = makeDisabledCache();
     auto const context = ResourceByteReadContext{
       .descriptor = fixture.descriptor(),
@@ -393,6 +402,7 @@ namespace ao::rt::test
       .optMaximumBytes = kMaximumInteractiveResourceBytes,
     };
 
+    REQUIRE_FALSE(context.candidateUris.empty());
     auto stopSource = std::stop_source{};
     REQUIRE(stopSource.request_stop());
     CHECK_THROWS_AS(std::ignore = readResourceBytes(context, stopSource.get_token()), async::OperationCancelled);
@@ -508,8 +518,16 @@ namespace ao::rt::test
       .optMaximumBytes = kMaximumInteractiveResourceBytes,
     };
 
-    auto res = readResourceBytes(context, {});
-    REQUIRE(res);
-    CHECK_FALSE(*res);
+    REQUIRE(context.candidateUris.empty());
+    auto stopSource = std::stop_source{};
+    REQUIRE(stopSource.request_stop());
+
+    for (auto const& token : {std::stop_token{}, stopSource.get_token()})
+    {
+      CAPTURE(token.stop_requested());
+      auto const res = readResourceBytes(context, token);
+      REQUIRE(res);
+      CHECK_FALSE(*res);
+    }
   }
 } // namespace ao::rt::test

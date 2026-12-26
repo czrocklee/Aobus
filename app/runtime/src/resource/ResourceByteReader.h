@@ -63,10 +63,12 @@ namespace ao::rt
    * unreadable, changed, or unsupported carriers advance to the next candidate
    * rather than failing the request.
    *
-   * Returns no bytes after every source is exhausted, `ValueTooLarge` when the
-   * verified payload exceeds the caller's ceiling, and throws
-   * `async::OperationCancelled` when @p stopToken is signalled. Cancellation is
-   * checked between carriers so a slow multi-file walk remains stoppable.
+   * Returns no bytes after every source is exhausted, or `ValueTooLarge` when
+   * the verified payload exceeds the caller's ceiling. A cache hit, including
+   * its size check, takes precedence over cancellation. On a miss, the helper
+   * throws `async::OperationCancelled` if @p stopToken is signalled before a
+   * carrier attempt. Picture visitation can also detect cancellation. With no
+   * candidates, a cache miss returns no bytes without checking @p stopToken.
    *
    * Opens no library transaction. The caller pins the descriptor and immutable
    * carrier snapshot first, so filesystem I/O never holds back database page

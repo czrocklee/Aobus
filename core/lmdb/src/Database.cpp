@@ -75,14 +75,6 @@ namespace ao::lmdb
       return utility::bytes::view(static_cast<void const*>(value.mv_data), value.mv_size);
     }
 
-    std::uint32_t readIntegerKey(std::span<std::byte const> const key)
-    {
-      std::uint32_t value = 0;
-      AO_INVARIANT(key.size() == sizeof(value), "LMDB integer key has an invalid size");
-      std::memcpy(&value, key.data(), sizeof(value));
-      return value;
-    }
-
     struct OpenedDatabase final
     {
       DbiHandle dbi = 0;
@@ -426,7 +418,7 @@ namespace ao::lmdb
     auto const cursorPtr = utility::makeUniquePtr<::mdb_cursor_close>(code == MDB_SUCCESS ? cursor : nullptr);
     failRead("mdb_cursor_open", code, transactionOwned);
     auto const optRecord = positionCursor(cursorPtr.get(), MDB_LAST, transactionOwned);
-    return optRecord ? readIntegerKey(optRecord->key) : 0;
+    return optRecord ? static_cast<std::uint32_t>(KeyView{optRecord->key}) : 0;
   }
 
   void IntegerKeyDatabase::Reader::MdbCursorDeleter::operator()(MDB_cursor* cursor) const noexcept
@@ -773,7 +765,7 @@ namespace ao::lmdb
 
     if (auto const optRecord = positionCursor(_cursorPtr.get(), MDB_LAST, true); optRecord)
     {
-      _lastId = readIntegerKey(optRecord->key);
+      _lastId = static_cast<std::uint32_t>(Reader::KeyView{optRecord->key});
     }
   }
 

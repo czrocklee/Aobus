@@ -335,6 +335,14 @@ namespace ao::rt::test
     CHECK(scope.empty());
   }
 
+  TEST_CASE("OperationCancelled - exception guard distinguishes aborted operations from other Boost errors")
+  {
+    auto const aborted = boost::system::system_error{boost::asio::error::operation_aborted};
+    auto const reset = boost::system::system_error{boost::asio::error::connection_reset};
+    CHECK_THROWS_AS(rethrowIfOperationCancelled(aborted), OperationCancelled);
+    CHECK_NOTHROW(rethrowIfOperationCancelled(reset));
+  }
+
   TEST_CASE("OperationCancelled - current exception guard recognizes cancellation")
   {
     CHECK_THROWS_AS(
