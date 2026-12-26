@@ -80,18 +80,6 @@ namespace ao::i18n
       std::optional<std::string> optText;
     };
 
-    struct RegistrationState final
-    {
-      std::once_flag once;
-      std::optional<Error> optError;
-    };
-
-    RegistrationState& registrationState()
-    {
-      static auto state = RegistrationState{};
-      return state;
-    }
-
     std::unexpected<Error> makeIcuError(std::string_view const operation,
                                         UErrorCode const status,
                                         Error::Code const fallback = Error::Code::InitFailed)
@@ -102,35 +90,19 @@ namespace ao::i18n
 
     Result<> registerEmbeddedCatalogData()
     {
-      auto& state = registrationState();
-      std::call_once(
-        state.once,
-        [&state]
-        {
-          auto const data = detail::embeddedCatalogData();
+      auto const data = detail::embeddedCatalogData();
 
-          if (data.empty() || !utility::bytes::isAligned(data.data(), 16))
-          {
-            state.optError =
-              Error{.code = Error::Code::CorruptData, .message = "Embedded ICU catalog data is empty or misaligned"};
-            return;
-          }
-
-          UErrorCode status = U_ZERO_ERROR;
-          ::udata_setAppData(kCatalogPackageName, data.data(), &status);
-
-          if (status != U_ZERO_ERROR)
-          {
-            state.optError = Error{
-              .code = status == U_MEMORY_ALLOCATION_ERROR ? Error::Code::ResourceExhausted : Error::Code::InitFailed,
-              .message = std::format("Could not register embedded ICU catalog data: {}", ::u_errorName(status)),
-            };
-          }
-        });
-
-      if (state.optError)
+      if (data.empty() || !utility::bytes::isAligned(data.data(), 16))
       {
-        return std::unexpected{*state.optError};
+        return makeError(Error::Code::CorruptData, "Embedded ICU catalog data is empty or misaligned");
+      }
+
+      UErrorCode status = U_ZERO_ERROR;
+      ::udata_setAppData(kCatalogPackageName, data.data(), &status);
+
+      if (status != U_ZERO_ERROR)
+      {
+        return makeIcuError("Could not register embedded ICU catalog data", status);
       }
 
       return {};
@@ -375,9 +347,11 @@ namespace ao::i18n
 
   Result<MessageCatalog> MessageCatalog::create(std::string_view const localeTag)
   {
-    if (auto registrationRes = registerEmbeddedCatalogData(); !registrationRes)
+    static auto const kRegistrationRes = registerEmbeddedCatalogData();
+
+    if (!kRegistrationRes)
     {
-      return std::unexpected{registrationRes.error()};
+      return std::unexpected{kRegistrationRes.error()};
     }
 
     auto localeRes = localeCandidates(localeTag);
