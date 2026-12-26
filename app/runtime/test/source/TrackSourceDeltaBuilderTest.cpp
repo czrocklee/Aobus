@@ -146,7 +146,7 @@ namespace ao::rt::test
 
   TEST_CASE("TrackSourceDeltaBuilder - no registered identities produce no batch")
   {
-    auto const builder = TrackSourceDeltaBuilder{4};
+    auto builder = TrackSourceDeltaBuilder{4};
 
     CHECK_FALSE(builder.build());
   }
