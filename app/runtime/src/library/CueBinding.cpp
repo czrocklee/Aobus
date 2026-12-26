@@ -321,9 +321,19 @@ namespace ao::rt
     return evidence;
   }
 
-  CueBinding bindCueSheet(std::string_view audioName, CueMediaFacts media, std::span<CueSheetSnapshot const> sheets)
+  CueMediaFacts cueMediaFactsFor(MediaTrack const& media)
   {
-    auto binding = CueBinding{.evidence = cueEvidenceFor(audioName, sheets)};
+    return CueMediaFacts{
+      .codec = media.builder().property().codec(),
+      .sampleRate = media.builder().property().sampleRate().raw(),
+      .optTotalFrames = media.optTotalFrames(),
+      .embeddedSheets = media.cueSheets(),
+    };
+  }
+
+  CueBinding bindCueSheet(ScanCueEvidence evidence, CueMediaFacts media, std::span<CueSheetSnapshot const> sheets)
+  {
+    auto binding = CueBinding{.evidence = std::move(evidence)};
     auto const& candidates =
       binding.evidence.extensionSpecific.empty() ? binding.evidence.general : binding.evidence.extensionSpecific;
 
@@ -351,8 +361,8 @@ namespace ao::rt
     if (!candidates.empty())
     {
       auto const& candidate = candidates.front();
-      auto const sheet =
-        std::ranges::find(sheets, candidate.name, [](auto const& value) { return value.evidence.name; });
+      auto const sheet = std::ranges::find(sheets, candidate, &CueSheetSnapshot::evidence);
+      AO_EXPECTS(sheet != sheets.end(), "CUE evidence must come from the supplied directory snapshot");
       binding.optSheet = sheet->optSheet;
       binding.errorMessage = candidate.errorMessage;
       binding.cueDiagnostic = candidate.cueDiagnostic;
@@ -435,17 +445,11 @@ namespace ao::rt
 
   CueBinding bindCueSheet(std::string_view audioName, MediaTrack const& media, std::span<CueSheetSnapshot const> sheets)
   {
-    return bindCueSheet(audioName,
-                        CueMediaFacts{
-                          .codec = media.builder().property().codec(),
-                          .sampleRate = media.builder().property().sampleRate().raw(),
-                          .optTotalFrames = media.optTotalFrames(),
-                          .embeddedSheets = media.cueSheets(),
-                        },
-                        sheets);
+    return bindCueSheet(cueEvidenceFor(audioName, sheets), cueMediaFactsFor(media), sheets);
   }
 
-  std::vector<library::TrackBuilder> makeCueTracks(MediaTrack const& media, CueBinding const& binding)
+  std::vector<library::TrackBuilder> makeCueTracks(library::TrackBuilder const& carrierBuilder,
+                                                   CueBinding const& binding)
   {
     auto tracks = std::vector<library::TrackBuilder>{};
 
@@ -456,12 +460,13 @@ namespace ao::rt
 
     AO_INVARIANT(binding.optSheet, "Bound CUE metadata has no parsed sheet");
     auto const& sheet = *binding.optSheet;
-    auto const& carrier = media.builder().metadata();
+    auto const& carrier = carrierBuilder.metadata();
+    tracks.reserve(binding.layout.size());
 
     for (auto const& segment : binding.layout)
     {
       auto const& track = *std::ranges::find(sheet.tracks, segment.ordinal, &media::cue::Track::ordinal);
-      auto builder = media.builder();
+      auto builder = carrierBuilder;
       builder.property().segment(segment);
       builder.metadata()
         .title(textOr(track.metadata.optTitle, carrier.title()))

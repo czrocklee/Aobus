@@ -128,7 +128,7 @@ namespace ao::rt::test
     CHECK(sheet.evidence.cueDiagnostic ==
           (isValid ? ScanCueDiagnostic::None : ScanCueDiagnostic::SheetUnreadableOrMalformed));
     auto const embeddedSheets = std::array{std::string_view{kSheet}};
-    auto const binding = bindCueSheet("disc.flac",
+    auto const binding = bindCueSheet(cueEvidenceFor("disc.flac", *sheetsRes),
                                       CueMediaFacts{
                                         .codec = AudioCodec::Flac,
                                         .sampleRate = 44100,
@@ -178,7 +178,7 @@ namespace ao::rt::test
     CHECK(sheet.evidence.errorMessage.contains("not an accessible regular file"));
     // Dropping the candidate would expose the embedded sheet; it blocks it instead.
     auto const embeddedSheets = std::array{std::string_view{kSheet}};
-    auto const binding = bindCueSheet("disc.flac",
+    auto const binding = bindCueSheet(cueEvidenceFor("disc.flac", *sheetsRes),
                                       CueMediaFacts{
                                         .codec = AudioCodec::Flac,
                                         .sampleRate = 44100,

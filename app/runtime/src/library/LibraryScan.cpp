@@ -1126,7 +1126,7 @@ namespace ao::rt
     void bindPlanItem(ScanItem& item, std::span<CueSheetSnapshot const> sheets)
     {
       auto const audioName = utility::pathToGenericUtf8(utility::pathFromUtf8(item.uri).filename());
-      auto const candidates = cueEvidenceFor(audioName, sheets);
+      auto candidates = cueEvidenceFor(audioName, sheets);
       auto const& optStored = item.optManifestEvidence;
       auto const isCarrier = optStored && !optStored->members.empty();
       auto const noExternalSheet = candidates.general.empty() && candidates.extensionSpecific.empty();
@@ -1135,7 +1135,7 @@ namespace ao::rt
       {
         // Admission already recorded this whole file's embedded result. Matching
         // file facts preserve that empty evidence without reopening the file.
-        item.cueEvidence = candidates;
+        item.cueEvidence = std::move(candidates);
         return;
       }
 
@@ -1152,7 +1152,7 @@ namespace ao::rt
         {
           // Ordinary whole-file imports without a sheet report parse failures in preparation.
           // A spelling refresh must reject known bad media before it promises a paired relink.
-          item.cueEvidence = candidates;
+          item.cueEvidence = std::move(candidates);
           return;
         }
 
@@ -1161,10 +1161,11 @@ namespace ao::rt
         return;
       }
 
-      auto binding = bindCueSheet(audioName, *mediaRes, sheets);
-      item.totalFrames = mediaRes->optTotalFrames().value_or(0);
-      item.sampleRate = mediaRes->builder().property().sampleRate().raw();
-      item.hasExactMediaFacts = mediaRes->optTotalFrames().has_value();
+      auto const facts = cueMediaFactsFor(*mediaRes);
+      auto binding = bindCueSheet(std::move(candidates), facts, sheets);
+      item.totalFrames = facts.optTotalFrames.value_or(0);
+      item.sampleRate = facts.sampleRate;
+      item.hasExactMediaFacts = facts.optTotalFrames.has_value();
 
       item.cueEvidence = std::move(binding.evidence);
       item.cueLayout = std::move(binding.layout);
