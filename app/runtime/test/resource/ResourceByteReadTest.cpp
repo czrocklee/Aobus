@@ -151,6 +151,32 @@ namespace ao::rt::test
     CHECK(**res == fixture.pictureBytes);
   }
 
+  TEST_CASE("readResourceBytes - a blocked cache directory cannot discard a verified cover")
+  {
+    auto const fixture = CarrierFixture{1};
+    auto const index = fixture.buildIndex();
+    auto const blocker = fixture.temp.path() / fixture.uris.front();
+#ifdef _WIN32
+    auto const unpairedSurrogate = std::wstring(1, static_cast<wchar_t>(0xD800));
+    auto const cache = makeCache(blocker / unpairedSurrogate);
+#else
+    auto const cache = makeCache(blocker);
+#endif
+    auto const context = ResourceByteReadContext{
+      .descriptor = fixture.descriptor(),
+      .candidateUris = index.carrierUris(fixture.resourceId),
+      .musicRoot = fixture.library.rootPath(),
+      .diskCache = cache,
+      .optMaximumBytes = kMaximumInteractiveResourceBytes,
+    };
+
+    auto const res = readResourceBytes(context, {});
+    REQUIRE(res);
+    REQUIRE(*res);
+    CHECK(**res == fixture.pictureBytes);
+    CHECK_FALSE(cache.read(fixture.digest));
+  }
+
   TEST_CASE("readResourceBytes - a track whose own file is gone is served from another carrier")
   {
     auto fixture = CarrierFixture{3};

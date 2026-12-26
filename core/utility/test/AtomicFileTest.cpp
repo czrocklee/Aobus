@@ -534,6 +534,21 @@ namespace ao::utility::test
 
 #ifdef _WIN32
 
+  TEST_CASE("AtomicFile - a lone Windows surrogate cannot mask a directory creation error")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const blocker = tempDir.path() / "file";
+    REQUIRE(writeAtomically(blocker, "untouched"));
+    auto const unpairedSurrogate = std::wstring(1, static_cast<wchar_t>(0xD800));
+    auto const target = blocker / unpairedSurrogate / "derived.bin";
+
+    auto const res = publishAtomically(target, "content");
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::IoError);
+    CHECK(res.error().message.starts_with("Failed to create directory "));
+    CHECK(ao::test::readFile(blocker) == "untouched");
+  }
+
   TEST_CASE("AtomicFile - supports Windows paths beyond MAX_PATH")
   {
     auto const tempDir = ao::test::TempDir{};

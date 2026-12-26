@@ -74,12 +74,14 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteDiskCache - stores and serves content by its digest")
   {
     auto const temp = ao::test::TempDir{};
-    auto const cache = makeCache(temp.path());
+    auto const root = temp.path() / "missing";
+    auto const cache = makeCache(root);
     auto const bytes = filled(2048, std::byte{0x5A});
     auto const digest = utility::computeSha256(bytes);
 
     CHECK(cache.isEnabled());
     CHECK_FALSE(cache.read(digest));
+    REQUIRE_FALSE(std::filesystem::exists(root));
 
     cache.store(digest, bytes);
     auto const optRead = cache.read(digest);
@@ -418,33 +420,61 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteDiskCache - a cache with no directory is inert rather than broken")
   {
-    auto const cache = ResourceByteDiskCache{ResourceByteDiskCache::Config{}};
+    auto const temp = ao::test::TempDir{};
     auto const bytes = filled(16, std::byte{0x55});
     auto const digest = utility::computeSha256(bytes);
-
-    CHECK_FALSE(cache.isEnabled());
-    cache.store(digest, bytes);
-    CHECK_FALSE(cache.read(digest));
+    auto const previous = std::filesystem::current_path();
+    auto restoreError = std::error_code{};
+    {
+      auto const restoreDirectory = gsl_lite::finally([&] { std::filesystem::current_path(previous, restoreError); });
+      std::filesystem::current_path(temp.path());
+      auto const cache = makeCache({});
+      CHECK_FALSE(cache.isEnabled());
+      cache.store(digest, bytes);
+      CHECK_FALSE(cache.read(digest));
+    }
+    REQUIRE_FALSE(restoreError);
+    CHECK(std::filesystem::is_empty(temp.path()));
   }
 
-  TEST_CASE("ResourceByteDiskCache - an unwritable directory installs nothing and reports no failure")
+  TEST_CASE("ResourceByteDiskCache - a blocked shard installs nothing and preserves convergence progress")
   {
     auto const temp = ao::test::TempDir{};
-    auto const cache = makeCache(temp.path());
-    auto const bytes = filled(32, std::byte{0x66});
-    auto const digest = utility::computeSha256(bytes);
+    constexpr std::size_t kEntryBytes = 32;
+    constexpr auto kBudget = 3 * kEntryBytes * ResourceByteDiskCache::kConvergeWriteShare;
+    auto const cache = makeCache(temp.path(), kBudget);
+    auto const staleBytes = filled(kBudget, std::byte{0xEE});
+    auto const staleDigest = utility::computeSha256(staleBytes);
+    auto const stalePath = cache.entryPath(staleDigest);
+    cache.store(staleDigest, staleBytes);
+    std::filesystem::last_write_time(stalePath, std::filesystem::last_write_time(stalePath) - std::chrono::hours{48});
 
-    // A file where the shard directory belongs makes creation fail the way a
-    // read-only mount or a lost permission would.
+    auto const first = filled(kEntryBytes, std::byte{0x11});
+    auto const firstDigest = utility::computeSha256(first);
+    cache.store(firstDigest, first);
+    REQUIRE(cache.read(firstDigest));
+    REQUIRE(std::filesystem::exists(stalePath));
+
+    auto const bytes = filled(kEntryBytes, std::byte{0x66});
+    auto const digest = utility::computeSha256(bytes);
     auto const shardPath = cache.entryPath(digest).parent_path();
-    std::filesystem::create_directories(shardPath.parent_path());
+    REQUIRE_FALSE(std::filesystem::exists(shardPath));
     writeRaw(shardPath, bytes);
+    REQUIRE(std::filesystem::is_regular_file(shardPath));
 
     cache.store(digest, bytes);
-
-    // The caller already holds verified bytes; a cache that cannot retain them
-    // must not turn that into a failure, so the only consequence is a cold miss.
     CHECK_FALSE(cache.read(digest));
+    CHECK(std::filesystem::exists(stalePath));
+
+    REQUIRE(std::filesystem::remove(shardPath));
+    cache.store(digest, bytes);
+    auto const optRead = cache.read(digest);
+    REQUIRE(optRead);
+    CHECK(*optRead == bytes);
+    CHECK(std::filesystem::exists(stalePath));
+
+    cache.store(digest, bytes);
+    CHECK_FALSE(std::filesystem::exists(stalePath));
   }
 
   TEST_CASE("ResourceByteDiskCache - deleting the directory loses only the cache")

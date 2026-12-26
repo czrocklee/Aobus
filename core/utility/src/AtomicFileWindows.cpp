@@ -104,6 +104,18 @@ namespace ao::utility
       HANDLE _value = INVALID_HANDLE_VALUE;
     };
 
+    std::string diagnosticPath(std::filesystem::path const& path)
+    {
+      try
+      {
+        return pathToUtf8(path);
+      }
+      catch (std::system_error const&)
+      {
+        return "<unrepresentable Windows path>";
+      }
+    }
+
     std::string systemMessage(DWORD const errorCode)
     {
       char* rawBuffer = nullptr;
@@ -298,7 +310,7 @@ namespace ao::utility
           auto const errorCode = ::GetLastError();
           return makeError(
             Error::Code::IoError,
-            std::format("Failed to close temp file {}: {}", pathToUtf8(_path), systemMessage(errorCode)));
+            std::format("Failed to close temp file {}: {}", diagnosticPath(_path), systemMessage(errorCode)));
         }
 
         return {};
@@ -318,7 +330,7 @@ namespace ao::utility
           auto const errorCode = ::GetLastError();
           return makeError(
             Error::Code::IoError,
-            std::format("Failed to rename temp file to {}: {}", pathToUtf8(targetPath), systemMessage(errorCode)));
+            std::format("Failed to rename temp file to {}: {}", diagnosticPath(targetPath), systemMessage(errorCode)));
         }
 
         _path.clear();
@@ -340,8 +352,9 @@ namespace ao::utility
 
         if (ec)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to resolve target path {}: {}", pathToUtf8(targetPath), ec.message()));
+          return makeError(
+            Error::Code::IoError,
+            std::format("Failed to resolve target path {}: {}", diagnosticPath(targetPath), ec.message()));
         }
 
         return extendedPath(absolute);
@@ -355,7 +368,7 @@ namespace ao::utility
         if (ec)
         {
           return makeError(Error::Code::IoError,
-                           std::format("Failed to create directory {}: {}", pathToUtf8(parentPath), ec.message()));
+                           std::format("Failed to create directory {}: {}", diagnosticPath(parentPath), ec.message()));
         }
 
         return {};
