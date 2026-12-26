@@ -30,6 +30,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -101,7 +102,7 @@ namespace ao::rt
       co_return result;
     }
 
-    Result<> validateListExpression(std::string const& expression)
+    Result<> validateListExpression(std::string_view const expression)
     {
       auto exprRes = query::parse(expression.empty() ? "true" : expression);
 
