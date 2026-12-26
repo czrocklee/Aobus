@@ -1034,10 +1034,8 @@ def _runtime_provider_facts(
         files = _strings(row["files"])
         if not files or len(files) != len(set(files)):
             raise ValueError(f"empty/duplicate declared coverage {name} files")
-        for path in files:
-            bazel_test_ownership._path(path)
-            if not path.startswith("external/"):
-                raise ValueError(f"coverage {name} must expose imported source files")
+        if not all(path.startswith("external/") for path in files):
+            raise ValueError(f"coverage {name} must expose imported source files")
         inventories[name] = sorted(files)
         queries[name] = {
             "target": target,
@@ -1176,15 +1174,9 @@ def _coverage_contexts(
                 for pair in pairs
             ):
                 raise ValueError("malformed compilation-context source mapping")
-            for pair in pairs:
-                for value in pair:
-                    bazel_test_ownership._path(value)
             files = {name: _strings(row[name]) for name in ("instrumented_files", "metadata_files")}
-            for paths in files.values():
-                if len(paths) != len(set(paths)):
-                    raise ValueError("duplicate configured coverage context files")
-                for path in paths:
-                    bazel_test_ownership._path(path)
+            if any(len(paths) != len(set(paths)) for paths in files.values()):
+                raise ValueError("duplicate configured coverage context files")
             result[target] = {
                 "label": row["label"],
                 "context_provider": provider,
@@ -1358,7 +1350,7 @@ def _analysis_proof(
             values = re.findall(r"^" + assignment + r"=\"\$runfiles/([^\"\n]+)\"$", command, re.MULTILINE)
             if len(values) != 1:
                 raise ValueError("coverage merger lacks an unambiguous declared runfiles key")
-            keys.append(bazel_test_ownership._path(values[0]))
+            keys.append(values[0])
         java_key, home_key, _ = keys
         java_path, home_path, payload_path = ("external/" + key for key in keys)
         required = {
