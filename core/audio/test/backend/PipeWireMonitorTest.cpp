@@ -73,6 +73,7 @@ namespace ao::audio::backend::test
   {
     auto cache = detail::PipeWireNodeCache{};
     constexpr std::uint32_t kId = 42;
+    constexpr std::uint32_t kOtherId = 7;
     cache.record(kId).nodeName = "Original";
     cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kId));
     cache.formats()[kId].format.sampleRate = 44100;
@@ -110,7 +111,7 @@ namespace ao::audio::backend::test
 
     SECTION("Only the unsubscribed stream is detached")
     {
-      constexpr std::uint32_t kOtherId = 7;
+      cache.record(kId).mediaClass = "Audio/Sink";
       cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kOtherId));
       cache.bindSink(std::make_unique<detail::PipeWireNodeBinding>(kOtherId));
       cache.record(kOtherId).nodeName = "Still playing";
@@ -131,7 +132,7 @@ namespace ao::audio::backend::test
       cache.detachUnsubscribedStreams({});
       CHECK_FALSE(cache.hasStreamBinding(kId));
       CHECK(cache.hasSinkBinding(kId));
-      auto const sink = cache.convertToAudioNode(kId, 7U, {});
+      auto const sink = cache.convertToAudioNode(kId, kOtherId, {});
       CHECK(sink.type == flow::NodeType::Sink);
       CHECK(sink.optFormat == original.optFormat);
       CHECK(sink.isMuted);
@@ -141,6 +142,10 @@ namespace ao::audio::backend::test
     }
 
     CHECK_FALSE(cache.hasStreamBinding(kId));
+    auto const detached = cache.convertToAudioNode(kId, kOtherId, {});
+    CHECK_FALSE(detached.optFormat);
+    CHECK_FALSE(detached.isMuted);
+
     cache.bindStream(std::make_unique<detail::PipeWireNodeBinding>(kId));
     CHECK_FALSE(cache.convertToAudioNode(kId, kId, {}).optFormat);
     cache.formats()[kId].format.sampleRate = 48000;
