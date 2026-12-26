@@ -382,11 +382,6 @@ namespace ao::library
     Result<> validateHotSerializable() const;
     Result<> validateColdSerializable() const;
 
-    Result<std::pair<std::vector<std::byte>, std::vector<std::byte>>> serialize(WriteTransaction& transaction,
-                                                                                ResourceStore const& resources) const;
-    Result<std::vector<std::byte>> serializeHot(WriteTransaction& transaction) const;
-    Result<std::vector<std::byte>> serializeCold(WriteTransaction& transaction, ResourceStore const& resources) const;
-
     Result<std::pair<PreparedHot, PreparedCold>> prepare(WriteTransaction& transaction,
                                                          ResourceStore const& resources) const;
     Result<PreparedHot> prepareHot(WriteTransaction& transaction) const;

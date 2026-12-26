@@ -27,6 +27,14 @@ namespace ao::library::test
   DictionaryStore::Writer& physicalDictionary(WriteTransaction& transaction);
   DictionaryStore::Writer& physicalDictionary(LibraryWrite& write);
 
+  template<typename Prepared>
+  std::vector<std::byte> serializedBytes(Prepared const& prepared)
+  {
+    auto bytes = std::vector<std::byte>(prepared.size());
+    prepared.writeTo(bytes);
+    return bytes;
+  }
+
   Result<std::pair<std::vector<std::byte>, std::vector<std::byte>>>
   physicalSerializeTrack(TrackBuilder const& builder, WriteTransaction& transaction, ResourceStore const& resources);
   Result<std::vector<std::byte>> physicalSerializeHotTrack(TrackBuilder const& builder, WriteTransaction& transaction);
