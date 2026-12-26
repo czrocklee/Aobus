@@ -130,6 +130,16 @@ namespace ao::uimodel::test
     CHECK(log.states.size() == 5);
     CHECK(log.last().entryText == "second draft");
     CHECK_FALSE(log.last().canCreateSmartList);
+    auto const draftExpression = log.last().resolvedExpression;
+    REQUIRE(draftExpression != fixture.viewService.trackListState(viewId).filterExpression);
+
+    model.commitDraft();
+    REQUIRE(log.states.size() == 6);
+    executor.drain();
+    CHECK(log.states.size() == 6);
+    CHECK(log.last().entryText == "second draft");
+    CHECK(log.last().canCreateSmartList);
+    CHECK(fixture.viewService.trackListState(viewId).filterExpression == draftExpression);
   }
 
   TEST_CASE("TrackFilterViewModel - committing without a draft leaves the focused filter unchanged")

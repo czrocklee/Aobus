@@ -64,9 +64,9 @@ namespace ao::uimodel
 
   void TrackFilterViewModel::commitDraft()
   {
-    if (_draftPending && _viewId != rt::kInvalidViewId)
+    if (_draftPending && _viewId != rt::kInvalidViewId && _workspaceService.focusGeneration() == _focusGeneration)
     {
-      updateFilter(_entryText);
+      submitResolvedFilter();
     }
   }
 
@@ -88,7 +88,11 @@ namespace ao::uimodel
 
     _draftPending = true;
     _resolvedExpression = resolveTrackFilter(rawText).expression;
+    submitResolvedFilter();
+  }
 
+  void TrackFilterViewModel::submitResolvedFilter()
+  {
     auto const res = _viewService.setFilter(_viewId, _resolvedExpression);
 
     if (!res)
