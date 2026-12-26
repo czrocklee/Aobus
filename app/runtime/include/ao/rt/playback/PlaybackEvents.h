@@ -32,9 +32,9 @@ namespace ao::rt
    * reports when a new snapshot is published and carries events that are not
    * self-contained application state. Every method is
    * callback-executor-affine; handlers run on the executor thread and must
-   * defer owner teardown to a later turn. A playback command issued by a
-   * handler is admitted into the service command queue and executes in a later
-   * executor turn; it cannot alter the event currently being delivered.
+   * defer owner teardown to a later turn. Ordinary playback commands issued by
+   * a handler never run inline. A queued start can be superseded before it runs.
+   * During delivery, `tryNext` and `trySeek` return `false` instead of queuing.
    */
   class PlaybackEvents
   {

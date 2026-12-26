@@ -281,17 +281,18 @@ namespace ao::rt::test::playback_succession
 
         if (blocks)
         {
-          config.blockingGatePtr->createdPtr->fetch_add(1, std::memory_order_relaxed);
+          auto const previousCount = config.blockingGatePtr->createdPtr->fetch_add(1, std::memory_order_relaxed);
           decoderPtr->setDestroyCounter(config.blockingGatePtr->destroyedPtr);
+
+          if (config.blockedPreparationFailure == BlockedPreparationFailure::Always ||
+              (config.blockedPreparationFailure == BlockedPreparationFailure::Once && previousCount == 0))
+          {
+            return makeError(Error::Code::IoError, "Scripted preparation failure");
+          }
         }
         else if (failureGate != nullptr)
         {
           decoderPtr->setDestroyCounter(retiredStagedPtr);
-        }
-
-        if (blocks && config.failBlockedPreparation)
-        {
-          return makeError(Error::Code::IoError, "Scripted lookahead preparation failure");
         }
 
         if (optOutputEncoding && std::ranges::contains(config.finalOpenFailureFileNames, path.filename()))

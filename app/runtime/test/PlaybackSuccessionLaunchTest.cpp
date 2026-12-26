@@ -36,6 +36,7 @@
 
 namespace ao::rt::test
 {
+  using playback_succession::BlockedPreparationFailure;
   using playback_succession::PlaybackSuccessionFixture;
   using playback_succession::PlaybackSuccessionTransportFixture;
   using playback_succession::PlaybackSuccessionTransportFixtureConfig;
@@ -340,29 +341,40 @@ namespace ao::rt::test
     CHECK(transport.state().transport == audio::Transport::Playing);
   }
 
-  TEST_CASE("PlaybackSuccession - rejected synchronous staging releases the pending start's source", "[concurrency]")
+  TEST_CASE("PlaybackSuccession - failed staging releases the pending start's source", "[concurrency]")
   {
     auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
-      .failBlockedPreparation = true,
+      .blockedPreparationFailure = BlockedPreparationFailure::Always,
     }};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
     fixture.buildThreeTrackManualView();
     auto const [sourceSubscription, weakSourceTokenPtr] = startBlockedThirdTrackFromFilteredView(fixture, *gatePtr);
     REQUIRE_FALSE(weakSourceTokenPtr.expired());
 
-    auto& transport = fixture.transport.playbackTransport;
-    auto const missingRes = transport.playTrack(TrackId{99999}, fixture.listId);
-    REQUIRE_FALSE(missingRes);
-    CHECK(missingRes.error().code == Error::Code::NotFound);
-    CHECK_FALSE(weakSourceTokenPtr.expired());
+    SECTION("the pending start fails inspection")
+    {
+      releaseGuard.release();
+      fixture.settleLookaheadPreparation();
+      CHECK_FALSE(fixture.transport.notificationService.feed().entries.empty());
+    }
 
-    // A second open passes the one-shot gate and fails staging while the original worker is still blocked.
-    auto const rejectedRes = transport.playTrack(fixture.thirdTrackId, fixture.listId);
-    REQUIRE_FALSE(rejectedRes);
-    CHECK(rejectedRes.error().code == Error::Code::IoError);
+    SECTION("a synchronous start fails while the original worker is still blocked")
+    {
+      auto& transport = fixture.transport.playbackTransport;
+      auto const missingRes = transport.playTrack(TrackId{99999}, fixture.listId);
+      REQUIRE_FALSE(missingRes);
+      CHECK(missingRes.error().code == Error::Code::NotFound);
+      CHECK_FALSE(weakSourceTokenPtr.expired());
+
+      // A second open passes the one-shot gate while the original worker is still blocked.
+      auto const rejectedRes = transport.playTrack(fixture.thirdTrackId, fixture.listId);
+      REQUIRE_FALSE(rejectedRes);
+      CHECK(rejectedRes.error().code == Error::Code::IoError);
+    }
+
     CHECK(weakSourceTokenPtr.expired());
   }
 
@@ -465,7 +477,7 @@ namespace ao::rt::test
     auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
-      .failBlockedPreparation = true,
+      .blockedPreparationFailure = BlockedPreparationFailure::Always,
       .blockEveryLookahead = true,
     }};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
@@ -542,7 +554,7 @@ namespace ao::rt::test
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
-      .failBlockedPreparation = true,
+      .blockedPreparationFailure = BlockedPreparationFailure::Always,
     }};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
     fixture.buildThreeTrackManualView();
@@ -551,19 +563,15 @@ namespace ao::rt::test
     auto const successionBefore = fixture.successionPtr->state();
     auto const transportBefore = fixture.transport.playbackTransport.state();
     REQUIRE(transportBefore.occurrenceId.value != 0);
-    REQUIRE(fixture.successionPtr->playFromView(fixture.viewId, fixture.thirdTrackId));
-    REQUIRE(gatePtr->tryWaitForEntry());
-
-    fixture.transport.executor.drain();
+    auto const [sourceSubscription, weakSourceTokenPtr] = startBlockedThirdTrackFromFilteredView(fixture, *gatePtr);
     fixture.transport.libraryFixture.updateTrack(
       fixture.thirdTrackId, [](library::test::TrackSpec& spec) { spec.uri = "replacement-after-admission.flac"; });
     REQUIRE(fixture.transport.executor.queuedCount() == 0);
+    REQUIRE_FALSE(weakSourceTokenPtr.expired());
     releaseGuard.release();
-    // The failed inspection has one callback hop: deliver its stale-input
-    // rejection, rather than stopping at decoder destruction on the worker.
-    REQUIRE(fixture.transport.executor.tryWaitUntilQueuedCount(1, std::chrono::seconds{10}));
-    fixture.transport.executor.drain();
+    fixture.settleLookaheadPreparation();
     CHECK(gatePtr->destroyedPtr->load(std::memory_order_relaxed) > 0);
+    CHECK(weakSourceTokenPtr.expired());
 
     CHECK(fixture.successionPtr->state() == successionBefore);
     CHECK(fixture.transport.playbackTransport.state().transport == transportBefore.transport);
