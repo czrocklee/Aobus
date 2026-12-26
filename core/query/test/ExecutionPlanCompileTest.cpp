@@ -179,6 +179,18 @@ namespace ao::query::test
     std::ignore = compileError(parseOk("$year = 1990 or $artist"));
   }
 
+  TEST_CASE("ExecutionPlan - diagnoses the first bare field in predicate position before a generic rejection")
+  {
+    auto const error = compileError(parseOk("1 or (not $year and $artist)"));
+    CHECK_THAT(error.message, Catch::Matchers::ContainsSubstring("bare field '$year'"));
+    CHECK(compileError(parseOk("1 or $year = 1990")).message == "query expression is not a predicate");
+
+    CHECK_THAT(compileError(parseOk("(#rock or $artist) = true")).message,
+               Catch::Matchers::ContainsSubstring("bare field '$artist'"));
+    CHECK_THAT(compileError(parseOk("(not $artist) = true")).message,
+               Catch::Matchers::ContainsSubstring("bare field '$artist'"));
+  }
+
   TEST_CASE("ExecutionPlan - rejects existence on non-variable operands")
   {
     std::ignore = compileError(parseOk("($year = 1990)?"));

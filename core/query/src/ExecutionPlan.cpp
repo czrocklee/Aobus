@@ -372,41 +372,36 @@ namespace ao::query
     }
 
     void collectTagNamesInSourceOrder(Expression const& expr,
-                                      RequiredTagNames const& required,
-                                      RequiredTagNames& seen,
+                                      RequiredTagNames& remaining,
                                       std::vector<std::string>& ordered);
 
     void collectTagNamesInSourceOrder(BinaryExpression const& binary,
-                                      RequiredTagNames const& required,
-                                      RequiredTagNames& seen,
+                                      RequiredTagNames& remaining,
                                       std::vector<std::string>& ordered)
     {
-      collectTagNamesInSourceOrder(binary.operand, required, seen, ordered);
+      collectTagNamesInSourceOrder(binary.operand, remaining, ordered);
 
       if (binary.optOperation)
       {
-        collectTagNamesInSourceOrder(binary.optOperation->operand, required, seen, ordered);
+        collectTagNamesInSourceOrder(binary.optOperation->operand, remaining, ordered);
       }
     }
 
     void collectTagNamesInSourceOrder(UnaryExpression const& unary,
-                                      RequiredTagNames const& required,
-                                      RequiredTagNames& seen,
+                                      RequiredTagNames& remaining,
                                       std::vector<std::string>& ordered)
     {
-      collectTagNamesInSourceOrder(unary.operand, required, seen, ordered);
+      collectTagNamesInSourceOrder(unary.operand, remaining, ordered);
     }
 
     void collectTagNamesInSourceOrder(Expression const& expr,
-                                      RequiredTagNames const& required,
-                                      RequiredTagNames& seen,
+                                      RequiredTagNames& remaining,
                                       std::vector<std::string>& ordered)
     {
       std::visit(utility::makeVisitor(
-                   [&required, &seen, &ordered](VariableExpression const& variable)
+                   [&remaining, &ordered](VariableExpression const& variable)
                    {
-                     if (variable.type == VariableType::Tag && required.contains(variable.name) &&
-                         seen.emplace(variable.name).second)
+                     if (variable.type == VariableType::Tag && remaining.erase(variable.name) != 0)
                      {
                        ordered.emplace_back(variable.name);
                      }
@@ -414,18 +409,18 @@ namespace ao::query
                    [](ConstantExpression const&) {},
                    [](ListExpression const&) {},
                    [](RangeExpression const&) {},
-                   [&required, &seen, &ordered](std::unique_ptr<BinaryExpression> const& binaryPtr)
+                   [&remaining, &ordered](std::unique_ptr<BinaryExpression> const& binaryPtr)
                    {
                      if (binaryPtr)
                      {
-                       collectTagNamesInSourceOrder(*binaryPtr, required, seen, ordered);
+                       collectTagNamesInSourceOrder(*binaryPtr, remaining, ordered);
                      }
                    },
-                   [&required, &seen, &ordered](std::unique_ptr<UnaryExpression> const& unaryPtr)
+                   [&remaining, &ordered](std::unique_ptr<UnaryExpression> const& unaryPtr)
                    {
                      if (unaryPtr)
                      {
-                       collectTagNamesInSourceOrder(*unaryPtr, required, seen, ordered);
+                       collectTagNamesInSourceOrder(*unaryPtr, remaining, ordered);
                      }
                    }),
                  expr);
@@ -433,12 +428,16 @@ namespace ao::query
 
     std::vector<std::string> requiredTagNamesInSourceOrder(Expression const& expr)
     {
-      auto const required = requiredTagNames(expr);
-      auto seen = RequiredTagNames{};
+      auto remaining = requiredTagNames(expr);
+
+      if (remaining.empty())
+      {
+        return {};
+      }
+
       auto ordered = std::vector<std::string>{};
-      seen.reserve(required.size());
-      ordered.reserve(required.size());
-      collectTagNamesInSourceOrder(expr, required, seen, ordered);
+      ordered.reserve(remaining.size());
+      collectTagNamesInSourceOrder(expr, remaining, ordered);
       return ordered;
     }
 
@@ -877,6 +876,11 @@ namespace ao::query
 
   std::uint32_t QueryCompiler::compilePredicate(Expression const& expr)
   {
+    if (detail::isPredicateExpression(expr))
+    {
+      return compileExpression(expr);
+    }
+
     if (auto const* var = bareNonTagVariableInPredicatePosition(expr); var != nullptr)
     {
       auto const name = variableDisplayName(*var);
@@ -888,12 +892,7 @@ namespace ao::query
         name);
     }
 
-    if (!detail::isPredicateExpression(expr))
-    {
-      detail::throwQueryError("query expression is not a predicate");
-    }
-
-    return compileExpression(expr);
+    detail::throwQueryError("query expression is not a predicate");
   }
 
   std::uint32_t QueryCompiler::compileBinary(BinaryExpression const& binary)
