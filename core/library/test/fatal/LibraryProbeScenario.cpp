@@ -915,7 +915,9 @@ namespace ao::library::test
       return 3;
     }
 
-    std::int32_t runCarrierBindingBreach(WritableMusicLibrary& writable, FileManifestStore const& store)
+    std::int32_t runCarrierBindingBreach(WritableMusicLibrary& writable,
+                                         FileManifestStore const& store,
+                                         bool const removeMember)
     {
       auto member = TrackBuilder::makeEmpty();
       member.property()
@@ -956,6 +958,14 @@ namespace ao::library::test
       }
 
       auto triggerTransaction = writable.writeTransaction();
+
+      if (removeMember)
+      {
+        std::ignore =
+          triggerTransaction.apply([id = idsRes->front()](LibraryWrite& write) { return write.tracks().remove(id); });
+        return 3;
+      }
+
       std::ignore =
         triggerTransaction.apply([id = idsRes->front(), &member](LibraryWrite& write)
                                  { return write.tracks().replace(id, member, FileManifestBuilder::makeEmpty()); });
@@ -988,9 +998,10 @@ namespace ao::library::test
 
       auto const& store = library.manifest();
 
-      if (scenario == "post-open-carrier-binding-breach")
+      if (auto const removeMember = scenario == "post-open-carrier-remove-binding-breach";
+          removeMember || scenario == "post-open-carrier-binding-breach")
       {
-        return runCarrierBindingBreach(*writableRes, store);
+        return runCarrierBindingBreach(*writableRes, store, removeMember);
       }
 
       auto const optId = createProbeTrack(*writableRes);
@@ -2318,8 +2329,8 @@ namespace ao::library::test
     }
 
     if (name == "post-open-manifest-binding-breach" || name == "post-open-carrier-binding-breach" ||
-        name.starts_with("manifest-reader-") || name.starts_with("manifest-writer-") ||
-        name.starts_with("manifest-cursor-"))
+        name == "post-open-carrier-remove-binding-breach" || name.starts_with("manifest-reader-") ||
+        name.starts_with("manifest-writer-") || name.starts_with("manifest-cursor-"))
     {
       return runManifestProbe(scratchName, name);
     }

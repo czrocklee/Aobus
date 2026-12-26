@@ -39,18 +39,6 @@ namespace ao::library
 {
   namespace
   {
-    Result<std::string> requireTrackUri(TrackStore::Writer const& writer, TrackId const id)
-    {
-      auto const optView = writer.get(id, TrackStore::Reader::LoadMode::Both);
-
-      if (!optView)
-      {
-        return makeError(Error::Code::NotFound, std::format("Track {} does not exist", id.raw()));
-      }
-
-      return std::string{optView->property().uri()};
-    }
-
     void requireManifestBinding(FileManifestView const& manifest, std::string_view const uri, TrackId const id)
     {
       AO_INVARIANT(manifest.trackId() == id || std::ranges::contains(manifest.segmentTrackIds(), id),
@@ -59,11 +47,14 @@ namespace ao::library
                    id.raw());
     }
 
-    void requireManifestBinding(FileManifestStore::Writer const& writer, std::string_view const uri, TrackId const id)
+    FileManifestView requireManifestBinding(FileManifestStore::Writer const& writer,
+                                            std::string_view const uri,
+                                            TrackId const id)
     {
       auto const optManifest = writer.get(uri);
       AO_INVARIANT(optManifest, "Track {} has no manifest binding for '{}' after library validation", id.raw(), uri);
       requireManifestBinding(*optManifest, uri, id);
+      return *optManifest;
     }
 
     void throwAfterMutation(Error error)
@@ -472,7 +463,7 @@ namespace ao::library
 
     if (oldUri == newUri)
     {
-      return updateManifest(oldUri, std::move(manifestBuilder));
+      return updateExistingManifest(oldUri, *optManifest, manifestBuilder);
     }
 
     auto unboundRes = manifestBuilder.validate(newUri);
@@ -542,6 +533,13 @@ namespace ao::library
       return makeError(Error::Code::NotFound, "Manifest does not exist");
     }
 
+    return updateExistingManifest(uri, *optManifest, manifestBuilder);
+  }
+
+  Result<> TrackWriter::updateExistingManifest(std::string_view uri,
+                                               FileManifestView const& current,
+                                               FileManifestBuilder const& manifestBuilder)
+  {
     auto unboundRes = manifestBuilder.validate(uri);
 
     if (!unboundRes)
@@ -549,10 +547,9 @@ namespace ao::library
       return std::unexpected{unboundRes.error()};
     }
 
-    auto const totalFrames = optManifest->totalFrames();
-    auto ids = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
-    auto const prepared = ids.empty() ? std::move(*unboundRes).bind(optManifest->trackId())
-                                      : std::move(*unboundRes).bindCarrier(ids, totalFrames);
+    auto const ids = current.segmentTrackIds();
+    auto const prepared = ids.empty() ? std::move(*unboundRes).bind(current.trackId())
+                                      : std::move(*unboundRes).bindCarrier(ids, current.totalFrames());
     return detail::WriteTransactionAccess::manifestStoreWriter(*_transaction).put(prepared);
   }
 
@@ -780,18 +777,17 @@ namespace ao::library
     requireActiveOperation();
 
     auto const& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-    auto currentUriRes = requireTrackUri(writer, id);
+    auto const optView = writer.get(id, TrackStore::Reader::LoadMode::Both);
 
-    if (!currentUriRes)
+    if (!optView)
     {
-      return std::unexpected{currentUriRes.error()};
+      return makeError(Error::Code::NotFound, std::format("Track {} does not exist", id.raw()));
     }
 
+    auto const uri = optView->property().uri();
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-
-    requireManifestBinding(manifestWriter, *currentUriRes, id);
-
-    return updateManifest(*currentUriRes, std::move(manifestBuilder));
+    auto const current = requireManifestBinding(manifestWriter, uri, id);
+    return updateExistingManifest(uri, current, manifestBuilder);
   }
 
   Result<> TrackWriter::relink(TrackId const id, TrackBuilder const& track, FileManifestBuilder manifestBuilder)
@@ -873,28 +869,23 @@ namespace ao::library
       return false;
     }
 
-    auto const uri = std::string{optView->property().uri()};
+    auto const uri = optView->property().uri();
     auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
-    requireManifestBinding(manifestWriter, uri, id);
+    auto const current = requireManifestBinding(manifestWriter, uri, id);
 
-    auto const optManifest = manifestWriter.get(uri);
-    AO_INVARIANT(optManifest, "Validated Track has no manifest binding");
-    auto ids = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
-    auto const totalFrames = optManifest->totalFrames();
-    auto const manifestBuilder = FileManifestBuilder::fromView(*optManifest);
-    std::erase(ids, id);
-
-    if (ids.empty())
+    if (auto const members = current.segmentTrackIds(); members.size() <= 1)
     {
       auto const removedManifest = manifestWriter.tryRemove(uri);
       AO_INVARIANT(removedManifest, "Validated Track manifest binding disappeared during deletion");
     }
     else
     {
-      auto unboundRes = manifestBuilder.validate(uri);
+      auto ids = std::vector<TrackId>{members.begin(), members.end()};
+      std::erase(ids, id);
+      auto unboundRes = FileManifestBuilder::fromView(current).validate(uri);
       AO_INVARIANT(unboundRes);
 
-      if (auto putRes = manifestWriter.put(std::move(*unboundRes).bindCarrier(ids, totalFrames)); !putRes)
+      if (auto putRes = manifestWriter.put(std::move(*unboundRes).bindCarrier(ids, current.totalFrames())); !putRes)
       {
         throwAfterMutation(std::move(putRes.error()));
       }

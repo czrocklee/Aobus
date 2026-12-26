@@ -280,44 +280,35 @@ namespace ao::query
       return (isStringField(field) && field != Field::Uri) || isDictionaryField(field) || isCreditField(field);
     }
 
-    using RequiredTagNames = boost::unordered_flat_set<std::string>;
+    using RequiredTagNames = boost::unordered_flat_set<std::string_view>;
+    using OrderedTagNames = std::vector<std::string_view>;
 
     RequiredTagNames requiredTagNames(Expression const& expr);
 
     RequiredTagNames requiredTagNames(BinaryExpression const& binary)
     {
-      auto names = requiredTagNames(binary.operand);
+      auto larger = requiredTagNames(binary.operand);
 
       if (!binary.optOperation)
       {
-        return names;
+        return larger;
       }
 
-      auto const rhsNames = requiredTagNames(binary.optOperation->operand);
+      auto smaller = requiredTagNames(binary.optOperation->operand);
+
+      if (larger.size() < smaller.size())
+      {
+        larger.swap(smaller);
+      }
 
       switch (binary.optOperation->op)
       {
-        case Operator::And: names.insert(rhsNames.begin(), rhsNames.end()); return names;
+        case Operator::And: larger.insert(smaller.begin(), smaller.end()); return larger;
 
         // OR can only require tags that are shared by every matching branch.
         case Operator::Or:
-        {
-          auto intersection = RequiredTagNames{};
-
-          auto const& smaller = names.size() <= rhsNames.size() ? names : rhsNames;
-          auto const& larger = names.size() <= rhsNames.size() ? rhsNames : names;
-          intersection.reserve(smaller.size());
-
-          for (auto const& name : smaller)
-          {
-            if (larger.contains(name))
-            {
-              intersection.insert(name);
-            }
-          }
-
-          return intersection;
-        }
+          erase_if(smaller, [&larger](std::string_view name) { return !larger.contains(name); });
+          return smaller;
 
         default: return {};
       }
@@ -371,13 +362,11 @@ namespace ao::query
                         expr);
     }
 
-    void collectTagNamesInSourceOrder(Expression const& expr,
-                                      RequiredTagNames& remaining,
-                                      std::vector<std::string>& ordered);
+    void collectTagNamesInSourceOrder(Expression const& expr, RequiredTagNames& remaining, OrderedTagNames& ordered);
 
     void collectTagNamesInSourceOrder(BinaryExpression const& binary,
                                       RequiredTagNames& remaining,
-                                      std::vector<std::string>& ordered)
+                                      OrderedTagNames& ordered)
     {
       collectTagNamesInSourceOrder(binary.operand, remaining, ordered);
 
@@ -389,14 +378,12 @@ namespace ao::query
 
     void collectTagNamesInSourceOrder(UnaryExpression const& unary,
                                       RequiredTagNames& remaining,
-                                      std::vector<std::string>& ordered)
+                                      OrderedTagNames& ordered)
     {
       collectTagNamesInSourceOrder(unary.operand, remaining, ordered);
     }
 
-    void collectTagNamesInSourceOrder(Expression const& expr,
-                                      RequiredTagNames& remaining,
-                                      std::vector<std::string>& ordered)
+    void collectTagNamesInSourceOrder(Expression const& expr, RequiredTagNames& remaining, OrderedTagNames& ordered)
     {
       std::visit(utility::makeVisitor(
                    [&remaining, &ordered](VariableExpression const& variable)
@@ -426,7 +413,7 @@ namespace ao::query
                  expr);
     }
 
-    std::vector<std::string> requiredTagNamesInSourceOrder(Expression const& expr)
+    OrderedTagNames requiredTagNamesInSourceOrder(Expression const& expr)
     {
       auto remaining = requiredTagNames(expr);
 
@@ -435,7 +422,7 @@ namespace ao::query
         return {};
       }
 
-      auto ordered = std::vector<std::string>{};
+      auto ordered = OrderedTagNames{};
       ordered.reserve(remaining.size());
       collectTagNamesInSourceOrder(expr, remaining, ordered);
       return ordered;

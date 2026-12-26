@@ -50,6 +50,22 @@ namespace ao::query::test
       CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0, 1});
     }
 
+    SECTION("Required tags precede branch-only tags in first source order")
+    {
+      auto const plan = compileOk(parseOk("#live and ((#acoustic and #InternationalJazzFestivalRecording and #jazz) "
+                                          "or (#jazz and #InternationalJazzFestivalRecording))"));
+      CHECK(plan.dictionarySymbols ==
+            std::vector<std::string>{"live", "InternationalJazzFestivalRecording", "jazz", "acoustic"});
+      CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0, 1, 2});
+    }
+
+    SECTION("A required tag with an embedded NUL stays distinct from its prefix")
+    {
+      auto const plan = compileOk(parseOk(R"(#["a\x00b"] and (#a and #["a\x00b"]))"));
+      CHECK(plan.dictionarySymbols == std::vector<std::string>{std::string{"a\0b", 3}, "a"});
+      CHECK(plan.requiredTagSymbols == std::vector<std::uint32_t>{0, 1});
+    }
+
     SECTION("Required tags are ordered by first occurrence even when negated")
     {
       auto const plan = compileOk(parseOk("(not #rock or #blues) and #jazz and #rock"));

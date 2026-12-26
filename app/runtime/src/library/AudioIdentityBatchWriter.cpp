@@ -14,6 +14,7 @@
 
 #include <expected>
 #include <span>
+#include <utility>
 
 namespace ao::rt
 {
@@ -47,7 +48,7 @@ namespace ao::rt
       auto builder = library::FileManifestBuilder::fromView(*optCurrent);
       builder.audioPayloadLength(candidate.identity.payloadLength).audioSignature(candidate.identity.signature);
 
-      if (auto putRes = writer.updateManifest(candidate.uri, builder); !putRes)
+      if (auto putRes = writer.updateManifest(candidate.uri, std::move(builder)); !putRes)
       {
         return std::unexpected{putRes.error()};
       }
