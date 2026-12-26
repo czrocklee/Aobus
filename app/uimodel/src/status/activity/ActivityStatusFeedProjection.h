@@ -43,7 +43,7 @@ namespace ao::uimodel
     rt::NotificationEntry const* visibleInfoSource(rt::NotificationFeedState const& feed) const;
     bool isLibraryTaskActive() const noexcept;
     void projectLibraryProgress(LibraryProgressState const& progress);
-    void projectDetail(rt::NotificationFeedState const& feed);
+    void projectNotificationDetails(rt::NotificationFeedState const& feed);
     void projectPersistentCompact(rt::NotificationFeedState const& feed, bool keepInfoIfEmpty = false);
     void projectNotificationCompact(rt::NotificationEntry const& entry);
     void setCompact(ActivityCompactState compact, std::vector<rt::NotificationId> sourceIds = {});

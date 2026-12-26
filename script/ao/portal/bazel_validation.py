@@ -321,6 +321,7 @@ def _windows_per_file_sources(
 
 def validate_native_policy(
     document: dict[str, Any],
+    actions: Sequence[bazel_contract.CompileAction],
     *,
     compiler_include_roots: Sequence[str] = (),
     windows_tools_version: str | None = None,
@@ -337,7 +338,6 @@ def validate_native_policy(
     mode = document["mode"]
     profile = document["profile"]
     configuration = _analysis_configuration(mode, profile)
-    actions = _compile_actions(document["records"])
     first_party = [action for action in actions if bazel_contract._first_party(action)]
     if not first_party:
         return ["no first-party CppCompile actions matched"]
@@ -591,10 +591,10 @@ def run(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
         documents = [_facts_document(_rlocation(argument, environ)) for argument in arguments]
         manifest = _authored_cpp_manifest(root)
         authored = set(manifest)
-        violations = [
-            (argument, validate_native_policy(document) + fixture_dependency_audit(document, root, authored))
-            for argument, document in zip(arguments, documents, strict=True)
-        ]
+        violations = []
+        for argument, document in zip(arguments, documents, strict=True):
+            errors = validate_native_policy(document, _compile_actions(document["records"]))
+            violations.append((argument, errors + fixture_dependency_audit(document, root, authored)))
         for argument, errors in violations:
             if errors:
                 print(f"Native policy violations ({argument}):", file=sys.stderr)
@@ -684,7 +684,9 @@ def _sdk_compiler(value: str, environ: Mapping[str, str]) -> Path:
     return compiler
 
 
-def _driver_inputs(document: dict[str, Any], root: Path) -> tuple[Any, str, str, dict[str, str]]:
+def _driver_inputs(
+    document: dict[str, Any], actions: Sequence[bazel_contract.CompileAction], root: Path
+) -> tuple[bazel_contract.CompileAction, str, str, dict[str, str]]:
     """Resolve one Linux fact file's representative driver inputs.
 
     Shared by the in-graph wrapper diagnostic and the verify command: the
@@ -693,7 +695,6 @@ def _driver_inputs(document: dict[str, Any], root: Path) -> tuple[Any, str, str,
     that family's salted Nix hardening policy. Compiler resolution and evidence
     retention belong to the caller.
     """
-    actions = _compile_actions(document["records"])
     representative = _representative_action(actions, root)
     if representative is None:
         raise ValueError("representative driver requires a target-configuration checkout source")
@@ -751,7 +752,8 @@ def run_driver(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
         if not linux:
             raise ValueError("representative driver requires a Linux native policy fact file")
         for index, document in enumerate(linux):
-            representative, configuration, primary, expected_environment = _driver_inputs(document, root)
+            actions = _compile_actions(document["records"])
+            representative, configuration, primary, expected_environment = _driver_inputs(document, actions, root)
             compiler = _sdk_compiler(representative.argv[0], environ)
             evidence = _driver_evidence(environ, index)
             print(

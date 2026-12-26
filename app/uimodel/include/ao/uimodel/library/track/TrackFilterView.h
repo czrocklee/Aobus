@@ -58,6 +58,7 @@ namespace ao::uimodel
     void updateFilter(std::string const& rawText);
 
   private:
+    void submitResolvedFilter();
     void handleFocusedViewChanged(rt::WorkspaceSnapshot const& snapshot);
     void syncCommittedFilter();
     void refresh();

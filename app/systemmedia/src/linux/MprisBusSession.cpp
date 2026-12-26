@@ -294,13 +294,11 @@ namespace ao::systemmedia
     Glib::RefPtr<Gio::Cancellable> flushCancellationPtr{Gio::Cancellable::create()};
     std::unique_ptr<::GSource, SourceDeleter> flushDeadlinePtr;
     std::vector<::guint> registrationIds;
-    std::string uniqueConnectionName;
     PendingBusCall pendingBusCall = PendingBusCall::None;
     ::guint nameLostSubscriptionId = 0;
     ::gulong closedHandlerId = 0;
     std::size_t registeredObjectCount = 0;
     bool nameLostSubscriptionAlive = false;
-    bool connectPending = false;
     bool flushPending = false;
     bool closePending = false;
     bool closeStarted = false;
@@ -358,11 +356,9 @@ namespace ao::systemmedia
       }
       else
       {
-        connectPending = true;
         ::GError* error = nullptr;
         auto* const connection = acquireConnection(&error);
         auto const errorPtr = utility::makeUniquePtr<::g_error_free>(error);
-        connectPending = false;
 
         if (connection != nullptr)
         {
@@ -594,11 +590,9 @@ namespace ao::systemmedia
         return;
       }
 
-      uniqueConnectionName = uniqueName;
-
       if (uniqueInstance)
       {
-        auto suffix = uniqueConnectionName.substr(1);
+        auto suffix = std::string{std::string_view{uniqueName}.substr(1)};
         std::ranges::replace(suffix, '.', '_');
         busName += ".instance" + suffix;
       }
@@ -894,7 +888,7 @@ namespace ao::systemmedia
 
     void tryFinishRetirement()
     {
-      if (!retiring || connectPending || pendingBusCall != PendingBusCall::None || flushPending || closePending)
+      if (!retiring || pendingBusCall != PendingBusCall::None || flushPending || closePending)
       {
         return;
       }

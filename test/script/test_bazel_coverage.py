@@ -525,6 +525,39 @@ class CoverageGraphTests(unittest.TestCase):
             with self.subTest(label=label), self.assertRaisesRegex(ValueError, "not gcov instrumented"):
                 bazel_coverage._action_proof(self._actions(label, "File.cpp", instrumented=False), False)
 
+    def test_duplicate_target_compiles_and_same_label_exec_keep_their_own_roles(self):
+        document = self._actions("//app/runtime:runtime", "app/runtime/src/Main.cpp")
+        document["configuration"].append({"id": 2, "isTool": True})
+        target, link = document["actions"]
+        plain = target | {"arguments": ["c++", "-c", "Other.cpp"]}
+        tool = plain | {"configurationId": 2}
+        document["actions"] = [target, tool, target.copy(), link]
+        self.assertEqual(
+            bazel_coverage._action_proof(document, True), {"target_compiles": 2, "exec_compiles": 1, "links": 1}
+        )
+        document["actions"].append(plain)
+        with self.assertRaisesRegex(ValueError, "not gcov instrumented"):
+            bazel_coverage._action_proof(document, True)
+        tool["arguments"] = ["c++", "--coverage"]
+        with self.assertRaisesRegex(ValueError, "coverage leaked into exec compilation"):
+            bazel_coverage._action_proof(document, True)
+        document["actions"] = [tool, link]
+        with self.assertRaisesRegex(ValueError, "no production/test compile actions"):
+            bazel_coverage._action_proof(document, True)
+
+    def test_nonselected_compiles_still_reject_forwarding_and_unsafe_counters(self):
+        document = self._actions("//app/runtime:runtime", "app/runtime/src/Main.cpp")
+        document["targets"].append({"id": 2, "label": "@external//:library"})
+        other = document["actions"][0] | {"targetId": 2}
+        document["actions"].append(other)
+        for flags, reason in (
+            (["-Wp,--coverage"], "forwarded coverage option"),
+            (["--coverage", "-fprofile-update=single"], "unsafe gcov counter option"),
+        ):
+            other["arguments"] = ["c++", *flags, "-c", "Other.cpp"]
+            with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, reason):
+                bazel_coverage._action_proof(document, True)
+
     def test_component_tests_cannot_prove_application_compilation(self):
         for owner in ("app/runtime", "frontend/cli"):
             with self.subTest(owner=owner):
@@ -653,6 +686,10 @@ class CoverageCommandTests(unittest.TestCase):
         temporary = self.enterContext(tempfile.TemporaryDirectory(prefix="aobus-coverage-cli-"))
         self.tree = Path(temporary).resolve() / "tree"
         self.output_archive = self.tree / "testlogs/outputs.zip"
+        self.summary = {
+            "id": {"testSummary": {"label": self.label, "configuration": {"id": self.configuration}}},
+            "testSummary": {"overallStatus": "PASSED", "totalRunCount": 1},
+        }
         execution = self.tree / "execution"
         execution.mkdir(parents=True)
         self.fixture = CollectionFixture(execution)
@@ -754,13 +791,14 @@ class CoverageCommandTests(unittest.TestCase):
                     ],
                 },
             },
-            {"id": {"testSummary": identity}, "testSummary": {"overallStatus": "PASSED", "totalRunCount": 1}},
+            {"progress": {"stdout": "before\u2028after"}},
+            self.summary,
             {"id": {"buildFinished": {}}, "finished": finished},
             {"id": {"buildMetrics": {}}, "buildMetrics": {"actionSummary": action_summary}, "lastMessage": True},
         ]
         if self.missing_last_message:
             del events[-1]["lastMessage"]
-        rows = [json.dumps(event) for event in events]
+        rows = [json.dumps(event, ensure_ascii=False) for event in events]
         if self.truncated:
             rows[-1] = '{"id":'
         bep.write_text("\n".join(rows), encoding="utf-8")
@@ -816,6 +854,7 @@ class CoverageCommandTests(unittest.TestCase):
         saved_receipt = successful_receipt.read_bytes()
         success = json.loads(saved_receipt)
         self.assertEqual((success["status"], success["exit"], success["bazel_exit"]), ("passed", 0, 0))
+        self.assertEqual(success["test_results"][0]["runs"], 1)
         report = Path(success["report"])
         self.assertEqual(report.parent, successful_receipt.parent)
         saved_report = report.read_bytes()
@@ -842,6 +881,25 @@ class CoverageCommandTests(unittest.TestCase):
                 self._assert_diagnostic_archive_retained(failure, receipt_path)
                 self.assertEqual(report.read_bytes(), saved_report)
                 self.assertEqual(successful_receipt.read_bytes(), saved_receipt)
+
+    def test_valid_archive_requires_a_fresh_summary_in_the_selected_configuration(self):
+        summary = self.summary
+        for change, reason in (
+            ({"testSummary": summary["testSummary"] | {"totalNumCached": 1}}, "did not execute freshly"),
+            ({"testSummary": summary["testSummary"] | {"totalRunCount": 2}}, "did not execute exactly once"),
+            (
+                {"id": {"testSummary": {"label": self.label, "configuration": {"id": "b" * 64}}}},
+                "summaries are missing",
+            ),
+        ):
+            with self.subTest(reason=reason):
+                self.summary = summary | change
+                status, stdout, stderr, receipt_path = self._measure()
+                self.assertNotEqual(status, 0)
+                receipt = json.loads(receipt_path.read_bytes())
+                self.assertIn(reason, receipt["error"], stderr)
+                self._assert_diagnostic_archive_retained(receipt, receipt_path)
+                self._assert_no_published_report(stdout, receipt)
 
     def test_truncated_bep_after_zero_bazel_exit_retains_diagnostics_without_a_report(self):
         status, stdout, stderr, receipt_path = self._measure(truncated=True)

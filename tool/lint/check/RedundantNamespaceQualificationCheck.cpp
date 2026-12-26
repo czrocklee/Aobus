@@ -321,9 +321,11 @@ namespace clang::tidy::readability
           return true;
         }
 
-        recordSourceNode(node, useLocation);
-
-        if (nearestOnly && node.get<RequiresExpr>() != nullptr)
+        if (!nearestOnly)
+        {
+          recordSourceNode(node, useLocation);
+        }
+        else if (node.get<RequiresExpr>() != nullptr)
         {
           _nearestHasRequiresExpression = true;
         }

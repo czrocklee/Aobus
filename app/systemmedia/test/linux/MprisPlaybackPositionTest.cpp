@@ -27,7 +27,7 @@ namespace ao::systemmedia::test
     struct MprisPositionFixture final
     {
       MprisPositionFixture()
-        : playback{createPlayback(application)}, actions{playback, {}}, endpoint{playback, actions, callbacks}
+        : playback{createPlayback(application)}, actions{playback, {}}, endpoint{playback, actions}
       {
         REQUIRE(application.playAndWait(application.firstTrackId));
         application.transport.executor.drain();
@@ -55,7 +55,6 @@ namespace ao::systemmedia::test
       rt::test::playback_succession::PlaybackSuccessionTransportFixture application;
       rt::PlaybackService playback;
       uimodel::PlaybackActions actions;
-      MprisBridge::Callbacks callbacks;
       MprisPlaybackEndpoint endpoint;
     };
   } // namespace

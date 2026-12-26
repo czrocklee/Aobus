@@ -139,17 +139,7 @@ namespace
                            "The message inventories contain duplicate key '" + std::string{*duplicate} + "'");
     }
 
-    auto actual = std::vector<std::string_view>{};
-    actual.reserve(messages.size());
-
-    for (auto const& message : messages)
-    {
-      actual.push_back(message.id);
-    }
-
-    std::ranges::sort(actual);
-
-    if (actual != expected)
+    if (!std::ranges::equal(messages, expected, {}, &ao::i18n::detail::CatalogMessage::id))
     {
       return ao::makeError(
         ao::Error::Code::FormatRejected, "The root catalog ids do not match the message inventories");

@@ -174,18 +174,36 @@ namespace ao::uimodel::test
     form.cancelCreditsEdit();
     REQUIRE(form.pendingCredits());
     CHECK(form.pendingCredits()->entries == std::vector<library::Credit>{{"Staged", K::Conductor, ""}});
-    REQUIRE(form.beginCreditsEdit(allTrackCreditKinds()));
-    form.creditsEditor().beginReplacement();
-    form.creditsEditor().addEntry(K::Ensemble);
-    form.creditsEditor().updateName(0, "Entire replacement");
-    REQUIRE(form.acceptCreditsEdit());
-    REQUIRE(form.pendingCredits());
-    CHECK(form.pendingCredits()->kinds.all());
-    CHECK(form.pendingCredits()->entries == std::vector<library::Credit>{{"Entire replacement", K::Ensemble, ""}});
-    REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
-    CHECK_FALSE(form.creditsEditor().isMixedReplacement());
-    CHECK(form.creditsEditor().entries().empty());
-    form.cancelCreditsEdit();
+
+    SECTION("clearing the remaining mixed kind makes the staged full scope editable")
+    {
+      REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Performer)));
+      form.creditsEditor().clearScope();
+      REQUIRE(form.acceptCreditsEdit());
+      REQUIRE(form.beginCreditsEdit(allTrackCreditKinds()));
+      CHECK_FALSE(form.creditsEditor().isMixedReplacement());
+      CHECK(form.creditsEditor().entries() == std::vector<library::Credit>{{"Staged", K::Conductor, ""}});
+      form.cancelCreditsEdit();
+      REQUIRE(form.pendingCredits());
+      CHECK(form.pendingCredits()->kinds == (trackCreditScope(K::Conductor) | trackCreditScope(K::Performer)));
+      CHECK(form.rowView(rt::TrackField::Conductor).text == "A");
+    }
+
+    SECTION("full replacement supersedes the staged conductor")
+    {
+      REQUIRE(form.beginCreditsEdit(allTrackCreditKinds()));
+      form.creditsEditor().beginReplacement();
+      form.creditsEditor().addEntry(K::Ensemble);
+      form.creditsEditor().updateName(0, "Entire replacement");
+      REQUIRE(form.acceptCreditsEdit());
+      REQUIRE(form.pendingCredits());
+      CHECK(form.pendingCredits()->kinds.all());
+      CHECK(form.pendingCredits()->entries == std::vector<library::Credit>{{"Entire replacement", K::Ensemble, ""}});
+      REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
+      CHECK_FALSE(form.creditsEditor().isMixedReplacement());
+      CHECK(form.creditsEditor().entries().empty());
+      form.cancelCreditsEdit();
+    }
   }
 
   TEST_CASE(

@@ -28,19 +28,8 @@ namespace ao::uimodel
   ListPresentations::ListPresentations(TrackPresentationCatalog& catalog, rt::LibraryChanges const& changes)
     : _catalog{catalog}
   {
-    _changesSubscription = changes.onChanged(
-      [this](rt::LibraryChangeSet const& changeSet)
-      {
-        auto const removedListIds = pruneChangedLists(_presentations, changeSet);
-
-        // An observer may destroy this owner; retain the signal for the whole batch.
-        auto const changedPtr = _changedPtr;
-
-        for (auto const listId : removedListIds)
-        {
-          changedPtr->emit(listId);
-        }
-      });
+    _changesSubscription = changes.onChanged([this](rt::LibraryChangeSet const& changeSet)
+                                             { pruneChangedLists(_presentations, changeSet, _changedPtr); });
   }
 
   ListPresentations::~ListPresentations() = default;

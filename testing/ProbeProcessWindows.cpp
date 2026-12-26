@@ -31,32 +31,12 @@ namespace ao::test
       }
       UniqueHandle(UniqueHandle const&) = delete;
       UniqueHandle& operator=(UniqueHandle const&) = delete;
-
-      UniqueHandle(UniqueHandle&& other) noexcept
-        : _handle{other.release()}
-      {
-      }
-
-      UniqueHandle& operator=(UniqueHandle&& other) noexcept
-      {
-        if (this != &other)
-        {
-          reset(other.release());
-        }
-
-        return *this;
-      }
+      UniqueHandle(UniqueHandle&&) = delete;
+      UniqueHandle& operator=(UniqueHandle&&) = delete;
 
       ~UniqueHandle() noexcept { reset(); }
 
       HANDLE get() const noexcept { return _handle; }
-
-      HANDLE release() noexcept
-      {
-        auto* const handle = _handle;
-        _handle = nullptr;
-        return handle;
-      }
 
       void reset(HANDLE handle = nullptr) noexcept
       {
@@ -245,8 +225,6 @@ namespace ao::test
 
     auto const wideTestName = std::wstring{scenarioName.begin(), scenarioName.end()};
     auto commandLine = L"\"" + executablePath.native() + L"\" --aobus-probe-child \"" + wideTestName + L"\"";
-    auto mutableCommandLine = std::vector<wchar_t>{commandLine.begin(), commandLine.end()};
-    mutableCommandLine.push_back(L'\0');
 
     auto startupInfo = STARTUPINFOW{};
     startupInfo.cb = sizeof(STARTUPINFOW);
@@ -257,7 +235,7 @@ namespace ao::test
     auto processInfo = PROCESS_INFORMATION{};
 
     if (::CreateProcessW(executablePath.c_str(),
-                         mutableCommandLine.data(),
+                         commandLine.data(),
                          nullptr,
                          nullptr,
                          TRUE,

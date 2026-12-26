@@ -27,31 +27,35 @@ namespace ao::uimodel
       Done,
     };
 
-    void breakParentCycles(std::map<ListId, ListId>& effectiveParentIds)
+    void repairParentLinks(ListTreeProjection& projection)
     {
       auto visitStates = std::map<ListId, ParentVisitState>{};
 
-      for (auto const& entry : effectiveParentIds)
+      for (auto& [id, row] : projection.rowsById)
       {
-        visitStates.emplace(entry.first, ParentVisitState::Unvisited);
+        if (rt::isVirtualListId(row.parentId) || row.parentId == id || !projection.rowsById.contains(row.parentId))
+        {
+          row.parentId = kInvalidListId;
+        }
+
+        visitStates.emplace(id, ParentVisitState::Unvisited);
       }
 
-      // Each parent is another map key or the root; rewriting values cannot invalidate iteration.
-      for (auto const& entry : effectiveParentIds)
+      for (auto const& [startId, state] : visitStates)
       {
-        if (visitStates.at(entry.first) != ParentVisitState::Unvisited)
+        if (state != ParentVisitState::Unvisited)
         {
           continue;
         }
 
         auto path = std::vector<ListId>{};
-        auto currentId = entry.first;
+        auto currentId = startId;
 
         while (currentId != kInvalidListId && visitStates.at(currentId) == ParentVisitState::Unvisited)
         {
           visitStates.at(currentId) = ParentVisitState::Visiting;
           path.push_back(currentId);
-          currentId = effectiveParentIds.at(currentId);
+          currentId = projection.rowsById.at(currentId).parentId;
         }
 
         if (currentId != kInvalidListId && visitStates.at(currentId) == ParentVisitState::Visiting)
@@ -59,7 +63,7 @@ namespace ao::uimodel
           if (auto const cycleBegin = std::ranges::find(path, currentId); cycleBegin != path.end())
           {
             auto const cycleRoot = *std::ranges::min_element(cycleBegin, path.end());
-            effectiveParentIds.at(cycleRoot) = kInvalidListId;
+            projection.rowsById.at(cycleRoot).parentId = kInvalidListId;
           }
         }
 
@@ -68,29 +72,6 @@ namespace ao::uimodel
           visitStates.at(id) = ParentVisitState::Done;
         }
       }
-    }
-
-    std::map<ListId, ListId> effectiveParentIds(ListTreeProjection const& projection)
-    {
-      auto result = std::map<ListId, ListId>{};
-
-      for (auto const& [id, row] : projection.rowsById)
-      {
-        if (id == rt::kAllTracksListId)
-        {
-          continue;
-        }
-
-        auto const parentId =
-          !rt::isVirtualListId(row.parentId) && row.parentId != id && projection.rowsById.contains(row.parentId)
-            ? row.parentId
-            : kInvalidListId;
-        result.emplace(id, parentId);
-      }
-
-      breakParentCycles(result);
-
-      return result;
     }
   } // namespace
 
@@ -142,17 +123,22 @@ namespace ao::uimodel
                                   });
     }
 
-    for (auto const& [id, parentId] : effectiveParentIds(projection))
-    {
-      projection.rowsById.at(id).parentId = parentId;
+    repairParentLinks(projection);
 
-      if (parentId == kInvalidListId)
+    for (auto const& [id, row] : projection.rowsById)
+    {
+      if (id == rt::kAllTracksListId)
+      {
+        continue;
+      }
+
+      if (row.parentId == kInvalidListId)
       {
         projection.rootIds.push_back(id);
       }
       else
       {
-        projection.rowsById.at(parentId).childIds.push_back(id);
+        projection.rowsById.at(row.parentId).childIds.push_back(id);
       }
     }
 

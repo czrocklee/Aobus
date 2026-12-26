@@ -271,7 +271,7 @@ namespace ao::systemmedia
       , callbacks{std::move(callbacksIn)}
       , playbackSource{std::move(playbackSourceIn)}
       , options{std::move(optionsIn)}
-      , endpoint{playback, actions, callbacks}
+      , endpoint{playback, actions}
       , callbackStatePtr{std::make_shared<CallbackState>(CallbackState{.owner = this})}
       , artUrlSession{callbacks.requestArtUrl, [this] { emitPlayerPropertiesChanged({"Metadata"}); }}
     {
@@ -842,7 +842,7 @@ namespace ao::systemmedia
           return;
         }
 
-        if (endpoint.tryDispatchRootMethod(methodName))
+        if (methodName == "Raise" && callbacks.raise && callbacks.raise())
         {
           ::g_dbus_method_invocation_return_value(invocationPtr.release(), nullptr);
           return;

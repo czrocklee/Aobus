@@ -186,20 +186,18 @@ namespace ao::uimodel::test
       },
       std::vector{parentId, childId, grandchildId, unrelatedId});
     auto removed = std::vector<ListId>{};
-    // A persisting observer snapshots from inside this callback, so the entry
-    // must already be gone by the time the change is announced.
+    auto const expected = ListPresentations::Snapshot{{unrelatedId, rt::BuiltinPreset::Songs}};
     auto const sub = listPresentations.signalChanged().connect(
-      [&removed, &listPresentations](ListId const listId) noexcept
+      [&removed, &listPresentations, &expected](ListId const listId) noexcept
       {
-        CHECK_FALSE(listPresentations.snapshot().contains(listId));
+        CHECK(listPresentations.snapshot() == expected);
         removed.push_back(listId);
       });
 
     REQUIRE(commandsFixture.runTask(commands.deleteListAndDescendantsAsync(parentId)));
 
     CHECK(removed == std::vector{parentId, childId, grandchildId});
-    REQUIRE(listPresentations.snapshot().size() == 1);
-    CHECK(listPresentations.snapshot().contains(unrelatedId));
+    CHECK(listPresentations.snapshot() == expected);
   }
 
   TEST_CASE("ListPresentations - library reset clears every preference")
@@ -212,12 +210,10 @@ namespace ao::uimodel::test
     listPresentations.restore({{ListId{42}, rt::BuiltinPreset::Songs}, {ListId{43}, rt::BuiltinPreset::Albums}},
                               std::vector{ListId{42}, ListId{43}});
     auto removed = std::vector<ListId>{};
-    // A persisting observer snapshots from inside this callback, so the entry
-    // must already be gone by the time the change is announced.
     auto const sub = listPresentations.signalChanged().connect(
       [&removed, &listPresentations](ListId const listId) noexcept
       {
-        CHECK_FALSE(listPresentations.snapshot().contains(listId));
+        CHECK(listPresentations.snapshot().empty());
         removed.push_back(listId);
       });
 

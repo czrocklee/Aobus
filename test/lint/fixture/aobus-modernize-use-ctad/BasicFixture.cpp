@@ -322,6 +322,25 @@ void ctadPointerCases(Sink* sink)
   [[maybe_unused]] auto const member = Box<std::uint16_t Row::*>{&Row::disc};
 }
 
+// With no written template arguments, the generic deducibility check cannot mask the size constructor.
+template<typename T = std::byte>
+using ByteSequence = std::vector<T>;
+
+void ctadConstructorCases(char const* data, std::size_t size, std::string_view view)
+{
+  // POSITIVE | consider using CTAD
+  [[maybe_unused]] auto const elements = ByteSequence<>{std::byte{1}};
+  // NEGATIVE
+  [[maybe_unused]] ByteSequence<> sized(size);
+
+  // POSITIVE | consider using CTAD
+  [[maybe_unused]] StringInput<DefaultEncoding> fromView(view);
+  // NEGATIVE
+  [[maybe_unused]] StringInput<DefaultEncoding> copied(fromView);
+  // NEGATIVE
+  [[maybe_unused]] StringInput<DefaultEncoding> fromBuffer(data, size);
+}
+
 void ctadNegativeCases()
 {
   [[maybe_unused]] auto const v1 = std::vector{std::byte{1}};
@@ -344,10 +363,12 @@ void ctadNegativeCases()
   [[maybe_unused]] auto const flag = std::atomic<bool>{false};
 
   [[maybe_unused]] auto const v5 = std::vector<int>(10, 0);
+  // NEGATIVE
   [[maybe_unused]] auto const v6 = std::vector<std::byte>(100, std::byte{0});
+  // NEGATIVE
   [[maybe_unused]] auto const v7 = std::vector<std::vector<int>>{10};
   [[maybe_unused]] auto const v8 =
-    std::vector<std::shared_ptr<Sink>>{std::make_shared<ConsoleSink>(), std::make_shared<FileSink>()};
+    std::vector<std::shared_ptr<Sink>>{std::make_shared<ConsoleSink>(), std::make_shared<FileSink>()}; // NEGATIVE
   auto const v4 = std::vector<int>{1, 2, 3};
   [[maybe_unused]] auto const v9 = std::vector<int>{v4};
   [[maybe_unused]] auto const v10 = std::vector{std::pair<std::string, std::string>{"key", "value"}};

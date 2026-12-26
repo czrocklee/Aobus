@@ -1,5 +1,5 @@
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load(":fixtures.bzl", "fixture_policy_test")
 
 package(default_testonly = True)
@@ -66,8 +66,24 @@ cc_library(
     tags = ["manual"],
 )
 
+[
+    write_file(
+        name = name,
+        out = source,
+        content = [body],
+        tags = ["manual"],
+    )
+    for name, source, body in [
+        ("direct_source", "DirectTest.cpp", "int main() {}"),
+        ("linked_source", "LinkedTest.cpp", "static_assert(true);"),
+        ("other_source", "Other.cpp", "int main() {}"),
+        ("unowned_source", "UnownedTest.cpp", "static_assert(true);"),
+    ]
+]
+
 cc_library(
     name = "downstream",
+    srcs = [":linked_source"],
     tags = ["manual"],
     deps = [":private_indirect"] + select({
         "@platforms//os:windows": [":bridge"],
@@ -75,9 +91,38 @@ cc_library(
     }),
 )
 
+cc_binary(
+    name = "other",
+    srcs = [":other_source"],
+    tags = ["manual"],
+)
+
+cc_test(
+    name = "owner",
+    size = "small",
+    srcs = [":direct_source"],
+    data = [":other"],
+    tags = ["manual"],
+    deps = [":downstream"],
+)
+
+filegroup(
+    name = "resources",
+    srcs = [
+        ":owner",
+        ":unowned_source",
+    ],
+    tags = ["manual"],
+)
+
 fixture_policy_test(
     name = "policy_test",
     size = "small",
-    root = ":downstream",
+    other_source = ":other_source",
+    owner_sources = [
+        ":direct_source",
+        ":linked_source",
+    ],
+    root = ":resources",
     target_compatible_with = ["@platforms//os:linux"],
 )

@@ -179,6 +179,7 @@ namespace ao::systemmedia::test
                                             }};
     actions.bindFocusedSelection(runtime.workspace(), runtime.views());
     std::int32_t raiseCount = 0;
+    std::int32_t quitCount = 0;
     bool raiseOnOwner = false;
     auto bridge = MprisBridge{executor,
                               playback,
@@ -191,7 +192,7 @@ namespace ao::systemmedia::test
                                   raiseOnOwner = std::this_thread::get_id() == ownerThread && executor.isCurrent();
                                   return true;
                                 },
-                                .quit = [] {},
+                                .quit = [&quitCount] { ++quitCount; },
                               },
                               optionsFor(bus)};
     startAndAwait(bridge, executor);
@@ -258,12 +259,20 @@ namespace ao::systemmedia::test
     auto const unknownReply = awaitCall(unknownCall, executor);
     checkRemoteError(unknownReply, "org.freedesktop.DBus.Error.InvalidArgs");
 
+    executor.drain();
     auto raiseCall =
       client.callAsync(destination, kRootInterface, "Raise", ::g_variant_new("()"), G_VARIANT_TYPE("()"));
+    executor.checkQueued();
+    CHECK(raiseCount == 0);
+    bool raisedInRequestTurn = false;
+    executor.defer([&] { raisedInRequestTurn = raiseCount == 1; });
     auto const raiseReply = awaitCall(raiseCall, executor);
     requireUnitReply(raiseReply);
+    executor.drain();
+    CHECK(raisedInRequestTurn);
     CHECK(raiseCount == 1);
     CHECK(raiseOnOwner);
+    CHECK(quitCount == 0);
 
     auto const previousRevision = playback.snapshot().transport.positionRevision;
     auto playCall =
@@ -276,6 +285,45 @@ namespace ao::systemmedia::test
     CHECK(selectionStartCount == 1);
     CHECK(selectionStartOnOwner);
     REQUIRE(fixture.tryWaitForPlayback(selected, previousRevision));
+  }
+
+  TEST_CASE("MprisBridge private bus - missing and refused Raise return NotSupported")
+  {
+    auto const hasRaise = GENERATE(false, true);
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
+    auto& playback = fixture.runtime().playback();
+    auto actions = uimodel::PlaybackActions{playback, {}};
+    auto& executor = fixture.executor();
+    std::int32_t raiseCount = 0;
+    auto callbacks = MprisBridge::Callbacks{};
+
+    if (hasRaise)
+    {
+      callbacks.raise = [&raiseCount]
+      {
+        ++raiseCount;
+        return false;
+      };
+    }
+
+    auto bridge = MprisBridge{executor, playback, actions, std::move(callbacks), optionsFor(bus)};
+    startAndAwait(bridge, executor);
+    auto const destination = std::string{bridge.busName()};
+    auto client = BusClient{bus.address()};
+    auto capabilityCall = getProperty(client, destination, kRootInterface, "CanRaise");
+    auto const capabilityPtr = getReplyValue(awaitCall(capabilityCall, executor));
+    REQUIRE(::g_variant_is_of_type(capabilityPtr.get(), G_VARIANT_TYPE_BOOLEAN) == TRUE);
+    CHECK((::g_variant_get_boolean(capabilityPtr.get()) != 0) == hasRaise);
+    CHECK(raiseCount == 0);
+
+    auto raiseCall = client.callAsync(destination, kRootInterface, "Raise", nullptr, G_VARIANT_TYPE("()"));
+    checkRemoteError(awaitCall(raiseCall, executor), "org.mpris.MediaPlayer2.Error.NotSupported");
+    CHECK(raiseCount == (hasRaise ? 1 : 0));
+
+    auto quitCall = client.callAsync(destination, kRootInterface, "Quit", nullptr, G_VARIANT_TYPE("()"));
+    checkRemoteError(awaitCall(quitCall, executor), "org.mpris.MediaPlayer2.Error.NotSupported");
+    CHECK(raiseCount == (hasRaise ? 1 : 0));
   }
 
   TEST_CASE("MprisBridge private bus - Play targets the visible selection or retained playback")

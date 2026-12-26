@@ -6,7 +6,7 @@ resolution, explicit-file resolution, and the selected-file path that
 every candidate C++/Objective-C++ file in project and component test trees
 is scanned, including headers and include fragments, so a registration cannot
 hide behind a file name. The completion gate checks executable ownership
-against the Bazel graph (``bazel_test_ownership``); this module never infers it.
+against the native policy aspect's results in ``bazel_validation``; this module never infers it.
 
 The detector is deliberately bounded. It skips comments, character and
 string literals, and custom-delimiter raw strings while locating
