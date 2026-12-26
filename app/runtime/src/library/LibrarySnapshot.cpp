@@ -475,15 +475,7 @@ namespace ao::rt
       return std::nullopt;
     }
 
-    for (auto const& [keyId, value] : optView->customMetadata())
-    {
-      if (keyId == *optKeyId)
-      {
-        return std::string{value};
-      }
-    }
-
-    return std::nullopt;
+    return std::optional<std::string>{optView->customMetadata().get(*optKeyId)};
   }
 
   std::string LibrarySnapshot::resolve(DictionaryId id) const
