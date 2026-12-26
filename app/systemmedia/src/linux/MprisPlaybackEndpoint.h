@@ -4,7 +4,6 @@
 #pragma once
 
 #include <ao/rt/playback/PlaybackSnapshot.h>
-#include <ao/systemmedia/linux/MprisBridge.h>
 
 #include <cstdint>
 #include <optional>
@@ -27,13 +26,9 @@ namespace ao::systemmedia
   class MprisPlaybackEndpoint final
   {
   public:
-    MprisPlaybackEndpoint(rt::PlaybackService& playback,
-                          uimodel::PlaybackActions& actions,
-                          MprisBridge::Callbacks& callbacks);
+    MprisPlaybackEndpoint(rt::PlaybackService& playback, uimodel::PlaybackActions& actions);
 
     bool tryDispatchPlayerMethod(std::string_view methodName) const;
-    // Only synchronous Raise is dispatched here; the bridge owns deferred Quit.
-    bool tryDispatchRootMethod(std::string_view methodName) const;
     void handleSeek(std::int64_t offsetUs);
     void handleSetPosition(std::string_view requestedTrackObjectPath, std::int64_t positionUs);
     bool tryDispatchSetRate(double rate) const;
@@ -49,6 +44,5 @@ namespace ao::systemmedia
     rt::PlaybackService& _playback;
     rt::PlaybackCommands& _playbackCommands;
     uimodel::PlaybackActions& _actions;
-    MprisBridge::Callbacks& _callbacks;
   };
 } // namespace ao::systemmedia

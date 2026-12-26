@@ -20,10 +20,8 @@
 
 namespace ao::systemmedia
 {
-  MprisPlaybackEndpoint::MprisPlaybackEndpoint(rt::PlaybackService& playback,
-                                               uimodel::PlaybackActions& actions,
-                                               MprisBridge::Callbacks& callbacks)
-    : _playback{playback}, _playbackCommands{playback.commands()}, _actions{actions}, _callbacks{callbacks}
+  MprisPlaybackEndpoint::MprisPlaybackEndpoint(rt::PlaybackService& playback, uimodel::PlaybackActions& actions)
+    : _playback{playback}, _playbackCommands{playback.commands()}, _actions{actions}
   {
   }
 
@@ -41,19 +39,9 @@ namespace ao::systemmedia
     return true;
   }
 
-  bool MprisPlaybackEndpoint::tryDispatchRootMethod(std::string_view const methodName) const
-  {
-    if (methodName == "Raise")
-    {
-      return _callbacks.raise && _callbacks.raise();
-    }
-
-    return false;
-  }
-
   void MprisPlaybackEndpoint::handleSeek(std::int64_t const offsetUs)
   {
-    auto const state = _playback.snapshot().transport;
+    auto const& state = _playback.snapshot().transport;
 
     if (state.nowPlaying.trackId == kInvalidTrackId)
     {
@@ -67,7 +55,7 @@ namespace ao::systemmedia
   void MprisPlaybackEndpoint::handleSetPosition(std::string_view const requestedTrackObjectPath,
                                                 std::int64_t const positionUs)
   {
-    auto const state = _playback.snapshot().transport;
+    auto const& state = _playback.snapshot().transport;
 
     if (state.nowPlaying.trackId == kInvalidTrackId)
     {
@@ -137,8 +125,7 @@ namespace ao::systemmedia
   {
     if (propertyName == "CanSeek")
     {
-      return state.nowPlaying.trackId != kInvalidTrackId && state.occurrenceId.value != 0 &&
-             state.duration > std::chrono::milliseconds{0};
+      return state.hasSeekableSubject();
     }
 
     if (propertyName == "CanGoNext")

@@ -811,8 +811,7 @@ namespace ao::systemmedia::test
                                               return runtime.playSelectionInFocusedView().has_value();
                                             }};
     actions.bindFocusedSelection(runtime.workspace(), runtime.views());
-    auto callbacks = MprisBridge::Callbacks{};
-    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions};
 
     CHECK(endpoint.tryDispatchPlayerMethod("PlayPause"));
     CHECK(endpoint.tryDispatchPlayerMethod("Play"));
@@ -859,8 +858,7 @@ namespace ao::systemmedia::test
     REQUIRE(tryWaitForPlayback(fixture, firstTrack));
 
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
     bool requested = false;
     bool handled = false;
     auto const subscription = playback.events().onSnapshot(
@@ -886,38 +884,12 @@ namespace ao::systemmedia::test
     CHECK(playback.snapshot().transport.finalSeekRevision == before.finalSeekRevision);
   }
 
-  TEST_CASE("MprisPlaybackEndpoint - Raise dispatches synchronously but Quit is reserved for the bridge")
-  {
-    auto const fixture = rt::test::PlaybackUiFixture{};
-    auto& playback = fixture.runtime().playback();
-    auto actions = uimodel::PlaybackActions{playback, {}};
-    std::int32_t raiseCount = 0;
-    std::int32_t quitCount = 0;
-    auto callbacks = MprisBridge::Callbacks{
-      .raise =
-        [&raiseCount]
-      {
-        ++raiseCount;
-        return true;
-      },
-      .quit = [&quitCount] { ++quitCount; },
-    };
-    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
-
-    CHECK(endpoint.tryDispatchRootMethod("Raise"));
-    CHECK_FALSE(endpoint.tryDispatchRootMethod("Quit"));
-    CHECK_FALSE(endpoint.tryDispatchRootMethod("Unsupported"));
-    CHECK(raiseCount == 1);
-    CHECK(quitCount == 0);
-  }
-
   TEST_CASE("MprisPlaybackEndpoint - unsupported player methods are rejected")
   {
     auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions};
 
     CHECK_FALSE(endpoint.tryDispatchPlayerMethod("Seek"));
   }
@@ -933,8 +905,7 @@ namespace ao::systemmedia::test
     auto const secondTrack = addRuntimeTrack(fixture, library::test::TrackSpec{.title = "Second", .uri = fixturePath});
     auto const viewId = prepareAllTracksView(runtime);
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
 
     auto const checkCapability = [&endpoint, &actions, &playback](
                                    std::string_view const propertyName, uimodel::PlaybackCommand const command)
@@ -970,8 +941,7 @@ namespace ao::systemmedia::test
     auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions};
     auto state = rt::PlaybackTransportSnapshot{};
     state.nowPlaying.trackId = TrackId{1};
     state.occurrenceId = rt::PlaybackOccurrenceId{.value = 1};
@@ -993,8 +963,7 @@ namespace ao::systemmedia::test
     auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
 
     endpoint.dispatchSetVolume(0.42);
     CHECK(playback.snapshot().transport.volume.level == Catch::Approx{0.42F});
@@ -1016,8 +985,7 @@ namespace ao::systemmedia::test
     auto const trackId = addRuntimeTrack(fixture, library::test::TrackSpec{.title = "Rate Track", .uri = fixturePath});
     auto const viewId = prepareAllTracksView(runtime);
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions};
 
     REQUIRE(playback.commands().startFromView(viewId, trackId));
     REQUIRE(tryWaitForPlayback(fixture, trackId));
@@ -1044,8 +1012,7 @@ namespace ao::systemmedia::test
     auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
 
     endpoint.dispatchSetShuffle(true);
     CHECK(playback.snapshot().succession.shuffle == rt::ShuffleMode::On);
@@ -1081,8 +1048,7 @@ namespace ao::systemmedia::test
     REQUIRE_FALSE(playback.snapshot().succession.hasNext);
 
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
 
     CHECK(endpoint.tryDispatchSetLoopStatus("Playlist"));
     CHECK(playback.snapshot().succession.hasNext);
@@ -1118,8 +1084,7 @@ namespace ao::systemmedia::test
     playback.commands().seek(std::chrono::milliseconds{500});
 
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
 
     auto const firstOccurrenceId = playback.snapshot().transport.occurrenceId;
     auto const firstTrackPath = MprisBridge::trackObjectPath(trackId, firstOccurrenceId);
@@ -1193,8 +1158,7 @@ namespace ao::systemmedia::test
     REQUIRE(tryWaitForPlayback(fixture, firstTrackId));
 
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto endpoint = MprisPlaybackEndpoint{playback, actions};
     auto const before = playback.snapshot().transport;
     auto const firstPath = MprisBridge::trackObjectPath(firstTrackId, before.occurrenceId);
     bool requested = false;
