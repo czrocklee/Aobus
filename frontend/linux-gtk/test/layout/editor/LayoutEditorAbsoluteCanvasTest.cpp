@@ -9,7 +9,9 @@
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkLayoutTestSupport.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
@@ -18,9 +20,15 @@
 #include <ao/uimodel/layout/document/LayoutValidation.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <gsk/gsk.h>
+#include <gtk/gtk.h>
 #include <gtkmm/application.h>
 #include <gtkmm/box.h>
 #include <gtkmm/enums.h>
+#include <gtkmm/gesturedrag.h>
+#include <gtkmm/label.h>
+#include <gtkmm/snapshot.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 
@@ -178,6 +186,77 @@ namespace ao::gtk::layout::editor::test
       CHECK(allocation.get_y() == 100);
       CHECK(allocation.get_width() == 200);
       CHECK(allocation.get_height() == 50);
+    }
+
+    SECTION("drag hits and the selection outline follow the top child's height for width")
+    {
+      registerLabelComponent(registry);
+      ctx.buildSnapshot = ao::gtk::layout::test::activateBuildSnapshot(session, {}, {}, true);
+      auto const requestedWidth = GENERATE(-1, 96);
+      auto const top = LayoutNode{
+        .id = "top",
+        .type = "label",
+        .layout = {{"width", LayoutValue{std::int64_t{requestedWidth}}}, {"zIndex", LayoutValue{std::int64_t{1}}}},
+      };
+      auto const behind = LayoutNode{
+        .id = "behind",
+        .type = "spacer",
+        .layout = {{"width", LayoutValue{std::int64_t{512}}}, {"height", LayoutValue{std::int64_t{320}}}},
+      };
+      auto const compPtr = buildCanvas({top, behind});
+      REQUIRE(compPtr);
+      auto& canvas = compPtr->widget();
+      auto* const label = ao::gtk::test::findWidget<Gtk::Label>(canvas);
+      REQUIRE(label != nullptr);
+      label->set_text("One two three four five six seven eight nine ten eleven twelve");
+      label->set_wrap(true);
+      label->set_max_width_chars(28);
+      // Keep the label in layout but isolate the selection outline in the snapshot.
+      label->set_opacity(0.0);
+      auto const dragPtr = ao::gtk::test::findController<Gtk::GestureDrag>(canvas);
+      REQUIRE(dragPtr);
+      auto host = ao::gtk::test::GtkWindowFixture{};
+      host.mount(canvas);
+      host.present();
+
+      auto const checkBottomEdge = [&](std::int32_t width)
+      {
+        auto const height = ao::gtk::test::measureWidget(*label, Gtk::Orientation::VERTICAL, width).natural;
+        REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil(
+          [&] { return label->get_width() == width && label->get_height() == height; }));
+        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", width / 2.0, static_cast<double>(height));
+        auto const snapshotPtr = Gtk::Snapshot::create();
+        host.window().snapshot_child(canvas, snapshotPtr);
+        auto* const node = ::gtk_snapshot_to_node(snapshotPtr->gobj());
+        REQUIRE(node != nullptr);
+        auto bounds = ::graphene_rect_t{};
+        ::gsk_render_node_get_bounds(node, &bounds);
+        ::gsk_render_node_unref(node);
+        CHECK(bounds.size.width == static_cast<float>(width));
+        CHECK(bounds.size.height == static_cast<float>(height));
+        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", 0.0, 0.0);
+      };
+
+      if (requestedWidth > 0)
+      {
+        checkBottomEdge(requestedWidth);
+      }
+      else
+      {
+        checkBottomEdge(ao::gtk::test::measureWidget(*label, Gtk::Orientation::HORIZONTAL).natural);
+        auto const wideHeight = label->get_height();
+        label->set_max_width_chars(12);
+        checkBottomEdge(ao::gtk::test::measureWidget(*label, Gtk::Orientation::HORIZONTAL).natural);
+        REQUIRE(label->get_height() > wideHeight);
+      }
+
+      auto const width = label->get_width();
+      auto const height = label->get_height();
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", static_cast<double>(width), static_cast<double>(height));
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-update", 16.0, 16.0);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", 16.0, 16.0);
+      REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil(
+        [&] { return label->get_width() > width && label->get_height() > height; }));
     }
 
     SECTION("extreme child geometry composes with box margins and siblings")

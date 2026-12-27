@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
+#include "linux-gtk/common/WidgetMeasure.h"
 #include "linux-gtk/layout/component/ComponentRegistrations.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
@@ -207,27 +208,8 @@ namespace ao::gtk::layout
       {
         for (auto const& child : _children)
         {
-          auto alloc = Gtk::Allocation{};
-          alloc.set_x(child.x);
-          alloc.set_y(child.y);
-
-          std::int32_t minWidth = 0;
-          std::int32_t naturalWidth = 0;
-          std::int32_t minBaseline = -1;
-          std::int32_t naturalBaseline = -1;
-          child.widget->measure(Gtk::Orientation::HORIZONTAL, -1, minWidth, naturalWidth, minBaseline, naturalBaseline);
-          int const width = child.reqWidth > 0 ? child.reqWidth : naturalWidth;
-
-          std::int32_t minHeight = 0;
-          std::int32_t naturalHeight = 0;
-          child.widget->measure(
-            Gtk::Orientation::VERTICAL, width, minHeight, naturalHeight, minBaseline, naturalBaseline);
-          int const height = child.reqHeight > 0 ? child.reqHeight : naturalHeight;
-
-          alloc.set_width(width);
-          alloc.set_height(height);
-
-          child.widget->size_allocate(alloc, -1);
+          auto const rect = measureChildRect(child);
+          child.widget->size_allocate(Gtk::Allocation{rect.x, rect.y, rect.width, rect.height}, -1);
         }
       }
 
@@ -247,22 +229,9 @@ namespace ao::gtk::layout
             continue;
           }
 
-          std::int32_t minWidth = 0;
-          std::int32_t naturalWidth = 0;
-          std::int32_t minBaseline = -1;
-          std::int32_t naturalBaseline = -1;
-
-          child.widget->measure(Gtk::Orientation::HORIZONTAL, -1, minWidth, naturalWidth, minBaseline, naturalBaseline);
-          int const width = child.reqWidth > 0 ? child.reqWidth : naturalWidth;
-
-          std::int32_t minHeight = 0;
-          std::int32_t naturalHeight = 0;
-          child.widget->measure(
-            Gtk::Orientation::VERTICAL, width, minHeight, naturalHeight, minBaseline, naturalBaseline);
-          int const height = child.reqHeight > 0 ? child.reqHeight : naturalHeight;
-
-          auto const rect = Gdk::Graphene::Rect{static_cast<float>(child.x),
-                                                static_cast<float>(child.y),
+          auto const [xPosition, yPosition, width, height] = measureChildRect(child);
+          auto const rect = Gdk::Graphene::Rect{static_cast<float>(xPosition),
+                                                static_cast<float>(yPosition),
                                                 static_cast<float>(width),
                                                 static_cast<float>(height)};
           auto const crPtr = snapshotPtr->append_cairo(rect);
@@ -309,6 +278,15 @@ namespace ao::gtk::layout
 
     private:
       struct ChildLayoutState;
+
+      static uimodel::AbsoluteCanvasRect measureChildRect(ChildLayoutState const& child)
+      {
+        auto const horizontal = measureWidget(*child.widget, Gtk::Orientation::HORIZONTAL, -1);
+        auto const width = child.reqWidth > 0 ? child.reqWidth : horizontal.natural;
+        auto const vertical = measureWidget(*child.widget, Gtk::Orientation::VERTICAL, width);
+        auto const height = child.reqHeight > 0 ? child.reqHeight : vertical.natural;
+        return {.x = child.x, .y = child.y, .width = width, .height = height};
+      }
 
       bool tryHandleKeyPressed(guint keyval)
       {
@@ -386,22 +364,9 @@ namespace ao::gtk::layout
 
         for (auto const& child : _children)
         {
-          std::int32_t minWidth = 0;
-          std::int32_t naturalWidth = 0;
-          std::int32_t minBaseline = -1;
-          std::int32_t naturalBaseline = -1;
-          child.widget->measure(Gtk::Orientation::HORIZONTAL, -1, minWidth, naturalWidth, minBaseline, naturalBaseline);
-          int const width = child.reqWidth > 0 ? child.reqWidth : naturalWidth;
-
-          std::int32_t minHeight = 0;
-          std::int32_t naturalHeight = 0;
-          child.widget->measure(
-            Gtk::Orientation::VERTICAL, width, minHeight, naturalHeight, minBaseline, naturalBaseline);
-          int const height = child.reqHeight > 0 ? child.reqHeight : naturalHeight;
-
           hitItems.push_back({
             .id = child.id,
-            .rect = {.x = child.x, .y = child.y, .width = width, .height = height},
+            .rect = measureChildRect(child),
             .zIndex = child.zIndex,
             .insertOrder = child.insertOrder,
           });
