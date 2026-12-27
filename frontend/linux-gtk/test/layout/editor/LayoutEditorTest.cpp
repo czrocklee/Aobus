@@ -22,8 +22,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <gtkmm/application.h>
 #include <gtkmm/button.h>
+#include <gtkmm/comboboxtext.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/label.h>
 #include <gtkmm/spinbutton.h>
 #include <gtkmm/treeview.h>
 #include <gtkmm/widget.h>
@@ -181,6 +183,29 @@ namespace ao::gtk::layout::editor::test
       CHECK(*optActual == *optExpected);
 
       dialogPtr->close();
+    }
+
+    SECTION("setting Position to -1 clears the fixed split size without losing its percentage")
+    {
+      auto split = LayoutDocument{};
+      split.root.type = "split";
+      split.root.props["initialPositionPercent"] = LayoutValue{0.25};
+      split.root.props["position"] = LayoutValue{std::int64_t{200}};
+      split.root.children = {LayoutNode{.type = "spacer"}, LayoutNode{.type = "spacer"}};
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, split, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(tree->get_model()->children().begin());
+      auto* const label = findLabelByText(dialog, "Position");
+      REQUIRE(label != nullptr);
+      auto* const position = dynamic_cast<Gtk::SpinButton*>(label->get_next_sibling());
+      REQUIRE(position != nullptr);
+      REQUIRE(position->get_value_as_int() == 200);
+      position->set_value(-1);
+      CHECK(dialog.document().root.propertyOr<std::int64_t>("position", 0) == -1);
+      CHECK(dialog.document().root.propertyOr<double>("initialPositionPercent", 0.0) == 0.25);
+      dialog.close();
     }
 
     SECTION("added components receive unique ids")

@@ -85,6 +85,7 @@ Shared types are shown in **bold**:
 
 GTK dialect rules:
 
+- **Split sizing:** Without a saved divider position, `split` uses a nonnegative `position` in logical pixels, then `initialPositionPercent` as a fraction of the allocation, then GTK's automatic sizing. Set **Position** to `-1` in the editor to clear a fixed position without losing the percentage. `0` is a fixed position.
 - **Styling and surfaces:** Accepts `layout.cssClasses` (`string` or `sequence<string>`) and rejects Windows-only `styleKey` and `surface`. `tooltip` subtrees admit only components whose surface mask includes `Tooltip`, and never attach interactive action bindings.
 - **Cover-art placeholders:** `track.table` defaults `groupCoverPlaceholderStyle` to `monogram`, `track.coverArt` defaults `placeholderStyle` to `vinyl`, and `playback.image` defaults `placeholderStyle` to `equalizer` (unknown tokens fall back to the component default; `playback.image` on a `Tooltip` surface hides when no decoded artwork is available).
 

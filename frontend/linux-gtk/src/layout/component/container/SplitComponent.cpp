@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace ao::gtk::layout
 {
@@ -73,9 +74,10 @@ namespace ao::gtk::layout
           _allocationRoot.setAllocatedCallback([this](std::int32_t width, std::int32_t height)
                                                { applyInitialPercent(width, height); });
         }
-        else if (auto const it = node.props.find("position"); it != node.props.end())
+        else if (auto const position = node.propertyOr<std::int64_t>("position", -1);
+                 position >= 0 && std::in_range<std::int32_t>(position))
         {
-          _paned.set_position(static_cast<std::int32_t>(it->second.asInt()));
+          _paned.set_position(static_cast<std::int32_t>(position));
         }
         else if (auto const pit = node.props.find("initialPositionPercent"); pit != node.props.end())
         {

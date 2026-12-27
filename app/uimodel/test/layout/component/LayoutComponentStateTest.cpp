@@ -154,7 +154,6 @@ namespace ao::uimodel::test
       auto explicitSplit = implicitSplit;
       explicitSplit.props = {
         {"orientation", LayoutValue{std::string{"vertical"}}},
-        {"initialPositionPercent", LayoutValue{0.0}},
         {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
         {"resizeStart", LayoutValue{true}},
         {"resizeEnd", LayoutValue{true}},
@@ -173,6 +172,17 @@ namespace ao::uimodel::test
         {"revealed", LayoutValue{true}},
       };
       CHECK(componentBaselineHash(implicitCollapsible) == componentBaselineHash(explicitCollapsible));
+    }
+
+    SECTION("changing automatic split sizing to zero percent invalidates the saved divider")
+    {
+      auto node = splitNode();
+      node.props.erase("initialPositionPercent");
+      auto const state = stateDocFor(node);
+      node.props["position"] = LayoutValue{std::int64_t{-1}};
+      REQUIRE(resolveComponentState(state, node));
+      node.props["initialPositionPercent"] = LayoutValue{0.0};
+      CHECK_FALSE(resolveComponentState(state, node));
     }
 
     SECTION("irrelevant children do not change parent hash")

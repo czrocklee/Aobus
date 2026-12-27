@@ -58,7 +58,7 @@ namespace ao::gtk::layout::test
       CHECK(paned->get_shrink_end_child() == true);
     }
 
-    SECTION("split percent position is applied from container allocation")
+    SECTION("split uses the allocated percentage unless a fixed position is set")
     {
       auto doc = LayoutDocument{};
       doc.root.type = "split";
@@ -68,15 +68,29 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
-      auto* const paned = splitPaned(*compPtr);
+      auto const checkPosition = [&](std::int32_t expected)
+      {
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
+        auto* const paned = splitPaned(*compPtr);
+        REQUIRE(paned != nullptr);
+        auto allocationHost = AllocationHost{compPtr->widget()};
+        allocationHost.allocateChild(1200, 400);
+        CHECK(paned->get_position() == expected);
+      };
 
-      REQUIRE(paned != nullptr);
-
-      auto allocationHost = AllocationHost{compPtr->widget()};
-      allocationHost.allocateChild(1200, 400);
-
-      CHECK(paned->get_position() == 300);
+      auto const baseline = componentBaselineHash(doc.root);
+      checkPosition(300);
+      doc.root.props["position"] = LayoutValue{std::int64_t{200}};
+      checkPosition(200);
+      doc.root.props["position"] = LayoutValue{std::int64_t{0}};
+      checkPosition(0);
+      doc.root.props["position"] = LayoutValue{std::int64_t{-1}};
+      CHECK(componentBaselineHash(doc.root) == baseline);
+      checkPosition(300);
+      doc.root.props["initialPositionPercent"] = LayoutValue{0.0};
+      checkPosition(0);
+      doc.root.props.erase("initialPositionPercent");
+      checkPosition(600);
     }
 
     SECTION("vertical split percent position uses container height")
