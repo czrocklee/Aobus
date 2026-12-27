@@ -38,6 +38,25 @@ namespace ao::gtk::layout::test
   using ao::gtk::test::hasAccessibleLabel;
   using ao::gtk::test::measureWidget;
 
+  namespace
+  {
+    void dragGutter(Gtk::Box& box, Gtk::Box& gutter, double offsetX, double offsetY)
+    {
+      double dragStartX = 0.0;
+      double dragStartY = 0.0;
+      REQUIRE(gutter.translate_coordinates(box,
+                                           static_cast<double>(gutter.get_width()) / 2.0,
+                                           static_cast<double>(gutter.get_height()) / 2.0,
+                                           dragStartX,
+                                           dragStartY));
+      auto const dragPtr = ao::gtk::test::findController<Gtk::GestureDrag>(box);
+      REQUIRE(dragPtr);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", dragStartX, dragStartY);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-update", offsetX, offsetY);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", offsetX, offsetY);
+    }
+  } // namespace
+
   TEST_CASE("CollapsibleSplitComponent - applies reveal sizing and drag adaptation")
   {
     auto stateStore = FakeLayoutComponentStateStore{};
@@ -360,20 +379,8 @@ namespace ao::gtk::layout::test
           static_cast<double>(gutterBox->get_width()) / 2.0, static_cast<double>(gutterBox->get_height()) / 2.0));
         REQUIRE((variant.orientation == "horizontal" ? paneSizer->get_width() : paneSizer->get_height()) == 180);
 
-        double dragStartX = 0.0;
-        double dragStartY = 0.0;
-        REQUIRE(gutterBox->translate_coordinates(*box,
-                                                 static_cast<double>(gutterBox->get_width()) / 2.0,
-                                                 static_cast<double>(gutterBox->get_height()) / 2.0,
-                                                 dragStartX,
-                                                 dragStartY));
-        auto const dragPtr = ao::gtk::test::findController<Gtk::GestureDrag>(*box);
-        REQUIRE(dragPtr);
         auto const saveCountBeforeDrag = stateStore.saveCount();
-
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", dragStartX, dragStartY);
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-update", variant.offsetX, variant.offsetY);
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", variant.offsetX, variant.offsetY);
+        dragGutter(*box, *gutterBox, variant.offsetX, variant.offsetY);
 
         auto const axis =
           variant.orientation == "horizontal" ? Gtk::Orientation::HORIZONTAL : Gtk::Orientation::VERTICAL;
@@ -485,6 +492,13 @@ namespace ao::gtk::layout::test
       auto const horizontalMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(horizontalMeasure.minimum == 238);
       CHECK(horizontalMeasure.natural == 238);
+
+      auto* const toggle = endSideCollapsibleToggle(*box);
+      REQUIRE(toggle != nullptr);
+      emitClicked(*toggle);
+      auto const& saved = stateStore.document().components.at(doc.root.id).state;
+      CHECK_FALSE(saved.at("revealed").asBool(true));
+      CHECK(saved.at("size").asInt() == 900);
     }
 
     SECTION("collapsibleSplit persisted revealed restores only with matching baseline")
@@ -534,6 +548,71 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
+
+    SECTION("toggling a percentage pane preserves its sizing mode across a rebuild")
+    {
+      fixture.setComponentState("classic", LayoutComponentStateDocument{.preset = "classic"});
+      auto doc = LayoutDocument{};
+      doc.root.id = "detail-split";
+      doc.root.type = "collapsibleSplit";
+      doc.root.props["orientation"] = LayoutValue{std::string{"horizontal"}};
+      doc.root.props["initialPositionPercent"] = LayoutValue{0.25};
+      doc.root.children = {LayoutNode{.type = "spacer"}, LayoutNode{.type = "spacer"}};
+
+      std::int32_t expectedWidth = 400;
+      {
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
+        auto* const box = collapsibleSplitBox(*compPtr);
+        REQUIRE(box != nullptr);
+        auto* const toggle = endSideCollapsibleToggle(*box);
+        REQUIRE(toggle != nullptr);
+        auto* const revealer = endSideCollapsibleRevealer(*box);
+        REQUIRE(revealer != nullptr);
+        revealer->set_transition_duration(0);
+        auto allocationHost = AllocationHost{compPtr->widget()};
+        allocationHost.allocateChild(1000, 400);
+        REQUIRE(revealer->get_child() != nullptr);
+        REQUIRE(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == 250);
+
+        SECTION("without a drag only the reveal state is saved")
+        {
+          emitClicked(*toggle);
+          auto const& saved = stateStore.document().components.at(doc.root.id).state;
+          CHECK_FALSE(saved.at("revealed").asBool(true));
+          CHECK_FALSE(saved.contains("size"));
+        }
+
+        SECTION("a drag fixes the width even after a toggle")
+        {
+          auto windowFixture = ao::gtk::test::GtkWindowFixture{};
+          windowFixture.mount(allocationHost);
+          windowFixture.present();
+          auto* const gutter = ao::gtk::test::findWidgetByClass<Gtk::Box>(*box, "ao-detail-resize-grip");
+          REQUIRE(gutter != nullptr);
+          REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return gutter->get_mapped(); }));
+          REQUIRE(revealer->get_child()->get_width() == 250);
+          dragGutter(*box, *gutter, 40.0, 0.0);
+          windowFixture.unmount();
+          expectedWidth = 210;
+          allocationHost.allocateChild(1200, 400);
+          CHECK(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == expectedWidth);
+          emitClicked(*toggle);
+          CHECK(stateStore.document().components.at(doc.root.id).state.at("size").asInt() == expectedWidth);
+        }
+
+        emitClicked(*toggle);
+        CHECK(stateStore.document().components.at(doc.root.id).state.at("revealed").asBool());
+      }
+
+      fixture.setComponentState("classic", stateStore.document());
+      auto const rebuiltPtr = buildLayoutTree(ctx, preparedLayout(doc));
+      auto* const rebuilt = ao::gtk::test::findWidget<Gtk::Revealer>(rebuiltPtr->widget());
+      REQUIRE(rebuilt != nullptr);
+      REQUIRE(rebuilt->get_child() != nullptr);
+      auto allocationHost = AllocationHost{rebuiltPtr->widget()};
+      allocationHost.allocateChild(1600, 400);
+      CHECK(measureWidget(*rebuilt->get_child(), Gtk::Orientation::HORIZONTAL).minimum == expectedWidth);
+    }
 
     SECTION("collapsibleSplit toggle persists revealed state and current size")
     {
