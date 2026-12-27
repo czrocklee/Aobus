@@ -38,6 +38,9 @@ namespace ao::uimodel
     std::map<std::string, LayoutComponentStateEntry, std::less<>> components{};
   };
 
+  std::optional<double> restoredSplitPercent(LayoutComponentStateEntry const& entry);
+  std::optional<std::int32_t> restoredPanelSize(LayoutComponentStateEntry const& entry);
+
   std::string componentBaselineHash(LayoutNode const& node);
 
   std::optional<LayoutComponentStateEntry> resolveComponentState(LayoutComponentStateDocument const& stateDoc,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "linux-gtk/app/GtkStyleRuntime.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
@@ -10,14 +11,19 @@
 #include "linux-gtk/test/layout/components/ContainerTestHelpers.h"
 #include "linux-gtk/test/layout/state/FakeLayoutComponentStateStore.h"
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
+#include <ao/uimodel/layout/component/LayoutStatePromoter.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
+#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <gtk/gtk.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/cssprovider.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/gesturedrag.h>
 #include <gtkmm/revealer.h>
@@ -26,9 +32,11 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace ao::gtk::layout::test
 {
@@ -37,6 +45,25 @@ namespace ao::gtk::layout::test
   using ao::gtk::test::emitClicked;
   using ao::gtk::test::hasAccessibleLabel;
   using ao::gtk::test::measureWidget;
+
+  namespace
+  {
+    void dragGutter(Gtk::Box& box, Gtk::Box& gutter, double offsetX, double offsetY)
+    {
+      double dragStartX = 0.0;
+      double dragStartY = 0.0;
+      REQUIRE(gutter.translate_coordinates(box,
+                                           static_cast<double>(gutter.get_width()) / 2.0,
+                                           static_cast<double>(gutter.get_height()) / 2.0,
+                                           dragStartX,
+                                           dragStartY));
+      auto const dragPtr = ao::gtk::test::findController<Gtk::GestureDrag>(box);
+      REQUIRE(dragPtr);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", dragStartX, dragStartY);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-update", offsetX, offsetY);
+      ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", offsetX, offsetY);
+    }
+  } // namespace
 
   TEST_CASE("CollapsibleSplitComponent - applies reveal sizing and drag adaptation")
   {
@@ -74,8 +101,10 @@ namespace ao::gtk::layout::test
       auto* const handleButton = dynamic_cast<Gtk::Button*>(handleWidget);
       REQUIRE(handleButton != nullptr);
       auto windowFixture = ao::gtk::test::GtkWindowFixture{};
+      windowFixture.window().set_default_size(640, 300);
       windowFixture.mount(compPtr->widget());
       windowFixture.present();
+      REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return box->get_width() >= 640; }));
       CHECK(handleButton->get_valign() == Gtk::Align::CENTER);
       CHECK_FALSE(handleButton->get_vexpand());
       CHECK(hasAccessibleLabel(*handleButton, "Expand panel"));
@@ -128,7 +157,12 @@ namespace ao::gtk::layout::test
       auto* const paneSizer = revealer->get_child();
       REQUIRE(paneSizer != nullptr);
 
+      auto allocationHost = AllocationHost{compPtr->widget()};
+      allocationHost.allocateChild(640, 300);
       int const expectedWidth = 120;
+      CHECK(paneSizer->get_width() == expectedWidth);
+      REQUIRE(paneSizer->get_first_child() != nullptr);
+      CHECK(paneSizer->get_first_child()->get_width() >= 900);
       auto const horizontalMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(horizontalMeasure.minimum == expectedWidth);
       CHECK(horizontalMeasure.natural == expectedWidth);
@@ -167,6 +201,8 @@ namespace ao::gtk::layout::test
       auto* const handleButton = dynamic_cast<Gtk::Button*>(handleWidget);
       REQUIRE(handleButton != nullptr);
 
+      auto allocationHost = AllocationHost{compPtr->widget()};
+      allocationHost.allocateChild(300, 400);
       emitClicked(*handleButton);
       CHECK(revealer->get_reveal_child() == false);
 
@@ -206,6 +242,8 @@ namespace ao::gtk::layout::test
       auto* const paneSizer = revealer->get_child();
       REQUIRE(paneSizer != nullptr);
 
+      auto allocationHost = AllocationHost{compPtr->widget()};
+      allocationHost.allocateChild(640, 300);
       int const expectedDefaultWidth = 50;
       auto const horizontalMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(horizontalMeasure.minimum == expectedDefaultWidth);
@@ -245,6 +283,9 @@ namespace ao::gtk::layout::test
       auto const firstMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(firstMeasure.minimum == 250);
       CHECK(firstMeasure.natural == 250);
+
+      allocationHost.allocateChild(836, 300);
+      CHECK(measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL).minimum == 251);
 
       allocationHost.allocateChild(2000, 300);
       auto const secondMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
@@ -320,6 +361,15 @@ namespace ao::gtk::layout::test
           .expectedSize = 50,
           .persists = true,
         },
+        {
+          .id = "maximum-size",
+          .orientation = "horizontal",
+          .collapseSide = "start",
+          .offsetX = std::numeric_limits<std::int32_t>::max(),
+          .offsetY = 0.0,
+          .expectedSize = std::numeric_limits<std::int32_t>::max(),
+          .persists = true,
+        },
       });
 
       fixture.setComponentState("classic", LayoutComponentStateDocument{.preset = "classic"});
@@ -360,20 +410,8 @@ namespace ao::gtk::layout::test
           static_cast<double>(gutterBox->get_width()) / 2.0, static_cast<double>(gutterBox->get_height()) / 2.0));
         REQUIRE((variant.orientation == "horizontal" ? paneSizer->get_width() : paneSizer->get_height()) == 180);
 
-        double dragStartX = 0.0;
-        double dragStartY = 0.0;
-        REQUIRE(gutterBox->translate_coordinates(*box,
-                                                 static_cast<double>(gutterBox->get_width()) / 2.0,
-                                                 static_cast<double>(gutterBox->get_height()) / 2.0,
-                                                 dragStartX,
-                                                 dragStartY));
-        auto const dragPtr = ao::gtk::test::findController<Gtk::GestureDrag>(*box);
-        REQUIRE(dragPtr);
         auto const saveCountBeforeDrag = stateStore.saveCount();
-
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-begin", dragStartX, dragStartY);
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-update", variant.offsetX, variant.offsetY);
-        ::g_signal_emit_by_name(dragPtr->gobj(), "drag-end", variant.offsetX, variant.offsetY);
+        dragGutter(*box, *gutterBox, variant.offsetX, variant.offsetY);
 
         auto const axis =
           variant.orientation == "horizontal" ? Gtk::Orientation::HORIZONTAL : Gtk::Orientation::VERTICAL;
@@ -386,8 +424,8 @@ namespace ao::gtk::layout::test
         {
           REQUIRE(stateStore.document().components.contains(variant.id));
           auto const& entry = stateStore.document().components.at(doc.root.id);
-          CHECK(entry.state.at("size").asInt() == variant.expectedSize);
-          CHECK(entry.state.at("revealed").asBool(false));
+          CHECK(entry.state.at("size").as<std::int64_t>(-1) == variant.expectedSize);
+          CHECK(entry.state.at("revealed").as<bool>(false));
         }
       }
     }
@@ -446,26 +484,66 @@ namespace ao::gtk::layout::test
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
 
-    SECTION("collapsibleSplit persisted size overrides layout defaults and clamps to narrow allocation")
+    SECTION("a fixed pane fits a narrow window before and after promotion and recovers its preferred size")
     {
-      auto doc = LayoutDocument{};
-      doc.root.id = "detail-split";
-      doc.root.type = "collapsibleSplit";
-      doc.root.props["orientation"] = LayoutValue{std::string{"horizontal"}};
-      doc.root.props["position"] = LayoutValue{static_cast<std::int64_t>(420)};
+      auto const promoted = GENERATE(false, true);
+      auto const request = GENERATE(std::string{}, std::string{"widthRequest"}, std::string{"heightRequest"});
+      auto const spaced = request == "widthRequest" && GENERATE(false, true);
+      CAPTURE(promoted, request, spaced);
+      auto const vertical = request == "heightRequest";
+      auto const axis = vertical ? Gtk::Orientation::VERTICAL : Gtk::Orientation::HORIZONTAL;
+      auto const extent = [vertical](Gtk::Widget const& widget)
+      { return vertical ? widget.get_height() : widget.get_width(); };
+      auto doc = LayoutDocument{.root = LayoutNode{.id = "detail-split", .type = "collapsibleSplit"}};
+      doc.root.props["orientation"] = LayoutValue{vertical ? "vertical" : "horizontal"};
+      doc.root.props["collapseSide"] = LayoutValue{vertical ? "start" : "end"};
+      doc.root.props["position"] = LayoutValue{std::int64_t{420}};
       doc.root.props["initialPositionPercent"] = LayoutValue{0.3};
-      doc.root.props["revealed"] = LayoutValue{true};
+      doc.root.props["revealed"] = LayoutValue{false};
+      doc.root.children = {LayoutNode{.type = "spacer"}, LayoutNode{.type = "spacer"}};
 
-      doc.root.children.push_back(LayoutNode{.type = "spacer"});
-      doc.root.children.push_back(LayoutNode{.type = "spacer"});
+      if (!request.empty())
+      {
+        auto& workspace = vertical ? doc.root.children.back() : doc.root.children.front();
+        workspace.layout[request] = LayoutValue{std::int64_t{120}};
+      }
+
+      auto providerRegistration = utility::ScopedRegistration{};
+
+      if (spaced)
+      {
+        doc.root.layout["cssClasses"] = LayoutValue{"ao-test-spaced-split"};
+        auto& styles = GtkStyleRuntime::instance();
+        auto const providerPtr = Gtk::CssProvider::create();
+        providerPtr->load_from_data(R"(
+          .ao-test-spaced-split > box { border-spacing: 8px; min-width: 300px; }
+          .ao-test-spaced-split .ao-detail-handle { min-width: 12px; margin: 0; padding: 0; border: 0; }
+          .ao-test-spaced-split .ao-detail-handle image { -gtk-icon-size: 12px; margin: 0; padding: 0; }
+        )");
+        providerRegistration = utility::ScopedRegistration{
+          [&fixture, &styles, providerPtr] { styles.removeProviderForDisplayOf(fixture.window(), providerPtr); }};
+        styles.addProviderForDisplayOf(fixture.window(), providerPtr, GTK_STYLE_PROVIDER_PRIORITY_USER);
+      }
 
       auto state = LayoutComponentStateDocument{.preset = "classic"};
       state.components["detail-split"] = LayoutComponentStateEntry{
         .type = "collapsibleSplit",
         .stateVersion = kStateEntryVersion,
         .baselineHash = componentBaselineHash(doc.root),
-        .state = {{"size", LayoutValue{static_cast<std::int64_t>(900)}}, {"revealed", LayoutValue{true}}},
+        .state = {{"size", LayoutValue{std::int64_t{900}}}, {"revealed", LayoutValue{true}}},
       };
+
+      if (promoted)
+      {
+        auto promotionRes = promotePanelSizeDefaults(doc, state);
+        REQUIRE(promotionRes);
+        REQUIRE(*promotionRes);
+        doc = std::move((*promotionRes)->layout);
+        state = std::move((*promotionRes)->componentState);
+        REQUIRE(doc.root.propertyOr<std::int64_t>("position", -1) == 900);
+        REQUIRE_FALSE(state.components.at(doc.root.id).state.contains("size"));
+      }
+
       fixture.setComponentState("classic", state);
 
       auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
@@ -473,18 +551,119 @@ namespace ao::gtk::layout::test
 
       REQUIRE(box != nullptr);
 
-      auto* const revealer = endSideCollapsibleRevealer(*box);
+      auto* const revealer = ao::gtk::test::findWidget<Gtk::Revealer>(*box);
       REQUIRE(revealer != nullptr);
-
       auto* const paneSizer = revealer->get_child();
       REQUIRE(paneSizer != nullptr);
+      auto* const gutter = ao::gtk::test::findWidgetByClass<Gtk::Box>(*box, "ao-detail-resize-grip");
+      REQUIRE(gutter != nullptr);
 
-      auto allocationHost = AllocationHost{compPtr->widget()};
-      allocationHost.allocateChild(300, 200);
+      revealer->set_transition_duration(0);
+      REQUIRE(revealer->get_reveal_child());
+      auto windowFixture = ao::gtk::test::GtkWindowFixture{};
+      auto& window = windowFixture.window();
+      auto const grow = [&](std::int32_t size)
+      {
+        window.set_size_request(vertical ? -1 : size, vertical ? size : -1);
+        REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return extent(*box) >= size; }));
+      };
+      window.set_decorated(false);
+      window.set_default_size(300, 300);
+      windowFixture.mount(compPtr->widget());
+      auto const initial = measureWidget(*paneSizer, axis);
+      CHECK(initial.minimum == 50);
+      CHECK(initial.natural == 50);
+      CHECK(measureWidget(compPtr->widget(), axis).minimum <= 300);
 
-      auto const horizontalMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
-      CHECK(horizontalMeasure.minimum == 238);
-      CHECK(horizontalMeasure.natural == 238);
+      windowFixture.present();
+      REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return paneSizer->get_mapped() && extent(*paneSizer) > 0; }));
+      CHECK(extent(*box) == 300);
+
+      if (request.empty())
+      {
+        CHECK(extent(*paneSizer) == 238);
+      }
+      else if (spaced)
+      {
+        REQUIRE(extent(*gutter) == 12);
+        CHECK(extent(*paneSizer) == 152);
+        grow(400);
+        CHECK(extent(*paneSizer) == 252);
+        CHECK(measureWidget(*box, axis).minimum == 400);
+      }
+      else
+      {
+        CHECK(extent(*paneSizer) + extent(*gutter) == 180);
+        grow(400);
+        CHECK(measureWidget(*box, axis).minimum == 400);
+        CHECK(extent(*paneSizer) + extent(*gutter) == 280);
+      }
+
+      auto* const toggle = ao::gtk::test::findWidget<Gtk::Button>(*gutter);
+      REQUIRE(toggle != nullptr);
+      emitClicked(*toggle);
+      auto const& saved = stateStore.document().components.at(doc.root.id).state;
+      CHECK_FALSE(saved.at("revealed").as<bool>(true));
+      CHECK(saved.at("size").as<std::int64_t>(-1) == 900);
+
+      grow(1100);
+      emitClicked(*toggle);
+      REQUIRE(
+        ao::gtk::test::tryPumpGtkEventsUntil([&] { return paneSizer->get_mapped() && extent(*paneSizer) == 900; }));
+
+      dragGutter(*box, *gutter, vertical ? 0.0 : 3.0, vertical ? -3.0 : 0.0);
+      grow(1200);
+      CHECK(extent(*paneSizer) == 897);
+      CHECK(stateStore.document().components.at(doc.root.id).state.at("size").as<std::int64_t>(-1) == 897);
+    }
+
+    SECTION("a malformed size preserves the reveal flag and cannot freeze a percentage pane")
+    {
+      auto doc = LayoutDocument{};
+      doc.root.id = "detail-split";
+      doc.root.type = "collapsibleSplit";
+      doc.root.props["initialPositionPercent"] = LayoutValue{0.25};
+      doc.root.children = {LayoutNode{.type = "spacer"}, LayoutNode{.type = "spacer"}};
+
+      for (auto const& size : {
+             LayoutValue{true},
+             LayoutValue{std::string{"320"}},
+             LayoutValue{310.0},
+             LayoutValue{320.75},
+             LayoutValue{std::int64_t{0}},
+             LayoutValue{std::int64_t{-1}},
+             LayoutValue{(std::int64_t{1} << 32) + 320},
+           })
+      {
+        CAPTURE(size.asString());
+        auto state = LayoutComponentStateDocument{.preset = "classic"};
+        state.components[doc.root.id] = LayoutComponentStateEntry{
+          .type = doc.root.type,
+          .baselineHash = componentBaselineHash(doc.root),
+          .state = {{"size", size}, {"revealed", LayoutValue{false}}},
+        };
+        fixture.setComponentState("classic", state);
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
+        auto* const box = collapsibleSplitBox(*compPtr);
+        REQUIRE(box != nullptr);
+        auto* const revealer = endSideCollapsibleRevealer(*box);
+        REQUIRE(revealer != nullptr);
+        REQUIRE_FALSE(revealer->get_reveal_child());
+        auto* const toggle = endSideCollapsibleToggle(*box);
+        REQUIRE(toggle != nullptr);
+        auto const saves = stateStore.saveCount();
+        emitClicked(*toggle);
+        REQUIRE(stateStore.saveCount() == saves + 1);
+        auto allocationHost = AllocationHost{compPtr->widget()};
+        allocationHost.allocateChild(1000, 400);
+        REQUIRE(revealer->get_child() != nullptr);
+        CHECK(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == 250);
+        allocationHost.allocateChild(1200, 400);
+        CHECK(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == 300);
+        auto const& saved = stateStore.document().components.at(doc.root.id).state;
+        CHECK(saved.at("revealed").as<bool>(false));
+        CHECK_FALSE(saved.contains("size"));
+      }
     }
 
     SECTION("collapsibleSplit persisted revealed restores only with matching baseline")
@@ -504,7 +683,7 @@ namespace ao::gtk::layout::test
         .type = "collapsibleSplit",
         .stateVersion = kStateEntryVersion,
         .baselineHash = componentBaselineHash(doc.root),
-        .state = {{"size", LayoutValue{static_cast<std::int64_t>(180)}}, {"revealed", LayoutValue{false}}},
+        .state = {{"size", LayoutValue{std::int64_t{320}}}, {"revealed", LayoutValue{false}}},
       };
       fixture.setComponentState("classic", state);
 
@@ -516,7 +695,19 @@ namespace ao::gtk::layout::test
       REQUIRE(restoredRevealer != nullptr);
       CHECK(restoredRevealer->get_reveal_child() == false);
 
-      state.components["detail-split"].baselineHash = "stale";
+      std::int32_t expectedWidth = 180;
+
+      SECTION("a stale baseline discards the entry")
+      {
+        state.components["detail-split"].baselineHash = "stale";
+      }
+
+      SECTION("a malformed reveal flag preserves the matching size")
+      {
+        state.components["detail-split"].state["revealed"] = LayoutValue{std::string{"false"}};
+        expectedWidth = 320;
+      }
+
       fixture.setComponentState("classic", state);
 
       auto const fallbackPtr = buildLayoutTree(ctx, preparedLayout(doc));
@@ -525,7 +716,11 @@ namespace ao::gtk::layout::test
 
       auto* const fallbackRevealer = endSideCollapsibleRevealer(*fallbackBox);
       REQUIRE(fallbackRevealer != nullptr);
-      CHECK(fallbackRevealer->get_reveal_child() == true);
+      CHECK(fallbackRevealer->get_reveal_child());
+      auto allocationHost = AllocationHost{fallbackPtr->widget()};
+      allocationHost.allocateChild(1000, 400);
+      REQUIRE(fallbackRevealer->get_child() != nullptr);
+      CHECK(measureWidget(*fallbackRevealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == expectedWidth);
     }
   }
 
@@ -534,6 +729,72 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
+
+    SECTION("toggling a percentage pane preserves its sizing mode across a rebuild")
+    {
+      fixture.setComponentState("classic", LayoutComponentStateDocument{.preset = "classic"});
+      auto doc = LayoutDocument{};
+      doc.root.id = "detail-split";
+      doc.root.type = "collapsibleSplit";
+      doc.root.props["orientation"] = LayoutValue{std::string{"horizontal"}};
+      doc.root.props["initialPositionPercent"] = LayoutValue{0.25};
+      doc.root.children = {LayoutNode{.type = "spacer"}, LayoutNode{.type = "spacer"}};
+
+      auto const dragged = GENERATE(false, true);
+      CAPTURE(dragged);
+      auto const expectedWidth = dragged ? 210 : 400;
+      {
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
+        auto* const box = collapsibleSplitBox(*compPtr);
+        REQUIRE(box != nullptr);
+        auto* const toggle = endSideCollapsibleToggle(*box);
+        REQUIRE(toggle != nullptr);
+        auto* const revealer = endSideCollapsibleRevealer(*box);
+        REQUIRE(revealer != nullptr);
+        revealer->set_transition_duration(0);
+        auto allocationHost = AllocationHost{compPtr->widget()};
+        allocationHost.allocateChild(1000, 400);
+        REQUIRE(revealer->get_child() != nullptr);
+        REQUIRE(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == 250);
+
+        if (dragged)
+        {
+          auto windowFixture = ao::gtk::test::GtkWindowFixture{};
+          windowFixture.mount(allocationHost);
+          windowFixture.present();
+          auto* const gutter = ao::gtk::test::findWidgetByClass<Gtk::Box>(*box, "ao-detail-resize-grip");
+          REQUIRE(gutter != nullptr);
+          REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return gutter->get_mapped(); }));
+          REQUIRE(revealer->get_child()->get_width() == 250);
+          dragGutter(*box, *gutter, 40.0, 0.0);
+          windowFixture.unmount();
+          allocationHost.allocateChild(1200, 400);
+          CHECK(measureWidget(*revealer->get_child(), Gtk::Orientation::HORIZONTAL).minimum == expectedWidth);
+        }
+
+        emitClicked(*toggle);
+        auto const& saved = stateStore.document().components.at(doc.root.id).state;
+        CHECK_FALSE(saved.at("revealed").as<bool>(true));
+        REQUIRE(saved.contains("size") == dragged);
+
+        if (dragged)
+        {
+          CHECK(saved.at("size").as<std::int64_t>(-1) == expectedWidth);
+        }
+
+        emitClicked(*toggle);
+        CHECK(stateStore.document().components.at(doc.root.id).state.at("revealed").as<bool>(false));
+      }
+
+      fixture.setComponentState("classic", stateStore.document());
+      auto const rebuiltPtr = buildLayoutTree(ctx, preparedLayout(doc));
+      auto* const rebuilt = ao::gtk::test::findWidget<Gtk::Revealer>(rebuiltPtr->widget());
+      REQUIRE(rebuilt != nullptr);
+      REQUIRE(rebuilt->get_child() != nullptr);
+      auto allocationHost = AllocationHost{rebuiltPtr->widget()};
+      allocationHost.allocateChild(1600, 400);
+      CHECK(measureWidget(*rebuilt->get_child(), Gtk::Orientation::HORIZONTAL).minimum == expectedWidth);
+    }
 
     SECTION("collapsibleSplit toggle persists revealed state and current size")
     {
@@ -563,8 +824,8 @@ namespace ao::gtk::layout::test
       auto const& entry = stateStore.document().components.at("detail-split");
       CHECK(entry.type == "collapsibleSplit");
       CHECK(entry.baselineHash == componentBaselineHash(doc.root));
-      CHECK(entry.state.at("revealed").asBool(true) == false);
-      CHECK(entry.state.at("size").asInt() == 180);
+      CHECK_FALSE(entry.state.at("revealed").as<bool>(true));
+      CHECK(entry.state.at("size").as<std::int64_t>(-1) == 180);
     }
 
     SECTION("collapsibleSplit edit mode toggle does not persist runtime state")

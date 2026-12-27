@@ -9,7 +9,9 @@
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -405,24 +407,15 @@ namespace ao::uimodel::test
     checkNoPromotion(doc, stateDoc);
   }
 
-  TEST_CASE("LayoutStatePromoter - ignores malformed state types")
+  TEST_CASE("LayoutStatePromoter - ignores invalid saved panel sizes")
   {
-    auto malformedSize = LayoutValue{true};
-
-    SECTION("Boolean size")
-    {
-      malformedSize = LayoutValue{true};
-    }
-
-    SECTION("fractional size")
-    {
-      malformedSize = LayoutValue{320.75};
-    }
-
-    SECTION("finite double outside the integer range")
-    {
-      malformedSize = LayoutValue{0x1p63};
-    }
+    auto const malformedSize = GENERATE(LayoutValue{true},
+                                        LayoutValue{320.75},
+                                        LayoutValue{std::int64_t{0}},
+                                        LayoutValue{std::int64_t{-1}},
+                                        LayoutValue{std::int64_t{2147483648}},
+                                        LayoutValue{0x1p63});
+    CAPTURE(malformedSize.asString());
 
     auto doc = LayoutDocument{};
     doc.root.type = "box";

@@ -2,9 +2,11 @@
 // Copyright (c) 2024-2025 Aobus Contributors
 
 #include "linux-gtk/common/AccessibleLabel.h"
+#include "linux-gtk/common/WidgetMeasure.h"
 #include "linux-gtk/i18n/GtkText.h"
 #include "linux-gtk/layout/component/ComponentRegistrations.h"
 #include "linux-gtk/layout/component/container/AllocationObserver.h"
+#include "linux-gtk/layout/component/container/SplitSizing.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
@@ -24,6 +26,7 @@
 #include <gtkmm/gesture.h>
 #include <gtkmm/gesturedrag.h>
 #include <gtkmm/label.h>
+#include <gtkmm/layoutmanager.h>
 #include <gtkmm/native.h>
 #include <gtkmm/revealer.h>
 #include <gtkmm/widget.h>
@@ -31,8 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <functional>
-#include <map>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -48,7 +50,6 @@ namespace ao::gtk::layout
     constexpr std::int32_t kMinCollapsibleSplitSize = 50;
     constexpr std::int32_t kCollapsibleSplitGutterReserve = 12;
     constexpr double kCollapsibleSplitDragThreshold = 3.0;
-    constexpr std::int32_t kBootstrapSize = 50;
 
     class FixedSplitPane final : public Gtk::Widget
     {
@@ -143,8 +144,10 @@ namespace ao::gtk::layout
       {
         if (_child != nullptr)
         {
-          auto const childWidth = (_orientation == Gtk::Orientation::HORIZONTAL) ? std::max(width, _paneSize) : width;
-          auto const childHeight = (_orientation == Gtk::Orientation::VERTICAL) ? std::max(height, _paneSize) : height;
+          auto const childWidth =
+            (_orientation == Gtk::Orientation::HORIZONTAL) ? constrainedChildForSize(width) : width;
+          auto const childHeight =
+            (_orientation == Gtk::Orientation::VERTICAL) ? constrainedChildForSize(height) : height;
           _child->size_allocate({0, 0, childWidth, childHeight}, baseline);
         }
       }
@@ -156,13 +159,13 @@ namespace ao::gtk::layout
           return forSize;
         }
 
-        return std::max(forSize, _paneSize);
+        return std::max({forSize, _paneSize, measureWidget(*_child, _orientation, -1).minimum});
       }
 
     private:
       Gtk::Widget* _child = nullptr;
       Gtk::Orientation _orientation = Gtk::Orientation::HORIZONTAL;
-      std::int32_t _paneSize = 0;
+      std::int32_t _paneSize = kMinCollapsibleSplitSize;
     };
 
     class CollapsibleSplitComponent final : public LayoutComponent
@@ -199,25 +202,15 @@ namespace ao::gtk::layout
 
         auto const& optState = _state.restored();
         bool initiallyRevealed = node.propertyOr<bool>("revealed", true);
-        auto optRestoredSize = std::optional<std::int32_t>{};
 
         if (optState)
         {
           if (auto const it = optState->state.find("revealed"); it != optState->state.end())
           {
-            initiallyRevealed = it->second.asBool(initiallyRevealed);
+            initiallyRevealed = it->second.as<bool>(initiallyRevealed);
           }
 
-          if (auto const it = optState->state.find("size"); it != optState->state.end())
-          {
-            auto const size = static_cast<std::int32_t>(it->second.asInt());
-
-            if (size > 0)
-            {
-              optRestoredSize = size;
-              _optPersistedSizeFallback = size;
-            }
-          }
+          _optFixedSize = restoredPanelSize(*optState);
         }
 
         _revealer.set_reveal_child(initiallyRevealed);
@@ -247,7 +240,7 @@ namespace ao::gtk::layout
         _revealer.set_vexpand(_orientation == Gtk::Orientation::HORIZONTAL);
         _revealer.set_transition_type(transitionType());
 
-        applyInitialProps(node, initiallyRevealed, optRestoredSize);
+        applyInitialProps(node, initiallyRevealed);
 
         assembleLayout();
 
@@ -299,11 +292,23 @@ namespace ao::gtk::layout
       }
 
     private:
-      void applyInitialProps(LayoutNode const& node,
-                             bool initiallyRevealed,
-                             std::optional<std::int32_t> optRestoredSize)
+      std::int64_t fixedPaneReserve(std::int32_t cross)
       {
-        // Initial size from "position" (we treat it as the fixed size of the collapsible panel)
+        std::int32_t minimum = 0;
+        std::int32_t natural = 0;
+        std::int32_t minimumBaseline = -1;
+        std::int32_t naturalBaseline = -1;
+
+        // GtkBoxLayout counts CSS border-spacing without applying the box's own min-width or min-height.
+        _container.get_layout_manager()->measure(
+          _container, _orientation, cross, minimum, natural, minimumBaseline, naturalBaseline);
+        auto const revealerMinimum = measureWidget(_revealer, _orientation, cross).minimum;
+        return std::max<std::int64_t>(
+          kMinCollapsibleSplitSize + kCollapsibleSplitGutterReserve, std::int64_t{minimum} - revealerMinimum);
+      }
+
+      void applyInitialProps(LayoutNode const& node, bool initiallyRevealed)
+      {
         auto const requestedSize = node.propertyOr<std::int64_t>("position", -1);
         auto const hasPosition = node.props.contains("position");
         auto const percentIt = node.props.find("initialPositionPercent");
@@ -315,34 +320,36 @@ namespace ao::gtk::layout
                      percentIt != node.props.end(),
                      initiallyRevealed);
 
-        if (optRestoredSize)
+        if (!_optFixedSize && requestedSize > 0 && std::in_range<std::int32_t>(requestedSize))
         {
-          APP_LOG_INFO("CollapsibleSplit: using persisted state id='{}' size={}", node.id, *optRestoredSize);
-          _currentSize = kBootstrapSize;
-          setSize(_currentSize);
-          scheduleRestoredSize(*optRestoredSize);
+          _optFixedSize = std::max(kMinCollapsibleSplitSize, static_cast<std::int32_t>(requestedSize));
         }
-        else if (requestedSize > 0)
+
+        if (_optFixedSize)
         {
-          APP_LOG_INFO("CollapsibleSplit: using fixed position id='{}' size={}", node.id, requestedSize);
-          _currentSize = std::max(kMinCollapsibleSplitSize, static_cast<std::int32_t>(requestedSize));
-          _persistableSizeKnown = true;
-          setSize(_currentSize);
+          auto const size = *_optFixedSize;
+          APP_LOG_INFO("CollapsibleSplit: using fixed size id='{}' size={}", node.id, size);
+          _allocationRoot.setAllocatedCallback(
+            [this, size](std::int32_t width, std::int32_t height)
+            {
+              auto const horizontal = _orientation == Gtk::Orientation::HORIZONTAL;
+              auto const total = horizontal ? width : height;
+              auto const cross = horizontal ? height : width;
+              auto const maxSize = std::max<std::int64_t>(kMinCollapsibleSplitSize, total - fixedPaneReserve(cross));
+              _paneSizer.setPaneSize(
+                static_cast<std::int32_t>(std::clamp<std::int64_t>(size, kMinCollapsibleSplitSize, maxSize)));
+            });
         }
         else if (percentIt != node.props.end())
         {
-          double const percent = percentIt->second.asDouble();
+          auto const percent = percentIt->second.as<double>(0.0);
           APP_LOG_INFO("CollapsibleSplit: using percent id='{}' percent={}", node.id, percent);
-
-          // Use bootstrap size to avoid measurement warnings during the first frame
-          _currentSize = kBootstrapSize;
-          setSize(_currentSize);
-          scheduleInitialPercent(percent);
-        }
-        else
-        {
-          _currentSize = kMinCollapsibleSplitSize;
-          setSize(_currentSize);
+          _allocationRoot.setAllocatedCallback(
+            [this, percent](std::int32_t width, std::int32_t height)
+            {
+              auto const total = _orientation == Gtk::Orientation::HORIZONTAL ? width : height;
+              _paneSizer.setPaneSize(std::max(kMinCollapsibleSplitSize, splitPosition(total, percent)));
+            });
         }
       }
 
@@ -400,50 +407,31 @@ namespace ao::gtk::layout
         _dragGesturePtr->signal_drag_update().connect(
           [this](double offsetX, double offsetY)
           {
-            if (!_dragAccepted)
+            double const delta = (_orientation == Gtk::Orientation::HORIZONTAL) ? offsetX : offsetY;
+
+            if (!_dragAccepted || !_revealer.get_reveal_child() || !std::isfinite(delta))
             {
               return;
             }
 
-            double const delta = (_orientation == Gtk::Orientation::HORIZONTAL) ? offsetX : offsetY;
-
             if (!_dragActive)
             {
-              if (double const absDelta = std::abs(delta); absDelta < kCollapsibleSplitDragThreshold)
-              {
-                return;
-              }
-
-              if (!_revealer.get_reveal_child())
+              if (std::abs(delta) < kCollapsibleSplitDragThreshold)
               {
                 return;
               }
 
               _dragGesturePtr->set_state(Gtk::EventSequenceState::CLAIMED);
               _dragActive = true;
-              _manualSizeSelected = true;
+              _allocationRoot.setAllocatedCallback({});
               applyDragCursor();
             }
 
-            if (!_revealer.get_reveal_child())
-            {
-              return;
-            }
-
-            std::int32_t newSize = _startSizeOnDrag;
-
-            if (_collapseSide == Side::End)
-            {
-              newSize -= static_cast<std::int32_t>(delta);
-            }
-            else
-            {
-              newSize += static_cast<std::int32_t>(delta);
-            }
-
-            _currentSize = std::max(kMinCollapsibleSplitSize, newSize);
-            _persistableSizeKnown = true;
-            setSize(_currentSize);
+            auto const offset = std::trunc(delta);
+            auto const size = _startSizeOnDrag + (_collapseSide == Side::End ? -offset : offset);
+            _optFixedSize = static_cast<std::int32_t>(
+              std::clamp<double>(size, kMinCollapsibleSplitSize, std::numeric_limits<std::int32_t>::max()));
+            _paneSizer.setPaneSize(*_optFixedSize);
           });
 
         _dragGesturePtr->signal_drag_end().connect(
@@ -471,107 +459,6 @@ namespace ao::gtk::layout
         return (_collapseSide == Side::Start) ? Gtk::RevealerTransitionType::SLIDE_DOWN
                                               : Gtk::RevealerTransitionType::SLIDE_UP;
       }
-
-      static std::int32_t percentSize(std::int32_t total, double percent)
-      {
-        auto const scaled = static_cast<std::int32_t>(static_cast<double>(total) * percent);
-        return std::max(kMinCollapsibleSplitSize, scaled);
-      }
-
-      static std::int32_t clampedRestoredSize(std::int32_t total, std::int32_t requested)
-      {
-        if (total <= 0)
-        {
-          return std::max(kMinCollapsibleSplitSize, requested);
-        }
-
-        auto const maxSize =
-          std::max(kMinCollapsibleSplitSize, total - kMinCollapsibleSplitSize - kCollapsibleSplitGutterReserve);
-        return std::clamp(requested, kMinCollapsibleSplitSize, maxSize);
-      }
-
-      void scheduleInitialPercent(double percent)
-      {
-        _initialPercent = percent;
-
-        _allocationRoot.setAllocatedCallback([this](std::int32_t width, std::int32_t height)
-                                             { applyInitialPercentAllocation(width, height); });
-      }
-
-      void applyInitialPercentAllocation(std::int32_t width, std::int32_t height)
-      {
-        if (_manualSizeSelected)
-        {
-          APP_LOG_INFO("CollapsibleSplit: percent allocation stop manual={}", _manualSizeSelected);
-          _allocationRoot.setAllocatedCallback({});
-          return;
-        }
-
-        std::int32_t const total = (_orientation == Gtk::Orientation::HORIZONTAL) ? width : height;
-
-        if (total <= kBootstrapSize)
-        {
-          APP_LOG_INFO(
-            "CollapsibleSplit: percent allocation waiting total={} width={} height={}", total, width, height);
-          return;
-        }
-
-        std::int32_t const newSize = percentSize(total, _initialPercent);
-
-        if (_initialPositionSet && _currentSize == newSize)
-        {
-          return;
-        }
-
-        _currentSize = newSize;
-        APP_LOG_INFO("CollapsibleSplit: percent allocation {} percent={} total={} size={}",
-                     _initialPositionSet ? "update" : "apply",
-                     _initialPercent,
-                     total,
-                     _currentSize);
-        setSize(_currentSize);
-        _initialPositionSet = true;
-        _persistableSizeKnown = true;
-      }
-
-      void scheduleRestoredSize(std::int32_t size)
-      {
-        _optPendingRestoredSize = size;
-
-        _allocationRoot.setAllocatedCallback([this](std::int32_t width, std::int32_t height)
-                                             { applyRestoredSizeAllocation(width, height); });
-      }
-
-      void applyRestoredSizeAllocation(std::int32_t width, std::int32_t height)
-      {
-        if (!_optPendingRestoredSize)
-        {
-          _allocationRoot.setAllocatedCallback({});
-          return;
-        }
-
-        std::int32_t const total = (_orientation == Gtk::Orientation::HORIZONTAL) ? width : height;
-
-        if (total <= kBootstrapSize)
-        {
-          APP_LOG_INFO(
-            "CollapsibleSplit: restored allocation waiting total={} width={} height={}", total, width, height);
-          return;
-        }
-
-        _currentSize = clampedRestoredSize(total, *_optPendingRestoredSize);
-        _optPersistedSizeFallback = _currentSize;
-        _persistableSizeKnown = true;
-        APP_LOG_INFO("CollapsibleSplit: restored allocation apply requested={} total={} size={}",
-                     *_optPendingRestoredSize,
-                     total,
-                     _currentSize);
-        setSize(_currentSize);
-        _optPendingRestoredSize.reset();
-        _allocationRoot.setAllocatedCallback({});
-      }
-
-      void setSize(std::int32_t size) { _paneSizer.setPaneSize(size); }
 
       Glib::RefPtr<Gdk::Cursor> resizeCursor() const
       {
@@ -628,16 +515,11 @@ namespace ao::gtk::layout
           return;
         }
 
-        auto state = std::map<std::string, LayoutValue, std::less<>>{};
+        auto state = LayoutValueMap{};
 
-        if (_persistableSizeKnown && _currentSize > 0)
+        if (_optFixedSize)
         {
-          state["size"] = LayoutValue{static_cast<std::int64_t>(_currentSize)};
-          _optPersistedSizeFallback = _currentSize;
-        }
-        else if (_optPersistedSizeFallback)
-        {
-          state["size"] = LayoutValue{static_cast<std::int64_t>(*_optPersistedSizeFallback)};
+          state["size"] = LayoutValue{static_cast<std::int64_t>(*_optFixedSize)};
         }
 
         state["revealed"] = LayoutValue{_revealer.get_reveal_child()};
@@ -688,14 +570,8 @@ namespace ao::gtk::layout
       Side _collapseSide;
       Glib::RefPtr<Gtk::GestureDrag> _dragGesturePtr;
 
-      std::int32_t _currentSize = 0;
       std::int32_t _startSizeOnDrag = 0;
-      std::optional<std::int32_t> _optPendingRestoredSize;
-      std::optional<std::int32_t> _optPersistedSizeFallback;
-      double _initialPercent = 0.0;
-      bool _initialPositionSet = false;
-      bool _manualSizeSelected = false;
-      bool _persistableSizeKnown = false;
+      std::optional<std::int32_t> _optFixedSize;
       bool _dragAccepted = false;
       bool _dragActive = false;
 

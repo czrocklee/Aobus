@@ -42,9 +42,9 @@ namespace ao::uimodel
 
     bool tryPromoteSplitState(LayoutNode& source, LayoutNode const& effective, LayoutComponentStateEntry const& entry)
     {
-      auto const percentIt = entry.state.find(kPositionPercentStateKey);
+      auto const optPercent = restoredSplitPercent(entry);
 
-      if (percentIt == entry.state.end() || !percentIt->second.isNumber())
+      if (!optPercent)
       {
         return false;
       }
@@ -58,22 +58,20 @@ namespace ao::uimodel
         source.props.erase("position");
       }
 
-      auto const percent = std::clamp(percentIt->second.asDouble(), 0.0, 1.0);
-      source.props["initialPositionPercent"] = LayoutValue{percent};
+      source.props["initialPositionPercent"] = LayoutValue{*optPercent};
       return true;
     }
 
     bool tryPromoteCollapsibleSplitState(LayoutNode& source, LayoutComponentStateEntry const& entry)
     {
-      auto const sizeIt = entry.state.find(kSizeStateKey);
-      auto const* const storedSize = sizeIt == entry.state.end() ? nullptr : sizeIt->second.getIf<std::int64_t>();
+      auto const optSize = restoredPanelSize(entry);
 
-      if (storedSize == nullptr)
+      if (!optSize)
       {
         return false;
       }
 
-      auto const size = std::max<std::int64_t>(50, *storedSize);
+      auto const size = std::max<std::int64_t>(50, *optSize);
       source.props["position"] = LayoutValue{size};
       source.props.erase("initialPositionPercent");
       return true;

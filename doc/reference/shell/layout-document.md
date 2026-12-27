@@ -137,6 +137,7 @@ Promotion writes to the node or template reference that supplies the instance. O
 
 - Root and entry mappings reject unknown or duplicate keys, unsupported `version` or `stateVersion` (`NotSupported`), empty/duplicate dynamic keys, malformed `LayoutValue` entries, or `preset` mismatch against `<preset-id>` (which additionally rejects NUL bytes).
 - State resolution requires `version == 1`, `stateVersion == 1`, matching node `type`, and an exact `baselineHash` match; editing a node's state-relevant authored properties changes `baselineHash`, automatically invalidating and pruning stale runtime entries.
+- Restore and promotion ignore invalid fields individually. `positionPercent` must be a finite number, `size` a positive integer no greater than `2147483647`, and `revealed` a boolean. For example, a fractional `size` does not override the authored dimensions or discard a valid `revealed` flag.
 - A `split` without `initialPositionPercent` has a different baseline from an explicit `0` (automatic sizing versus zero percent). Previously saved divider state for a split without a percentage no longer matches. The built-in GTK presets specify percentages.
 - Component state is regenerable losable state: deleting or rejecting the file leaves the authored layout intact.
 
