@@ -110,6 +110,21 @@ namespace ao::rt
       return saveWrites(configWrite(group, value, std::move(schema)));
     }
 
+    /// Returns the complete replacement bytes without publishing the change to the file or cache.
+    /// A caller publishing the bytes independently must discard this store before publication.
+    template<typename T, ConfigSchema<T> Schema>
+    Result<std::string> serializeUpdate(std::string_view group, T const& value, Schema schema)
+    {
+      auto candidateRes = prepareWrites(configWrite(group, value, std::move(schema)));
+
+      if (!candidateRes)
+      {
+        return std::unexpected{std::move(candidateRes.error())};
+      }
+
+      return serializeCandidate(*candidateRes);
+    }
+
     template<typename... T, typename... Schema>
       requires(sizeof...(T) > 1)
     Result<> saveTogether(ConfigWrite<T, Schema> const&... writes)
@@ -201,7 +216,7 @@ namespace ao::rt
     }
 
     template<typename... T, typename... Schema>
-    Result<> saveWrites(ConfigWrite<T, Schema> const&... writes)
+    Result<ryml::Tree> prepareWrites(ConfigWrite<T, Schema> const&... writes)
     {
       auto candidateRes = prepareWriteCandidate();
 
@@ -224,14 +239,28 @@ namespace ao::rt
 
       if (!serializedRes)
       {
-        return serializedRes;
+        return std::unexpected{std::move(serializedRes.error())};
       }
 
-      return commitCandidate(std::move(candidate));
+      return candidate;
+    }
+
+    template<typename... T, typename... Schema>
+    Result<> saveWrites(ConfigWrite<T, Schema> const&... writes)
+    {
+      auto candidateRes = prepareWrites(writes...);
+
+      if (!candidateRes)
+      {
+        return std::unexpected{std::move(candidateRes.error())};
+      }
+
+      return commitCandidate(std::move(*candidateRes));
     }
 
     Result<> ensureLoaded();
     Result<ryml::Tree> prepareWriteCandidate();
+    Result<std::string> serializeCandidate(ryml::Tree const& candidate) const;
     Result<> commitCandidate(ryml::Tree&& candidate);
 
     std::filesystem::path _filePath;

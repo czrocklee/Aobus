@@ -140,29 +140,39 @@ namespace ao::rt
     };
 
     template<typename T, ConfigSchema<T> Schema>
-    bool tryLoadState(ConfigStore& store,
-                      std::string_view group,
-                      T& state,
-                      Schema const& schema,
-                      std::string_view description)
+    Result<bool> loadState(ConfigStore& store,
+                           std::string_view group,
+                           T& state,
+                           Schema const& schema,
+                           std::string_view description)
     {
-      auto const res = store.load(group, state, schema);
+      auto res = store.load(group, state, schema);
 
       if (!res && res.error().code != Error::Code::NotFound)
       {
         APP_LOG_DEBUG("AppState: Failed to load {}: {}", description, res.error().message);
       }
 
-      return res.value_or(false);
+      return res;
     }
   } // namespace
 
   void loadAppPrefs(ConfigStore& store, AppPrefsState& state)
   {
-    if (!tryLoadState(store, kAppPrefsConfigGroup, state, AppPrefsStateYamlSchema{}, "application preferences"))
+    std::ignore = loadAppPrefsChecked(store, state);
+  }
+
+  Result<bool> loadAppPrefsChecked(ConfigStore& store, AppPrefsState& state)
+  {
+    auto loadedRes =
+      loadState(store, kAppPrefsConfigGroup, state, AppPrefsStateYamlSchema{}, "application preferences");
+
+    if (!loadedRes.value_or(false))
     {
       state.preferredOutputSelection.routingPolicy = audio::OutputRoutingPolicy::Fixed;
     }
+
+    return loadedRes;
   }
 
   Result<> saveAppPrefs(ConfigStore& store, AppPrefsState const& state)
@@ -172,8 +182,7 @@ namespace ao::rt
 
   void loadAppSession(ConfigStore& store, AppSessionState& state)
   {
-    std::ignore =
-      tryLoadState(store, kAppSessionConfigGroup, state, AppSessionStateYamlSchema{}, "application session");
+    std::ignore = loadState(store, kAppSessionConfigGroup, state, AppSessionStateYamlSchema{}, "application session");
     // The last active output was an observation, not permission to reroute.
     state.lastOutputSelection.routingPolicy = audio::OutputRoutingPolicy::Fixed;
   }

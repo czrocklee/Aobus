@@ -47,6 +47,8 @@ namespace ao::rt
    * permission values leave the route fixed rather than rejecting its identity.
    */
   void loadAppPrefs(ConfigStore& store, AppPrefsState& state);
+  /// Same defaults as loadAppPrefs, but distinguishes an absent group (false) from a rejected one.
+  Result<bool> loadAppPrefsChecked(ConfigStore& store, AppPrefsState& state);
   Result<> saveAppPrefs(ConfigStore& store, AppPrefsState const& state);
 
   /// Reads persisted session fields over @p state; the last active route never restores rerouting permission.
