@@ -14,8 +14,8 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
-#include <vector>
 
 namespace ao::rt
 {
@@ -29,7 +29,6 @@ namespace ao::rt
     ListId listId = kInvalidListId;
     ListId parentId = kInvalidListId;
     std::string expression{};
-    std::vector<TrackId> orderTrackIds{};
 
     friend bool operator==(CachedListSourceDefinition const&, CachedListSourceDefinition const&) = default;
   };
@@ -47,11 +46,10 @@ namespace ao::rt
     CachedListSource(CachedListSource&&) = delete;
     CachedListSource& operator=(CachedListSource&&) = delete;
 
-    CachedListSourceDefinition const& definition() const noexcept { return _definition; }
+    bool matchesDefinition(CachedListSourceDefinition const& definition, std::span<TrackId const> orderTrackIds) const;
     std::optional<Error> sourceError() const;
 
     void rebind(CachedListSourceDefinition definition, std::unique_ptr<ListOrderSource> implementationPtr);
-    bool trySynchronizeOrderDefinition(CachedListSourceDefinition const& definition);
     void semanticInvalidate();
 
     void applyOrderEditScript(std::uint64_t revision, delta::RegularTrackEditScript const& script);
@@ -62,7 +60,6 @@ namespace ao::rt
 
   private:
     void discardSnapshot() noexcept override;
-    void syncOrderDefinition(ListOrderSource const& source);
     void subscribeToImplementation();
     void handleImplementationBatch(TrackSourceDelta const& batch);
 

@@ -205,7 +205,7 @@ namespace ao::rt::test
     CHECK(tailInsertion.trackIds == std::vector{TrackId{2}, TrackId{3}});
   }
 
-  TEST_CASE("ListOrderSource - hidden-only move changes stored order without a source batch")
+  TEST_CASE("ListOrderSource - a hidden move stays silent until the track re-enters at its new rank")
   {
     auto const parentPtr = makeMutableTrackSource({TrackId{1}});
     auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
@@ -227,5 +227,12 @@ namespace ao::rt::test
     CHECK(orderTrackIdsOf(source) == expectedStored);
     CHECK(sourceTrackIds(source) == expectedEffective);
     CHECK(batches.empty());
+
+    parentPtr->append(TrackId{3});
+
+    CHECK(sourceTrackIds(source) == std::vector{TrackId{3}, TrackId{1}});
+    REQUIRE(batches.size() == 1);
+    CHECK(sourceEditScript(batches.front()) ==
+          delta::RegularTrackEditScript{.edits = {delta::InsertRange{.start = 0, .trackIds = {TrackId{3}}}}});
   }
 } // namespace ao::rt::test

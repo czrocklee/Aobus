@@ -387,12 +387,69 @@ namespace ao::rt
       return deletedLists;
     }
 
-    Result<LibraryChangeSet> applyMoveListOrderInTransaction(library::LibraryWrite& transaction,
-                                                             BoundListOrder const& order,
-                                                             std::span<TrackId const> selectedTrackIds,
-                                                             std::span<TrackId const> desiredEffectiveTrackIds,
-                                                             std::optional<TrackId> const optBeforeTrackId)
+    Result<OperationOutcome<MoveListOrderReply>> applyMoveListOrderInTransaction(
+      library::LibraryWrite& transaction,
+      BoundListOrder const& order,
+      std::span<TrackId const> selectedTrackIds,
+      std::optional<TrackId> const optBeforeTrackId)
     {
+      auto reply = MoveListOrderReply{.optBeforeTrackId = optBeforeTrackId};
+
+      if (selectedTrackIds.empty())
+      {
+        return Unchanged<MoveListOrderReply>{.value = std::move(reply)};
+      }
+
+      auto const effectiveTrackIds = order.effectiveTrackIds();
+      auto const effectiveMembership = std::unordered_set<TrackId>{effectiveTrackIds.begin(), effectiveTrackIds.end()};
+      auto selectedMembership = std::unordered_set<TrackId>{};
+
+      for (auto const trackId : selectedTrackIds)
+      {
+        if (!effectiveMembership.contains(trackId))
+        {
+          return makeError(
+            Error::Code::InvalidInput, std::format("List order selection is not in the bound source: {}", trackId));
+        }
+
+        selectedMembership.insert(trackId);
+      }
+
+      if (optBeforeTrackId &&
+          (!effectiveMembership.contains(*optBeforeTrackId) || selectedMembership.contains(*optBeforeTrackId)))
+      {
+        return makeError(Error::Code::InvalidInput, "List order anchor must be an unselected bound source track");
+      }
+
+      auto desiredEffectiveTrackIds = std::vector<TrackId>{};
+      desiredEffectiveTrackIds.reserve(effectiveTrackIds.size());
+      reply.selectedTrackIds.reserve(selectedMembership.size());
+
+      for (auto const trackId : effectiveTrackIds)
+      {
+        auto& target = selectedMembership.contains(trackId) ? reply.selectedTrackIds : desiredEffectiveTrackIds;
+        target.push_back(trackId);
+      }
+
+      auto const insertSelection = [&reply](std::vector<TrackId>& ids)
+      {
+        auto insertion = ids.end();
+
+        if (reply.optBeforeTrackId)
+        {
+          insertion = std::ranges::find(ids, *reply.optBeforeTrackId);
+          AO_INVARIANT(insertion != ids.end(), "Bound List order anchor is absent from the order");
+        }
+
+        ids.insert(insertion, reply.selectedTrackIds.begin(), reply.selectedTrackIds.end());
+      };
+      insertSelection(desiredEffectiveTrackIds);
+
+      if (std::ranges::equal(effectiveTrackIds, desiredEffectiveTrackIds))
+      {
+        return Unchanged<MoveListOrderReply>{.value = std::move(reply)};
+      }
+
       auto listWriter = transaction.lists();
       auto viewRes = detail::requireList(listWriter, order.listId());
 
@@ -404,14 +461,11 @@ namespace ao::rt
       auto const& view = *viewRes;
       auto const oldOrderTrackIds = detail::orderTrackIdsFrom(view);
       auto nextOrderTrackIds = oldOrderTrackIds;
-      auto rankedMembership = std::unordered_set<TrackId>{nextOrderTrackIds.begin(), nextOrderTrackIds.end()};
-      auto const effectiveTrackIds = order.effectiveTrackIds();
-      auto const effectiveMembership = std::unordered_set<TrackId>{effectiveTrackIds.begin(), effectiveTrackIds.end()};
-      auto const selectedMembership = std::unordered_set<TrackId>{selectedTrackIds.begin(), selectedTrackIds.end()};
+      auto const rankedMembership = std::unordered_set<TrackId>{oldOrderTrackIds.begin(), oldOrderTrackIds.end()};
 
       for (auto const trackId : effectiveTrackIds)
       {
-        if (rankedMembership.insert(trackId).second)
+        if (!rankedMembership.contains(trackId))
         {
           nextOrderTrackIds.push_back(trackId);
         }
@@ -419,28 +473,10 @@ namespace ao::rt
 
       std::erase_if(nextOrderTrackIds,
                     [&selectedMembership](TrackId const trackId) { return selectedMembership.contains(trackId); });
-      auto orderInsertion = nextOrderTrackIds.end();
+      insertSelection(nextOrderTrackIds);
 
-      if (optBeforeTrackId)
-      {
-        orderInsertion = std::ranges::find(nextOrderTrackIds, *optBeforeTrackId);
-
-        AO_INVARIANT(
-          orderInsertion != nextOrderTrackIds.end(), "Bound List order anchor is absent from materialized order");
-      }
-
-      nextOrderTrackIds.insert(orderInsertion, selectedTrackIds.begin(), selectedTrackIds.end());
-
-      auto projectedOrder = std::vector<TrackId>{};
-      projectedOrder.reserve(effectiveTrackIds.size());
-
-      for (auto const trackId : nextOrderTrackIds)
-      {
-        if (effectiveMembership.contains(trackId))
-        {
-          projectedOrder.push_back(trackId);
-        }
-      }
+      auto projectedOrder = std::views::filter(
+        nextOrderTrackIds, [&effectiveMembership](TrackId const id) { return effectiveMembership.contains(id); });
 
       AO_INVARIANT(std::ranges::equal(projectedOrder, desiredEffectiveTrackIds),
                    "Materialized List order does not represent the requested move");
@@ -452,12 +488,13 @@ namespace ao::rt
         return detail::storageError("Failed to update List order", updateRes.error());
       }
 
-      auto script = delta::diff(oldOrderTrackIds, nextOrderTrackIds, {}, selectedTrackIds);
-      return LibraryChangeSet{
-        .listsUpserted = {order.listId()},
-        .listOrderChanges =
-          {
-            ListOrderChange{.listId = order.listId(), .operation = std::move(script)},
+      auto script = delta::diff(oldOrderTrackIds, nextOrderTrackIds, {}, reply.selectedTrackIds);
+      return Changed<MoveListOrderReply>{
+        .value = std::move(reply),
+        .changeSet =
+          LibraryChangeSet{
+            .listsUpserted = {order.listId()},
+            .listOrderChanges = {ListOrderChange{.listId = order.listId(), .operation = std::move(script)}},
           },
       };
     }
@@ -709,109 +746,13 @@ namespace ao::rt
     std::vector<TrackId> selectedTrackIds,
     std::optional<TrackId> const optBeforeTrackId)
   {
-    auto start = co_await LibraryWriteLane::beginListOrderAuthoringMutationAsync(std::move(submission), order);
-    auto result = AuthoringResult<MoveListOrderReply>{.status = start.status};
-
-    if (!start.optMutation)
-    {
-      co_return result;
-    }
-
-    auto const effectiveTrackIds = order.effectiveTrackIds();
-    auto const effectiveMembership = std::unordered_set<TrackId>{effectiveTrackIds.begin(), effectiveTrackIds.end()};
-    auto selectedMembership = std::unordered_set<TrackId>{};
-
-    for (auto const trackId : selectedTrackIds)
-    {
-      if (!effectiveMembership.contains(trackId))
-      {
-        co_return makeError(
-          Error::Code::InvalidInput, std::format("List order selection is not in the bound source: {}", trackId));
-      }
-
-      selectedMembership.insert(trackId);
-    }
-
-    for (auto const trackId : effectiveTrackIds)
-    {
-      if (selectedMembership.contains(trackId))
-      {
-        result.reply.selectedTrackIds.push_back(trackId);
-      }
-    }
-
-    result.reply.optBeforeTrackId = optBeforeTrackId;
-
-    if (result.reply.selectedTrackIds.empty())
-    {
-      result.status = AuthoringStatus::NoOp;
-      co_return result;
-    }
-
-    if (optBeforeTrackId &&
-        (!effectiveMembership.contains(*optBeforeTrackId) || selectedMembership.contains(*optBeforeTrackId)))
-    {
-      co_return makeError(Error::Code::InvalidInput, "List order anchor must be an unselected bound source track");
-    }
-
-    auto desiredEffectiveTrackIds = std::vector<TrackId>{};
-    desiredEffectiveTrackIds.reserve(effectiveTrackIds.size());
-
-    for (auto const trackId : effectiveTrackIds)
-    {
-      if (!selectedMembership.contains(trackId))
-      {
-        desiredEffectiveTrackIds.push_back(trackId);
-      }
-    }
-
-    auto insertion = desiredEffectiveTrackIds.end();
-
-    if (optBeforeTrackId)
-    {
-      insertion = std::ranges::find(desiredEffectiveTrackIds, *optBeforeTrackId);
-    }
-
-    desiredEffectiveTrackIds.insert(
-      insertion, result.reply.selectedTrackIds.begin(), result.reply.selectedTrackIds.end());
-
-    if (std::ranges::equal(effectiveTrackIds, desiredEffectiveTrackIds))
-    {
-      result.status = AuthoringStatus::NoOp;
-      co_return result;
-    }
-
-    auto executionRes = co_await start.optMutation->executeAsync(
-      [&order, &desiredEffectiveTrackIds, &result, optBeforeTrackId](
-        library::LibraryWrite& transaction) -> Result<OperationOutcome<MoveListOrderReply>>
-      {
-        auto changeSetRes = applyMoveListOrderInTransaction(
-          transaction, order, result.reply.selectedTrackIds, desiredEffectiveTrackIds, optBeforeTrackId);
-
-        if (!changeSetRes)
-        {
-          return std::unexpected{changeSetRes.error()};
-        }
-
-        return Changed<MoveListOrderReply>{
-          .value = std::move(result.reply),
-          .changeSet = std::move(*changeSetRes),
-        };
-      },
-      "Move list order");
-
-    if (!executionRes)
-    {
-      co_return std::unexpected{executionRes.error()};
-    }
-
-    // Reset and Forget decide their no-op inside the transaction, so they read
-    // the committed revision to separate Applied from NoOp. Move decides its
-    // own above and its operation returns only Changed.
-    AO_INVARIANT(executionRes->optCommittedRevision, "Move list order did not commit its new order");
-    result.reply = std::move(executionRes->value);
-    result.status = AuthoringStatus::Applied;
-    co_return result;
+    return executeBoundListOrderAuthoringAsync<MoveListOrderReply>(
+      std::move(submission),
+      std::move(order),
+      "Move list order",
+      [selectedTrackIds = std::move(selectedTrackIds), optBeforeTrackId](
+        library::LibraryWrite& transaction, BoundListOrder const& order)
+      { return applyMoveListOrderInTransaction(transaction, order, selectedTrackIds, optBeforeTrackId); });
   }
 
   async::Task<Result<AuthoringResult<ResetListOrderReply>>> LibraryCommands::Impl::applyResetListOrderAsync(

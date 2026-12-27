@@ -57,14 +57,11 @@ namespace ao::rt
   {
     CachedListSourceDefinition definitionOf(ListId const listId, library::ListView const& view)
     {
-      auto definition = CachedListSourceDefinition{
+      return CachedListSourceDefinition{
         .listId = listId,
         .parentId = view.parentId(),
         .expression = std::string{view.filter()},
       };
-
-      definition.orderTrackIds.assign(view.orderTrackIds().begin(), view.orderTrackIds().end());
-      return definition;
     }
   } // namespace
 
@@ -368,7 +365,7 @@ namespace ao::rt
 
     auto definition = definitionOf(listId, *optView);
 
-    if (definition == sourcePtr->definition() || sourcePtr->trySynchronizeOrderDefinition(definition))
+    if (sourcePtr->matchesDefinition(definition, optView->orderTrackIds()))
     {
       return;
     }

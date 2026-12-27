@@ -13,11 +13,13 @@
 #include <ao/rt/source/TrackSourceDelta.h>
 #include <ao/utility/StrongTypeFormatter.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -97,19 +99,10 @@ namespace ao::rt
     return trackSourceError(filterSource->source());
   }
 
-  bool CachedListSource::trySynchronizeOrderDefinition(CachedListSourceDefinition const& definition)
+  bool CachedListSource::matchesDefinition(CachedListSourceDefinition const& definition,
+                                           std::span<TrackId const> const orderTrackIds) const
   {
-    auto actualDefinition = _definition;
-    auto const orderTrackIds = _implementationPtr->orderTrackIds();
-    actualDefinition.orderTrackIds.assign(orderTrackIds.begin(), orderTrackIds.end());
-
-    if (actualDefinition != definition)
-    {
-      return false;
-    }
-
-    _definition = definition;
-    return true;
+    return _definition == definition && std::ranges::equal(_implementationPtr->orderTrackIds(), orderTrackIds);
   }
 
   void CachedListSource::semanticInvalidate()
@@ -132,7 +125,6 @@ namespace ao::rt
     }
 
     _implementationPtr->applyOrderEditScript(script);
-    syncOrderDefinition(*_implementationPtr);
   }
 
   std::size_t CachedListSource::size() const
@@ -155,12 +147,6 @@ namespace ao::rt
     _implementationSubscription.reset();
     _implementationPtr->invalidateFromOwner();
     _lastPublishedSize = 0;
-  }
-
-  void CachedListSource::syncOrderDefinition(ListOrderSource const& source)
-  {
-    auto const orderTrackIds = source.orderTrackIds();
-    _definition.orderTrackIds.assign(orderTrackIds.begin(), orderTrackIds.end());
   }
 
   void CachedListSource::subscribeToImplementation()
