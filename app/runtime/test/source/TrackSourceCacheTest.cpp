@@ -59,11 +59,12 @@ namespace ao::rt::test
   {
     ListId createRankedList(MusicLibrary& storage,
                             std::string_view const name,
-                            std::initializer_list<TrackId> const order)
+                            std::initializer_list<TrackId> const order,
+                            std::string_view const expression = {})
     {
       auto transaction = library::test::writeTransaction(storage);
       auto builder = ListBuilder::makeEmpty();
-      builder.name(name);
+      builder.name(name).filter(expression);
 
       for (auto const id : order)
       {
@@ -639,6 +640,67 @@ namespace ao::rt::test
     CHECK(std::holds_alternative<SourceReset>(batches[0]));
   }
 
+  TEST_CASE("TrackSourceCache - refreshing a filtered List distinguishes stored ranks from visible order")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const first = libraryFixture.addTrack("First");
+    auto const second = libraryFixture.addTrack("Second");
+    auto const hidden = libraryFixture.addTrack("Hidden");
+    auto& storage = libraryFixture.library();
+    auto const expression = std::string{R"($title != "Hidden")"};
+    auto const listId = createRankedList(storage, "Ranked", {first, hidden, second}, expression);
+    auto changes = makeStateOnlyLibraryChanges(storage);
+    auto commandsFixture = LibraryCommandsFixture{storage, changes};
+    auto& commands = commandsFixture.commands();
+    auto cache = TrackSourceCache{storage, changes};
+    cache.reloadAllTracks();
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
+    auto const visible = sourceTrackIds(lease.source());
+    REQUIRE(visible == std::vector{first, second});
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, visible));
+    auto spy = TrackSourceBatchSpy{lease.source()};
+
+    SECTION("a rename after a ranked move preserves the lease and publishes no further batch")
+    {
+      auto const move =
+        ao::test::requireValue(commandsFixture.runTask(commands.moveListOrderAsync(binding, {second}, first)));
+      REQUIRE(move.status == AuthoringStatus::Applied);
+      REQUIRE(spy.batches.size() == 1);
+      auto const expectedMove = delta::RegularTrackEditScript{
+        .edits =
+          {
+            delta::RemoveRange{.start = 1, .trackIds = {second}},
+            delta::InsertRange{.start = 0, .trackIds = {second}},
+          },
+      };
+      CHECK(sourceEditScript(spy.batches.front()) == expectedMove);
+      spy.clear();
+
+      auto const rename = ao::test::requireValue(commandsFixture.runTask(commands.updateListAsync(ListDraft{
+        .listId = listId,
+        .name = "Renamed",
+        .expression = expression,
+      })));
+      REQUIRE(rename.changed);
+      auto const reacquired = ao::test::requireValue(cache.acquire(listId));
+      CHECK(&reacquired.source() == &lease.source());
+      CHECK(sourceTrackIds(reacquired.source()) == std::vector{second, first});
+      CHECK(spy.batches.empty());
+    }
+
+    SECTION("an explicit reset clears hidden ranks even when visible order is unchanged")
+    {
+      auto const reset = ao::test::requireValue(commandsFixture.runTask(commands.resetListOrderAsync(binding)));
+      REQUIRE(reset.status == AuthoringStatus::Applied);
+      REQUIRE(spy.batches.size() == 1);
+      CHECK(std::holds_alternative<SourceReset>(spy.batches.front()));
+      CHECK(sourceTrackIds(lease.source()) == visible);
+
+      REQUIRE(commandsFixture.updateMetadata(std::array{hidden}, MetadataPatch{.optTitle = "Now visible"}));
+      CHECK(sourceTrackIds(lease.source()) == std::vector{first, second, hidden});
+    }
+  }
+
   TEST_CASE("TrackSourceCache - detailed List order moves publish exact batches and reset explicitly")
   {
     auto libraryFixture = MusicLibraryFixture{};
@@ -1106,7 +1168,7 @@ namespace ao::rt::test
     auto const allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
     auto const warmLease = ao::test::requireValue(cache.acquire(warmId));
     REQUIRE(sourceTrackIds(warmLease.source()) == std::vector{deleted, last, first});
-    auto const warmSpy = TrackSourceBatchSpy{warmLease.source()};
+    auto warmSpy = TrackSourceBatchSpy{warmLease.source()};
     auto const completedPtr = std::make_shared<std::atomic_bool>(false);
     auto deletion =
       commandsFixture.runtime().spawn(flagCompletionAsync(completedPtr, commands.deleteTrackAsync(deleted)));
@@ -1118,7 +1180,7 @@ namespace ao::rt::test
     auto const coldLease = ao::test::requireValue(cache.acquire(coldId));
     auto const expected = std::vector{last, first};
     CHECK(sourceTrackIds(coldLease.source()) == expected);
-    auto const coldSpy = TrackSourceBatchSpy{coldLease.source()};
+    auto coldSpy = TrackSourceBatchSpy{coldLease.source()};
     REQUIRE(executor.tryDrainUntil([&] { return completedPtr->load(); }));
     REQUIRE(deletion.get());
 
@@ -1131,6 +1193,8 @@ namespace ao::rt::test
     CHECK(sourceEditScript(warmSpy.batches.front()) ==
           delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {deleted}}}});
 
+    warmSpy.clear();
+
     // Moving the unranked first track instead would only insert a rank, masking a missed removal.
     for (auto const listId : {warmId, coldId})
     {
@@ -1142,10 +1206,12 @@ namespace ao::rt::test
 
     CHECK(sourceTrackIds(warmLease.source()) == std::vector{first, last});
     CHECK(sourceTrackIds(coldLease.source()) == std::vector{first, last});
-    REQUIRE(warmSpy.batches.size() == 2);
-    REQUIRE(coldSpy.batches.size() == 1);
-    CHECK(std::holds_alternative<delta::RegularTrackEditScript>(warmSpy.batches.back()));
-    CHECK(std::holds_alternative<delta::RegularTrackEditScript>(coldSpy.batches.front()));
+
+    for (auto const* spy : {&warmSpy, &coldSpy})
+    {
+      REQUIRE(spy->batches.size() == 1);
+      CHECK(std::holds_alternative<delta::RegularTrackEditScript>(spy->batches.front()));
+    }
   }
 
   TEST_CASE("TrackSourceCache - explicit List removal publishes one final visible removal")

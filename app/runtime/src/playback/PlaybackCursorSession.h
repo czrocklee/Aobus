@@ -54,10 +54,13 @@ namespace ao::rt
                                                                  ShuffleMode shuffleMode,
                                                                  ShuffleHistory::CandidateChooser candidateChooser);
 
-    /** Builds a non-playing restore candidate, allowing the saved current track to be a projection gap. */
+    /**
+     * A surviving track outside the projection stays a Gap. Pass nullopt for a deleted track to promote the row at
+     * anchorIndex, wrapping to row zero only under Repeat All. No replacement yields a successful null session.
+     */
     static Result<std::unique_ptr<PlaybackCursorSession>> createForRestore(
       PlaybackLaunchSpec launchSpec,
-      TrackId currentTrackId,
+      std::optional<TrackId> optCurrentTrackId,
       std::size_t anchorIndex,
       TrackSourceCache& sources,
       ViewService const& views,

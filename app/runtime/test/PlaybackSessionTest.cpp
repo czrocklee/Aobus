@@ -7,12 +7,15 @@
 #include "audio/testing/AudioFixtureSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
+#include "runtime/PlaybackSessionPersistence.h"
 #include "runtime/PlaybackSessionState.h"
 #include "runtime/PlaybackSessionYamlSchema.h"
 #include "runtime/playback/PlaybackCursor.h"
 #include "runtime/playback/PlaybackCursorSession.h"
+#include "runtime/playback/PlaybackSuccession.h"
 #include "runtime/playback/PlaybackTransport.h"
 #include "runtime/playback/ShuffleHistory.h"
+#include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
 #include "runtime/test/PlaybackTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
@@ -678,14 +681,24 @@ namespace ao::rt::test
       CHECK(res.error().message.contains("List " + std::to_string(listId.raw()) + " stored filter"));
     }
 
-    SECTION("restored cursor")
+    SECTION("restore rejects the source even if the saved track is gone")
     {
-      auto const res = PlaybackCursorSession::createForRestore(
-        PlaybackLaunchSpec{.sourceListId = listId}, trackId, 0, sources, views, RepeatMode::Off, ShuffleMode::Off, {});
+      for (auto const optCurrentTrackId : {std::optional{trackId}, std::optional<TrackId>{}})
+      {
+        CAPTURE(optCurrentTrackId.has_value());
+        auto const res = PlaybackCursorSession::createForRestore(PlaybackLaunchSpec{.sourceListId = listId},
+                                                                 optCurrentTrackId,
+                                                                 0,
+                                                                 sources,
+                                                                 views,
+                                                                 RepeatMode::Off,
+                                                                 ShuffleMode::Off,
+                                                                 {});
 
-      REQUIRE_FALSE(res);
-      CHECK(res.error().code == Error::Code::FormatRejected);
-      CHECK(res.error().message.contains("List " + std::to_string(listId.raw()) + " stored filter"));
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::FormatRejected);
+        CHECK(res.error().message.contains("List " + std::to_string(listId.raw()) + " stored filter"));
+      }
     }
   }
 
@@ -1697,6 +1710,22 @@ namespace ao::rt::test
       CHECK(runtime.playback().snapshot().transport.elapsed == std::chrono::milliseconds{0});
     }
 
+    SECTION("promoting the saved row starts with an empty shuffle history")
+    {
+      auto sessionPtr = ao::test::requireValue(PlaybackCursorSession::createForRestore(
+        PlaybackLaunchSpec{.sourceListId = kAllTracksListId},
+        std::nullopt,
+        1,
+        runtime.sources(),
+        runtime.views(),
+        RepeatMode::Off,
+        ShuffleMode::On,
+        [](std::span<TrackId const> const candidates) { return candidates.front(); }));
+      REQUIRE(sessionPtr);
+      CHECK(sessionPtr->cursor().currentTrackId() == second);
+      CHECK(sessionPtr->shuffleHistory().historySize() == 0);
+    }
+
     SECTION("missing current at end wraps only for repeat all")
     {
       payload.currentTrackId = TrackId{999'999};
@@ -1719,6 +1748,112 @@ namespace ao::rt::test
       REQUIRE(restoredRes);
       CHECK_FALSE(restoredRes->restored);
       CHECK(runtime.playback().snapshot().succession.sourceState == PlaybackSourceState::Inactive);
+    }
+  }
+
+  TEST_CASE(
+    "PlaybackSession - replacing a deleted track uses at most one chooser and samples only for the restored cursor")
+  {
+    auto domains = std::vector<std::vector<TrackId>>{};
+    std::size_t factories = 0;
+    auto const makeChooser = [&] -> ShuffleHistory::CandidateChooser
+    {
+      ++factories;
+      return [&domains](std::span<TrackId const> const candidates)
+      {
+        domains.emplace_back(candidates.begin(), candidates.end());
+        return domains.size() == 1 ? candidates.front() : candidates.back();
+      };
+    };
+    auto fixture = playback_succession::PlaybackSuccessionTransportFixture{};
+    auto const c = fixture.addPlayableTrack("C");
+    auto const a = fixture.addPlayableTrack("A");
+    auto const b = fixture.addPlayableTrack("B");
+    fixture.sources.reloadAllTracks();
+    auto& transport = fixture.transport;
+    fixture.successionPtr = std::make_unique<PlaybackSuccession>(transport.executor,
+                                                                 fixture.views,
+                                                                 fixture.sources,
+                                                                 transport.libraryFixture.library(),
+                                                                 transport.playbackTransport,
+                                                                 transport.notificationService,
+                                                                 fixture.asyncRuntime,
+                                                                 makeChooser);
+    auto& succession = *fixture.successionPtr;
+    auto playback = fixture.createPlayback();
+    auto store = ConfigStore{transport.libraryFixture.root() / "session.yaml"};
+    auto const& library = fixture.commandsFixture.library();
+    auto persistence = PlaybackSessionPersistence{
+      store, library, succession, transport.playbackTransport, playback, fixture.asyncRuntime};
+    auto saved = PlaybackSessionState{
+      .libraryId = library.snapshot().libraryId(),
+      .sourceListId = kAllTracksListId,
+      .sortBy = {{.field = TrackSortField::Title, .ascending = true}},
+      .currentTrackId = TrackId{999'999},
+      .currentTrackUri = "deleted.flac",
+      .anchorIndex = 1,
+      .positionMs = 400,
+      .shuffleMode = ShuffleMode::On,
+    };
+    auto const restore = [&]
+    {
+      storeSession(store, saved);
+      auto const result = ao::test::requireValue(persistence.restore());
+      CHECK(factories <= 1);
+      CHECK_FALSE(succession.state().hasPrevious);
+      return result;
+    };
+
+    SECTION("the first draw chooses the actual Next from the ordered alternatives")
+    {
+      REQUIRE(restore().trackId == b);
+      CHECK(domains == std::vector<std::vector<TrackId>>{{a, c}});
+      CHECK(succession.state().optResolvedSuccessor == a);
+      REQUIRE(succession.tryMoveNext());
+      CHECK(transport.playbackTransport.state().nowPlaying.trackId == a);
+    }
+
+    SECTION("a drop at the end does not sample the projection")
+    {
+      REQUIRE(restore().trackId == b);
+      auto const before = succession.state();
+      auto const occurrence = transport.playbackTransport.state().occurrenceId;
+      factories = 0;
+      domains.clear();
+      saved.anchorIndex = 3;
+      CHECK_FALSE(restore().restored);
+      CHECK(domains.empty());
+      CHECK(succession.state() == before);
+      CHECK(transport.playbackTransport.state().occurrenceId == occurrence);
+    }
+
+    SECTION("repeat one resolves the replacement itself without a draw")
+    {
+      saved.repeatMode = RepeatMode::One;
+      REQUIRE(restore().trackId == b);
+      CHECK(domains.empty());
+      CHECK(succession.state().optResolvedSuccessor == b);
+    }
+
+    SECTION("the filter leaves only the replacement track")
+    {
+      saved.quickFilterExpression = R"($title = "B")";
+
+      SECTION("no repeat")
+      {
+        saved.anchorIndex = 0;
+        REQUIRE(restore().trackId == b);
+        CHECK(domains.empty());
+        CHECK_FALSE(succession.state().optResolvedSuccessor);
+      }
+
+      SECTION("repeat all wraps to the only track without requiring a draw")
+      {
+        saved.repeatMode = RepeatMode::All;
+        REQUIRE(restore().trackId == b);
+        CHECK((domains.empty() || domains == std::vector<std::vector<TrackId>>{{b}}));
+        CHECK(succession.state().optResolvedSuccessor == b);
+      }
     }
   }
 
@@ -2850,6 +2985,25 @@ namespace ao::rt::test
       CHECK(snapshot.succession.currentTrackId == saved);
       CHECK(snapshot.transport.nowPlaying.trackId == saved);
       CHECK(snapshot.transport.transport == audio::Transport::Idle);
+    }
+
+    SECTION("an empty replacement projection leaves the pending start eligible even with repeat all")
+    {
+      storeSavedSession(runtime,
+                        runtime.workspaceConfigStore(),
+                        PlaybackSessionState{
+                          .sourceListId = kAllTracksListId,
+                          .quickFilterExpression = R"($title = "Absent")",
+                          .currentTrackId = TrackId{999'999},
+                          .repeatMode = RepeatMode::All,
+                        });
+      auto const res = runtime.restorePlaybackSession();
+      REQUIRE(res);
+      CHECK_FALSE(res->restored);
+      CHECK_FALSE(capturedPolicyPtr.expired());
+      REQUIRE(
+        executor->tryDrainUntil([&] { return runtime.playback().snapshot().succession.currentTrackId == pending; }));
+      CHECK(runtime.playback().snapshot().transport.nowPlaying.trackId == pending);
     }
 
     SECTION("failed transport restore leaves the pending start eligible")

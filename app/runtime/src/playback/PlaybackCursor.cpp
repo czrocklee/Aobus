@@ -101,6 +101,8 @@ namespace ao::rt
 
     if (_sourceState == SourceState::Live)
     {
+      // A pending start can miss a row move before it subscribes to projection updates.
+      _anchor.reconcile(policy.projectionSize(), policy.indexOf(_currentTrackId));
       policy.invalidateShuffleForwardCandidate();
     }
 

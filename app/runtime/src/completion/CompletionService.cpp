@@ -34,7 +34,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -274,22 +273,7 @@ namespace ao::rt
       return {};
     }
 
-    if (auto const optVocabulary = categoryVocabulary(field); optVocabulary)
-    {
-      return vocabularyEntries(*optVocabulary);
-    }
-
-    ensureSnapshot();
-
-    auto& values = trackFieldArrayAt(_values, field);
-
-    if (auto& ready = trackFieldArrayAt(_valuesReady, field); !ready)
-    {
-      values = sortedDictionaryVocabulary(trackFieldArrayAt(_valueFrequencies, field));
-      ready = true;
-    }
-
-    return values;
+    return orderedEntries(vocabularyCache(field));
   }
 
   std::span<VocabularyEntry const> CompletionService::creditNames()
@@ -314,26 +298,30 @@ namespace ao::rt
                                    static_cast<std::size_t>(kind));
   }
 
-  std::optional<CompletionService::Vocabulary> CompletionService::categoryVocabulary(TrackField field)
-  {
-    if (auto const optKind = creditKindForTrackField(field); optKind)
-    {
-      return creditVocabulary(*optKind);
-    }
-
-    return std::nullopt;
-  }
-
   CompletionService::VocabularyCache& CompletionService::vocabularyCache(Vocabulary vocabulary)
   {
     return _vocabularies[static_cast<std::size_t>(vocabulary)];
   }
 
+  CompletionService::VocabularyCache& CompletionService::vocabularyCache(TrackField field)
+  {
+    if (auto const optKind = creditKindForTrackField(field); optKind)
+    {
+      return vocabularyCache(creditVocabulary(*optKind));
+    }
+
+    return trackFieldArrayAt(_fieldVocabularies, field);
+  }
+
   std::span<VocabularyEntry const> CompletionService::vocabularyEntries(Vocabulary vocabulary)
   {
     requireOwnerThread();
+    return orderedEntries(vocabularyCache(vocabulary));
+  }
+
+  std::span<VocabularyEntry const> CompletionService::orderedEntries(VocabularyCache& cache)
+  {
     ensureSnapshot();
-    auto& cache = vocabularyCache(vocabulary);
 
     if (!cache.ready)
     {
@@ -342,16 +330,6 @@ namespace ao::rt
     }
 
     return cache.entries;
-  }
-
-  std::span<CompletionService::DictionaryFrequency const> CompletionService::fieldFrequencies(TrackField field)
-  {
-    if (auto const optVocabulary = categoryVocabulary(field); optVocabulary)
-    {
-      return vocabularyCache(*optVocabulary).frequencies;
-    }
-
-    return trackFieldArrayAt(_valueFrequencies, field);
   }
 
   std::span<VocabularyEntry const> CompletionService::aggregateValues(TrackValueVocabularySpec spec)
@@ -368,7 +346,7 @@ namespace ao::rt
 
     if (_aggregateFields.empty() && !_aggregateIncludesTags)
     {
-      _aggregateValues.clear();
+      std::vector<VocabularyEntry>{}.swap(_aggregateValues);
       _aggregateValuesReady = true;
       return _aggregateValues;
     }
@@ -427,7 +405,7 @@ namespace ao::rt
         fieldSources.push_back(FieldSource{
           .field = definition.field,
           .queryField = *definition.optQueryField,
-          .counts = DictionaryCounts{tracks, trackFieldArrayAt(_valueFrequencies, definition.field).size()},
+          .counts = DictionaryCounts{tracks, vocabularyCache(definition.field).frequencies.size()},
         });
       }
     }
@@ -467,13 +445,13 @@ namespace ao::rt
 
     auto const compress = [](DictionaryCounts const& counts)
     {
-      auto frequencies = std::vector<DictionaryFrequency>{};
-      frequencies.reserve(counts.distinct);
+      auto cache = VocabularyCache{};
+      cache.frequencies.reserve(counts.distinct);
 
       counts.forEach([&](DictionaryId id, std::uint32_t frequency)
-                     { frequencies.push_back(DictionaryFrequency{.id = id, .frequency = frequency}); });
+                     { cache.frequencies.push_back(DictionaryFrequency{.id = id, .frequency = frequency}); });
 
-      return frequencies;
+      return cache;
     };
 
     auto titleFrequencies = std::vector<VocabularyEntry>{};
@@ -484,38 +462,20 @@ namespace ao::rt
       titleFrequencies.push_back(VocabularyEntry{.value = std::string{value}, .frequency = frequency});
     }
 
-    auto valueFrequencies = std::array<std::vector<DictionaryFrequency>, kTrackFieldCount>{};
-
+    // Retire every span borrower before evicting aliases.
     for (auto const& source : fieldSources)
     {
-      trackFieldArrayAt(valueFrequencies, source.field) = compress(source.counts);
+      vocabularyCache(source.field) = compress(source.counts);
     }
-
-    // Retire every span borrower before evicting aliases.
-    for (auto& cache : _vocabularies)
-    {
-      cache.entries.clear();
-    }
-
-    _aggregateValues.clear();
-
-    for (auto& values : _values)
-    {
-      values.clear();
-    }
-
-    _titleFrequencies = std::move(titleFrequencies);
 
     for (std::size_t index = 0; index < vocabularyCounts.size(); ++index)
     {
-      _vocabularies[index].frequencies = compress(vocabularyCounts[index]);
-      _vocabularies[index].ready = false;
+      _vocabularies[index] = compress(vocabularyCounts[index]);
     }
 
-    _valueFrequencies = std::move(valueFrequencies);
-
+    _titleFrequencies = std::move(titleFrequencies);
+    std::vector<VocabularyEntry>{}.swap(_aggregateValues);
     _aggregateValuesReady = false;
-    _valuesReady.fill(false);
 
     std::size_t unmatched = 0;
 
@@ -563,9 +523,9 @@ namespace ao::rt
       markLive(cache.frequencies);
     }
 
-    for (auto const& frequencies : _valueFrequencies)
+    for (auto const& cache : _fieldVocabularies)
     {
-      markLive(frequencies);
+      markLive(cache.frequencies);
     }
 
     if (remaining == 0)
@@ -646,7 +606,7 @@ namespace ao::rt
       }
       else
       {
-        entryCount += fieldFrequencies(field).size();
+        entryCount += vocabularyCache(field).frequencies.size();
       }
     }
 
@@ -662,7 +622,7 @@ namespace ao::rt
         continue;
       }
 
-      for (auto const& entry : fieldFrequencies(field))
+      for (auto const& entry : vocabularyCache(field).frequencies)
       {
         countValue(counts, dictionary.getOrDefault(entry.id), entry.frequency);
       }
@@ -718,6 +678,9 @@ namespace ao::rt
       cache.ready = false;
     }
 
-    _valuesReady.fill(false);
+    for (auto& cache : _fieldVocabularies)
+    {
+      cache.ready = false;
+    }
   }
 } // namespace ao::rt

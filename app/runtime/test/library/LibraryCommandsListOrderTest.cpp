@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
@@ -23,6 +24,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <span>
@@ -182,6 +184,37 @@ namespace ao::rt::test
     CHECK(fixture.events.empty());
   }
 
+  TEST_CASE("LibraryCommands List order - a normalized no-op preserves the binding for a ranked move")
+  {
+    auto fixture = ListOrderWriterFixture{};
+    auto const first = fixture.addTrack("First");
+    auto const second = fixture.addTrack("Second");
+    auto const third = fixture.addTrack("Third");
+    auto const ranked = std::array{first, second, third};
+    auto const listId = fixture.seedList(ranked);
+    auto const binding = fixture.bind(listId, ranked);
+    auto const revision = fixture.changesPtr->appliedRevision();
+
+    auto const unchanged = ao::test::requireValue(
+      fixture.run(fixture.commands().moveListOrderAsync(binding, {second, first, second}, third)));
+    CHECK(unchanged.status == AuthoringStatus::NoOp);
+    CHECK(unchanged.reply == MoveListOrderReply{.selectedTrackIds = {first, second}, .optBeforeTrackId = third});
+    CHECK(fixture.events.empty());
+    CHECK(fixture.changesPtr->appliedRevision() == revision);
+    auto const& storage = fixture.storage.library();
+    CHECK(storage.libraryRevision(storage.readTransaction()) == revision);
+
+    auto const move =
+      ao::test::requireValue(fixture.run(fixture.commands().moveListOrderAsync(binding, {second, second}, first)));
+    REQUIRE(move.status == AuthoringStatus::Applied);
+    CHECK(move.reply == MoveListOrderReply{.selectedTrackIds = {second}, .optBeforeTrackId = first});
+    CHECK(fixture.storedOrder(listId) == std::vector{second, first, third});
+    CHECK(onlyOrderScript(fixture, listId) == delta::RegularTrackEditScript{
+                                                .edits = {delta::RemoveRange{.start = 1, .trackIds = {second}},
+                                                          delta::InsertRange{.start = 0, .trackIds = {second}}},
+                                              });
+  }
+
   TEST_CASE("LibraryCommands List order - null anchor moves the selection to the raw order tail")
   {
     auto fixture = ListOrderWriterFixture{};
@@ -214,11 +247,15 @@ namespace ao::rt::test
     auto const binding = fixture.bind(listId, std::array{first, second});
     fixture.clearEvents();
 
-    auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, {}, std::nullopt));
+    for (auto const optAnchor : {std::optional<TrackId>{}, std::optional{TrackId{9999}}})
+    {
+      auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, {}, optAnchor));
+      REQUIRE(res);
+      CHECK(res->status == AuthoringStatus::NoOp);
+      CHECK(res->reply.selectedTrackIds.empty());
+      CHECK(res->reply.optBeforeTrackId == optAnchor);
+    }
 
-    REQUIRE(res);
-    CHECK(res->status == AuthoringStatus::NoOp);
-    CHECK(res->reply.selectedTrackIds.empty());
     CHECK(fixture.storedOrder(listId).empty());
     CHECK(fixture.events.empty());
   }
@@ -298,12 +335,40 @@ namespace ao::rt::test
     REQUIRE(fixture.run(fixture.commands().createListAsync(ListDraft{.name = "Unrelated"})));
     fixture.clearEvents();
 
-    auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{second}, first));
+    for (auto const selected : {second, TrackId{9999}})
+    {
+      auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, {selected}, first));
+      REQUIRE(res);
+      CHECK(res->status == AuthoringStatus::Stale);
+    }
 
-    REQUIRE(res);
-    CHECK(res->status == AuthoringStatus::Stale);
     CHECK(fixture.storedOrder(listId).empty());
     CHECK(fixture.events.empty());
+  }
+
+  TEST_CASE("LibraryCommands List order - a busy lane takes precedence over invalid selection", "[concurrency]")
+  {
+    auto storage = MusicLibraryFixture{};
+    auto const first = storage.addTrack("First");
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, storage.library());
+    auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
+    auto& commands = fixture.commands();
+    auto const listId = ao::test::requireValue(fixture.runTask(commands.createListAsync(ListDraft{.name = "Ordered"})));
+    auto const binding = ao::test::requireValue(fixture.library().bindListOrder(listId, std::array{first}));
+    auto const writeDonePtr = std::make_shared<std::atomic_bool>(false);
+    auto const moveDonePtr = std::make_shared<std::atomic_bool>(false);
+    auto write =
+      fixture.runtime().spawn(flagCompletionAsync(writeDonePtr, commands.createListAsync(ListDraft{.name = "Other"})));
+    REQUIRE(executor.tryWaitUntilQueued());
+    REQUIRE(storage.library().libraryRevision(storage.library().readTransaction()) == changes.appliedRevision() + 1);
+
+    auto move = fixture.runtime().spawn(
+      flagCompletionAsync(moveDonePtr, commands.moveListOrderAsync(binding, {TrackId{9999}}, first)));
+    REQUIRE(executor.tryWaitUntilQueuedCount(2));
+    REQUIRE(executor.tryDrainUntil([&] { return writeDonePtr->load() && moveDonePtr->load(); }));
+    REQUIRE(write.get());
+    CHECK(ao::test::requireValue(move.get()).status == AuthoringStatus::Busy);
   }
 
   TEST_CASE("LibraryCommands List order - invalid selection and anchor are rejected atomically")
@@ -317,6 +382,15 @@ namespace ao::rt::test
     {
       auto const binding = fixture.bind(listId, std::array{first, second});
       auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{TrackId{9999}}, first));
+
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::InvalidInput);
+    }
+
+    SECTION("anchor outside the bound source")
+    {
+      auto const binding = fixture.bind(listId, std::array{first, second});
+      auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, {first}, TrackId{9999}));
 
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::InvalidInput);

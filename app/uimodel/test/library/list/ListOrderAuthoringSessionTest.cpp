@@ -261,18 +261,37 @@ namespace ao::uimodel::test
     auto session = std::move(*sessionRes);
     std::size_t invalidatedCount = 0;
     auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
-    auto future =
-      fixture.commandsFixture.runtime().spawn(rt::test::flagCompletionAsync(completedPtr, session.resetOrderAsync()));
-    REQUIRE(fixture.executor.tryWaitUntilQueued());
+    auto const submit = [&](auto task)
+    {
+      auto const completedPtr = std::make_shared<std::atomic_bool>(false);
+      auto future =
+        fixture.commandsFixture.runtime().spawn(rt::test::flagCompletionAsync(completedPtr, std::move(task)));
+      REQUIRE(fixture.executor.tryWaitUntilQueued());
 
-    REQUIRE(fixture.workspace.setActivePresentation(rt::defaultTrackPresentationSpec(), {.recordHistory = false}));
-    CHECK(session.isCurrent());
-    REQUIRE(fixture.executor.tryDrainUntil([&completedPtr] { return completedPtr->load(); }));
+      REQUIRE(fixture.workspace.setActivePresentation(rt::defaultTrackPresentationSpec(), {.recordHistory = false}));
+      CHECK(session.isCurrent());
+      CHECK(invalidatedCount == 0);
+      REQUIRE(fixture.executor.tryDrainUntil([&] { return completedPtr->load(); }));
+      auto const res = future.get();
+      REQUIRE(res);
+      CHECK(res->status == rt::AuthoringStatus::NoOp);
+    };
 
-    auto res = future.get();
-    REQUIRE(res);
-    CHECK(res->status == rt::AuthoringStatus::NoOp);
+    SECTION("Reset")
+    {
+      submit(session.resetOrderAsync());
+    }
+
+    SECTION("Move")
+    {
+      auto const noOp = ao::test::requireValue(
+        fixture.commandsFixture.runTask(session.moveBeforeAsync({fixture.first}, fixture.second)));
+      REQUIRE(noOp.status == rt::AuthoringStatus::NoOp);
+      REQUIRE(session.isCurrent());
+      CHECK(invalidatedCount == 0);
+      submit(session.moveBeforeAsync({fixture.first}, fixture.second));
+    }
+
     CHECK_FALSE(session.isCurrent());
     CHECK(invalidatedCount == 1);
     CHECK(fixture.storedOrder().empty());

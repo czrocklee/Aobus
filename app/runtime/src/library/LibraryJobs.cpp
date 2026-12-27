@@ -125,48 +125,32 @@ namespace ao::rt
       return std::min(1.0, static_cast<double>(progress.processedCount) / static_cast<double>(progress.totalCount));
     }
 
-    struct CoordinatedScanResult final
-    {
-      ScanApplyResult result;
-      bool cancelled = false;
-    };
-
-    async::Task<Result<CoordinatedScanResult>> applyCoordinatedScanAsync(
+    async::Task<Result<ScanApplyResult>> applyCoordinatedScanAsync(
       LibraryWriteLane::Submission submission,
       LibraryWriteLane::BackgroundTaskLease const* backgroundTask,
-      library::MusicLibrary* library,
-      ScanPlan plan,
-      ScanApplyOptions options,
-      compat::MoveOnlyFunction<void(ScanApplyProgress const&)> progress,
-      compat::MoveOnlyFunction<void(ScanFailure const&)> failure,
+      ScanApplyOperation* operation,
       std::stop_token stopToken)
     {
       AO_EXPECTS(backgroundTask != nullptr);
-      AO_EXPECTS(library != nullptr);
-      auto operation = ScanApplyOperation{*library, std::move(plan), std::move(progress), std::move(failure), options};
-      auto prepareRes = operation.prepare(stopToken);
+      AO_EXPECTS(operation != nullptr);
+      auto prepareRes = operation->prepare(stopToken);
 
-      if (!prepareRes)
+      if (!prepareRes || operation->isCancelled())
       {
-        co_return std::unexpected{prepareRes.error()};
-      }
-
-      if (operation.isCancelled())
-      {
-        co_return CoordinatedScanResult{.result = std::move(*prepareRes), .cancelled = true};
+        co_return prepareRes;
       }
 
       auto revalidatedResult = std::move(*prepareRes);
       auto mutationRes = co_await LibraryWriteLane::beginBackgroundMutationAsync(
         std::move(submission),
         *backgroundTask,
-        [&operation, &revalidatedResult, stopToken](std::stop_token const closingStopToken) -> Result<>
+        [operation, &revalidatedResult, stopToken](std::stop_token const closingStopToken) -> Result<>
         {
           auto combinedStopSource = std::stop_source{};
           auto const propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
           auto const callerStop = std::stop_callback{stopToken, propagateStop};
           auto const closingStop = std::stop_callback{closingStopToken, propagateStop};
-          auto res = operation.revalidatePreparedFiles(combinedStopSource.get_token());
+          auto res = operation->revalidatePreparedFiles(combinedStopSource.get_token());
 
           if (!res)
           {
@@ -184,28 +168,22 @@ namespace ao::rt
 
       auto mutation = std::move(*mutationRes);
 
-      if (operation.isCancelled())
+      if (!operation->isReadyForMutation())
       {
         mutation.abort();
-        co_return CoordinatedScanResult{.result = std::move(revalidatedResult), .cancelled = true};
-      }
-
-      if (!operation.isReadyForMutation())
-      {
-        mutation.abort();
-        co_return CoordinatedScanResult{.result = std::move(revalidatedResult)};
+        co_return revalidatedResult;
       }
 
       auto const closingStopToken = mutation.closingStopToken();
       auto executionRes = co_await mutation.executeAsync(
-        [&operation, stopToken, closingStopToken](
-          library::LibraryWrite& transaction) -> Result<OperationOutcome<CoordinatedScanResult>>
+        [operation, stopToken, closingStopToken](
+          library::LibraryWrite& transaction) -> Result<OperationOutcome<ScanApplyResult>>
         {
           auto combinedStopSource = std::stop_source{};
           auto const propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
           auto const callerStop = std::stop_callback{stopToken, propagateStop};
           auto const closingStop = std::stop_callback{closingStopToken, propagateStop};
-          auto applyRes = operation.apply(transaction, combinedStopSource.get_token());
+          auto applyRes = operation->apply(transaction, combinedStopSource.get_token());
 
           if (!applyRes)
           {
@@ -214,18 +192,9 @@ namespace ao::rt
 
           auto result = std::move(*applyRes);
 
-          if (operation.isCancelled())
+          if (!operation->shouldCommitTransaction())
           {
-            return Unchanged<CoordinatedScanResult>{
-              .value = CoordinatedScanResult{.result = std::move(result), .cancelled = true},
-            };
-          }
-
-          if (!operation.shouldCommitTransaction())
-          {
-            return Unchanged<CoordinatedScanResult>{
-              .value = CoordinatedScanResult{.result = std::move(result)},
-            };
+            return Unchanged<ScanApplyResult>{.value = std::move(result)};
           }
 
           auto mutatedIds = std::vector<TrackId>{};
@@ -237,10 +206,7 @@ namespace ao::rt
             .tracksInserted = result.insertedIds,
             .tracksMutated = std::move(mutatedIds),
           };
-          return Changed<CoordinatedScanResult>{
-            .value = CoordinatedScanResult{.result = std::move(result)},
-            .changeSet = std::move(changeSet),
-          };
+          return Changed<ScanApplyResult>{.value = std::move(result), .changeSet = std::move(changeSet)};
         },
         "Apply scan plan");
 
@@ -249,14 +215,12 @@ namespace ao::rt
         co_return std::unexpected{executionRes.error()};
       }
 
-      auto coordinated = std::move(executionRes->value);
-
       if (executionRes->optCommittedRevision)
       {
-        coordinated.result.libraryRevision = *executionRes->optCommittedRevision;
+        executionRes->value.libraryRevision = *executionRes->optCommittedRevision;
       }
 
-      co_return coordinated;
+      co_return std::move(executionRes->value);
     }
 
     void logLibraryTaskFailure(std::string_view stage, std::string_view uri, std::string_view message)
@@ -926,7 +890,7 @@ namespace ao::rt
 
     auto backgroundTask = std::move(*backgroundTaskRes);
     auto submission = _implPtr->writeLane.captureSubmission();
-    auto coordinatedScanRes = Result<CoordinatedScanResult>{};
+    auto scanRes = Result<ScanApplyResult>{};
     auto const totalItems = plan.size();
     auto deferredFailure = std::exception_ptr{};
 
@@ -938,14 +902,14 @@ namespace ao::rt
         makeScanProgressReporter(totalItems, std::move(progressConversation.publish), std::move(progressCallback));
       auto failure = makeScanFailureReporter(std::move(failureCallback));
 
-      coordinatedScanRes = co_await applyCoordinatedScanAsync(std::move(submission),
-                                                              &backgroundTask,
-                                                              &_implPtr->library,
-                                                              std::move(plan),
-                                                              options,
-                                                              std::move(progress),
-                                                              std::move(failure),
-                                                              stopToken);
+      auto operation =
+        ScanApplyOperation{_implPtr->library, std::move(plan), std::move(progress), std::move(failure), options};
+      scanRes = co_await applyCoordinatedScanAsync(std::move(submission), &backgroundTask, &operation, stopToken);
+
+      if (scanRes && operation.isCancelled())
+      {
+        async::throwOperationCancelled();
+      }
     }
     catch (...)
     {
@@ -962,23 +926,12 @@ namespace ao::rt
       async::rethrowException(deferredFailure);
     }
 
-    if (!coordinatedScanRes)
+    if (scanRes && scanRes->staleCount > 0)
     {
-      co_return std::unexpected{coordinatedScanRes.error()};
+      APP_LOG_INFO("Scan skipped {} stale item(s); a later scan will evaluate current evidence", scanRes->staleCount);
     }
 
-    if (coordinatedScanRes->cancelled)
-    {
-      async::throwOperationCancelled();
-    }
-
-    if (coordinatedScanRes->result.staleCount > 0)
-    {
-      APP_LOG_INFO("Scan skipped {} stale item(s); a later scan will evaluate current evidence",
-                   coordinatedScanRes->result.staleCount);
-    }
-
-    co_return Result<ScanApplyResult>{std::move(coordinatedScanRes->result)};
+    co_return scanRes;
   }
 
   async::Task<Result<AudioFingerprintReport>> LibraryJobs::verifyAudioFingerprintAsync(

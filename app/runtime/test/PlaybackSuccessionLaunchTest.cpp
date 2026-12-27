@@ -7,6 +7,7 @@
 #include "runtime/playback/PlaybackTransport.h"
 #include "runtime/test/PlaybackSuccessionBaseTestSupport.h"
 #include "runtime/test/PlaybackSuccessionTransportTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
@@ -17,6 +18,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewState.h>
+#include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceCache.h>
 #include <ao/rt/source/TrackSourceDelta.h>
 
@@ -219,8 +221,11 @@ namespace ao::rt::test
     }
   }
 
-  TEST_CASE("PlaybackSuccession - pending shuffled start adopts paired sequential repeat modes", "[concurrency]")
+  TEST_CASE("PlaybackSuccession - pending shuffled start adopts new modes even after its predecessors are removed",
+            "[concurrency]")
   {
+    auto const removePredecessors = GENERATE(false, true);
+    CAPTURE(removePredecessors);
     auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
@@ -228,16 +233,29 @@ namespace ao::rt::test
     }};
     fixture.buildThreeTrackManualView();
     auto& succession = *fixture.successionPtr;
-    bool settled = false;
-    auto const subscription = succession.onExplicitStartSettled([&settled] noexcept { settled = true; });
+    std::size_t settlements = 0;
+    auto const subscription = succession.onExplicitStartSettled([&settlements] noexcept { ++settlements; });
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
     succession.setPlaybackMode(ShuffleMode::On, RepeatMode::Off);
     REQUIRE(succession.playFromView(fixture.viewId, fixture.thirdTrackId));
     REQUIRE(gatePtr->tryWaitForEntry());
 
+    if (removePredecessors)
+    {
+      auto const leaseRes = fixture.sources.acquire(fixture.listId);
+      REQUIRE(leaseRes);
+      REQUIRE((*leaseRes)->indexOf(fixture.thirdTrackId) == 2);
+      REQUIRE(fixture.commandsFixture.editTags(
+        std::array{fixture.firstTrackId, fixture.secondTrackId}, {}, std::array{std::string{"transportorder"}}));
+      REQUIRE((*leaseRes)->size() == 1);
+      REQUIRE((*leaseRes)->indexOf(fixture.thirdTrackId) == 0);
+    }
+
     succession.setPlaybackMode(ShuffleMode::Off, RepeatMode::All);
+    CHECK(settlements == 0);
     releaseGuard.release();
-    REQUIRE(fixture.transport.executor.tryDrainUntil([&settled] { return settled; }));
+    fixture.settleLookaheadPreparation();
+    REQUIRE(settlements == 1);
 
     auto const& state = succession.state();
     CHECK(state.currentTrackId == fixture.thirdTrackId);
@@ -246,7 +264,7 @@ namespace ao::rt::test
     CHECK(state.repeat == RepeatMode::All);
     CHECK(state.hasPrevious);
     CHECK(state.hasNext);
-    CHECK(state.optResolvedSuccessor == fixture.firstTrackId);
+    CHECK(state.optResolvedSuccessor == (removePredecessors ? fixture.thirdTrackId : fixture.firstTrackId));
     CHECK(fixture.transport.playbackTransport.state().nowPlaying.trackId == fixture.thirdTrackId);
     CHECK(fixture.transport.playbackTransport.state().transport == audio::Transport::Playing);
   }
@@ -546,6 +564,51 @@ namespace ao::rt::test
     CHECK(fixture.transport.playbackTransport.state().nowPlaying.trackId == fixture.thirdTrackId);
     CHECK(fixture.transport.playbackTransport.state().transport == audio::Transport::Playing);
     CHECK(fixture.transport.notificationService.feed().entries.empty());
+  }
+
+  TEST_CASE("PlaybackSuccession - losing list membership silently supersedes a blocked start with unchanged audio",
+            "[concurrency]")
+  {
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
+      .blockingGatePtr = gatePtr,
+      .blockedFileName = "transport-playable-2.flac",
+    }};
+    auto releaseGuard = PreparationReleaseGuard{gatePtr};
+    fixture.buildThreeTrackManualView();
+    REQUIRE(fixture.playAndWait(fixture.firstTrackId));
+    auto& succession = *fixture.successionPtr;
+    auto const& transport = fixture.transport.playbackTransport;
+    auto const successionBefore = succession.state();
+    auto const transportBefore = transport.state();
+    REQUIRE(transportBefore.occurrenceId.value != 0);
+    auto const candidate = fixture.thirdTrackId;
+    auto const source = ao::test::requireValue(fixture.sources.acquire(fixture.listId));
+    REQUIRE(source->indexOf(candidate));
+    auto const& library = fixture.transport.libraryFixture.library();
+    auto const request = ao::test::requireValue(playbackRequestForTrack(library, candidate));
+    bool settled = false;
+    auto const settlementSubscription = succession.onExplicitStartSettled([&] noexcept { settled = true; });
+    bool notified = false;
+    auto const feedSubscription = fixture.transport.notificationService.onFeedUpdated(
+      [&](NotificationFeedUpdate const&) noexcept { notified = true; });
+
+    REQUIRE(succession.playFromView(fixture.viewId, candidate));
+    REQUIRE(gatePtr->tryWaitForEntry());
+    REQUIRE(fixture.commandsFixture.editTags(std::array{candidate}, {}, std::array{std::string{"transportorder"}}));
+    REQUIRE(source->state() == TrackSourceState::Live);
+    REQUIRE_FALSE(source->indexOf(candidate));
+    auto const updatedRequest = ao::test::requireValue(playbackRequestForTrack(library, candidate));
+    REQUIRE(updatedRequest.input == request.input);
+    releaseGuard.release();
+    fixture.settleLookaheadPreparation();
+
+    CHECK_FALSE(settled);
+    CHECK_FALSE(notified);
+    CHECK(succession.state() == successionBefore);
+    CHECK(transport.state().transport == transportBefore.transport);
+    CHECK(transport.state().nowPlaying == transportBefore.nowPlaying);
+    CHECK(transport.state().occurrenceId == transportBefore.occurrenceId);
   }
 
   TEST_CASE("PlaybackSuccession - changed playback input supersedes a blocked failing start", "[concurrency]")
