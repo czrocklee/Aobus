@@ -3,6 +3,7 @@
 
 #include "linux-gtk/app/ShellLayoutStore.h"
 
+#include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
 #include "testing/ProbeProcess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
@@ -279,8 +280,7 @@ namespace ao::gtk::test
     auto const modern = dir.path() / "modern.yaml";
     auto const original = std::string{"# keep formatting\nlayout: {version: 1, root: {type: box}}\n"};
     std::ofstream{classic} << original;
-    std::filesystem::last_write_time(classic, std::filesystem::last_write_time(classic) - std::chrono::hours{24});
-    auto const originalTime = std::filesystem::last_write_time(classic);
+    auto const originalTime = backdateWriteTime(classic);
     auto limits = uimodel::LayoutDocumentLimits{};
     limits.maxFileBytes = 256;
     auto store = ShellLayoutStore{dir.path(), limits};
@@ -327,7 +327,9 @@ namespace ao::gtk::test
     REQUIRE(result.hasSuccessfulExit());
     CHECK(result.standardOutput.contains("modern.yaml"));
     CHECK(result.standardOutput.contains("EFBIG=true"));
+    CHECK(result.standardOutput.contains("classic rewritten=true"));
     CHECK(result.standardOutput.contains("classic restored=true"));
+    CHECK(result.standardOutput.contains("modern rewritten=false"));
     CHECK(result.standardOutput.contains("modern unchanged=true"));
     CHECK(result.standardOutput.contains("selection called=false"));
   }

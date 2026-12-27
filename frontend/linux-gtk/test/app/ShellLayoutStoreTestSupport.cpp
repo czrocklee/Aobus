@@ -11,15 +11,23 @@
 #include <sys/resource.h>
 
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <print>
 #include <string>
 
 namespace ao::gtk::test
 {
+  std::filesystem::file_time_type backdateWriteTime(std::filesystem::path const& path)
+  {
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) - std::chrono::hours{24});
+    return std::filesystem::last_write_time(path);
+  }
+
   std::int32_t runLayoutPublicationProbe()
   {
     auto const dir = ao::test::TempDir{};
@@ -29,6 +37,8 @@ namespace ao::gtk::test
     auto const originalModern = std::string{"layout: {version: 1, root: {type: box, id: modern}}\n"};
     std::ofstream{classic} << originalClassic;
     std::ofstream{modern} << originalModern;
+    auto const classicTime = backdateWriteTime(classic);
+    auto const modernTime = backdateWriteTime(modern);
     auto store = ShellLayoutStore{dir.path()};
     auto small = uimodel::LayoutDocument{};
     small.root.type = "spacer";
@@ -66,7 +76,9 @@ namespace ao::gtk::test
 
     std::println("{}", savedRes.error().message);
     std::println("EFBIG={}", savedRes.error().message.contains(std::strerror(EFBIG)));
+    std::println("classic rewritten={}", std::filesystem::last_write_time(classic) != classicTime);
     std::println("classic restored={}", ao::test::readFile(classic) == originalClassic);
+    std::println("modern rewritten={}", std::filesystem::last_write_time(modern) != modernTime);
     std::println("modern unchanged={}", ao::test::readFile(modern) == originalModern);
     std::println("selection called={}", selected);
     return 0;

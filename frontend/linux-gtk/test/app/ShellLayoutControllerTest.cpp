@@ -18,6 +18,7 @@
 #include "linux-gtk/test/GtkLayoutTestSupport.h"
 #include "linux-gtk/test/GtkRuntimeTestSupport.h"
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/audio/BackendIds.h>
@@ -115,12 +116,6 @@ namespace ao::gtk::test
     {
       return findAppDialogByTitle(
         i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::LayoutUnableToSave));
-    }
-
-    std::filesystem::file_time_type backdateWriteTime(std::filesystem::path const& path)
-    {
-      std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) - std::chrono::hours{24});
-      return std::filesystem::last_write_time(path);
     }
 
     Gtk::ComboBoxText& presetCombo(layout::editor::LayoutEditorDialog& dialog)
@@ -1034,10 +1029,13 @@ namespace ao::gtk::test
 
   TEST_CASE("ShellLayoutController - editor save restores overrides and allows retry after a preference write error")
   {
-    auto fixture = ShellLayoutControllerFixture{};
+    auto const malformedPath = GENERATE(false, true);
+    CAPTURE(malformedPath);
+    auto const configDir = ao::test::TempDir{};
+    auto const config = configDir.path() / (malformedPath ? "config-\xff.yaml" : "config.yaml");
+    auto fixture = ShellLayoutControllerFixture{.configStorePtr = std::make_shared<AppConfigStore>(config)};
     auto& controller = fixture.controller;
     auto const layouts = fixture.tempDir / "layouts";
-    auto const config = fixture.tempDir / "config.yaml";
     auto const classic = layouts / "classic.yaml";
     auto const modern = layouts / "modern.yaml";
     auto const state = fixture.tempDir / "layout-state" / "classic.yaml";
@@ -1060,7 +1058,7 @@ namespace ao::gtk::test
     presetCombo(*dialog).set_active_id("modern");
     addRootSpacer(*dialog);
     auto const generation = controller.layoutSession().generation();
-    auto const configBackup = fixture.tempDir / "saved-config.yaml";
+    auto const configBackup = configDir.path() / "saved-config.yaml";
     std::filesystem::rename(config, configBackup);
     std::filesystem::create_directory(config);
     dialog->response(Gtk::ResponseType::OK);
@@ -1079,11 +1077,12 @@ namespace ao::gtk::test
     REQUIRE(error != nullptr);
     auto const context = i18n::requiredFormat(
       ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutPreferencesSaveFailed, {{"detail", ""}});
+    auto const expectedPath = malformedPath ? R"(config-\x{ff}.yaml)" : config.native();
     CHECK(std::ranges::any_of(collectAll<Gtk::Label>(*error),
                               [&](Gtk::Label* label)
                               {
                                 auto const message = label->get_text();
-                                return message.raw().starts_with(context) && message.raw().contains(config.native());
+                                return message.raw().starts_with(context) && message.raw().contains(expectedPath);
                               }));
     error->close();
     drainGtkEvents();
