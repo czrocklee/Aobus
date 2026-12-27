@@ -86,6 +86,15 @@ namespace ao::library
     /** Returns new provisional ids in builder input order, not manifest ordinal order. */
     Result<std::vector<TrackId>> addCarrierMembers(std::string_view uri, std::span<TrackBuilder const> tracks);
     Result<> relinkCarrier(std::string_view oldUri, std::string_view newUri, FileManifestBuilder manifest);
+    /**
+     * Move to a distinct URI and replace every member in manifest ordinal order.
+     * Each position keeps its Track ID, segment and sample rate. Only the final
+     * records must fit; the old metadata need not fit alongside the new URI.
+     */
+    Result<> relinkCarrierWithMembers(std::string_view oldUri,
+                                      std::string_view newUri,
+                                      FileManifestBuilder manifest,
+                                      std::span<TrackBuilder const> finalMembers);
     Result<> updateManifest(std::string_view uri, FileManifestBuilder manifest);
     Result<> update(TrackId id, TrackBuilder const& track);
     /**
@@ -127,6 +136,14 @@ namespace ao::library
                                               std::span<CarrierMember const> members,
                                               FileManifestBuilder::Unbound manifest,
                                               std::uint64_t totalFrames);
+
+    Result<> applyCarrierRelink(std::string_view oldUri,
+                                std::string_view newUri,
+                                FileManifestBuilder manifest,
+                                std::optional<std::span<TrackBuilder const>> optFinalMembers);
+    Result<> replaceCarrierMembers(std::span<TrackId const> ids,
+                                   std::string_view newUri,
+                                   std::span<TrackBuilder const> finalMembers);
 
     WriteTransaction* _transaction;
 
