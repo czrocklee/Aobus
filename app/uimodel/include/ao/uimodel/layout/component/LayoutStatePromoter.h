@@ -11,12 +11,13 @@ namespace ao::uimodel
   /**
    * @brief Promote runtime panel sizes from @p stateDoc into @p doc defaults.
    *
-   * Matching `split.positionPercent` becomes `initialPositionPercent`, and
-   * `collapsibleSplit.size` becomes `position`. Promoted entries are removed
-   * from @p stateDoc; non-promoted values (e.g. `revealed`) are kept with a
-   * refreshed baseline hash.
+   * Match effective instances and write overrides on their authored nodes.
+   * `split.positionPercent` becomes `initialPositionPercent` and
+   * `collapsibleSplit.size` becomes `position`. Remaining state (e.g. `revealed`)
+   * uses the new effective baseline.
    *
-   * @return Whether any panel size was promoted.
+   * @return False without changing either document if no size matches or
+   * preparation fails before or after promotion.
    */
   bool tryPromotePanelSizeDefaults(LayoutDocument& doc, LayoutComponentStateDocument& stateDoc);
 } // namespace ao::uimodel

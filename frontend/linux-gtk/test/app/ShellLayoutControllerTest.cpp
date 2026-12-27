@@ -13,6 +13,7 @@
 #include "linux-gtk/app/ShellLayoutStore.h"
 #include "linux-gtk/app/ThemeCoordinator.h"
 #include "linux-gtk/app/WindowState.h"
+#include "linux-gtk/layout/document/LayoutPresets.h"
 #include "linux-gtk/playback/OutputDevicePopover.h"
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkLayoutTestSupport.h"
@@ -1425,6 +1426,42 @@ namespace ao::gtk::test
     auto optUntouchedState = componentStateStorePtr->load("classic");
     REQUIRE(optUntouchedState);
     CHECK(optUntouchedState->components.contains("main-paned"));
+  }
+
+  TEST_CASE("ShellLayoutController - Classic promotes the detail panel size on its nested template reference")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const preparedRes = prepareLayout(layout::makeDefaultLayout());
+    REQUIRE(preparedRes);
+    auto const* const detail = findNodeById(preparedRes->effectiveRoot(), "layout");
+    REQUIRE(detail != nullptr);
+    REQUIRE(detail->type == "collapsibleSplit");
+    auto state = LayoutComponentStateDocument{.preset = "classic"};
+    state.components[detail->id] = LayoutComponentStateEntry{
+      .type = detail->type,
+      .baselineHash = componentBaselineHash(*detail),
+      .state = {{"size", LayoutValue{std::int64_t{437}}}, {"revealed", LayoutValue{true}}},
+    };
+    fixture.componentStateStorePtr->save("classic", state);
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    REQUIRE(resolveComponentState(controller.layoutSession().componentState(), *detail));
+    controller.saveCurrentPanelSizesAsLayoutDefaults();
+    auto const savedRes = fixture.storePtr->load("classic");
+    REQUIRE(savedRes);
+    REQUIRE(*savedRes);
+    auto const reloadedRes = prepareLayout(**savedRes);
+    REQUIRE(reloadedRes);
+    auto const* const promoted = findNodeById(reloadedRes->effectiveRoot(), "layout");
+    REQUIRE(promoted != nullptr);
+    CHECK(promoted->propertyOr<std::int64_t>("position", -1) == 437);
+    auto const optResidual = fixture.componentStateStorePtr->load("classic");
+    REQUIRE(optResidual);
+    auto const optEntry = resolveComponentState(*optResidual, *promoted);
+    REQUIRE(optEntry);
+    CHECK_FALSE(optEntry->state.contains("size"));
+    CHECK(optEntry->state.at("revealed").asBool());
   }
 
   TEST_CASE("ShellLayoutController - panel promotion saves geometry defaults and retains nongeometry state")

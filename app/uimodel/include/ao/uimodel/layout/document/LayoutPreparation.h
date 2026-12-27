@@ -7,6 +7,7 @@
 #include <ao/uimodel/layout/document/LayoutNode.h>
 
 #include <cstddef>
+#include <functional>
 #include <utility>
 
 namespace ao::uimodel
@@ -67,4 +68,10 @@ namespace ao::uimodel
 
   Result<PreparedLayout> prepareLayout(LayoutDocument const& document,
                                        LayoutDocumentLimits const& limits = LayoutDocumentLimits{});
+
+  /// Pairs each effective node with its outermost authored use, not the definition it overlays.
+  /// Pass the document used to prepare the layout. Visitors may edit properties but not the tree or template links.
+  void visitLayoutInstances(LayoutDocument& document,
+                            PreparedLayout const& prepared,
+                            std::function<void(LayoutNode&, LayoutNode const&)> const& visitor);
 } // namespace ao::uimodel

@@ -6,9 +6,11 @@
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
+#include <ao/uimodel/layout/document/LayoutPreparation.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,43 +19,13 @@ namespace ao::uimodel
 {
   namespace
   {
-    template<typename Visitor>
-    void visitLayoutNodeMutable(LayoutNode& node, Visitor const& visitor)
-    {
-      visitor(node);
-
-      for (auto& child : node.children)
-      {
-        visitLayoutNodeMutable(child, visitor);
-      }
-
-      if (node.optTooltip && node.optTooltip->nodePtr)
-      {
-        visitLayoutNodeMutable(*node.optTooltip->nodePtr, visitor);
-      }
-    }
-
-    template<typename Visitor>
-    void visitLayoutDocumentMutable(LayoutDocument& doc, Visitor const& visitor)
-    {
-      visitLayoutNodeMutable(doc.root, visitor);
-
-      for (auto& [templateId, templateNode] : doc.templates)
-      {
-        std::ignore = templateId;
-        visitLayoutNodeMutable(templateNode, visitor);
-      }
-    }
-
     constexpr std::string_view kPositionPercentStateKey = "positionPercent";
     constexpr std::string_view kSizeStateKey = "size";
 
-    void writeResidualState(LayoutNode const& node,
-                            LayoutComponentStateEntry const& entry,
-                            std::string_view const promotedKey,
-                            LayoutComponentStateDocument& stateDoc)
+    void writeResidualState(LayoutNode const& node, LayoutComponentStateDocument& stateDoc)
     {
-      auto residual = entry;
+      auto const promotedKey = node.type == kSplitComponentType ? kPositionPercentStateKey : kSizeStateKey;
+      auto& residual = stateDoc.components.at(node.id);
       residual.state.erase(std::string{promotedKey});
 
       if (residual.state.empty())
@@ -63,12 +35,9 @@ namespace ao::uimodel
       }
 
       residual.baselineHash = componentBaselineHash(node);
-      stateDoc.components[node.id] = std::move(residual);
     }
 
-    bool tryPromoteSplitState(LayoutNode& node,
-                              LayoutComponentStateEntry const& entry,
-                              LayoutComponentStateDocument& stateDoc)
+    bool tryPromoteSplitState(LayoutNode& source, LayoutNode const& effective, LayoutComponentStateEntry const& entry)
     {
       auto const percentIt = entry.state.find(kPositionPercentStateKey);
 
@@ -77,19 +46,23 @@ namespace ao::uimodel
         return false;
       }
 
+      if (source.type == "template" && effective.props.contains("position"))
+      {
+        source.props["position"] = LayoutValue{std::int64_t{-1}};
+      }
+      else
+      {
+        source.props.erase("position");
+      }
+
       auto const percent = std::clamp(percentIt->second.asDouble(), 0.0, 1.0);
-      node.props.erase("position");
-      node.props["initialPositionPercent"] = LayoutValue{percent};
-      writeResidualState(node, entry, kPositionPercentStateKey, stateDoc);
+      source.props["initialPositionPercent"] = LayoutValue{percent};
       return true;
     }
 
-    bool tryPromoteCollapsibleSplitState(LayoutNode& node,
-                                         LayoutComponentStateEntry const& entry,
-                                         LayoutComponentStateDocument& stateDoc)
+    bool tryPromoteCollapsibleSplitState(LayoutNode& source, LayoutComponentStateEntry const& entry)
     {
       auto const sizeIt = entry.state.find(kSizeStateKey);
-
       auto const* const storedSize = sizeIt == entry.state.end() ? nullptr : sizeIt->second.getIf<std::int64_t>();
 
       if (storedSize == nullptr)
@@ -98,40 +71,83 @@ namespace ao::uimodel
       }
 
       auto const size = std::max<std::int64_t>(50, *storedSize);
-      node.props["position"] = LayoutValue{size};
-      node.props.erase("initialPositionPercent");
-      writeResidualState(node, entry, kSizeStateKey, stateDoc);
+      source.props["position"] = LayoutValue{size};
+      source.props.erase("initialPositionPercent");
       return true;
+    }
+
+    bool tryPromotePanelSize(LayoutNode& source,
+                             LayoutNode const& effective,
+                             LayoutComponentStateDocument const& stateDoc)
+    {
+      if (effective.type != kSplitComponentType && effective.type != kCollapsibleSplitComponentType)
+      {
+        return false;
+      }
+
+      auto const optEntry = resolveComponentState(stateDoc, effective);
+
+      if (!optEntry)
+      {
+        return false;
+      }
+
+      return effective.type == kSplitComponentType ? tryPromoteSplitState(source, effective, *optEntry)
+                                                   : tryPromoteCollapsibleSplitState(source, *optEntry);
     }
   } // namespace
 
   bool tryPromotePanelSizeDefaults(LayoutDocument& doc, LayoutComponentStateDocument& stateDoc)
   {
-    bool changed = false;
+    if (stateDoc.components.empty())
+    {
+      return false;
+    }
 
-    visitLayoutDocumentMutable(doc,
-                               [&stateDoc, &changed](LayoutNode& node)
-                               {
-                                 if (auto const optEntry = resolveComponentState(stateDoc, node); optEntry)
-                                 {
-                                   bool promoted = false;
+    auto candidate = doc;
+    auto const preparedRes = prepareLayout(candidate);
 
-                                   if (node.type == kSplitComponentType)
-                                   {
-                                     promoted = tryPromoteSplitState(node, *optEntry, stateDoc);
-                                   }
-                                   else if (node.type == kCollapsibleSplitComponentType)
-                                   {
-                                     promoted = tryPromoteCollapsibleSplitState(node, *optEntry, stateDoc);
-                                   }
+    if (!preparedRes)
+    {
+      return false;
+    }
 
-                                   if (promoted)
-                                   {
-                                     changed = true;
-                                   }
-                                 }
-                               });
+    auto promotedSources = std::map<std::string_view, LayoutNode const*>{};
+    visitLayoutInstances(candidate,
+                         *preparedRes,
+                         [&](LayoutNode& source, LayoutNode const& effective)
+                         {
+                           if (tryPromotePanelSize(source, effective, stateDoc))
+                           {
+                             promotedSources.emplace(effective.id, &source);
+                           }
+                         });
 
-    return changed;
+    if (promotedSources.empty())
+    {
+      return false;
+    }
+
+    auto const promotedRes = prepareLayout(candidate);
+
+    if (!promotedRes)
+    {
+      return false;
+    }
+
+    visitLayoutInstances(candidate,
+                         *promotedRes,
+                         [&](LayoutNode const& source, LayoutNode const& effective)
+                         {
+                           if (auto const it = promotedSources.find(effective.id);
+                               it != promotedSources.end() && it->second == &source)
+                           {
+                             writeResidualState(effective, stateDoc);
+                             promotedSources.erase(it);
+                           }
+                         });
+
+    doc = std::move(candidate);
+    return true;
   }
 } // namespace ao::uimodel
