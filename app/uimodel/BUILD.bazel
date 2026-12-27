@@ -64,7 +64,6 @@ cc_library(
 cc_library(
     name = "layout",
     srcs = [
-        "src/layout/component/AbsoluteCanvasGeometry.cpp",
         "src/layout/component/LayoutComponentState.cpp",
         "src/layout/component/LayoutSchema.cpp",
         "src/layout/component/LayoutStatePromoter.cpp",

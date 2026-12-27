@@ -20,9 +20,6 @@ namespace ao::uimodel
 {
   class LayoutComponentStateStore;
 
-  using LayoutNodeMovedFn =
-    std::function<void(std::string const& nodeId, std::int32_t xPosition, std::int32_t yPosition)>;
-
   struct LayoutPresetSelection final
   {
     std::string presetId;
@@ -49,20 +46,15 @@ namespace ao::uimodel
     LayoutComponentStateDocument const& componentState() const noexcept { return _componentState; }
     std::uint64_t generation() const noexcept { return _generation; }
     bool isEditMode() const noexcept { return _editMode; }
-    LayoutNodeMovedFn const& onNodeMoved() const noexcept { return _onNodeMoved; }
 
   private:
     friend class LayoutSession;
 
-    LayoutBuildSnapshot(LayoutComponentStateDocument componentState,
-                        std::uint64_t generation,
-                        bool editMode,
-                        LayoutNodeMovedFn onNodeMoved);
+    LayoutBuildSnapshot(LayoutComponentStateDocument componentState, std::uint64_t generation, bool editMode);
 
     LayoutComponentStateDocument _componentState;
     std::uint64_t _generation = 0;
     bool _editMode = false;
-    LayoutNodeMovedFn _onNodeMoved;
   };
 
   class LayoutSession;
@@ -119,14 +111,13 @@ namespace ao::uimodel
 
     std::optional<LayoutBuildSnapshot> buildSnapshot() const;
     std::optional<LayoutBuildSnapshot> buildSnapshot(LayoutComponentStateDocument const& componentState,
-                                                     bool editMode,
-                                                     LayoutNodeMovedFn onNodeMoved = {}) const;
+                                                     bool editMode) const;
 
     ComponentStateBinding stateFor(LayoutBuildSnapshot const& snapshot, LayoutSurface surface, LayoutNode const& node);
 
     void advanceGeneration(std::uint64_t generation);
     void apply(LayoutDocument layout, LayoutComponentStateDocument componentState, std::uint64_t generation);
-    void setEditMode(bool editMode, LayoutNodeMovedFn onNodeMoved = {});
+    void setEditMode(bool const editMode) noexcept { _editMode = editMode; }
 
     std::optional<PanelSizePromotion> preparePanelSizePromotion() const;
 
@@ -138,6 +129,5 @@ namespace ao::uimodel
     LayoutComponentStateStore* _componentStateStore = nullptr;
     std::uint64_t _generation = 1;
     bool _editMode = false;
-    LayoutNodeMovedFn _onNodeMoved;
   };
 } // namespace ao::uimodel

@@ -147,7 +147,7 @@ namespace ao::uimodel::test
     CHECK(LayoutSession::activeOrDefaultPresetId("modern") == "modern");
   }
 
-  TEST_CASE("LayoutSession - build snapshots own candidate state and capture edit behavior")
+  TEST_CASE("LayoutSession - build snapshots own candidate state and capture edit mode")
   {
     auto session = LayoutSession{};
     auto candidate = LayoutComponentStateDocument{.preset = "modern"};
@@ -164,21 +164,17 @@ namespace ao::uimodel::test
     REQUIRE(optCandidateSnapshot->componentState().components.contains("panel"));
     CHECK(optCandidateSnapshot->componentState().components.at("panel").state.at("positionPercent").asDouble() == 0.25);
 
-    auto moved = std::string{};
-    bool replacementCalled = false;
-    session.setEditMode(true, [&moved](std::string const& nodeId, std::int32_t, std::int32_t) { moved = nodeId; });
+    session.setEditMode(true);
     auto const optSnapshot = session.buildSnapshot();
     REQUIRE(optSnapshot);
-    session.setEditMode(
-      true, [&replacementCalled](std::string const&, std::int32_t, std::int32_t) { replacementCalled = true; });
+    session.setEditMode(false);
 
     CHECK(optSnapshot->presetId() == "modern");
     CHECK(optSnapshot->generation() == session.generation() + 1);
     CHECK(optSnapshot->isEditMode());
-    REQUIRE(optSnapshot->onNodeMoved());
-    optSnapshot->onNodeMoved()("soul", 10, 20);
-    CHECK(moved == "soul");
-    CHECK_FALSE(replacementCalled);
+    auto const optNext = session.buildSnapshot();
+    REQUIRE(optNext);
+    CHECK_FALSE(optNext->isEditMode());
   }
 
   TEST_CASE("LayoutSession - applying a candidate advances the generation and replaces the session atomically")

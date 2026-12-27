@@ -26,12 +26,8 @@ namespace ao::uimodel
 {
   LayoutBuildSnapshot::LayoutBuildSnapshot(LayoutComponentStateDocument componentState,
                                            std::uint64_t const generation,
-                                           bool const editMode,
-                                           LayoutNodeMovedFn onNodeMoved)
-    : _componentState{std::move(componentState)}
-    , _generation{generation}
-    , _editMode{editMode}
-    , _onNodeMoved{std::move(onNodeMoved)}
+                                           bool const editMode)
+    : _componentState{std::move(componentState)}, _generation{generation}, _editMode{editMode}
   {
   }
 
@@ -105,19 +101,18 @@ namespace ao::uimodel
 
   std::optional<LayoutBuildSnapshot> LayoutSession::buildSnapshot() const
   {
-    return buildSnapshot(_componentState, _editMode, _onNodeMoved);
+    return buildSnapshot(_componentState, _editMode);
   }
 
   std::optional<LayoutBuildSnapshot> LayoutSession::buildSnapshot(LayoutComponentStateDocument const& componentState,
-                                                                  bool const editMode,
-                                                                  LayoutNodeMovedFn onNodeMoved) const
+                                                                  bool const editMode) const
   {
     if (_generation == std::numeric_limits<std::uint64_t>::max())
     {
       return std::nullopt;
     }
 
-    return LayoutBuildSnapshot{componentState, _generation + 1, editMode, std::move(onNodeMoved)};
+    return LayoutBuildSnapshot{componentState, _generation + 1, editMode};
   }
 
   ComponentStateBinding LayoutSession::stateFor(LayoutBuildSnapshot const& snapshot,
@@ -140,12 +135,6 @@ namespace ao::uimodel
     advanceGeneration(generation);
     _layout = std::move(layout);
     _componentState = std::move(componentState);
-  }
-
-  void LayoutSession::setEditMode(bool const editMode, LayoutNodeMovedFn onNodeMoved)
-  {
-    _editMode = editMode;
-    _onNodeMoved = editMode ? std::move(onNodeMoved) : LayoutNodeMovedFn{};
   }
 
   std::optional<PanelSizePromotion> LayoutSession::preparePanelSizePromotion() const

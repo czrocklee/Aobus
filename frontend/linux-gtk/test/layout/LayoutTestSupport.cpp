@@ -31,7 +31,6 @@
 #include <sigc++/signal.h>
 
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -48,15 +47,14 @@ namespace ao::gtk::layout::test
   uimodel::LayoutBuildSnapshot activateBuildSnapshot(uimodel::LayoutSession& session,
                                                      std::string_view const presetId,
                                                      uimodel::LayoutComponentStateDocument const& componentState,
-                                                     bool const editMode,
-                                                     uimodel::LayoutNodeMovedFn onNodeMoved)
+                                                     bool const editMode)
   {
     auto candidateState = componentState;
     candidateState.preset = presetId;
-    auto snapshot = session.buildSnapshot(candidateState, editMode, std::move(onNodeMoved)).value();
+    auto snapshot = session.buildSnapshot(candidateState, editMode).value();
     auto const generation = snapshot.generation();
     session.apply(session.layout(), std::move(candidateState), generation);
-    session.setEditMode(editMode, snapshot.onNodeMoved());
+    session.setEditMode(editMode);
     return snapshot;
   }
 
@@ -224,11 +222,9 @@ namespace ao::gtk::layout::test
 
   void LayoutRuntimeFixture::setComponentState(std::string_view const presetId,
                                                uimodel::LayoutComponentStateDocument const& componentState,
-                                               bool const editMode,
-                                               uimodel::LayoutNodeMovedFn onNodeMoved)
+                                               bool const editMode)
   {
-    _statePtr->context.buildSnapshot =
-      activateBuildSnapshot(_statePtr->session, presetId, componentState, editMode, std::move(onNodeMoved));
+    _statePtr->context.buildSnapshot = activateBuildSnapshot(_statePtr->session, presetId, componentState, editMode);
   }
 
   void LayoutRuntimeFixture::advanceGeneration()

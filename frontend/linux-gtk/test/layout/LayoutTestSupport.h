@@ -60,8 +60,7 @@ namespace ao::gtk::layout::test
   uimodel::LayoutBuildSnapshot activateBuildSnapshot(uimodel::LayoutSession& session,
                                                      std::string_view presetId = {},
                                                      uimodel::LayoutComponentStateDocument const& componentState = {},
-                                                     bool editMode = false,
-                                                     uimodel::LayoutNodeMovedFn onNodeMoved = {});
+                                                     bool editMode = false);
 
   class [[nodiscard]] FakeTrackDetailScope final : public TrackDetailScope
   {
@@ -115,8 +114,7 @@ namespace ao::gtk::layout::test
     uimodel::LayoutSession& session();
     void setComponentState(std::string_view presetId,
                            uimodel::LayoutComponentStateDocument const& componentState,
-                           bool editMode = false,
-                           uimodel::LayoutNodeMovedFn onNodeMoved = {});
+                           bool editMode = false);
     void advanceGeneration();
 
     FakeTrackDetailScope& attachTrackDetailScope(rt::TrackDetailSnapshot snap = {});

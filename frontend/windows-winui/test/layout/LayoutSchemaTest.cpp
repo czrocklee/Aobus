@@ -66,7 +66,6 @@ namespace ao::winui::test
 
     // GTK-only vocabulary the first Windows adoption deliberately omits.
     CHECK_FALSE(schema.component("tabs").has_value());
-    CHECK_FALSE(schema.component("absoluteCanvas").has_value());
     CHECK_FALSE(schema.component("responsiveClass").has_value());
     CHECK_FALSE(schema.component("collapsibleSplit").has_value());
 

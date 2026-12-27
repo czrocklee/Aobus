@@ -98,7 +98,6 @@ namespace ao::gtk::layout
                                      TagEditController* tagEditController,
                                      i18n::MessageCatalog const& textCatalog);
 
-  void registerAbsoluteCanvasComponent(ComponentRegistry& registry);
   void registerBoxComponent(ComponentRegistry& registry);
   void registerCenterBoxComponent(ComponentRegistry& registry);
   void registerSplitComponent(ComponentRegistry& registry);

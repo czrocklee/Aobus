@@ -916,7 +916,6 @@ de:table {
     gtk_layout_component_current_title_label { "Aktueller Titel" }
     gtk_layout_component_current_artist_label { "Aktueller Interpret" }
     gtk_layout_component_separator { "Trennlinie" }
-    gtk_layout_component_absolute_canvas { "Absolute Zeichenfläche" }
     gtk_layout_component_spacer { "Abstandhalter" }
     gtk_layout_component_scroll_window { "Bildlaufbereich" }
     gtk_layout_component_tabs { "Registerkarten" }
@@ -951,8 +950,6 @@ de:table {
     gtk_layout_property_icon_symbolic { "Symbolisches Icon" }
     gtk_layout_property_style { "Stil" }
     gtk_layout_property_homogeneous { "Gleichmäßig" }
-    gtk_layout_property_snap_to_grid { "Am Raster ausrichten" }
-    gtk_layout_property_grid_size { "Rastergröße" }
     gtk_layout_property_horizontal_scroll_policy { "Horizontaler Bildlauf" }
     gtk_layout_property_vertical_scroll_policy { "Vertikaler Bildlauf" }
     gtk_layout_property_min_content_width { "Minimale Inhaltsbreite" }
@@ -986,11 +983,6 @@ de:table {
     gtk_layout_property_vertical_align { "Vertikale Ausrichtung" }
     gtk_layout_property_width_request { "Breitenvorgabe" }
     gtk_layout_property_height_request { "Höhenvorgabe" }
-    gtk_layout_property_x { "X" }
-    gtk_layout_property_y { "Y" }
-    gtk_layout_property_width { "Breite" }
-    gtk_layout_property_height { "Höhe" }
-    gtk_layout_property_z_index { "Z-Index" }
     gtk_layout_value_ambient { "Umgebend" }
     gtk_layout_value_classic_inline { "Klassisch eingebettet" }
     gtk_layout_value_hidden { "Ausgeblendet" }

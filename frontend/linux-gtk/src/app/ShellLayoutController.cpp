@@ -912,16 +912,7 @@ namespace ao::gtk
 
     _optEditorThemeToken = _themeCoordinator.registerToplevel(*dialogRaw);
 
-    _session.setEditMode(true,
-                         [weakDialogPtr = std::weak_ptr{_editorDialogPtr}](
-                           std::string const& nodeId, std::int32_t xPosition, std::int32_t yPosition)
-                         {
-                           if (auto const sharedDialogPtr = weakDialogPtr.lock(); sharedDialogPtr != nullptr)
-                           {
-                             sharedDialogPtr->updateNodePosition(nodeId, xPosition, yPosition);
-                           }
-                         });
-
+    _session.setEditMode(true);
     rebuildHost(_session.layout());
 
     dialogRaw->signalApplyPreview().connect([this](uimodel::LayoutDocument const& doc) { rebuildHost(doc); });

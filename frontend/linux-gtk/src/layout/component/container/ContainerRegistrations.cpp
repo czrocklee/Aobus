@@ -8,7 +8,6 @@ namespace ao::gtk::layout
 {
   void registerContainerComponents(ComponentRegistry& registry, i18n::MessageCatalog const& textCatalog)
   {
-    registerAbsoluteCanvasComponent(registry);
     registerBoxComponent(registry);
     registerCenterBoxComponent(registry);
     registerSplitComponent(registry);

@@ -103,7 +103,6 @@ cc_library(
         "src/image/ResourceImageController.cpp",
         "src/image/ResourceImageLoader.cpp",
         "src/layout/component/common/CommonLayoutProps.cpp",
-        "src/layout/component/container/AbsoluteCanvasComponent.cpp",
         "src/layout/component/container/AllocationObserver.cpp",
         "src/layout/component/container/BoxComponent.cpp",
         "src/layout/component/container/CenterBoxComponent.cpp",
