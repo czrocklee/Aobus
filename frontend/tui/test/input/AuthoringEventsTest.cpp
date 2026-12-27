@@ -252,7 +252,9 @@ namespace ao::tui::test
     // rewrites the mark set the user left behind.
     fixture.trackEditPtr->tryHandleEvent(ftxui::Event::Escape);
     REQUIRE_FALSE(fixture.trackEditPtr->isActive());
-    controller.tryHandleEvent(ftxui::Event::Character("j"));
+    REQUIRE(library.selectedTrack() == 1);
+    controller.tryHandleEvent(ftxui::Event::Character("k"));
+    CHECK(library.selectedTrack() == 0);
     CHECK(library.selectedTrackIds() == captured);
   }
 
@@ -376,11 +378,18 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
     auto const listId = fixture.addList("Roadsongs");
     REQUIRE(library.openList(listId));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("v")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("j")));
+    REQUIRE(library.isVisualSelectionActive());
+    auto const captured = library.selectedTrackIds();
+    REQUIRE(captured.size() == 2);
 
     enterCommand(controller, "list edit");
 
     REQUIRE(fixture.listAuthoringPtr->isActive());
     CHECK(fixture.listAuthoringPtr->activeEditor()->editListId() == listId);
+    CHECK_FALSE(library.isVisualSelectionActive());
+    CHECK(library.selectedTrackIds() == captured);
   }
 
   TEST_CASE("EventController - a list save behind an in-flight order write keeps its draft for retry", "[concurrency]")
@@ -439,12 +448,17 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
 
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("v")));
     enterCommand(controller, "list edit");
 
     CHECK_FALSE(fixture.listAuthoringPtr->isActive());
     auto const feed = fixture.runtime.notifications().feed();
     REQUIRE_FALSE(feed.entries.empty());
     CHECK(std::get<std::string>(feed.entries.back().message) == "All Tracks cannot be edited or deleted");
+
+    CHECK(library.isVisualSelectionActive());
+    controller.tryHandleEvent(ftxui::Event::Character("j"));
+    CHECK(library.markedIds().size() == 2);
   }
 
   TEST_CASE("EventController - the list delete question holds the shell from the command on")

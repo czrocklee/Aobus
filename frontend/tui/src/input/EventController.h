@@ -172,6 +172,7 @@ namespace ao::tui
     void toggleOutputDevices();
     void togglePresentationPanel();
     void toggleNotificationCenter();
+    void handOffInputToModal();
     void editSelectedTrackProperties(TrackEditorMode mode);
     /// The List the next authoring command targets: the Lists cursor while Lists owns focus, else the active List.
     ListId listAuthoringTargetId() const;
