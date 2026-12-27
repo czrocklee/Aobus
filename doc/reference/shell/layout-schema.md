@@ -85,7 +85,8 @@ Shared types are shown in **bold**:
 
 GTK dialect rules:
 
-- **Split sizing:** Without a saved divider position, `split` uses a nonnegative `position` in logical pixels, then `initialPositionPercent` as a fraction of the allocation, then GTK's automatic sizing. Set **Position** to `-1` in the editor to clear a fixed position without losing the percentage. `0` is a fixed position.
+- **Split sizing:** Without a saved divider position, `split` uses an integer `position` from `0` through `2147483647` in logical pixels. If `position` is missing or outside that range, GTK uses `initialPositionPercent` as a fraction of the allocation, or automatic sizing if the fraction is absent. Set **Position** to `-1` in the editor to clear a fixed position without losing the percentage. For `split` and `collapsibleSplit`, GTK clamps fractions to `[0, 1]` and rounds to the nearest logical pixel before applying pane constraints.
+- **Tab labels:** A non-empty `layout.icon` displays an icon instead of the title. Set it to `""` to clear an inherited icon. A missing `layout.title` falls back to the node ID, then `[Untitled]`; an explicit `""` leaves the title blank.
 - **Styling and surfaces:** Accepts `layout.cssClasses` (`string` or `sequence<string>`) and rejects Windows-only `styleKey` and `surface`. `tooltip` subtrees admit only components whose surface mask includes `Tooltip`, and never attach interactive action bindings.
 - **Cover-art placeholders:** `track.table` defaults `groupCoverPlaceholderStyle` to `monogram`, `track.coverArt` defaults `placeholderStyle` to `vinyl`, and `playback.image` defaults `placeholderStyle` to `equalizer` (unknown tokens fall back to the component default; `playback.image` on a `Tooltip` surface hides when no decoded artwork is available).
 

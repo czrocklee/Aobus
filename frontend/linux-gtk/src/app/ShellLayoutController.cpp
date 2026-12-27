@@ -121,20 +121,6 @@ namespace ao::gtk
                               : store->load(presetId).value_or(uimodel::LayoutSession::emptyComponentState(presetId));
     }
 
-    uimodel::LayoutComponentStateDocument componentStateForEditorSave(
-      ShellLayoutComponentStateStore const* componentStateStore,
-      std::string_view const presetId,
-      bool const reset,
-      uimodel::PreparedLayout const& preparedLayout,
-      uimodel::LayoutSchema const& schema)
-    {
-      auto state = reset ? uimodel::LayoutSession::emptyComponentState(presetId)
-                         : loadComponentState(componentStateStore, presetId);
-
-      uimodel::pruneComponentState(state, preparedLayout, schema);
-      return state;
-    }
-
     ShellLayoutStore::PresetEdits presetEdits(layout::editor::LayoutSaveResult const& result)
     {
       auto edits = ShellLayoutStore::PresetEdits{};
@@ -214,6 +200,25 @@ namespace ao::gtk
         .newerCustomLayout = newerCustomLayout,
         .usingCustomLayout = usingCustomLayout,
       };
+    }
+
+    async::Task<void> loadLayoutWorkflowAsync(async::Runtime* const asyncRuntime,
+                                              std::shared_ptr<ShellLayoutStore> layoutStorePtr,
+                                              std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
+                                              std::string lastLayoutPreset,
+                                              uimodel::LayoutSchema schema,
+                                              std::function<void(LayoutLoadResult)> present,
+                                              std::stop_token const stopToken)
+    {
+      APP_LOG_DEBUG("ShellLayoutController: loadLayout coroutine started");
+
+      co_await asyncRuntime->resumeOnWorkerAsync(stopToken);
+      APP_LOG_DEBUG("ShellLayoutController: loading layout config on background worker thread");
+      auto loaded = loadLayoutOnWorker(*layoutStorePtr, componentStateStorePtr.get(), lastLayoutPreset, schema);
+
+      co_await asyncRuntime->resumeOnCallbackExecutorAsync(stopToken);
+      APP_LOG_DEBUG("ShellLayoutController: resumed on UI thread, applying layout");
+      present(std::move(loaded));
     }
 
     uimodel::PlaybackActions& requirePlaybackActions(ShellLayoutCollaborators const& collaborators)
@@ -327,6 +332,7 @@ namespace ao::gtk
     // Component bindings may flush pending state while destructing, so release
     // them before the session and its store owner.
     _host.clearLayout();
+    _session.flushComponentState();
   }
 
   Gtk::Window* ShellLayoutController::soulWindow() const noexcept
@@ -415,14 +421,7 @@ namespace ao::gtk
                    [this](layout::ActionActivationContext&)
                    {
                      _queuedOpenEditorConnection.disconnect();
-                     auto openEditorAfterDispatch = _callbackScope.guard(
-                       [this]
-                       {
-                         if (_configStorePtr)
-                         {
-                           openEditor(*_configStorePtr);
-                         }
-                       });
+                     auto openEditorAfterDispatch = _callbackScope.guard([this] { openEditor(); });
                      _queuedOpenEditorConnection = Glib::signal_idle().connect(
                        [openEditorAfterDispatch = std::move(openEditorAfterDispatch)] mutable
                        {
@@ -714,9 +713,16 @@ namespace ao::gtk
 
   void ShellLayoutController::loadLayout()
   {
-    if (!_layoutStorePtr || !_configStorePtr)
+    if (!_layoutStorePtr || !_configStorePtr || _editorDialogPtr)
     {
       return;
+    }
+
+    _session.flushComponentState();
+
+    if (_loadState == LoadState::Idle)
+    {
+      _loadState = LoadState::Loading;
     }
 
     auto* const asyncRuntime = &_runtime.async();
@@ -727,24 +733,60 @@ namespace ao::gtk
     auto prefs = rt::AppPrefsState{};
     _configStorePtr->loadAppPrefs(prefs);
     auto schema = _registry.schema();
+    auto const requestId = ++_loadRequestId;
+    // A failed checkpoint may be retried after the worker has already read stale state.
     auto present = _callbackScope.guard(
-      [this](std::string presetId,
-             uimodel::LayoutDocument document,
-             uimodel::PreparedLayout preparedLayout,
-             uimodel::LayoutComponentStateDocument componentState,
-             bool const newerCustomLayout,
-             bool const usingCustomLayout)
+      [this, requestId, generation = _session.generation(), revision = _session.checkpointRevision()](
+        LayoutLoadResult loaded)
       {
-        if (newerCustomLayout)
+        if (requestId != _loadRequestId)
+        {
+          return;
+        }
+
+        if (generation != _session.generation())
+        {
+          if (std::exchange(_loadState, LoadState::Idle) == LoadState::EditorRequested)
+          {
+            openEditor();
+          }
+
+          return;
+        }
+
+        if (revision != _session.interactionRevision())
+        {
+          _session.flushComponentState();
+
+          if (loaded.presetId == _session.presetId())
+          {
+            loaded.componentState = _session.componentState();
+          }
+        }
+
+        auto const applied = tryApplyLoadedLayout(std::move(loaded.presetId),
+                                                  std::move(loaded.document),
+                                                  std::move(loaded.preparedLayout),
+                                                  std::move(loaded.componentState),
+                                                  loaded.usingCustomLayout);
+
+        // Publishing GTK children can synchronously start another load.
+        if (requestId != _loadRequestId)
+        {
+          return;
+        }
+
+        auto const requestedEditor = std::exchange(_loadState, LoadState::Idle) == LoadState::EditorRequested;
+
+        if (loaded.newerCustomLayout)
         {
           reportNewerLayout();
         }
 
-        applyLoadedLayout(std::move(presetId),
-                          std::move(document),
-                          std::move(preparedLayout),
-                          std::move(componentState),
-                          usingCustomLayout);
+        if (applied && requestedEditor)
+        {
+          openEditor();
+        }
       });
 
     asyncRuntime->spawnWithLifetime(
@@ -767,65 +809,24 @@ namespace ao::gtk
       "shell layout load workflow");
   }
 
-  async::Task<void> ShellLayoutController::loadLayoutWorkflowAsync(
-    async::Runtime* const asyncRuntime,
-    std::shared_ptr<ShellLayoutStore> layoutStorePtr,
-    std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
-    std::string lastLayoutPreset,
-    uimodel::LayoutSchema schema,
-    std::function<void(std::string,
-                       uimodel::LayoutDocument,
-                       uimodel::PreparedLayout,
-                       uimodel::LayoutComponentStateDocument,
-                       bool,
-                       bool)> present,
-    std::stop_token const stopToken)
-  {
-    APP_LOG_DEBUG("ShellLayoutController: loadLayout coroutine started");
-
-    auto optRes = std::optional<LayoutLoadResult>{};
-    co_await asyncRuntime->resumeOnWorkerAsync(stopToken);
-    APP_LOG_DEBUG("ShellLayoutController: loading layout config on background worker thread");
-
-    if (layoutStorePtr)
-    {
-      optRes = loadLayoutOnWorker(*layoutStorePtr, componentStateStorePtr.get(), lastLayoutPreset, schema);
-    }
-
-    co_await asyncRuntime->resumeOnCallbackExecutorAsync(stopToken);
-
-    if (!optRes)
-    {
-      co_return;
-    }
-
-    APP_LOG_DEBUG("ShellLayoutController: resumed on UI thread, applying layout");
-    present(std::move(optRes->presetId),
-            std::move(optRes->document),
-            std::move(optRes->preparedLayout),
-            std::move(optRes->componentState),
-            optRes->newerCustomLayout,
-            optRes->usingCustomLayout);
-  }
-
   void ShellLayoutController::reportNewerLayout()
   {
     uimodel::reportNewerConfig(
       _runtime.notifications(), _textCatalog, kShellLayoutConfigGroup, i18n::GtkMessageId::ConfigNewerLayout);
   }
 
-  void ShellLayoutController::applyLoadedLayout(std::string presetId,
-                                                uimodel::LayoutDocument document,
-                                                uimodel::PreparedLayout preparedLayout,
-                                                uimodel::LayoutComponentStateDocument componentState,
-                                                bool const usingCustomLayout)
+  bool ShellLayoutController::tryApplyLoadedLayout(std::string presetId,
+                                                   uimodel::LayoutDocument document,
+                                                   uimodel::PreparedLayout preparedLayout,
+                                                   uimodel::LayoutComponentStateDocument componentState,
+                                                   bool const usingCustomLayout)
   {
     auto optBuildSnapshot = _session.buildSnapshot(componentState, false);
 
     if (!optBuildSnapshot)
     {
       APP_LOG_ERROR("ShellLayoutController: Layout component-state generation is exhausted");
-      return;
+      return false;
     }
 
     // A rejected native candidate has already rolled back its widget handoff.
@@ -848,7 +849,7 @@ namespace ao::gtk
       APP_LOG_ERROR("ShellLayoutController: Failed to prepare built-in GTK layout for preset '{}': {}",
                     presetId,
                     pendingRes.error().message);
-      return;
+      return false;
     }
 
     for (auto const& diagnostic : uimodel::validateStatefulLayoutNodeIds(preparedLayout, _registry.schema()))
@@ -871,16 +872,32 @@ namespace ao::gtk
       }
     }
 
-    _session.apply(std::move(document), std::move(componentState), pendingRes->generation());
+    _session.apply(std::move(document), std::move(componentState), pendingRes->generation(), true);
     _host.commit(std::move(*pendingRes));
+    return true;
   }
 
-  void ShellLayoutController::openEditor(AppConfigStore& configStore)
+  void ShellLayoutController::openEditor()
   {
-    auto prefs = rt::AppPrefsState{};
-    configStore.loadAppPrefs(prefs);
+    if (_loadState != LoadState::Idle)
+    {
+      _loadState = LoadState::EditorRequested;
+      return;
+    }
 
-    auto const initialPresetId = uimodel::LayoutSession::activeOrDefaultPresetId(_session.presetId());
+    if (_session.presetId().empty())
+    {
+      return;
+    }
+
+    if (_editorDialogPtr)
+    {
+      _editorDialogPtr->present();
+      return;
+    }
+
+    _session.flushComponentState();
+    auto const initialPresetId = std::string{_session.presetId()};
     auto const initialThemeId = std::string{uimodel::themePresetId(_themeCoordinator.activeTheme())};
 
     auto loader = [storePtr = _layoutStorePtr,
@@ -1088,17 +1105,22 @@ namespace ao::gtk
   {
     auto const presetFailure = [this](std::string_view id, Error error)
     {
-      error.message = i18n::requiredFormat(_textCatalog,
-                                           SharedMessageId::LayoutValidationPreset,
-                                           {{"preset", diagnosticText(id)}, {"detail", diagnosticText(error.message)}});
+      error.message = layout::editor::presetDiagnostic(_textCatalog, id, error.message);
       return std::unexpected{std::move(error)};
     };
     auto const edits = presetEdits(result);
     auto preparedModified = std::map<std::string, uimodel::PreparedLayout, std::less<>>{};
     auto const stateFor = [&](std::string const& id, uimodel::PreparedLayout const& prepared)
     {
-      return componentStateForEditorSave(
-        _componentStateStorePtr.get(), id, result.stateResets.contains(id), prepared, _registry.schema());
+      if (result.stateResets.contains(id))
+      {
+        return uimodel::LayoutSession::emptyComponentState(id);
+      }
+
+      auto state =
+        id == _session.presetId() ? _session.componentState() : loadComponentState(_componentStateStorePtr.get(), id);
+      uimodel::pruneComponentState(state, prepared, _registry.schema());
+      return state;
     };
 
     for (auto const& [id, doc] : edits)
@@ -1152,6 +1174,13 @@ namespace ao::gtk
 
     if (_componentStateStorePtr)
     {
+      auto const& previousPreset = _session.componentState().preset;
+
+      if (result.activePresetId != previousPreset && !result.stateResets.contains(previousPreset))
+      {
+        _session.flushComponentState();
+      }
+
       for (auto const& [id, prepared] : preparedModified)
       {
         if (!result.stateResets.contains(id))
@@ -1171,7 +1200,10 @@ namespace ao::gtk
       _themeCoordinator.setTheme(uimodel::themePresetFromId(prefsRes->lastThemePreset));
     }
 
-    _session.apply(result.activeDocument, std::move(nextComponentState), pendingRes->generation());
+    _session.apply(result.activeDocument,
+                   std::move(nextComponentState),
+                   pendingRes->generation(),
+                   !result.stateResets.contains(result.activePresetId));
     _host.commit(std::move(*pendingRes));
     return {};
   }
@@ -1311,7 +1343,7 @@ namespace ao::gtk
       }
       else
       {
-        _componentStateStorePtr->save(presetId, promotedState);
+        std::ignore = _componentStateStorePtr->trySave(presetId, promotedState);
       }
     }
 

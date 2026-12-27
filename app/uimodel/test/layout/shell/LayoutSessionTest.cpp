@@ -38,9 +38,10 @@ namespace ao::uimodel::test
     public:
       std::optional<LayoutComponentStateDocument> load(std::string_view /*presetId*/) const override { return {}; }
 
-      void save(std::string_view const presetId, LayoutComponentStateDocument const& document) override
+      bool trySave(std::string_view const presetId, LayoutComponentStateDocument const& document) override
       {
         _saved.emplace_back(std::string{presetId}, document);
+        return true;
       }
 
       bool tryPrune(std::string_view /*presetId*/,
@@ -333,6 +334,25 @@ namespace ao::uimodel::test
     session.flushComponentState();
     REQUIRE(store.saved().size() == 1);
     CHECK(store.saved().front().second.components.at(node.id).state.at("positionPercent").asDouble() == 0.6);
+  }
+
+  TEST_CASE("ComponentStateBinding - edit mode silences the live tree even before a preview commits")
+  {
+    auto store = RecordingStateStore{};
+    auto session = LayoutSession{&store};
+    auto const state = LayoutComponentStateDocument{.preset = "classic"};
+    auto const optSnapshot = session.buildSnapshot(state, false);
+    REQUIRE(optSnapshot);
+    session.apply({}, state, optSnapshot->generation());
+    auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, splitNode());
+    REQUIRE(binding.canWrite());
+    session.setEditMode(true);
+    CHECK_FALSE(binding.canWrite());
+    binding.write(positionState(0.5));
+    CHECK(store.saved().empty());
+    CHECK(session.componentState().components.empty());
+    session.setEditMode(false);
+    CHECK(binding.canWrite());
   }
 
   TEST_CASE("ComponentStateBinding - static eligibility prerequisites independently suppress writes")

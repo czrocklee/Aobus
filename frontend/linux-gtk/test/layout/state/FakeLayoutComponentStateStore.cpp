@@ -38,12 +38,13 @@ namespace ao::gtk::layout::test
     return std::nullopt;
   }
 
-  void FakeLayoutComponentStateStore::save(std::string_view const presetId,
-                                           uimodel::LayoutComponentStateDocument const& doc)
+  bool FakeLayoutComponentStateStore::trySave(std::string_view const presetId,
+                                              uimodel::LayoutComponentStateDocument const& doc)
   {
     _statePtr->document = doc;
     _statePtr->document.preset = presetId;
     ++_statePtr->saveCount;
+    return true;
   }
 
   bool FakeLayoutComponentStateStore::tryPrune(std::string_view /*presetId*/,

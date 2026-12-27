@@ -14,6 +14,8 @@
 #include "linux-gtk/app/ThemeCoordinator.h"
 #include "linux-gtk/app/WindowState.h"
 #include "linux-gtk/layout/document/LayoutPresets.h"
+#include "linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/playback/OutputDevicePopover.h"
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkLayoutTestSupport.h"
@@ -111,6 +113,23 @@ namespace ao::gtk::test
           .outputDeviceIntent = uimodel::OutputDeviceIntent::recordedBy(
             [this](audio::OutputDeviceSelection const& selection) { optOutputSelectionRequested = selection; }),
         }};
+
+      Gtk::Paned& currentPaned(AllocationHost& allocationHost)
+      {
+        allocationHost.allocateChild(1000, 400);
+        auto* const paned = findWidget<Gtk::Paned>(controller.host());
+        REQUIRE(paned != nullptr);
+        return *paned;
+      }
+
+      double savedClassicPosition(LayoutNode const& split) const
+      {
+        auto const optSaved = componentStateStorePtr->load("classic");
+        REQUIRE(optSaved);
+        auto const optEntry = resolveComponentState(*optSaved, split);
+        REQUIRE(optEntry);
+        return optEntry->state.at("positionPercent").asDouble();
+      }
     };
 
     AppDialog* findSaveErrorDialog()
@@ -199,7 +218,7 @@ namespace ao::gtk::test
         .baselineHash = componentBaselineHash(split),
         .state = {{"positionPercent", LayoutValue{percent}}},
       };
-      store.save(preset, state);
+      REQUIRE(store.trySave(preset, state));
     }
 
     uimodel::LayoutNode const* findNodeById(uimodel::LayoutNode const& node, std::string_view id)
@@ -324,6 +343,8 @@ namespace ao::gtk::test
     auto fixture = ShellLayoutControllerFixture{};
     auto& controller = fixture.controller;
 
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     REQUIRE(controller.editorDialog() == nullptr);
 
     controller.activateAction("shell.editLayout");
@@ -356,7 +377,7 @@ namespace ao::gtk::test
       return *paned;
     };
     REQUIRE(currentPaned().get_position() == 1200);
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     auto& combo = presetCombo(*dialog);
@@ -486,7 +507,7 @@ namespace ao::gtk::test
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "custom-classic"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     presetCombo(*dialog).set_active_id("modern");
@@ -550,11 +571,12 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - editor retirement preserves a replacement beyond the old hide callback")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     auto const topLevelCount = Gtk::Window::list_toplevels().size();
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
@@ -566,7 +588,7 @@ namespace ao::gtk::test
     CHECK_FALSE(controller.layoutSession().isEditMode());
     CHECK(Gtk::Window::list_toplevels().size() == topLevelCount + 1);
 
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     auto* const replacementDialog = controller.editorDialog();
     REQUIRE(replacementDialog != nullptr);
     REQUIRE(replacementDialog != dialog);
@@ -629,6 +651,98 @@ namespace ao::gtk::test
       CHECK(controller.activeLayout().root.type == "box");
       CHECK(findNodeById(controller.activeLayout().root, "modern-bar") != nullptr);
     }
+  }
+
+  TEST_CASE("ShellLayoutController - startup edits wait for the latest layout load", "[concurrency]")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const generation = controller.layoutSession().generation();
+    auto const owners = fixture.componentStateStorePtr.use_count();
+    auto const supersede = GENERATE(false, true);
+    CAPTURE(supersede);
+
+    if (supersede)
+    {
+      auto const dir = fixture.tempDir / "layouts";
+      std::filesystem::create_directories(dir);
+      std::ofstream{dir / "classic.yaml"} << "layout:\n  version: 99\n  root: future-layout\n";
+      controller.loadLayout();
+      controller.openEditor();
+    }
+
+    auto prefs = rt::AppPrefsState{};
+    prefs.lastLayoutPreset = "modern";
+    fixture.configStorePtr->saveAppPrefs(prefs);
+    controller.loadLayout();
+
+    if (!supersede)
+    {
+      controller.openEditor();
+    }
+
+    CHECK(controller.editorDialog() == nullptr);
+    CHECK_FALSE(controller.layoutSession().isEditMode());
+    CHECK(controller.layoutSession().generation() == generation);
+    // Each load retains the store through presentation, regardless of callback order.
+    REQUIRE(tryPumpGtkEventsUntil([&] { return fixture.componentStateStorePtr.use_count() == owners; }));
+    CHECK(fixture.runtimeFixture.runtime().notifications().feed().entries.empty());
+    CHECK(controller.layoutSession().generation() == generation + 2);
+    CHECK(controller.layoutSession().presetId() == "modern");
+    REQUIRE(controller.layoutSession().isEditMode());
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    CHECK(dialog->selectedPresetId() == "modern");
+    CHECK(findNodeById(dialog->document().root, "modern-bar") != nullptr);
+    dialog->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    CHECK(findNodeById(controller.activeLayout().root, "modern-bar") != nullptr);
+  }
+
+  TEST_CASE("ShellLayoutController - a stale reload cannot drop an editor request after a panel reset", "[concurrency]")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    auto prefs = rt::AppPrefsState{};
+    prefs.lastLayoutPreset = "modern";
+    fixture.configStorePtr->saveAppPrefs(prefs);
+    controller.loadLayout();
+    auto const generation = controller.layoutSession().generation();
+    controller.resetRuntimeLayoutState();
+    REQUIRE(controller.layoutSession().generation() == generation + 1);
+    controller.openEditor();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.editorDialog() != nullptr; }));
+    CHECK(controller.editorDialog()->selectedPresetId() == "classic");
+    CHECK(controller.layoutSession().presetId() == "classic");
+    controller.editorDialog()->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+  }
+
+  TEST_CASE("ShellLayoutController - a failed startup tree discards its queued editor request")
+  {
+    bool attempted = false;
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    controller.registry().registerSharedComponent("box",
+                                                  [&attempted](layout::LayoutBuildContext&, LayoutNode const&)
+                                                  {
+                                                    attempted = true;
+                                                    return std::unique_ptr<layout::LayoutComponent>{};
+                                                  });
+    controller.loadLayout();
+    controller.openEditor();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return attempted; }));
+    CHECK(controller.editorDialog() == nullptr);
+    CHECK(controller.layoutSession().presetId().empty());
+    CHECK_FALSE(controller.layoutSession().isEditMode());
+
+    REQUIRE(fixture.storePtr->save(LayoutDocument{.root = splitNode("retry")}, "classic"));
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "retry"; }));
+    CHECK(controller.editorDialog() == nullptr);
+    CHECK(findWidget<Gtk::Paned>(controller.host()) != nullptr);
   }
 
   TEST_CASE("ShellLayoutController - a layout load keeps the preset preferred when it started", "[concurrency]")
@@ -731,7 +845,6 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - the layout editor reports a preset a newer version saved")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
     auto const layoutsDir = fixture.tempDir / "layouts";
     std::filesystem::create_directories(layoutsDir);
@@ -745,7 +858,7 @@ namespace ao::gtk::test
     auto const& notifications = fixture.runtimeFixture.runtime().notifications();
     REQUIRE(notifications.feed().entries.empty());
 
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
@@ -770,7 +883,7 @@ namespace ao::gtk::test
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     REQUIRE(findWidgetByClass<Gtk::Widget>(controller.host(), "wrapped-spacer") != nullptr);
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     auto* const tree = findWidget<Gtk::TreeView>(*dialog);
@@ -794,7 +907,7 @@ namespace ao::gtk::test
     auto& controller = fixture.controller;
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     presetCombo(*dialog).set_active_id("modern");
@@ -818,13 +931,12 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - over-budget editor preview preserves the active GTK tree")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
 
     auto* const dialog = controller.editorDialog();
@@ -873,7 +985,7 @@ namespace ao::gtk::test
     auto const originalTime = backdateWriteTime(config);
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     auto const childCount = dialog->document().root.children.size();
@@ -905,7 +1017,7 @@ namespace ao::gtk::test
     auto const classicTime = backdateWriteTime(classic);
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "custom"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     addRootSpacer(*dialog);
@@ -955,7 +1067,7 @@ namespace ao::gtk::test
     auto& controller = fixture.controller;
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     presetCombo(*dialog).set_active_id("modern");
@@ -1029,7 +1141,7 @@ namespace ao::gtk::test
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     REQUIRE(fixture.configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup) == newer);
     auto const childCount = controller.activeLayout().root.children.size();
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
 
@@ -1122,7 +1234,7 @@ namespace ao::gtk::test
       << "runtime:\n  version: 1\n  lastLayoutPreset: classic\n  lastThemePreset: classic\nwindow:\n  width: 1234\n";
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "custom"; }));
-    controller.openEditor(*fixture.configStorePtr);
+    controller.openEditor();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
     resetPreset(*dialog);
@@ -1200,7 +1312,7 @@ namespace ao::gtk::test
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
 
     auto* const dialog = controller.editorDialog();
@@ -1228,6 +1340,157 @@ namespace ao::gtk::test
     drainGtkEvents();
   }
 
+  TEST_CASE("ShellLayoutController - entering the editor checkpoints the latest pending divider position")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const doc = LayoutDocument{.root = splitNode("divider")};
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "divider"; }));
+    auto allocationHost = AllocationHost{controller.host()};
+
+    {
+      auto& live = fixture.currentPaned(allocationHost);
+      REQUIRE(live.get_position() == 200);
+      live.set_position(310);
+      live.set_position(460);
+    }
+
+    auto const optLive = resolveComponentState(controller.layoutSession().componentState(), doc.root);
+    REQUIRE(optLive);
+    CHECK(optLive->state.at("positionPercent").asDouble() == 0.46);
+    CHECK_FALSE(fixture.componentStateStorePtr->load("classic"));
+
+    auto const save = GENERATE(false, true);
+    auto const inaccessibleState = save && GENERATE(false, true);
+    CAPTURE(save, inaccessibleState);
+
+    if (inaccessibleState)
+    {
+      auto const stateDir = fixture.tempDir / "layout-state";
+      std::filesystem::create_directory_symlink(stateDir, stateDir);
+    }
+
+    controller.openEditor();
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    CHECK(fixture.currentPaned(allocationHost).get_position() == 460);
+    fixture.currentPaned(allocationHost).set_position(720);
+    dialog->response(save ? Gtk::ResponseType::OK : Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == nullptr);
+    CHECK(fixture.currentPaned(allocationHost).get_position() == 460);
+
+    if (inaccessibleState)
+    {
+      CHECK_FALSE(fixture.componentStateStorePtr->load("classic"));
+      return;
+    }
+
+    CHECK(fixture.savedClassicPosition(doc.root) == 0.46);
+  }
+
+  TEST_CASE("ShellLayoutController - switching presets retries a failed divider checkpoint only after Save succeeds")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const doc = LayoutDocument{.root = splitNode("divider")};
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    savePosition(*fixture.componentStateStorePtr, "classic", doc.root, 0.2);
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "divider"; }));
+    auto allocationHost = AllocationHost{controller.host()};
+    auto& paned = fixture.currentPaned(allocationHost);
+    REQUIRE(paned.get_position() == 200);
+    auto const stateDir = fixture.tempDir / "layout-state";
+    auto const backup = fixture.tempDir / "saved-state";
+    std::filesystem::rename(stateDir, backup);
+    std::filesystem::create_directory_symlink(stateDir, stateDir);
+    paned.set_position(460);
+    controller.openEditor();
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    auto const& session = controller.layoutSession();
+    REQUIRE(session.checkpointRevision() != session.interactionRevision());
+    REQUIRE(std::filesystem::remove(stateDir));
+    std::filesystem::rename(backup, stateDir);
+    presetCombo(*dialog).set_active_id("modern");
+
+    auto const config = fixture.tempDir / "config.yaml";
+    REQUIRE(std::filesystem::create_directory(config));
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == dialog);
+    REQUIRE(session.presetId() == "classic");
+    CHECK(fixture.savedClassicPosition(doc.root) == 0.2);
+    auto* const error = findSaveErrorDialog();
+    REQUIRE(error != nullptr);
+    error->close();
+    drainGtkEvents();
+    REQUIRE(std::filesystem::remove(config));
+
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == nullptr);
+    REQUIRE(session.presetId() == "modern");
+    CHECK(fixture.savedClassicPosition(doc.root) == 0.46);
+  }
+
+  TEST_CASE("ShellLayoutController - a reload keeps divider changes made before its callback", "[concurrency]")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const doc = LayoutDocument{.root = splitNode("divider")};
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "divider"; }));
+    auto allocationHost = AllocationHost{controller.host()};
+    auto& paned = fixture.currentPaned(allocationHost);
+    REQUIRE(paned.get_position() == 200);
+    auto replacement = doc;
+    replacement.root.children.front().id = "reloaded";
+    REQUIRE(fixture.storePtr->save(replacement, "classic"));
+    auto const stateDir = fixture.tempDir / "layout-state";
+
+    SECTION("movement while the worker owns an older snapshot")
+    {
+      controller.loadLayout();
+      paned.set_position(460);
+    }
+
+    SECTION("the checkpoint before the reload cannot write the state file")
+    {
+      std::filesystem::create_directory_symlink(stateDir, stateDir);
+      paned.set_position(460);
+      controller.loadLayout();
+    }
+
+    controller.openEditor();
+    CHECK(controller.editorDialog() == nullptr);
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.editorDialog() != nullptr; }));
+    auto const checkReload = [&](LayoutDocument const& layout)
+    {
+      CHECK(findNodeById(layout.root, "reloaded") != nullptr);
+      CHECK(fixture.currentPaned(allocationHost).get_position() == 460);
+    };
+    checkReload(controller.editorDialog()->document());
+    controller.editorDialog()->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    checkReload(controller.activeLayout());
+
+    if (std::filesystem::is_symlink(stateDir))
+    {
+      REQUIRE(std::filesystem::remove(stateDir));
+      auto const generation = controller.layoutSession().generation();
+      controller.loadLayout();
+      REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().generation() > generation; }));
+      checkReload(controller.activeLayout());
+    }
+
+    CHECK(fixture.savedClassicPosition(replacement.root) == 0.46);
+  }
+
   TEST_CASE("ShellLayoutController - editor cancel restores a persistable shell generation")
   {
     auto fixture = ShellLayoutControllerFixture{};
@@ -1244,7 +1507,7 @@ namespace ao::gtk::test
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
 
     auto* const dialog = controller.editorDialog();
@@ -1283,7 +1546,7 @@ namespace ao::gtk::test
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
 
     auto* const dialog = controller.editorDialog();
@@ -1328,7 +1591,7 @@ namespace ao::gtk::test
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
 
-    controller.openEditor(*configStorePtr);
+    controller.openEditor();
     drainGtkEvents();
 
     auto* const dialog = controller.editorDialog();
@@ -1437,16 +1700,9 @@ namespace ao::gtk::test
     auto const layoutPath = tempDir / "layouts" / "classic.yaml";
     auto const original = ao::test::readFile(layoutPath);
 
-    auto stateDoc = uimodel::LayoutComponentStateDocument{.preset = "classic"};
     auto const* split = findNodeById(doc.root, "main-paned");
     REQUIRE(split != nullptr);
-    stateDoc.components["main-paned"] = uimodel::LayoutComponentStateEntry{
-      .type = "split",
-      .stateVersion = uimodel::kStateEntryVersion,
-      .baselineHash = uimodel::componentBaselineHash(*split),
-      .state = {{"positionPercent", uimodel::LayoutValue{0.42}}},
-    };
-    componentStateStorePtr->save("classic", stateDoc);
+    savePosition(*componentStateStorePtr, "classic", *split, 0.42);
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
@@ -1476,14 +1732,7 @@ namespace ao::gtk::test
     auto const* split = findNodeById(doc.root, "main-paned");
     REQUIRE(split != nullptr);
 
-    auto stateDoc = uimodel::LayoutComponentStateDocument{.preset = "classic"};
-    stateDoc.components["main-paned"] = uimodel::LayoutComponentStateEntry{
-      .type = "split",
-      .stateVersion = uimodel::kStateEntryVersion,
-      .baselineHash = uimodel::componentBaselineHash(*split),
-      .state = {{"positionPercent", uimodel::LayoutValue{0.42}}},
-    };
-    componentStateStorePtr->save("classic", stateDoc);
+    savePosition(*componentStateStorePtr, "classic", *split, 0.42);
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
@@ -1521,7 +1770,7 @@ namespace ao::gtk::test
       .baselineHash = componentBaselineHash(*detail),
       .state = {{"size", LayoutValue{std::int64_t{437}}}, {"revealed", LayoutValue{true}}},
     };
-    fixture.componentStateStorePtr->save("classic", state);
+    REQUIRE(fixture.componentStateStorePtr->trySave("classic", state));
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     REQUIRE(resolveComponentState(controller.layoutSession().componentState(), *detail));
@@ -1572,7 +1821,7 @@ namespace ao::gtk::test
           {"revealed", uimodel::LayoutValue{false}},
         },
     };
-    componentStateStorePtr->save("classic", stateDoc);
+    REQUIRE(componentStateStorePtr->trySave("classic", stateDoc));
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
@@ -1689,6 +1938,8 @@ namespace ao::gtk::test
                                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
                                               }};
       controller.loadLayout();
+      controller.openEditor();
+      CHECK(controller.editorDialog() == nullptr);
     }
 
     REQUIRE(tryPumpGtkEventsUntil(

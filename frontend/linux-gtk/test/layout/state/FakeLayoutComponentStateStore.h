@@ -30,7 +30,7 @@ namespace ao::gtk::layout::test
     FakeLayoutComponentStateStore& operator=(FakeLayoutComponentStateStore&&) = delete;
 
     std::optional<uimodel::LayoutComponentStateDocument> load(std::string_view presetId) const override;
-    void save(std::string_view presetId, uimodel::LayoutComponentStateDocument const& doc) override;
+    bool trySave(std::string_view presetId, uimodel::LayoutComponentStateDocument const& doc) override;
     bool tryPrune(std::string_view presetId,
                   uimodel::PreparedLayout const& layout,
                   uimodel::LayoutSchema const& schema) override;
