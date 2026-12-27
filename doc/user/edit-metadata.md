@@ -20,7 +20,7 @@ To record a deliberate blank title across multiple tracks—or on a single track
 
 - **GTK or Windows:** Open **Properties** / **Properties…**, turn on **Clear Title for _N_ track(s)**, and choose **Save**.
 - **TUI:** Open **Track Properties** (`e`), focus **Title**, press `Ctrl+D`, and press `Ctrl+S`.
-- **CLI:** Run `aobus -C /music track update 42 --title ''` (replacing `42` with the target track ID or `--filter`).
+- **CLI:** Preview with `aobus -C /music track update --dry-run 42 --title ""` (replace `42` with the track ID or `--filter` and a predicate). Keep `--dry-run` before the [field options](../reference/cli/command.md#command-inventory). Verify the preview, then remove `--dry-run` to commit.
 
 ## Edit Credits
 
@@ -61,8 +61,8 @@ Press `t` (`:tags`) for quick tag editing, or press `e` (`:edit` / `:properties`
 Preview a filtered or single-track update with `--dry-run`, verify the matched track count, and rerun without `--dry-run` to commit ([CLI command reference](../reference/cli/command.md)):
 
 ```bash
-aobus -C /music -O json track update --filter '$album = "Kind of Blue"' \
-  --album-artist "Miles Davis" --set source=curated --dry-run
+aobus -C /music -O json track update --dry-run --filter '$album = "Kind of Blue"' \
+  --album-artist "Miles Davis" --set source=curated
 ```
 
 ## Related documents

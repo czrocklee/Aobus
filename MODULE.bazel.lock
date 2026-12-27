@@ -200,7 +200,7 @@
   "moduleExtensions": {
     "//bazel:dependencies.bzl%dependencies": {
       "general": {
-        "bzlTransitiveDigest": "8bupRMMSTKQ7a0H90lzf2qQDAlfWLcOBac7Jc4TL9o8=",
+        "bzlTransitiveDigest": "R40R95nRJ3ddZ0sdN48p/an9mcARQo6cbQ/bL7/IP40=",
         "usagesDigest": "xq8tDLFxkt99+Cam7irGlY+r5AqIF1Jz2wKQMKyaC90=",
         "recordedInputs": [
           "REPO_MAPPING:,aobus_environment +dependencies+aobus_environment",
@@ -246,7 +246,7 @@
     },
     "//bazel/lint:policy.bzl%lint_policy": {
       "general": {
-        "bzlTransitiveDigest": "W7cYMviAzqAKGxj0AdcM09Ot7cIhUNM0vKjnaTGZ3pc=",
+        "bzlTransitiveDigest": "BV24Bmzevefz4UbYjf5XqDk5yXxiEkWCNqjvsFNJBSg=",
         "usagesDigest": "RvowExNtaGUaK4UBSm0aLtioKISo5vgPyeT4Dxpg7io=",
         "recordedInputs": [
           "REPO_MAPPING:,aobus_environment +dependencies+aobus_environment"
@@ -261,7 +261,7 @@
     },
     "//bazel/lint:sdk.bzl%lint_sdk": {
       "general": {
-        "bzlTransitiveDigest": "0WT1iil+vHrjAeoFSUBMTI9M9xK1/T8TaziTonL2Mqk=",
+        "bzlTransitiveDigest": "yhgcrjI3qtaMnaeb3aN52s2aQ9dA+1f1g0aYoPOqQRs=",
         "usagesDigest": "4Oi/yYx1qHfRWvvXoW6P8bD3uLQefL1QbxMhi0ezvLM=",
         "recordedInputs": [
           "REPO_MAPPING:,aobus_environment +dependencies+aobus_environment"

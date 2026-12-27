@@ -39,7 +39,7 @@ Keep these compatibility and boundary rules in mind:
 1. Run a dry run in the exact mode you intend to apply:
 
    ```bash
-   aobus -C /target -O json lib import /backup/library.yaml --mode restore --dry-run
+   aobus -C /target -O json lib import --dry-run /backup/library.yaml --mode restore
    ```
 
    Inspect `payloadVersion`, `payloadMode`, `targetScope`, the track and List create/update/delete counts, `danglingReferencesIgnored`, and `invalidFiltersKept`. Lists counted under `invalidFiltersKept` restore with their filter text preserved and show zero members until you fix the filter.
@@ -58,7 +58,7 @@ Keep these compatibility and boundary rules in mind:
 
 - **GTK desktop (Restore only):** Choose **File → Import Library Data…**, select a `.yaml` file, review the scope and counts in **Confirm Restore**, and choose **Restore Library** or **Restore Lists**.
 - **Windows desktop (Merge or Restore):** Choose **More → Import Library Data…** in Modern mode or **File → Import Library Data…** in Classic mode, select **Merge (keep records outside the backup)** or **Restore (replace the backup scope after preview)**, and choose **Next** to pick the `.yaml` file.
-  - **Merge** applies immediately after you select the file without showing a preview dialog; run the CLI `--mode merge --dry-run` command first when you need a preview.
+  - **Merge** applies immediately after you select the file without showing a preview dialog; use `lib import --dry-run` with `--mode merge` first when you need a preview.
   - **Restore** opens **Confirm Restore** so you can verify counts before choosing **Restore Library** or **Restore Lists**.
 
 Canceling any dialog or file chooser leaves the library unchanged.

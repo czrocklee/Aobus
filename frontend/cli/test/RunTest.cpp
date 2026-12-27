@@ -4,23 +4,24 @@
 #include "cli/test/CliTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/AppVersion.h>
+#include <ao/yaml/RymlAdapter.h>
 
-#include <CLI/Error.hpp>
+#include <CLI/CLI.hpp>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #ifdef _WIN32
 #include <ao/utility/Path.h>
-#include <ao/yaml/RymlAdapter.h>
 
 #include <windows.h>
 
-#include <array>
 #include <iterator>
 #else
 #include <stdlib.h> // NOLINT(modernize-deprecated-headers) -- POSIX setenv/unsetenv require this header.
 #endif
 
+#include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <initializer_list>
@@ -35,6 +36,17 @@ namespace ao::cli::test
   namespace
   {
     namespace fs = std::filesystem;
+
+    void checkOnlyList(CliFixture const& fixture, std::string_view name, std::string_view description)
+    {
+      auto const result = fixture.run({"-Ojson", "list.show"});
+      REQUIRE(result.status == 0);
+      auto const tree = parseYaml(result.out);
+      auto const lists = tree.rootref()["lists"];
+      REQUIRE(lists.num_children() == 1);
+      CHECK(yaml::scalarView(lists[0]["name"]) == name);
+      CHECK(yaml::scalarView(lists[0]["description"]) == description);
+    }
 
 #ifdef _WIN32
     constexpr auto kNamespaceRootError =
@@ -284,6 +296,126 @@ namespace ao::cli::test
     CHECK(extra.status == static_cast<int>(CLI::ExitCodes::ExtrasError));
     CHECK(extra.out.empty());
     CHECK(contains(extra.err, "--unknown"));
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - empty attached scalar values fail before a command can open the library")
+  {
+    auto const fixture = CliFixture{};
+    auto const reject = [&fixture](std::initializer_list<std::string_view> args, std::string_view option)
+    {
+      auto const result = fixture.run(args);
+      CAPTURE(args, result.out, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, option));
+      CHECK(contains(result.err, "empty attached value"));
+    };
+
+    reject({"list", "create", "--name=X", "--desc=", "--dry-run"}, "--desc");
+    reject({"list.create", "--name=X", "--create.desc=", "--help"}, "--desc");
+    reject({"list.create", "--name=X", "--list.create.d=", "--list.create.dry-run"}, "--desc");
+    reject({"list.create", "--name=", "operand"}, "--name");
+    reject({"list.create", "--name="}, "--name");
+    reject({"list.create", "--help", "--name="}, "--name");
+    reject({"lib.import", "--input=", "--dry-run"}, "--input");
+#ifdef _WIN32
+    reject({"list.create", "--name=X", "/desc:", "--dry-run"}, "--desc");
+    reject({"list.create", "--name=X", "/list.create.d:", "--dry-run"}, "--desc");
+#endif
+
+    auto const show = fixture.run({"track.show", "--filter="});
+    CHECK(show.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+    CHECK(contains(show.err, "--filter"));
+    CHECK_FALSE(contains(show.err, "--dry-run"));
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+#ifdef _WIN32
+  TEST_CASE("CLI - Windows dotted options reject mixed separators without rewriting values")
+  {
+    auto const fixture = CliFixture{};
+
+    for (auto const* option : {"/list.create.name=A:B", "/list.create.n=A:B", "/create.name=A", "/list.create.name="})
+    {
+      CAPTURE(option);
+      auto const result = fixture.run({"list.create", option});
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "--name"));
+    }
+
+    CHECK(fs::is_empty(fixture.root()));
+    REQUIRE(fixture.run({"list.create", "/list.create.name:A:B", "/create.d:A=B"}).status == 0);
+    checkOnlyList(fixture, "A:B", "A=B");
+  }
+#endif
+
+  TEST_CASE("CLI - assignments on unknown options retain extras and help handling")
+  {
+    auto const fixture = CliFixture{};
+    auto const checkUnknown = [&fixture](std::string_view option)
+    {
+      CAPTURE(option);
+      auto const unknown = fixture.run({"list.create", "--name=X", option});
+      CHECK(unknown.status == static_cast<int>(CLI::ExitCodes::ExtrasError));
+      CHECK(contains(unknown.err, option));
+      auto const help = fixture.run({"list.create", "--name=X", option, "--help"});
+      CHECK(help.status == 0);
+      CHECK(contains(help.out, "list create"));
+    };
+    checkUnknown("--unknown=");
+#ifdef _WIN32
+    checkUnknown("/unknown=x");
+    checkUnknown("/list.create.unknown=x");
+#endif
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - short options keep a literal equals sign alongside dotted aliases")
+  {
+    auto const fixture = CliFixture{};
+    REQUIRE(fixture.run({"list.create", "--list.create.n=Alias", "-d="}).status == 0);
+    checkOnlyList(fixture, "Alias", "=");
+  }
+
+  TEST_CASE("CLI - subcommands inherit the opt-in policy for empty attached values")
+  {
+    auto const parse = [](bool strict)
+    {
+      constexpr auto kArgs = std::to_array<char const*>({"probe", "child", "--name=", "next"});
+      auto name = std::string{};
+      auto app = CLI::App{};
+
+      if (strict)
+      {
+        app.strict_attached_values();
+      }
+
+      app.add_subcommand("child")->add_option("--name", name)->required();
+      app.parse(static_cast<std::int32_t>(kArgs.size()), kArgs.data());
+      return name;
+    };
+
+    CHECK_THROWS_AS(parse(true), CLI::ArgumentMismatch);
+    CHECK(parse(false) == "next");
+  }
+
+  TEST_CASE("CLI - an empty attached root cannot turn the preview flag into a directory")
+  {
+    auto const fixture = CliFixture{};
+    auto const other = ao::test::TempDir{};
+    auto const cwd = CurrentPathGuard{other.path()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", fixture.root()};
+    auto const unintended = other.path() / "--dry-run";
+    REQUIRE(fs::create_directory(unintended));
+
+    auto const result =
+      runArgs({"aobus", "list.create", "--name=WrongRoot", "--root=", "--dry-run"}, fixture.cacheDirectory());
+    CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+    CHECK(result.out.empty());
+    CHECK(contains(result.err, "--root"));
+    CHECK(fs::is_empty(unintended));
     CHECK(fs::is_empty(fixture.root()));
   }
 

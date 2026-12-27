@@ -78,15 +78,22 @@ tooling only, separate from the portal's NuGet CPython.
 
 Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
 
-- **`config/vcpkg/ports/cli11`:** Both providers use `dotted-option-selection.patch`
-  to apply the fix proposed in [CLI11 #1527](https://github.com/CLIUtils/CLI11/pull/1527)
-  to CLI11 2.7.2. Without it, dotted options can run a command repeatedly and
-  write duplicate lists. Retire the overlay, Nix patch and SDK revision check
-  when both providers ship the fix and the dotted list and track cases in
-  `//frontend/cli:cli_test` pass without the patch. On upgrade, verify that
-  [dotted options alone](https://github.com/CLIUtils/CLI11/issues/1529) remain
-  usage errors in Aobus: the command path check relies on CLI11 distinguishing
-  a selected subcommand from a parsed one.
+- **`config/vcpkg/ports/cli11`:** Both providers patch CLI11 2.7.2. Retire each
+  patch when `//frontend/cli:cli_test` verifies its contract without it on both
+  providers. Remove the overlay and SDK revision check with the last patch.
+  - `dotted-option-selection.patch` applies the fix proposed in
+    [CLI11 #1527](https://github.com/CLIUtils/CLI11/pull/1527) to prevent repeated
+    command callbacks and duplicate writes. On upgrade, verify that
+    [dotted options alone](https://github.com/CLIUtils/CLI11/issues/1529) remain
+    usage errors: Aobus distinguishes selected subcommands from parsed ones.
+  - `reject-empty-attached.patch` lets the CLI reject `--title=` before it can
+    consume `--dry-run` ([CLI11 #1531](https://github.com/CLIUtils/CLI11/issues/1531)).
+    It also rejects mixed Windows separators so dotted options cannot store
+    a rewritten value or consume the next argument in an immediate callback.
+    GTK and TUI keep CLI11's default. An upstream change that accepts `--title=`
+    as an empty string would clear titles on previously invalid invocations;
+    preserve the [CLI rejection rule](../reference/cli/command.md#command-inventory)
+    when replacing the patch.
 - **`config/vcpkg/ports/stb`:** Replaces `stb_image_resize2.h` v2.10 (which
   triggers UBSan in vertical edge-region math) with the hash-verified v2.18
   header already pinned in `shell.nix` while freezing other `stb` headers at the

@@ -9,7 +9,10 @@ let
   buildifierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/buildifier.json);
   prettierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/prettier.json);
   aobus-prettier = pkgs.prettier.override { nodejs = pkgs.nodejs_24; };
-  cli11Patches = [ ./config/vcpkg/ports/cli11/dotted-option-selection.patch ];
+  cli11Patches = [
+    ./config/vcpkg/ports/cli11/dotted-option-selection.patch
+    ./config/vcpkg/ports/cli11/reject-empty-attached.patch
+  ];
   rapidyamlPatches = [
     ./config/vcpkg/ports/ryml/escape-scalar-nul.patch
     ./config/vcpkg/ports/ryml/limit-alias-expansion.patch

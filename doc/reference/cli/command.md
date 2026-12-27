@@ -56,7 +56,9 @@ Specify exactly one complete command, such as `list create` or `list.create`. Pu
 
 General option rules:
 
-- Presence flags (`--dry-run`, `--descendants`, `--clear-credits`, `--confirm-destructive-restore`, `--verbose`, `--defer-fingerprint`, `--pending`, `--raw`, `--dict`, `--manifest`, `--meta`, `--resources`) take no value. Attached `=true` matches the bare flag; any other attached value (`=`, `={}`, `=false`) fails with CLI11 argument-mismatch status `114` before execution.
+- Attach values with `--name=value` or, on Windows, `/name:value`. Slash options reject `=` in place of `:` even in dotted names. `/list.create.name:A=B` sets the name to `A=B`; `/list.create.name=A:B` fails. A short option that takes a value uses the rest of its token literally: `-d=` sets the description to `=`.
+- Options that take one value reject an empty attached value (`--title=` or `/title:`) with exit `114` before execution. In Bash, `--title=""` is the same as `--title=`. Where allowed, pass an empty value as a separate argument. To preview a title clear, use `--dry-run --title ""`. Put `--dry-run` first in case the shell drops the empty argument: `--title --dry-run` writes the literal title `--dry-run`.
+- Presence flags (`--dry-run`, `--descendants`, `--clear-credits`, `--confirm-destructive-restore`, `--verbose`, `--defer-fingerprint`, `--pending`, `--raw`, `--dict`, `--manifest`, `--meta`, `--resources`) take no value. Attached `=true` (`:true` for Windows slash options) matches the bare flag. Any other attached value (`=`, `={}`, `=false`) fails with CLI11 argument-mismatch status `114` before execution.
 - `--output` is reserved by the global format option; file destinations use `-o, --output-file`.
 - `track dump` (with or without `--raw`), `list dump --raw`, and `lib dump --raw` support only `plain` output. `track dump` without `--id` dumps all tracks; an explicit `--id` must identify an existing track, including with `--raw`.
 - `--from` and `--to` on `lib relink` must be supplied together.
@@ -77,7 +79,7 @@ General option rules:
 
 At least one field or tag option is required. Unrecognized legacy flags (`--musician`, `--clear-musicians`, `--conductor`, `--ensemble`, `--soloist`) are rejected.
 
-- **Custom metadata and tags:** `--set`, `--unset`, `--add-tag`, and `--remove-tag` are repeatable and each accepts one or more literal text arguments per occurrence until the next recognized option, subcommand boundary, or `--` delimiter (which ends the vector and is consumed before option parsing resumes). The mandatory first operand may be option-like; attached `--option=VALUE` (or `/option:VALUE` on Windows) passes an option-like or empty first value unambiguously and still permits further space-separated operands. Brackets and commas (`[live]`, `[]`, `[[aabb]]`, `a,b`) remain literal text. `--set` splits at the first `=` (`--set '[source=manual]'` sets key `[source` to `manual]`); empty keys in `--set` or `--unset` are rejected, while empty custom values and empty tag names are valid. `--set` and `--unset` apply in argument order, so the last occurrence for an NFC-normalized key wins; distinct raw keys that collide under NFC normalization fail the command. `--set` rejects reserved [track-field ids](../library/model/track-field.md) (including `soloist`) and `credits` with `InvalidInput`; `musicians` is not reserved.
+- **Custom metadata and tags:** `--set`, `--unset`, `--add-tag`, and `--remove-tag` are repeatable and each accepts one or more literal text arguments per occurrence until the next recognized option, subcommand boundary, or `--` delimiter (which ends the vector and is consumed before option parsing resumes). The mandatory first operand may look like an option. Attach an empty or option-like first value with `--option=VALUE` or, on Windows, `/option:VALUE`. Further space-separated operands are allowed. Brackets and commas (`[live]`, `[]`, `[[aabb]]`, `a,b`) remain literal text. `--set` splits at the first `=` (`--set '[source=manual]'` sets key `[source` to `manual]`); empty keys in `--set` or `--unset` are rejected, while empty custom values and empty tag names are valid. `--set` and `--unset` apply in argument order, so the last occurrence for an NFC-normalized key wins; distinct raw keys that collide under NFC normalization fail the command. `--set` rejects reserved [track-field ids](../library/model/track-field.md) (including `soloist`) and `credits` with `InvalidInput`; `musicians` is not reserved.
 - **Atomic tag and metadata edits:** Supplying `--add-tag` or `--remove-tag` commits metadata and tags as one atomic properties mutation. Naming the same tag in both `--add-tag` and `--remove-tag`, or combining tag options with `--dry-run`, fails with `InvalidInput`.
 - **Title and scalar text:** `--title ""` records an explicit clear even when the title is already blank (repeating an already recorded clear is a no-op). Omitting `--title` preserves both text and clear state; nonempty text replaces the title and removes the clear. Scalar text whitespace is not trimmed.
 - **Recording date:** `--recording-date` trims surrounding ASCII whitespace, accepts canonical `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, clears the date when empty, and rejects invalid literals with `InvalidInput` before binding targets.
@@ -206,11 +208,11 @@ aobus -C /music track show --filter '$artist = "Miles Davis"' -O json
 aobus track update 42 --recording-date 1981-05-12 --credit soloist 'Glenn Gould' Piano --credit conductor 'Leonard Bernstein' ''
 aobus track update 42 --credit-scope performer --clear-credits
 aobus track update 42 --dry-run --credit performer 'Preview only' ''
-aobus track update 42 --composer "J. S. Bach" --set source=manual --dry-run
+aobus track update 42 --dry-run --composer "J. S. Bach" --set source=manual
 aobus track update 12 --genre Jazz --add-tag favourite --remove-tag inbox
 aobus lib export backup.yaml --mode full
 aobus lib resource export 3 --output-file cover.jpg
-aobus -O json lib import backup.yaml --mode restore --dry-run
+aobus -O json lib import --dry-run backup.yaml --mode restore
 aobus lib import backup.yaml --mode restore --confirm-destructive-restore
 ```
 
