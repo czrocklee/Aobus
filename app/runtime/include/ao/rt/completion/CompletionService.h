@@ -15,7 +15,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -139,10 +138,10 @@ namespace ao::rt
     };
 
     static Vocabulary creditVocabulary(library::CreditKind kind);
-    static std::optional<Vocabulary> categoryVocabulary(TrackField field);
     VocabularyCache& vocabularyCache(Vocabulary vocabulary);
+    VocabularyCache& vocabularyCache(TrackField field);
     std::span<VocabularyEntry const> vocabularyEntries(Vocabulary vocabulary);
-    std::span<DictionaryFrequency const> fieldFrequencies(TrackField field);
+    std::span<VocabularyEntry const> orderedEntries(VocabularyCache& cache);
 
     // The cached vocabularies carry no synchronization: every access (lazy rebuilds and dirty
     // invalidation) must happen on the thread that constructed the service. This holds today because
@@ -169,11 +168,10 @@ namespace ao::rt
 
     bool _snapshotDirty = true;
     bool _aggregateValuesReady = false;
-    std::array<bool, kTrackFieldCount> _valuesReady{};
 
     std::vector<VocabularyEntry> _titleFrequencies;
     std::array<VocabularyCache, kVocabularyCount> _vocabularies;
-    std::array<std::vector<DictionaryFrequency>, kTrackFieldCount> _valueFrequencies;
+    std::array<VocabularyCache, kTrackFieldCount> _fieldVocabularies;
     // Materializing another vocabulary may grow this map while earlier entries still borrow its alias spans.
     std::unordered_map<std::string, AliasRecord, utility::TransparentStringHash, utility::TransparentStringEqual>
       _aliases;
@@ -181,6 +179,5 @@ namespace ao::rt
     std::vector<TrackField> _aggregateFields;
     bool _aggregateIncludesTags = false;
     std::vector<VocabularyEntry> _aggregateValues;
-    std::array<std::vector<VocabularyEntry>, kTrackFieldCount> _values;
   };
 } // namespace ao::rt

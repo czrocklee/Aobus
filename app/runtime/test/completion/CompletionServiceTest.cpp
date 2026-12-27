@@ -30,6 +30,7 @@
 #include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/ordering/TextOrderingPolicy.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -37,6 +38,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -83,6 +85,8 @@ namespace ao::rt::test
 
         return {};
       }
+
+      std::size_t callCount() const noexcept { return _inputs.size(); }
 
       std::size_t callCount(std::string_view const text) const
       {
@@ -147,28 +151,45 @@ namespace ao::rt::test
   TEST_CASE("CompletionService - live locale change invalidates materialized vocabulary")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    library::test::addTrackWithUniqueFixtureUri(
-      libraryFixture.library(), library::test::TrackSpec{.title = "One", .artist = "ä"});
-    library::test::addTrackWithUniqueFixtureUri(
-      libraryFixture.library(), library::test::TrackSpec{.title = "Two", .artist = "z"});
+    libraryFixture.addTrack(library::test::TrackSpec{
+      .title = "One",
+      .artist = "ä",
+      .credits = {{.name = "Änne", .kind = library::CreditKind::Conductor}},
+    });
+    libraryFixture.addTrack(library::test::TrackSpec{
+      .title = "Two",
+      .artist = "z",
+      .credits = {{.name = "Zoe", .kind = library::CreditKind::Conductor}},
+    });
     auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto germanPolicyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     auto swedishPolicyRes = i18n::createIcuTextOrderingPolicy("sv-SE");
     REQUIRE(germanPolicyRes);
     REQUIRE(swedishPolicyRes);
 
-    auto completion = CompletionService{libraryFixture.library(), changes};
+    auto aliases = RecordingCompletionAliasPolicy{};
+    auto completion = CompletionService{libraryFixture.library(), changes, nullptr, &aliases};
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*germanPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"ä", 1}, {"z", 1}});
-    constexpr auto kFields = std::array{TrackField::Artist};
+    CHECK(pairs(completion.valuesFor(TrackField::Conductor)) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Änne", 1}, {"Zoe", 1}});
+    constexpr auto kFields = std::array{TrackField::Artist, TrackField::Conductor};
     auto const aggregate = completion.aggregateValues({.fields = kFields});
-    REQUIRE(aggregate.size() == 2);
+    REQUIRE(aggregate.size() == 4);
+    auto const aggregateBefore = sortedPairs(aggregate);
+    auto const aliasCalls = aliases.callCount();
+    REQUIRE(aliasCalls == 4);
 
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*swedishPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"z", 1}, {"ä", 1}});
-    CHECK(completion.aggregateValues({.fields = kFields}).data() == aggregate.data());
+    CHECK(pairs(completion.valuesFor(TrackField::Conductor)) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Zoe", 1}, {"Änne", 1}});
+    auto const aggregateAfter = completion.aggregateValues({.fields = kFields});
+    CHECK(aggregateAfter.data() == aggregate.data());
+    CHECK(sortedPairs(aggregateAfter) == aggregateBefore);
+    CHECK(aliases.callCount() == aliasCalls);
   }
 
   TEST_CASE("CompletionService - equal locale keys fall back to raw NFC bytes")
@@ -316,6 +337,59 @@ namespace ao::rt::test
     CHECK_FALSE(supportsTrackFieldValueCompletion(TrackField::Title));
     CHECK_FALSE(supportsTrackFieldValueCompletion(TrackField::Year));
     CHECK(service.valuesFor(TrackField::Title).empty());
+  }
+
+  TEST_CASE("CompletionService - an unsupported field does not load the snapshot")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto service = CompletionService{fixture.library(), changes};
+    REQUIRE(service.valuesFor(TrackField::Title).empty());
+
+    fixture.addTrack(library::test::TrackSpec{.title = "Song", .artist = "Bach"});
+    CHECK(pairs(service.valuesFor(TrackField::Artist)) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Bach", 1}});
+  }
+
+  TEST_CASE("CompletionService - a cold aggregate skips field ordering and unrelated aliases")
+  {
+    struct CountingOrder final : TextOrderingPolicy
+    {
+      Result<> makeSortKeyInto(std::string& output, std::string_view text) const override
+      {
+        ++calls;
+        output = text;
+        return {};
+      }
+
+      mutable std::atomic<std::size_t> calls{0};
+    };
+
+    auto fixture = MusicLibraryFixture{};
+    fixture.addTrack(library::test::TrackSpec{
+      .artist = "王菲",
+      .album = "Excluded",
+      .credits = {{.name = "王菲", .kind = library::CreditKind::Conductor}},
+    });
+    fixture.addTrack(library::test::TrackSpec{
+      .artist = "Echo Set",
+      .credits = {{.name = "周杰倫", .kind = library::CreditKind::Conductor}},
+    });
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto order = CountingOrder{};
+    auto aliases = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, &order, &aliases};
+    constexpr auto kFields = std::array{TrackField::Artist, TrackField::Conductor};
+    CHECK(sortedPairs(service.aggregateValues({.fields = kFields})) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Echo Set", 1}, {"周杰倫", 1}, {"王菲", 2}});
+    CHECK(order.calls.load() == 0);
+    CHECK(aliases.callCount("Excluded") == 0);
+    CHECK(aliases.callCount() == 3);
+
+    CHECK(service.valuesFor(TrackField::Artist).size() == 2);
+    CHECK(service.valuesFor(TrackField::Conductor).size() == 2);
+    CHECK(order.calls.load() > 0);
+    CHECK(aliases.callCount() == 3);
   }
 
   TEST_CASE("CompletionService - aggregates selected live track values and tags")
