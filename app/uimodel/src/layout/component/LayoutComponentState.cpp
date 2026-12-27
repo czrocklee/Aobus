@@ -180,7 +180,12 @@ namespace ao::uimodel
       if (node.type == kSplitComponentType)
       {
         appendField(canonical, "orientation", stringPropertyOr(node, "orientation", "vertical"));
-        appendDoubleField(canonical, "initialPositionPercent", doublePropertyOr(node, "initialPositionPercent", 0.0));
+
+        if (auto const* percent = findProp(node, "initialPositionPercent"); percent != nullptr)
+        {
+          appendDoubleField(canonical, "initialPositionPercent", percent->asDouble());
+        }
+
         appendIntField(canonical, "position", integerPropertyOr(node, "position", -1));
         appendBoolField(canonical, "resizeStart", isBooleanPropertyTruthy(node, "resizeStart", true));
         appendBoolField(canonical, "resizeEnd", isBooleanPropertyTruthy(node, "resizeEnd", true));
