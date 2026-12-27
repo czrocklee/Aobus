@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <ao/Error.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
+#include <ao/uimodel/layout/component/LayoutStatePromoter.h>
 #include <ao/uimodel/layout/component/LayoutSurface.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
@@ -24,12 +26,6 @@ namespace ao::uimodel
   {
     std::string presetId;
     bool usedFallback = false;
-  };
-
-  struct PanelSizePromotion final
-  {
-    LayoutDocument layout;
-    LayoutComponentStateDocument componentState;
   };
 
   /**
@@ -119,7 +115,7 @@ namespace ao::uimodel
     void apply(LayoutDocument layout, LayoutComponentStateDocument componentState, std::uint64_t generation);
     void setEditMode(bool const editMode) noexcept { _editMode = editMode; }
 
-    std::optional<PanelSizePromotion> preparePanelSizePromotion() const;
+    Result<std::optional<PanelSizePromotion>> preparePanelSizePromotion() const;
 
   private:
     friend class ComponentStateBinding;

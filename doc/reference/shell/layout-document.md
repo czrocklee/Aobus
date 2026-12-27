@@ -126,15 +126,18 @@ GTK persists interactive divider positions and pane reveal state per preset in `
 
 Only expanded nodes with non-empty unique `id` and `persistentState: true` persist runtime state:
 
-| Type               | Runtime `state` keys                   | Authored `baselineHash` inputs                                                                              | Promotion to authored layout                                                                                    |
-| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `split`            | `positionPercent` (number)             | `orientation`, `initialPositionPercent`, `position`, `resizeStart`, `resizeEnd`, `shrinkStart`, `shrinkEnd` | Writes clamped `initialPositionPercent`; removes authored `position` and runtime `positionPercent`              |
-| `collapsibleSplit` | `size` (integer), `revealed` (boolean) | `orientation`, `collapseSide`, `initialPositionPercent`, `position`, `revealed`                             | Writes `position` (`>= 50`); removes authored `initialPositionPercent` and runtime `size`, retaining `revealed` |
+| Type               | Runtime `state` keys                   | Authored `baselineHash` inputs                                                                              | Promotion to authored layout                                                                                 |
+| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `split`            | `positionPercent` (number)             | `orientation`, `initialPositionPercent`, `position`, `resizeStart`, `resizeEnd`, `shrinkStart`, `shrinkEnd` | Writes clamped `initialPositionPercent`; clears fixed `position` and removes runtime `positionPercent`       |
+| `collapsibleSplit` | `size` (integer), `revealed` (boolean) | `orientation`, `collapseSide`, `initialPositionPercent`, `position`, `revealed`                             | Writes `position` (`>= 50`); removes local `initialPositionPercent` and runtime `size`, retaining `revealed` |
+
+Promotion writes to the node or template reference that supplies the instance. On a `split` reference, `position: -1` clears an inherited fixed position. On a `collapsibleSplit`, the promoted position takes precedence over an inherited percentage.
 
 ### Component-state validation and compatibility
 
 - Root and entry mappings reject unknown or duplicate keys, unsupported `version` or `stateVersion` (`NotSupported`), empty/duplicate dynamic keys, malformed `LayoutValue` entries, or `preset` mismatch against `<preset-id>` (which additionally rejects NUL bytes).
 - State resolution requires `version == 1`, `stateVersion == 1`, matching node `type`, and an exact `baselineHash` match; editing a node's state-relevant authored properties changes `baselineHash`, automatically invalidating and pruning stale runtime entries.
+- A `split` without `initialPositionPercent` has a different baseline from an explicit `0` (automatic sizing versus zero percent). Previously saved divider state for a split without a percentage no longer matches. The built-in GTK presets specify percentages.
 - Component state is regenerable losable state: deleting or rejecting the file leaves the authored layout intact.
 
 ```yaml

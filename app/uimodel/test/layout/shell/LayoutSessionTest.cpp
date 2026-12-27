@@ -3,6 +3,7 @@
 
 #include <ao/uimodel/layout/shell/LayoutSession.h>
 
+#include <ao/Error.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutComponentStateStore.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
@@ -388,7 +389,9 @@ namespace ao::uimodel::test
     CHECK_FALSE(detailBinding.restored()->state.at("revealed").asBool(true));
     session.apply(document, saved, optRebuild->generation());
 
-    auto const optPromotion = session.preparePanelSizePromotion();
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    auto const& optPromotion = *promotionRes;
     REQUIRE(optPromotion);
     CHECK(optPromotion->componentState.preset == "modern");
     REQUIRE(optPromotion->layout.root.children.size() == 2);
@@ -410,7 +413,26 @@ namespace ao::uimodel::test
     auto const document = panelLayout();
     applyCandidate(session, "modern", document, LayoutComponentStateDocument{.preset = "modern"});
 
-    CHECK_FALSE(session.preparePanelSizePromotion());
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    CHECK_FALSE(*promotionRes);
+  }
+
+  TEST_CASE("LayoutSession - panel-size promotion distinguishes an over-budget candidate from no matching state")
+  {
+    auto session = LayoutSession{};
+    auto document = panelLayout();
+    document.root.children.front().props.clear();
+    auto const state = panelState(document);
+    document.root.children.resize(LayoutDocumentLimits::kDefaultMaxEffectiveEntries - 3, LayoutNode{.type = "spacer"});
+    REQUIRE(prepareLayout(document));
+    applyCandidate(session, "modern", document, state);
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE_FALSE(promotionRes);
+    CHECK(promotionRes.error().code == Error::Code::ValueTooLarge);
+    CHECK(promotionRes.error().message.contains("effective entries"));
+    CHECK_FALSE(session.layout().root.children.front().props.contains("initialPositionPercent"));
+    CHECK(session.componentState().components.at("library-panel").state.at("positionPercent").asDouble() == 0.68);
   }
 
   TEST_CASE("LayoutSession - panel-size promotion stamps the classic fallback when no preset is active")
@@ -423,8 +445,9 @@ namespace ao::uimodel::test
     REQUIRE(optSnapshot);
     session.apply(document, state, optSnapshot->generation());
 
-    auto const optPromotion = session.preparePanelSizePromotion();
-    REQUIRE(optPromotion);
-    CHECK(optPromotion->componentState.preset == "classic");
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    REQUIRE(*promotionRes);
+    CHECK((*promotionRes)->componentState.preset == "classic");
   }
 } // namespace ao::uimodel::test

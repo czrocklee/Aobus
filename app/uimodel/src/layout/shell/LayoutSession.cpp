@@ -4,6 +4,7 @@
 #include <ao/uimodel/layout/shell/LayoutSession.h>
 
 #include <ao/Contract.h>
+#include <ao/Error.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutComponentStateStore.h>
 #include <ao/uimodel/layout/component/LayoutStatePromoter.h>
@@ -137,16 +138,18 @@ namespace ao::uimodel
     _componentState = std::move(componentState);
   }
 
-  std::optional<PanelSizePromotion> LayoutSession::preparePanelSizePromotion() const
+  Result<std::optional<PanelSizePromotion>> LayoutSession::preparePanelSizePromotion() const
   {
-    auto promotion = PanelSizePromotion{.layout = _layout, .componentState = _componentState};
-    promotion.componentState.preset = activeOrDefaultPresetId(presetId());
+    auto promotionRes = promotePanelSizeDefaults(_layout, _componentState);
 
-    if (!tryPromotePanelSizeDefaults(promotion.layout, promotion.componentState))
+    if (promotionRes && presetId().empty())
     {
-      return std::nullopt;
+      if (auto& optPromotion = *promotionRes; optPromotion)
+      {
+        optPromotion->componentState.preset = kDefaultPresetId;
+      }
     }
 
-    return promotion;
+    return promotionRes;
   }
 } // namespace ao::uimodel

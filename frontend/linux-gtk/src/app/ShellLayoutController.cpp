@@ -1219,17 +1219,24 @@ namespace ao::gtk
 
   void ShellLayoutController::saveCurrentPanelSizesAsLayoutDefaults()
   {
-    auto optPromotion = _session.preparePanelSizePromotion();
+    auto const presetId = uimodel::LayoutSession::activeOrDefaultPresetId(_session.presetId());
+    auto promotionRes = _session.preparePanelSizePromotion();
 
-    if (!optPromotion)
+    if (!promotionRes)
     {
-      auto const presetId = uimodel::LayoutSession::activeOrDefaultPresetId(_session.presetId());
+      APP_LOG_WARN("ShellLayoutController: Cannot promote panel sizes for preset '{}': {}",
+                   presetId,
+                   promotionRes.error().message);
+      return;
+    }
+
+    if (!*promotionRes)
+    {
       APP_LOG_INFO("ShellLayoutController: No panel sizes to promote for preset '{}'", presetId);
       return;
     }
 
-    auto presetId = optPromotion->componentState.preset;
-    auto apply = [this, presetId, promotion = std::move(*optPromotion)](bool confirmed) mutable
+    auto apply = [this, presetId, promotion = std::move(**promotionRes)](bool confirmed) mutable
     {
       if (!confirmed)
       {
