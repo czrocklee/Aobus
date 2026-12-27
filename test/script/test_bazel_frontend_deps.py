@@ -504,14 +504,16 @@ class WindowsCli11RefreshTest(unittest.TestCase):
     def package(self, repository):
         return repository["manifest"]["packages"][0]
 
-    def test_official_port_with_the_same_upstream_version_is_rejected(self):
+    def test_official_and_dotted_only_ports_are_rejected(self):
         patched = self.installed_version
-        self.installed_version = self.version
-        with self.assertRaises(native.BazelWorkspaceError) as error:
-            self.refresh("official-port")
-        self.assertIn(
-            f"cli11 {self.version} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
-        )
+        for installed in (self.version, "2.7.2#1"):
+            with self.subTest(installed=installed):
+                self.installed_version = installed
+                with self.assertRaises(native.BazelWorkspaceError) as error:
+                    self.refresh("stale-port")
+                self.assertIn(
+                    f"cli11 {installed} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
+                )
 
     def test_refresh_watches_the_overlay_revision(self):
         repository = self.refresh("overlay")

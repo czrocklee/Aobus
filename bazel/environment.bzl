@@ -151,6 +151,7 @@ def _environment_impl(ctx):
         for name in ["shell.nix", "config/nixpkgs.json", "script/ao/toolchain.json", "script/ao/bazel-toolchain.json"]:
             ctx.watch(root.get_child(name))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/cli11/dotted-option-selection.patch")))
+        ctx.watch(ctx.path(Label("//:config/vcpkg/ports/cli11/reject-empty-attached.patch")))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ryml/escape-scalar-nul.patch")))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ryml/limit-alias-expansion.patch")))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ftxui/consecutive-escape-sequences.patch")))

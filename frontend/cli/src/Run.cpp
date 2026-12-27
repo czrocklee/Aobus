@@ -84,6 +84,7 @@ namespace ao::cli
     auto app = CLI::App{"Aobus CLI - aobus"};
     app.require_subcommand(1);
     app.fallthrough();
+    app.strict_attached_values();
     app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT");
     auto const outputMapping = std::map<std::string, OutputFormat>{
       {"plain", OutputFormat::Plain},

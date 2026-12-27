@@ -424,7 +424,7 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["tags"][0]) == "kept");
   }
 
-  TEST_CASE("CLI - negated clear-credits spellings reject without clearing credits or applying other edits")
+  TEST_CASE("CLI - negated clear-credits and empty attached scopes leave credits and metadata intact")
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
@@ -444,7 +444,12 @@ namespace ao::cli::test
       CHECK_FALSE(result.err.empty());
     }
 
-    auto result = fixture.run({"-O", "json", "track", "show", trackArg});
+    auto result = fixture.run({"track.update", trackArg, "--credit-scope=", "performer", "--clear-credits"});
+    CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+    CHECK(result.out.empty());
+    CHECK(contains(result.err, "--credit-scope"));
+
+    result = fixture.run({"-O", "json", "track", "show", trackArg});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
@@ -989,6 +994,7 @@ namespace ao::cli::test
     }
 
     CHECK(contains(normalizedHelp, "--recording-date 1981-05-12 --credit soloist 'Glenn Gould' Piano"));
+    CHECK(contains(normalizedHelp, "--dry-run --title \"\""));
     CHECK(contains(normalizedHelp, "--dry-run in NAME or ROLE is literal text, not a preview flag"));
     CHECK(contains(normalizedHelp, "--dry-run --credit performer 'Preview only' ''"));
     CHECK(contains(normalizedHelp, "Attached --credit=VALUE syntax is not supported"));

@@ -168,6 +168,34 @@ namespace ao::cli::test
   }
 
 #ifdef _WIN32
+  TEST_CASE("CLI - Windows dotted metadata options reject equals before consuming literal operands")
+  {
+    auto const fixture = CliFixture{};
+    auto const id =
+      std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "slash-mixed.flac"}).raw());
+    auto const checkRejected = [](CliResult const& result)
+    {
+      CAPTURE(result.out, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK_FALSE(result.err.empty());
+    };
+
+    checkRejected(fixture.run({"track.update", id, "/track.update.title=A:B"}));
+    checkRejected(fixture.run({"track.update", id, "/track.update.add-tag=", "--dry-run"}));
+    checkRejected(fixture.run({"track.update", id, "/update.add-tag=live", "--dry-run"}));
+    checkRejected(fixture.run({"track.update", id, "/track.update.credit=", "performer", "Name", "--dry-run"}));
+    checkRejected(fixture.run({"track.update", id, "--title=Changed", "/track.update.dry-run=true"}));
+    auto const preview = fixture.run({"-Ojson", "track.update", id, "--title=Changed", "/track.update.dry-run:true"});
+    REQUIRE(preview.status == 0);
+    auto const report = parseYaml(preview.out);
+    CHECK(yaml::scalarView(report.rootref()["dryRun"]) == "true");
+    auto const tree = showLiteralTrack(fixture, id);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
+    CHECK(literalTags(tree.rootref()).empty());
+    CHECK(tree.rootref()["credits"].num_children() == 0);
+  }
+
   TEST_CASE("CLI - Windows attached tag operands leave dry-run active without writing")
   {
     auto const fixture = CliFixture{};
@@ -272,6 +300,51 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["title"]) == "Literal flags");
     CHECK(literalTags(tree.rootref()) ==
           std::vector<std::string>{"--help", "--unknown", "-.5", "-12", "-leading", "[live]"});
+  }
+
+  TEST_CASE("CLI - empty attached titles do not turn previews into writes")
+  {
+    auto const fixture = CliFixture{};
+    auto const id =
+      std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "empty-title.flac"}).raw());
+
+    auto const checkRejected = [&](CliResult const& result)
+    {
+      CAPTURE(result.out, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "--title"));
+      CHECK(contains(result.err, "empty attached value"));
+      auto const tree = showLiteralTrack(fixture, id);
+      CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
+      CHECK_FALSE(tree.rootref()["custom"].has_child("k"));
+    };
+    checkRejected(fixture.run({"track.update", id, "--title="}));
+    checkRejected(fixture.run({"track", "update", id, "--title=", "--dry-run"}));
+    checkRejected(fixture.run({"track.update", id, "--set", "k=1", "--", "--title=", "--dry-run"}));
+
+    auto const preview = fixture.run({"-Ojson", "track.update", id, "--title", "", "--dry-run"});
+    REQUIRE(preview.status == 0);
+    auto const report = parseYaml(preview.out);
+    CHECK(yaml::scalarView(report.rootref()["dryRun"]) == "true");
+    auto const changes = report.rootref()["changes"];
+    REQUIRE(changes.num_children() == 1);
+    auto const fields = changes[0]["fields"];
+    REQUIRE(fields.num_children() == 1);
+    auto const field = fields[0];
+    CHECK(yaml::scalarView(field["field"]) == "title");
+    CHECK(yaml::scalarView(field["oldValue"]) == "Kept");
+    REQUIRE(field["newValue"].has_val());
+    CHECK(yaml::scalarView(field["newValue"]).empty());
+    auto tree = showLiteralTrack(fixture, id);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
+
+    auto const literal = fixture.run({"track.update", id, "--title", "--title=", "--artist==", "--add-tag", "--desc="});
+    REQUIRE(literal.status == 0);
+    tree = showLiteralTrack(fixture, id);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "--title=");
+    CHECK(yaml::scalarView(tree.rootref()["artist"]) == "=");
+    CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"--desc="});
   }
 
   TEST_CASE("CLI - presence flag spellings stay literal inside track update operands")

@@ -33,7 +33,7 @@ Initialize, scan, inspect, query, export, and update an Aobus library from a she
 
    Structured commands emit one complete JSON or YAML document, except `track show -O json`, which emits JSON Lines (one JSON object per matched track, and empty standard output when zero tracks match).
 
-6. **Preview mutations safely:** Pass `--dry-run` on supported write commands (such as `scan`, `track update`, `list delete`, and `lib import`), verify the affected count, and rerun without `--dry-run` to commit.
+6. **Preview mutations safely:** On commands such as `scan`, `track update`, `list delete`, or `lib import`, put `--dry-run` before options that take values (see [clearing a title](edit-metadata.md#keep-a-title-blank)). Verify the affected count, then rerun without `--dry-run` to commit.
 7. **Inspect all commands:** Run `aobus --help-all` for the complete subcommand tree, or consult the [CLI command reference](../reference/cli/command.md).
 
 ## Streams and exit statuses
