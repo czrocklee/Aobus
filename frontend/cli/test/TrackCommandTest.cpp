@@ -1167,6 +1167,10 @@ namespace ao::cli::test
     checkDomainFailure(fixture.run({"track", "delete", "999"}), "track not found: 999");
     checkDomainFailure(fixture.run({"track", "update", "999", "--title", "Missing"}), "track not found: 999");
     checkDomainFailure(fixture.run({"track", "update", "1"}), "track update requires at least one field or tag option");
+    checkDomainFailure(fixture.run({"track", "update", "999", "--filter", "", "--title", "Missing"}),
+                       "track update accepts either explicit ids or --filter, not both");
+    checkDomainFailure(fixture.run({"track", "update", "999", "--add-tag", "fav", "--dry-run"}),
+                       "--dry-run does not support tag changes yet");
     checkDomainFailure(fixture.run({"track", "update", "--title", "Missing"}), "track update requires track ids");
     checkDomainFailure(
       fixture.run({"track", "show", "--filter", ""}), "track show requires a non-empty --filter expression");

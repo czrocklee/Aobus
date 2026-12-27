@@ -121,34 +121,6 @@ namespace ao::cli
       return true;
     }
 
-    std::vector<TrackId> resolveUpdateTargets(CliRuntime& cli,
-                                              std::vector<std::uint32_t> const& rawIds,
-                                              std::optional<std::string> const& optFilter)
-    {
-      if (!rawIds.empty() && optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update accepts either explicit ids or --filter, not both");
-      }
-
-      if (!rawIds.empty())
-      {
-        auto const snapshot = cli.library().snapshot();
-        return requireTrackIds(snapshot, rawIds);
-      }
-
-      if (!optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update requires track ids or --filter");
-      }
-
-      if (optFilter->empty())
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update requires a non-empty --filter expression");
-      }
-
-      return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
-    }
-
     std::vector<TrackId> resolveShowTargets(library::MusicLibrary const& ml,
                                             rt::LibrarySnapshot const& snapshot,
                                             std::vector<std::uint32_t> const& rawIds,
@@ -1506,7 +1478,7 @@ namespace ao::cli
       auto const optFilter =
         options.filter->count() > 0 ? std::optional{options.filter->as<std::string>()} : std::nullopt;
 
-      auto const targetIds = resolveUpdateTargets(cli, rawIds, optFilter);
+      auto const targetIds = resolveRequiredTrackIds(cli, "track update", rawIds, optFilter);
 
       if (targetIds.empty())
       {

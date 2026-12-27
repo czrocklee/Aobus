@@ -86,6 +86,14 @@ namespace ao::cli::test
     CHECK(contains(result.out, "fav"));
     CHECK_FALSE(contains(result.out, "chill"));
 
+    result = fixture.run({"-O", "json", "tag", "show", "2", "1", "2"});
+    REQUIRE(result.status == 0);
+    auto const selection = parseYaml(result.out);
+    auto const ids = selection.rootref()["trackIds"];
+    REQUIRE(ids.num_children() == 2);
+    CHECK(yaml::scalarView(ids[0]) == "2");
+    CHECK(yaml::scalarView(ids[1]) == "1");
+
     result = fixture.run({"tag", "add", "live", "--filter", "$title ~ \"Title\""});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "added tag: live to 2 track(s)"));
