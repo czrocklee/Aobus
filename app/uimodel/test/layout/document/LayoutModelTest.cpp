@@ -568,6 +568,20 @@ namespace ao::uimodel::test
       CHECK(node.layoutOr<bool>("vexpand", false) == true);
     }
 
+    SECTION("double lookups accept both numeric alternatives without parsing strings or booleans")
+    {
+      node.props["label"] = LayoutValue{std::string{"5"}};
+      node.layout["widthRequest"] = LayoutValue{std::int64_t{32}};
+      node.layout["heightRequest"] = LayoutValue{16.5};
+
+      CHECK(node.propertyOr<double>("count", 0.0) == 5.0);
+      CHECK(node.propertyOr<double>("label", 9.0) == 9.0);
+      CHECK(node.propertyOr<double>("enabled", 9.0) == 9.0);
+      CHECK(node.layoutOr<double>("widthRequest", 0.0) == 32.0);
+      CHECK(node.layoutOr<double>("heightRequest", 0.0) == 16.5);
+      CHECK(node.layoutOr<std::int64_t>("heightRequest", -1) == -1);
+    }
+
     SECTION("boolean lookups preserve exact alternatives and fallback values")
     {
       CHECK_FALSE(node.propertyOr<bool>("count", false));

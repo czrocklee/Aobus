@@ -41,8 +41,8 @@ GTK and Windows (WinUI) validate [version-1 layout documents](layout-document.md
 | `track.presentationButton`            | `variant`          | `Enum`   | `default`, `title`, `compact`                                                            | `default`   |
 | `track.coverArt`                      | `placeholderStyle` | `Enum`   | `monogram`, `note`, `vinyl`, `equalizer`, `soul`                                         | `vinyl`     |
 | `playback.transportButton`            | `command`          | `Enum`   | `play`, `pause`, `playPause`, `stop`, `next`, `previous`, `toggleShuffle`, `cycleRepeat` | `playPause` |
-| `playback.soulButton`                 | `strokeWidth`      | `Double` | Any floating-point number                                                                | `9.0`       |
-| `playback.soulButton`                 | `glyphScale`       | `Double` | Any floating-point number                                                                | `1.0`       |
+| `playback.soulButton`                 | `strokeWidth`      | `Double` | Any integer or floating-point number                                                     | `9.0`       |
+| `playback.soulButton`                 | `glyphScale`       | `Double` | Any integer or floating-point number                                                     | `1.0`       |
 | `playback.timeLabel`                  | `mode`             | `Enum`   | `combined`, `elapsed`, `duration`                                                        | `combined`  |
 
 Action-capable components expose `primaryAction`, `primaryLongPressAction`, `secondaryAction`, and `secondaryLongPressAction` in `props` according to their enabled slot mask. Authoring `""` or `none` explicitly leaves a slot unbound and suppresses any shell default action. Action entries may declare `RequiresAnchor` and `PresentsMenu` capabilities.
@@ -145,7 +145,7 @@ Windows-specific component properties:
 
 | Component                                   | Property                 | Kind     | Accepted values                                                                             | Default          |
 | ------------------------------------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------- | ---------------- |
-| `split`                                     | `initialPositionPercent` | `Double` | Any floating-point number                                                                   | `0.5`            |
+| `split`                                     | `initialPositionPercent` | `Double` | Any integer or floating-point number                                                        | `0.5`            |
 | `windows.navigationPane`                    | `presentation`           | `Enum`   | `navigationView`, `tree`                                                                    | `navigationView` |
 | `playback.seekSlider`                       | `presentation`           | `Enum`   | `overlay`, `inline`                                                                         | `inline`         |
 | `playback.volumeControl`                    | `presentation`           | `Enum`   | `flyout`, `inline`                                                                          | `flyout`         |
