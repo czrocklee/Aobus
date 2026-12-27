@@ -44,10 +44,9 @@ namespace ao::gtk::layout::editor::test
 
     auto const& schemas = registry.schema().components();
 
-    SECTION("all 44 component types have schema entries")
+    SECTION("registered types match the standard component inventory")
     {
       auto const expected = std::set<std::string>{
-        "absoluteCanvas",
         "actionButton",
         "app.menuBar",
         "box",
@@ -137,7 +136,6 @@ namespace ao::gtk::layout::editor::test
     SECTION("container classification exactly matches the standard component inventory")
     {
       auto const expectedContainers = std::set<std::string>{
-        "absoluteCanvas",
         "box",
         "centerBox",
         "collapsibleSplit",
@@ -312,18 +310,17 @@ namespace ao::gtk::layout::editor::test
   TEST_CASE("LayoutEditorSchema - registered property labels resolve through editor vocabulary")
   {
     auto registry = ComponentRegistry{};
-    registerAbsoluteCanvasComponent(registry);
+    registerCenterBoxComponent(registry);
 
-    auto const optCanvasSchema = registry.schema().component("absoluteCanvas");
-    REQUIRE(optCanvasSchema);
-    auto const zIndexProperty = std::ranges::find_if(
-      optCanvasSchema->layoutProperties, [](PropertySchema const& property) { return property.name == "zIndex"; });
-    REQUIRE(zIndexProperty != optCanvasSchema->layoutProperties.end());
+    auto const optSchema = registry.schema().component("centerBox");
+    REQUIRE(optSchema);
+    auto const slot = std::ranges::find(optSchema->layoutProperties, std::string_view{"slot"}, &PropertySchema::name);
+    REQUIRE(slot != optSchema->layoutProperties.end());
 
     auto const german = ao::test::messageCatalog("de-DE");
-    CHECK(layoutEditorVocabularyText(german, zIndexProperty->label) == "Z-Index");
+    CHECK(layoutEditorVocabularyText(german, slot->label) == "Bereich");
     auto const pseudo = ao::test::messageCatalog("qps-ploc");
-    auto const expanded = layoutEditorVocabularyText(pseudo, zIndexProperty->label);
+    auto const expanded = layoutEditorVocabularyText(pseudo, slot->label);
     CHECK(expanded.starts_with("[!! "));
     CHECK(expanded.ends_with(" !!]"));
   }

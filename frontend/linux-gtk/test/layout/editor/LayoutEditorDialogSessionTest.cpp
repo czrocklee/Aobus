@@ -30,10 +30,10 @@
 #include <gtkmm/window.h>
 #include <sigc++/signal.h>
 
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -79,7 +79,7 @@ namespace ao::gtk::layout::editor::test
 
     Gtk::ComboBoxText* presetCombo(LayoutEditorDialog& dialog)
     {
-      auto combos = collectAll<Gtk::ComboBoxText>(dialog);
+      auto combos = collectAll<Gtk::ComboBoxText>(dialog.headerBar());
       REQUIRE(combos.size() == 2);
 
       auto* const combo = combos[0]->get_active_id() == "classic" ? combos[0] : combos[1];
@@ -182,7 +182,7 @@ namespace ao::gtk::layout::editor::test
     CHECK(saveResult.activePresetId == "classic");
     REQUIRE(saveResult.modified.size() == 1);
     REQUIRE(saveResult.modified.contains("classic"));
-    CHECK(saveResult.resets.empty());
+    CHECK(saveResult.stateResets.empty());
     auto const optActiveDocument = encodedLayout(saveResult.activeDocument);
     auto const optModifiedClassic = encodedLayout(saveResult.modified.at("classic"));
     REQUIRE(optActiveDocument);
@@ -230,8 +230,7 @@ namespace ao::gtk::layout::editor::test
     dialog.response(Gtk::ResponseType::OK);
     CHECK(saveCount == 1);
     CHECK(saveResult.activePresetId == "modern");
-    auto const expectedResets = std::vector<std::string>{"classic"};
-    CHECK(saveResult.resets == expectedResets);
+    CHECK(saveResult.stateResets == std::set<std::string>{"classic"});
     REQUIRE(saveResult.modified.size() == 1);
     REQUIRE(saveResult.modified.contains("modern"));
     auto const optActiveDocument = encodedLayout(saveResult.activeDocument);
@@ -304,7 +303,7 @@ namespace ao::gtk::layout::editor::test
     dialog.close();
   }
 
-  TEST_CASE("LayoutEditorDialog - active preset reset is saved without switching")
+  TEST_CASE("LayoutEditorDialog - a reset survives editing its draft and saving a different preset")
   {
     auto fixture = DialogSessionFixture{};
     auto dialog = LayoutEditorDialog{fixture.window,
@@ -314,13 +313,16 @@ namespace ao::gtk::layout::editor::test
                                      fixture.doc,
                                      "classic",
                                      "modern",
-                                     emptyLayout};
+                                     presetRootDocument};
 
     auto* const resetButton = resetDefaultButton(dialog);
     REQUIRE(resetButton != nullptr);
     emitClicked(*resetButton);
-    auto const optExpectedActiveDocument = encodedLayout(makeDefaultLayout());
-    REQUIRE(optExpectedActiveDocument);
+    selectRoot(dialog);
+    REQUIRE(dialog.activate_action("editor.add_spacer"));
+    auto const optEdited = encodedLayout(dialog.document());
+    REQUIRE(optEdited);
+    presetCombo(dialog)->set_active_id("modern");
 
     auto saveResult = LayoutSaveResult{};
     std::int32_t saveCount = 0;
@@ -334,18 +336,15 @@ namespace ao::gtk::layout::editor::test
 
     dialog.response(Gtk::ResponseType::OK);
     CHECK(saveCount == 1);
-    CHECK(saveResult.activePresetId == "classic");
-    CHECK(saveResult.modified.empty());
-    auto const expectedResets = std::vector<std::string>{"classic"};
-    CHECK(saveResult.resets == expectedResets);
-    auto const optActiveDocument = encodedLayout(saveResult.activeDocument);
-    REQUIRE(optActiveDocument);
-    CHECK(*optActiveDocument == *optExpectedActiveDocument);
+    CHECK(saveResult.activePresetId == "modern");
+    CHECK(saveResult.stateResets == std::set<std::string>{"classic"});
+    REQUIRE(saveResult.modified.contains("classic"));
+    CHECK(encodedLayout(saveResult.modified.at("classic")) == optEdited);
 
     dialog.close();
   }
 
-  TEST_CASE("LayoutEditorDialog - reset with no active preset leaves the draft unchanged")
+  TEST_CASE("LayoutEditorDialog - Reset and Save use the current draft when the preset row is unselected")
   {
     auto fixture = DialogSessionFixture{};
     auto dialog = LayoutEditorDialog{fixture.window,
@@ -357,24 +356,18 @@ namespace ao::gtk::layout::editor::test
                                      "modern",
                                      emptyLayout};
 
-    auto const optBeforeReset = encodedLayout(dialog.document());
-    REQUIRE(optBeforeReset);
-
-    auto* const combo = presetCombo(dialog);
-    combo->set_active(-1);
+    selectRoot(dialog);
+    REQUIRE(dialog.activate_action("editor.add_spacer"));
+    auto const optDefault = encodedLayout(fixture.doc);
+    REQUIRE(optDefault);
+    REQUIRE(encodedLayout(dialog.document()) != optDefault);
+    presetCombo(dialog)->set_active(-1);
 
     auto* const resetButton = resetDefaultButton(dialog);
     REQUIRE(resetButton != nullptr);
     emitClicked(*resetButton);
 
-    auto const optAfterReset = encodedLayout(dialog.document());
-    REQUIRE(optAfterReset);
-    CHECK(*optAfterReset == *optBeforeReset);
-
-    // A missing active row is not a save policy. Restore the valid session
-    // identity before observing the reset no-op in a save result.
-    combo->set_active_id("classic");
-    REQUIRE(combo->get_active_id() == "classic");
+    CHECK(encodedLayout(dialog.document()) == optDefault);
 
     auto saveResult = LayoutSaveResult{};
     std::int32_t saveCount = 0;
@@ -389,11 +382,9 @@ namespace ao::gtk::layout::editor::test
     dialog.response(Gtk::ResponseType::OK);
     CHECK(saveCount == 1);
     CHECK(saveResult.activePresetId == "classic");
-    CHECK(saveResult.resets.empty());
+    CHECK(saveResult.stateResets == std::set<std::string>{"classic"});
     CHECK(saveResult.modified.empty());
-    auto const optActiveDocument = encodedLayout(saveResult.activeDocument);
-    REQUIRE(optActiveDocument);
-    CHECK(*optActiveDocument == *optBeforeReset);
+    CHECK(encodedLayout(saveResult.activeDocument) == optDefault);
 
     dialog.close();
   }
@@ -466,7 +457,7 @@ namespace ao::gtk::layout::editor::test
     CHECK(previewCount == 0);
   }
 
-  TEST_CASE("LayoutEditorDialog - preset rebind retires the pending property preview")
+  TEST_CASE("LayoutEditorDialog - pending property previews follow the draft rather than the selected node")
   {
     auto fixture = DialogSessionFixture{};
     auto manualScheduler = sigc::signal<bool()>{};
@@ -485,24 +476,59 @@ namespace ao::gtk::layout::editor::test
                                      "modern",
                                      presetRootDocument,
                                      scheduler};
-    auto previews = std::vector<std::pair<std::string, std::size_t>>{};
-    dialog.signalApplyPreview().connect([&](LayoutDocument const& document)
-                                        { previews.emplace_back(document.root.id, document.root.children.size()); });
+    auto previews = std::vector<LayoutDocument>{};
+    dialog.signalApplyPreview().connect([&](LayoutDocument const& document) { previews.push_back(document); });
 
-    auto* const combo = presetCombo(dialog);
     selectRoot(dialog);
     auto const spinButtons = collectAll<Gtk::SpinButton>(dialog);
     REQUIRE(!spinButtons.empty());
     spinButtons.front()->set_value(spinButtons.front()->get_value() + 1.0);
     REQUIRE(scheduledPreviewCount == 1);
-    CHECK(previews.empty());
+    REQUIRE_FALSE(manualScheduler.empty());
+    REQUIRE(previews.empty());
 
-    combo->set_active_id("modern");
-    auto const expected = std::vector<std::pair<std::string, std::size_t>>{{"modern_root", 0}};
-    CHECK(previews == expected);
+    auto optExpected = encodedLayout(dialog.document());
+    REQUIRE(optExpected);
+    REQUIRE(optExpected != encodedLayout(fixture.doc));
 
-    manualScheduler.emit();
-    CHECK(previews == expected);
+    SECTION("selecting another node leaves the edited draft scheduled")
+    {
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      auto const selectionPtr = tree->get_selection();
+      auto const root = selectionPtr->get_selected();
+      REQUIRE(root);
+      auto const children = (*root).children();
+      REQUIRE_FALSE(children.empty());
+      selectionPtr->select(children.begin());
+      REQUIRE(selectionPtr->is_selected(children.begin()));
+      CHECK(previews.empty());
+    }
+
+    SECTION("Apply immediately previews the edited draft")
+    {
+      dialog.response(Gtk::ResponseType::APPLY);
+      REQUIRE(previews.size() == 1);
+    }
+
+    SECTION("a structural edit immediately previews the updated draft")
+    {
+      REQUIRE(dialog.activate_action("editor.add_spacer"));
+      REQUIRE(previews.size() == 1);
+      optExpected = encodedLayout(dialog.document());
+    }
+
+    SECTION("switching presets previews only the selected preset")
+    {
+      presetCombo(dialog)->set_active_id("modern");
+      REQUIRE(previews.size() == 1);
+      optExpected = encodedLayout(presetRootDocument("modern"));
+    }
+
+    CHECK_FALSE(manualScheduler.emit());
+    REQUIRE(previews.size() == 1);
+    REQUIRE(optExpected);
+    CHECK(encodedLayout(previews.front()) == optExpected);
 
     dialog.close();
   }

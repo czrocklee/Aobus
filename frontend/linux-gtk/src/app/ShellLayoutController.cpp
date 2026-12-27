@@ -62,7 +62,6 @@
 #include <gtkmm/popovermenu.h>
 #include <gtkmm/window.h>
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -111,6 +110,13 @@ namespace ao::gtk
       return preparedRes;
     }
 
+    uimodel::LayoutComponentStateDocument loadComponentState(ShellLayoutComponentStateStore const* store,
+                                                             std::string_view presetId)
+    {
+      return store == nullptr ? uimodel::LayoutSession::emptyComponentState(presetId)
+                              : store->load(presetId).value_or(uimodel::LayoutSession::emptyComponentState(presetId));
+    }
+
     uimodel::LayoutComponentStateDocument componentStateForEditorSave(
       ShellLayoutComponentStateStore const* componentStateStore,
       std::string_view const presetId,
@@ -118,16 +124,40 @@ namespace ao::gtk
       uimodel::PreparedLayout const& preparedLayout,
       uimodel::LayoutSchema const& schema)
     {
-      auto state = uimodel::LayoutSession::emptyComponentState(presetId);
+      auto state = reset ? uimodel::LayoutSession::emptyComponentState(presetId)
+                         : loadComponentState(componentStateStore, presetId);
 
-      if (componentStateStore == nullptr || reset)
-      {
-        return state;
-      }
-
-      state = componentStateStore->load(presetId).value_or(uimodel::LayoutSession::emptyComponentState(presetId));
       uimodel::pruneComponentState(state, preparedLayout, schema);
       return state;
+    }
+
+    Result<> persistEditorLayouts(ShellLayoutStore& store, layout::editor::LayoutSaveResult const& result)
+    {
+      for (auto const& [id, doc] : result.modified)
+      {
+        if (auto savedRes = store.save(doc, id); !savedRes)
+        {
+          APP_LOG_ERROR("ShellLayoutController: Failed to save layout preset '{}': {}", id, savedRes.error().message);
+          return std::unexpected{savedRes.error()};
+        }
+      }
+
+      for (auto const& id : result.stateResets)
+      {
+        if (result.modified.contains(id))
+        {
+          continue;
+        }
+
+        if (auto removedRes = store.remove(id); !removedRes)
+        {
+          APP_LOG_ERROR(
+            "ShellLayoutController: Failed to reset layout preset '{}': {}", id, removedRes.error().message);
+          return std::unexpected{removedRes.error()};
+        }
+      }
+
+      return {};
     }
 
     LayoutLoadResult loadLayoutOnWorker(ShellLayoutStore const& store,
@@ -182,10 +212,7 @@ namespace ao::gtk
 
       AO_INVARIANT(preparedRes, "Built-in shell layout is invalid");
 
-      auto stateDoc = componentStateStore == nullptr
-                        ? uimodel::LayoutSession::emptyComponentState(selection.presetId)
-                        : componentStateStore->load(selection.presetId)
-                            .value_or(uimodel::LayoutSession::emptyComponentState(selection.presetId));
+      auto stateDoc = loadComponentState(componentStateStore, selection.presetId);
 
       return {
         .presetId = selection.presetId,
@@ -663,22 +690,15 @@ namespace ao::gtk
     return _layoutStorePtr ? _layoutStorePtr->limits() : kDefaultLimits;
   }
 
-  void ShellLayoutController::rebuildHost(uimodel::LayoutDocument const& doc)
+  void ShellLayoutController::rebuildHost(uimodel::LayoutDocument const& doc,
+                                          std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot)
   {
-    auto optBuildSnapshot = _session.buildSnapshot();
-
     if (!optBuildSnapshot)
     {
       APP_LOG_ERROR("ShellLayoutController: Layout component-state generation is exhausted");
       return;
     }
 
-    rebuildHost(doc, std::move(*optBuildSnapshot));
-  }
-
-  void ShellLayoutController::rebuildHost(uimodel::LayoutDocument const& doc,
-                                          uimodel::LayoutBuildSnapshot buildSnapshot)
-  {
     auto preparedRes = prepareValidatedLayout(doc, layoutLimits(), _registry.schema());
 
     if (!preparedRes)
@@ -687,7 +707,7 @@ namespace ao::gtk
       return;
     }
 
-    auto pendingRes = prepareHost(*preparedRes, std::move(buildSnapshot));
+    auto pendingRes = prepareHost(*preparedRes, std::move(*optBuildSnapshot));
 
     if (!pendingRes)
     {
@@ -912,19 +932,39 @@ namespace ao::gtk
 
     _optEditorThemeToken = _themeCoordinator.registerToplevel(*dialogRaw);
 
-    _session.setEditMode(true,
-                         [weakDialogPtr = std::weak_ptr{_editorDialogPtr}](
-                           std::string const& nodeId, std::int32_t xPosition, std::int32_t yPosition)
-                         {
-                           if (auto const sharedDialogPtr = weakDialogPtr.lock(); sharedDialogPtr != nullptr)
-                           {
-                             sharedDialogPtr->updateNodePosition(nodeId, xPosition, yPosition);
-                           }
-                         });
+    _session.setEditMode(true);
+    rebuildHost(_session.layout(), _session.buildSnapshot());
 
-    rebuildHost(_session.layout());
+    dialogRaw->signalApplyPreview().connect(
+      [this, dialogRaw, otherPresetState = uimodel::LayoutComponentStateDocument{}](
+        uimodel::LayoutDocument const& doc) mutable
+      {
+        if (_editorDialogPtr.get() != dialogRaw)
+        {
+          return;
+        }
 
-    dialogRaw->signalApplyPreview().connect([this](uimodel::LayoutDocument const& doc) { rebuildHost(doc); });
+        auto const presetId = dialogRaw->selectedPresetId();
+
+        if (dialogRaw->isResetPending())
+        {
+          rebuildHost(doc, _session.buildSnapshot(uimodel::LayoutSession::emptyComponentState(presetId), true));
+          return;
+        }
+
+        if (presetId == _session.presetId())
+        {
+          rebuildHost(doc, _session.buildSnapshot());
+          return;
+        }
+
+        if (otherPresetState.preset != presetId)
+        {
+          otherPresetState = loadComponentState(_componentStateStorePtr.get(), presetId);
+        }
+
+        rebuildHost(doc, _session.buildSnapshot(otherPresetState, true));
+      });
 
     dialogRaw->signalThemePreview().connect([this](std::string_view themeId)
                                             { _themeCoordinator.setTheme(uimodel::themePresetFromId(themeId)); });
@@ -959,17 +999,7 @@ namespace ao::gtk
       {
         if (responseId == Gtk::ResponseType::CANCEL)
         {
-          auto optBuildSnapshot = _session.buildSnapshot(_session.componentState(), false);
-
-          if (optBuildSnapshot)
-          {
-            rebuildHost(_session.layout(), std::move(*optBuildSnapshot));
-          }
-          else
-          {
-            APP_LOG_ERROR("ShellLayoutController: Layout component-state generation is exhausted");
-          }
-
+          rebuildHost(_session.layout(), _session.buildSnapshot(_session.componentState(), false));
           _themeCoordinator.setTheme(oldTheme);
         }
       });
@@ -1005,7 +1035,7 @@ namespace ao::gtk
       return std::unexpected{activePreparedRes.error()};
     }
 
-    auto const activeReset = std::ranges::contains(result.resets, result.activePresetId);
+    auto const activeReset = result.stateResets.contains(result.activePresetId);
     auto nextComponentState = componentStateForEditorSave(
       _componentStateStorePtr.get(), result.activePresetId, activeReset, *activePreparedRes, _registry.schema());
 
@@ -1028,38 +1058,23 @@ namespace ao::gtk
 
     if (_layoutStorePtr)
     {
-      for (auto const& [id, doc] : result.modified)
+      if (auto savedRes = persistEditorLayouts(*_layoutStorePtr, result); !savedRes)
       {
-        if (auto savedRes = _layoutStorePtr->save(doc, id); !savedRes)
-        {
-          APP_LOG_ERROR("ShellLayoutController: Failed to save layout preset '{}': {}", id, savedRes.error().message);
-          return std::unexpected{savedRes.error()};
-        }
-      }
-
-      for (auto const& id : result.resets)
-      {
-        if (auto removedRes = _layoutStorePtr->remove(id); !removedRes)
-        {
-          APP_LOG_ERROR(
-            "ShellLayoutController: Failed to reset layout preset '{}': {}", id, removedRes.error().message);
-          return std::unexpected{removedRes.error()};
-        }
+        return savedRes;
       }
     }
 
     if (_componentStateStorePtr)
     {
-      for (auto const& item : result.modified)
+      for (auto const& [id, prepared] : preparedModified)
       {
-        if (auto const& id = item.first;
-            !_componentStateStorePtr->tryPrune(id, preparedModified.at(id), _registry.schema()))
+        if (!result.stateResets.contains(id) && !_componentStateStorePtr->tryPrune(id, prepared, _registry.schema()))
         {
           APP_LOG_WARN("ShellLayoutController: Failed to prune runtime state for preset '{}'", id);
         }
       }
 
-      for (auto const& id : result.resets)
+      for (auto const& id : result.stateResets)
       {
         if (!_componentStateStorePtr->tryRemovePreset(id))
         {

@@ -34,10 +34,10 @@
 #include <sigc++/signal.h>
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,7 +53,7 @@ namespace ao::gtk::layout::editor
   struct LayoutSaveResult final
   {
     std::map<std::string, uimodel::LayoutDocument, std::less<>> modified;
-    std::vector<std::string> resets;
+    std::set<std::string> stateResets;
     std::string activePresetId;
     uimodel::LayoutDocument activeDocument;
   };
@@ -82,15 +82,14 @@ namespace ao::gtk::layout::editor
     LayoutEditorDialog& operator=(LayoutEditorDialog&&) = delete;
 
     uimodel::LayoutDocument const& document() const { return _document; }
-    std::string selectedPresetId() const { return _comboPresets.get_active_id(); }
+    std::string selectedPresetId() const { return _currentPresetId; }
+    bool isResetPending() const { return _session.at(_currentPresetId).resetPending; }
     std::string selectedThemeId() const { return _comboThemePresets.get_active_id(); }
     void setSelectedThemeId(std::string_view themeId) { _comboThemePresets.set_active_id(std::string{themeId}); }
 
     sigc::signal<void(uimodel::LayoutDocument const&)>& signalApplyPreview() { return _signalApplyPreview; }
     sigc::signal<void(std::string_view)>& signalThemePreview() { return _signalThemePreview; }
     sigc::signal<Result<>(LayoutSaveResult const&)>& signalSaveRequest() { return _signalSaveRequest; }
-
-    void updateNodePosition(std::string_view nodeId, std::int32_t xPosition, std::int32_t yPosition);
 
   protected:
     void on_hide() override;
@@ -124,7 +123,6 @@ namespace ao::gtk::layout::editor
                              uimodel::LayoutValue const& value,
                              bool isLayoutProp);
     void notifyPreview();
-    void schedulePositionPreview();
     void scheduleDebouncedPreview();
 
     Gtk::Widget* renderIdSection(uimodel::LayoutNode* node);
@@ -218,7 +216,6 @@ namespace ao::gtk::layout::editor
     std::map<std::string, SessionEntry, std::less<>> _session;
     std::string _currentPresetId;
     sigc::scoped_connection _previewDebounceConn;
-    sigc::scoped_connection _positionPreviewConn;
 
     sigc::signal<void(uimodel::LayoutDocument const&)> _signalApplyPreview;
     sigc::signal<void(std::string_view)> _signalThemePreview;

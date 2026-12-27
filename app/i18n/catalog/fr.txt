@@ -916,7 +916,6 @@ fr:table {
     gtk_layout_component_current_title_label { "Étiquette du titre actuel" }
     gtk_layout_component_current_artist_label { "Étiquette de l''artiste actuel" }
     gtk_layout_component_separator { "Séparateur" }
-    gtk_layout_component_absolute_canvas { "Canevas absolu" }
     gtk_layout_component_spacer { "Espaceur" }
     gtk_layout_component_scroll_window { "Fenêtre défilante" }
     gtk_layout_component_tabs { "Onglets" }
@@ -951,8 +950,6 @@ fr:table {
     gtk_layout_property_icon_symbolic { "Icône (symbolique)" }
     gtk_layout_property_style { "Style" }
     gtk_layout_property_homogeneous { "Homogène" }
-    gtk_layout_property_snap_to_grid { "Aligner sur la grille" }
-    gtk_layout_property_grid_size { "Taille de grille" }
     gtk_layout_property_horizontal_scroll_policy { "Politique de déf. horiz." }
     gtk_layout_property_vertical_scroll_policy { "Politique de déf. vert." }
     gtk_layout_property_min_content_width { "Largeur min. du contenu" }
@@ -986,11 +983,6 @@ fr:table {
     gtk_layout_property_vertical_align { "Alignement vertical" }
     gtk_layout_property_width_request { "Largeur demandée" }
     gtk_layout_property_height_request { "Hauteur demandée" }
-    gtk_layout_property_x { "X" }
-    gtk_layout_property_y { "Y" }
-    gtk_layout_property_width { "Largeur" }
-    gtk_layout_property_height { "Hauteur" }
-    gtk_layout_property_z_index { "Z-Index" }
     gtk_layout_value_ambient { "Ambiant" }
     gtk_layout_value_classic_inline { "En ligne classique" }
     gtk_layout_value_hidden { "Masqué" }

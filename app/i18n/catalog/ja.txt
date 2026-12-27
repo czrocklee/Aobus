@@ -916,7 +916,6 @@ ja:table {
     gtk_layout_component_current_title_label { "現在のタイトルラベル" }
     gtk_layout_component_current_artist_label { "現在のアーティストラベル" }
     gtk_layout_component_separator { "セパレーター" }
-    gtk_layout_component_absolute_canvas { "絶対キャンバス" }
     gtk_layout_component_spacer { "スペーサー" }
     gtk_layout_component_scroll_window { "スクロールウィンドウ" }
     gtk_layout_component_tabs { "タブ" }
@@ -951,8 +950,6 @@ ja:table {
     gtk_layout_property_icon_symbolic { "アイコン (Symbolic)" }
     gtk_layout_property_style { "スタイル" }
     gtk_layout_property_homogeneous { "均等配置" }
-    gtk_layout_property_snap_to_grid { "グリッドにスナップ" }
-    gtk_layout_property_grid_size { "グリッドサイズ" }
     gtk_layout_property_horizontal_scroll_policy { "水平スクロールポリシー" }
     gtk_layout_property_vertical_scroll_policy { "垂直スクロールポリシー" }
     gtk_layout_property_min_content_width { "最小コンテンツ幅" }
@@ -986,11 +983,6 @@ ja:table {
     gtk_layout_property_vertical_align { "垂直方向の配置" }
     gtk_layout_property_width_request { "要求幅" }
     gtk_layout_property_height_request { "要求高" }
-    gtk_layout_property_x { "X" }
-    gtk_layout_property_y { "Y" }
-    gtk_layout_property_width { "幅" }
-    gtk_layout_property_height { "高さ" }
-    gtk_layout_property_z_index { "Z-Index" }
     gtk_layout_value_ambient { "アンビエント" }
     gtk_layout_value_classic_inline { "クラシックインライン" }
     gtk_layout_value_hidden { "非表示" }

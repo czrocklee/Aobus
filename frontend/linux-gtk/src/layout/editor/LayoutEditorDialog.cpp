@@ -49,7 +49,6 @@
 #include <gtkmm/treeview.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
-#include <sigc++/adaptors/track_obj.h>
 #include <sigc++/functors/mem_fun.h>
 #include <sigc++/scoped_connection.h>
 
@@ -65,7 +64,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -178,13 +176,14 @@ namespace ao::gtk::layout::editor
               {
                 result.modified[id] = entry.doc;
               }
-              else if (entry.resetPending)
+
+              if (entry.resetPending)
               {
-                result.resets.push_back(id);
+                result.stateResets.insert(id);
               }
             }
 
-            result.activePresetId = _comboPresets.get_active_id().raw();
+            result.activePresetId = _currentPresetId;
             result.activeDocument = _document;
 
             if (auto savedRes = _signalSaveRequest.emit(result); !savedRes)
@@ -223,13 +222,8 @@ namespace ao::gtk::layout::editor
 
   LayoutEditorDialog::~LayoutEditorDialog()
   {
-    // The selection callback reaches members declared after the connection
-    // (_propertiesBox, _previewDebounceConn), which member teardown destroys
-    // before it. Disconnect first: a selection change during child teardown
-    // must not depend on declaration order (gtk-lifetime.md).
     _selectionChangedConn.disconnect();
     _previewDebounceConn.disconnect();
-    _positionPreviewConn.disconnect();
     _actionRegistration.reset();
     remove_action_group("editor");
     _actionGroupPtr.reset();
@@ -241,7 +235,6 @@ namespace ao::gtk::layout::editor
   void LayoutEditorDialog::on_hide()
   {
     _previewDebounceConn.disconnect();
-    _positionPreviewConn.disconnect();
     AppDialog::on_hide();
   }
 
@@ -554,45 +547,7 @@ namespace ao::gtk::layout::editor
 
       return std::nullopt;
     }
-
-    LayoutNode* findNodeById(LayoutNode* root, std::string_view id)
-    {
-      if (root->id == id)
-      {
-        return root;
-      }
-
-      for (auto& child : root->children)
-      {
-        if (auto* match = findNodeById(&child, id); match != nullptr)
-        {
-          return match;
-        }
-      }
-
-      return nullptr;
-    }
   } // namespace
-
-  void LayoutEditorDialog::updateNodePosition(std::string_view nodeId, std::int32_t xPosition, std::int32_t yPosition)
-  {
-    if (auto* const node = findNodeById(&_document.root, nodeId); node != nullptr)
-    {
-      node->layout["x"] = LayoutValue{static_cast<std::int64_t>(xPosition)};
-      node->layout["y"] = LayoutValue{static_cast<std::int64_t>(yPosition)};
-      markEdited();
-
-      if (auto const row = _treeView.get_selection()->get_selected(); row)
-      {
-        if (row->get_value(_columns.nodePtr) == node)
-        {
-          updatePropertiesPanel(node);
-        }
-      }
-
-      schedulePositionPreview();
-    }
-  }
 
   void LayoutEditorDialog::addComponent(std::string type)
   {
@@ -818,22 +773,10 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::handleResetDefaultClicked()
   {
-    auto const presetId = _comboPresets.get_active_id();
-
-    if (presetId.empty())
-    {
-      return;
-    }
-
-    auto const presetEnum = presetIdFromString(presetId.raw());
-    _document = makeBuiltInLayout(presetEnum);
-
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.doc = _document;
-      it->second.dirty = false;
-      it->second.resetPending = true;
-    }
+    _document = makeBuiltInLayout(presetIdFromString(_currentPresetId));
+    auto& entry = _session.at(_currentPresetId);
+    entry.dirty = false;
+    entry.resetPending = true;
 
     populateTree();
     notifyPreview();
@@ -848,8 +791,6 @@ namespace ao::gtk::layout::editor
       return;
     }
 
-    _positionPreviewConn.disconnect();
-    _previewDebounceConn.disconnect();
     stashCurrentDocument();
 
     if (auto const it = _session.find(id.raw()); it != _session.end())
@@ -869,19 +810,12 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::markEdited()
   {
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.dirty = true;
-      it->second.resetPending = false;
-    }
+    _session.at(_currentPresetId).dirty = true;
   }
 
   void LayoutEditorDialog::stashCurrentDocument()
   {
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.doc = _document;
-    }
+    _session.at(_currentPresetId).doc = _document;
   }
 
   bool LayoutEditorDialog::tryValidateAllDirtyDocuments()
@@ -968,27 +902,8 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::notifyPreview()
   {
-    _positionPreviewConn.disconnect();
+    _previewDebounceConn.disconnect();
     _signalApplyPreview.emit(_document);
-  }
-
-  void LayoutEditorDialog::schedulePositionPreview()
-  {
-    if (!get_visible() || _positionPreviewConn)
-    {
-      return;
-    }
-
-    // Publishing can retire the canvas that reported the position. Let it finish dispatching first.
-    _positionPreviewConn = Glib::signal_idle().connect(sigc::track_object(
-      [this]
-      {
-        // This one-shot removes itself. Release its handle before notifying listeners.
-        std::ignore = _positionPreviewConn.release();
-        notifyPreview();
-        return false;
-      },
-      *this));
   }
 
   void LayoutEditorDialog::applyPropertyChange(LayoutNode* node,
@@ -1015,7 +930,7 @@ namespace ao::gtk::layout::editor
     _previewDebounceConn = _previewScheduler(
       [this] -> bool
       {
-        notifyPreview();
+        _signalApplyPreview.emit(_document);
         return false;
       });
   }
@@ -1263,8 +1178,6 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::updatePropertiesPanel(LayoutNode* node)
   {
-    _previewDebounceConn.disconnect();
-
     while (auto* child = _propertiesBox.get_first_child())
     {
       _propertiesBox.remove(*child);
@@ -1365,50 +1278,17 @@ namespace ao::gtk::layout::editor
         .label = "Height Request",
         .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
       });
-      addCommon({
-        .name = "x",
-        .kind = PropertyKind::Int,
-        .label = "X",
-        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
-      });
-      addCommon({
-        .name = "y",
-        .kind = PropertyKind::Int,
-        .label = "Y",
-        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
-      });
-      addCommon({
-        .name = "width",
-        .kind = PropertyKind::Int,
-        .label = "Width",
-        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
-      });
-      addCommon({
-        .name = "height",
-        .kind = PropertyKind::Int,
-        .label = "Height",
-        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
-      });
-      addCommon({
-        .name = "zIndex",
-        .kind = PropertyKind::Int,
-        .label = "Z-Index",
-        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
-      });
 
-      if (!layoutProps.empty())
+      addSectionTitle(gtkText(_textCatalog, SharedMessageId::LayoutProperties));
+      auto* const layoutList = Gtk::make_managed<Gtk::ListBox>();
+      layoutList->add_css_class("ao-boxed-list");
+
+      for (auto const& prop : layoutProps)
       {
-        addSectionTitle(gtkText(_textCatalog, SharedMessageId::LayoutProperties));
-        auto* const layoutList = Gtk::make_managed<Gtk::ListBox>();
-        layoutList->add_css_class("ao-boxed-list");
-
-        for (auto const& prop : layoutProps)
-        {
-          appendToListBox(layoutList, renderPropertyEditor(node, prop, true));
-        }
-
-        _propertiesBox.append(*layoutList);
+        appendToListBox(layoutList, renderPropertyEditor(node, prop, true));
       }
+
+      _propertiesBox.append(*layoutList);
     }
 
     if (!optComponentSchema)

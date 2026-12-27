@@ -918,7 +918,6 @@ zh_Hans:table {
     gtk_layout_component_current_title_label { "当前标题标签" }
     gtk_layout_component_current_artist_label { "当前艺人标签" }
     gtk_layout_component_separator { "分隔符" }
-    gtk_layout_component_absolute_canvas { "绝对画布" }
     gtk_layout_component_spacer { "空白占位符" }
     gtk_layout_component_scroll_window { "滚动窗口" }
     gtk_layout_component_tabs { "选项卡" }
@@ -953,8 +952,6 @@ zh_Hans:table {
     gtk_layout_property_icon_symbolic { "图标 (Symbolic)" }
     gtk_layout_property_style { "样式" }
     gtk_layout_property_homogeneous { "均等分布" }
-    gtk_layout_property_snap_to_grid { "对齐到网格" }
-    gtk_layout_property_grid_size { "网格大小" }
     gtk_layout_property_horizontal_scroll_policy { "水平滚动策略" }
     gtk_layout_property_vertical_scroll_policy { "垂直滚动策略" }
     gtk_layout_property_min_content_width { "最小内容宽度" }
@@ -988,11 +985,6 @@ zh_Hans:table {
     gtk_layout_property_vertical_align { "垂直对齐" }
     gtk_layout_property_width_request { "最小宽度" }
     gtk_layout_property_height_request { "最小高度" }
-    gtk_layout_property_x { "X" }
-    gtk_layout_property_y { "Y" }
-    gtk_layout_property_width { "宽度" }
-    gtk_layout_property_height { "高度" }
-    gtk_layout_property_z_index { "Z-Index" }
     gtk_layout_value_ambient { "氛围" }
     gtk_layout_value_classic_inline { "经典内联" }
     gtk_layout_value_hidden { "隐藏" }

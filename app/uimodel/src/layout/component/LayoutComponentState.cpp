@@ -269,6 +269,11 @@ namespace ao::uimodel
       return;
     }
 
+    if (stateDoc.components.empty())
+    {
+      return;
+    }
+
     // Pruning only borrows the nodes for this call; the prepared layout owns them.
     auto const nodesById = statefulNodeIndex(layout, schema);
 
