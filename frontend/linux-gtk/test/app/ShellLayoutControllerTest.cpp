@@ -1258,8 +1258,8 @@ namespace ao::gtk::test
     REQUIRE(paned != nullptr);
     paned->set_position(400);
 
-    REQUIRE(tryPumpGtkEventsUntil(
-      [&controller] { return controller.layoutSession().componentState().components.contains("main-paned"); }));
+    CHECK(controller.layoutSession().componentState().components.contains("main-paned"));
+    REQUIRE(tryPumpGtkEventsUntil([&] { return componentStateStorePtr->load("classic").has_value(); }));
     auto const optPersisted = componentStateStorePtr->load("classic");
     REQUIRE(optPersisted);
     REQUIRE(optPersisted->components.contains("main-paned"));

@@ -3,6 +3,7 @@
 
 #include "linux-gtk/layout/component/ComponentRegistrations.h"
 #include "linux-gtk/layout/component/container/AllocationObserver.h"
+#include "linux-gtk/layout/component/container/SplitSizing.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
@@ -22,6 +23,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -68,24 +70,27 @@ namespace ao::gtk::layout
         _paned.set_resize_end_child(node.propertyOr<bool>("resizeEnd", true));
         _paned.set_shrink_end_child(node.propertyOr<bool>("shrinkEnd", false));
 
-        if (auto const& optState = _state.restored(); optState && optState->state.contains("positionPercent"))
+        if (auto const& optState = _state.restored(); optState)
         {
-          _initialPercent = std::clamp(optState->state.at("positionPercent").asDouble(), 0.0, 1.0);
-          _allocationRoot.setAllocatedCallback([this](std::int32_t width, std::int32_t height)
-                                               { applyInitialPercent(width, height); });
-        }
-        else if (auto const position = node.propertyOr<std::int64_t>("position", -1);
-                 position >= 0 && std::in_range<std::int32_t>(position))
-        {
-          _paned.set_position(static_cast<std::int32_t>(position));
-        }
-        else if (auto const pit = node.props.find("initialPositionPercent"); pit != node.props.end())
-        {
-          _initialPercent = pit->second.asDouble();
-          _allocationRoot.setAllocatedCallback([this](std::int32_t width, std::int32_t height)
-                                               { applyInitialPercent(width, height); });
+          _optInitialPercent = restoredSplitPercent(*optState);
         }
 
+        if (!_optInitialPercent)
+        {
+          if (auto const position = node.propertyOr<std::int64_t>("position", -1);
+              position >= 0 && std::in_range<std::int32_t>(position))
+          {
+            _paned.set_position(static_cast<std::int32_t>(position));
+          }
+          else if (auto const it = node.props.find("initialPositionPercent"); it != node.props.end())
+          {
+            _optInitialPercent = it->second.as<double>(0.0);
+          }
+        }
+
+        _allocationRoot.setAllocatedCallback(
+          [this, orientation](std::int32_t width, std::int32_t height)
+          { onAllocate(orientation == Gtk::Orientation::HORIZONTAL ? width : height); });
         _positionChangedConn = _paned.property_position().signal_changed().connect([this] { schedulePositionSave(); });
       }
 
@@ -94,7 +99,7 @@ namespace ao::gtk::layout
         if (_saveDebounceConn.connected())
         {
           _saveDebounceConn.disconnect();
-          savePositionPercent();
+          _state.flush();
         }
 
         _positionChangedConn.disconnect();
@@ -114,92 +119,58 @@ namespace ao::gtk::layout
       }
 
     private:
-      void applyInitialPercent(std::int32_t width, std::int32_t height)
+      void onAllocate(std::int32_t total)
       {
-        if (_initialPositionSet)
-        {
-          return;
-        }
-
-        int const total = (_paned.get_orientation() == Gtk::Orientation::HORIZONTAL) ? width : height;
+        auto const previousAxis = std::exchange(_allocatedAxis, total);
 
         if (total <= 0)
         {
           return;
         }
 
-        std::int32_t const newPosition =
-          std::max(0, static_cast<std::int32_t>(static_cast<double>(total) * _initialPercent));
-        auto const suppress = ScopedPositionSaveSuppressor{*this};
-        _paned.set_position(newPosition);
-        _initialPositionSet = true;
-        _allocationRoot.setAllocatedCallback({});
+        if (_optInitialPercent)
+        {
+          _paned.set_position(splitPosition(total, *_optInitialPercent));
+          _optInitialPercent.reset();
+        }
+        else if (_saveDebounceConn.connected() && total != previousAxis)
+        {
+          // GTK can resize the end pane without notifying a change to the handle's pixel position.
+          stagePosition();
+        }
+      }
+
+      void stagePosition()
+      {
+        auto const percent = std::clamp(static_cast<double>(_paned.get_position()) / _allocatedAxis, 0.0, 1.0);
+        _state.stage({{"positionPercent", LayoutValue{percent}}});
       }
 
       void schedulePositionSave()
       {
-        if (_suppressPositionSave || !_state.canWrite())
+        if (_optInitialPercent || _allocatedAxis <= 0 || !_state.canWrite())
         {
           return;
         }
 
+        stagePosition();
         _saveDebounceConn.disconnect();
         _saveDebounceConn = Glib::signal_timeout().connect(
           [this]
           {
-            savePositionPercent();
+            _state.flush();
             return false;
           },
           kSplitPositionSaveDelay.count());
       }
-
-      void savePositionPercent()
-      {
-        if (!_state.canWrite())
-        {
-          return;
-        }
-
-        auto const total =
-          (_paned.get_orientation() == Gtk::Orientation::HORIZONTAL) ? _paned.get_width() : _paned.get_height();
-
-        if (total <= 0)
-        {
-          return;
-        }
-
-        auto const percent =
-          std::clamp(static_cast<double>(_paned.get_position()) / static_cast<double>(total), 0.0, 1.0);
-        _state.write({{"positionPercent", LayoutValue{percent}}});
-      }
-
-      struct ScopedPositionSaveSuppressor final
-      {
-        explicit ScopedPositionSaveSuppressor(SplitComponent& owner)
-          : component{owner}, previous{owner._suppressPositionSave}
-        {
-          component._suppressPositionSave = true;
-        }
-
-        ~ScopedPositionSaveSuppressor() { component._suppressPositionSave = previous; }
-
-        ScopedPositionSaveSuppressor(ScopedPositionSaveSuppressor const&) = delete;
-        ScopedPositionSaveSuppressor& operator=(ScopedPositionSaveSuppressor const&) = delete;
-        ScopedPositionSaveSuppressor(ScopedPositionSaveSuppressor&&) = delete;
-        ScopedPositionSaveSuppressor& operator=(ScopedPositionSaveSuppressor&&) = delete;
-
-        SplitComponent& component;
-        bool previous;
-      };
 
       uimodel::ComponentStateBinding _state;
       AllocationObserver _allocationRoot;
       Gtk::Paned _paned;
       sigc::connection _positionChangedConn;
       sigc::connection _saveDebounceConn;
-      double _initialPercent = 0.0;
-      bool _initialPositionSet = false;
-      bool _suppressPositionSave = false;
+      std::int32_t _allocatedAxis = 0;
+      std::optional<double> _optInitialPercent;
       std::unique_ptr<Gtk::Label> _errorPtr;
       std::unique_ptr<LayoutComponent> _startChildPtr;
       std::unique_ptr<LayoutComponent> _endChildPtr;

@@ -11,8 +11,6 @@
 #include <ao/uimodel/layout/document/LayoutNode.h>
 
 #include <cstdint>
-#include <functional>
-#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -60,7 +58,11 @@ namespace ao::uimodel
   public:
     std::optional<LayoutComponentStateEntry> const& restored() const noexcept { return _optRestored; }
     bool canWrite() const noexcept;
-    void write(std::map<std::string, LayoutValue, std::less<>> state);
+    /// Stage changes in the live session without I/O. Any flush or write from this generation
+    /// saves the whole preset, including other bindings' staged changes.
+    void stage(LayoutValueMap state);
+    void flush();
+    void write(LayoutValueMap state);
 
   private:
     friend class LayoutSession;
@@ -102,6 +104,7 @@ namespace ao::uimodel
     std::string_view presetId() const noexcept { return _componentState.preset; }
     LayoutDocument const& layout() const noexcept { return _layout; }
     LayoutComponentStateDocument const& componentState() const noexcept { return _componentState; }
+    std::uint64_t interactionRevision() const noexcept { return _interactionRevision; }
     std::uint64_t generation() const noexcept { return _generation; }
     bool isEditMode() const noexcept { return _editMode; }
 
@@ -111,6 +114,8 @@ namespace ao::uimodel
 
     ComponentStateBinding stateFor(LayoutBuildSnapshot const& snapshot, LayoutSurface surface, LayoutNode const& node);
 
+    /// Checkpoint pending interactions before retiring a generation whose state should survive.
+    void flushComponentState();
     void advanceGeneration(std::uint64_t generation);
     void apply(LayoutDocument layout, LayoutComponentStateDocument componentState, std::uint64_t generation);
     void setEditMode(bool const editMode) noexcept { _editMode = editMode; }
@@ -124,6 +129,8 @@ namespace ao::uimodel
     LayoutComponentStateDocument _componentState;
     LayoutComponentStateStore* _componentStateStore = nullptr;
     std::uint64_t _generation = 1;
+    std::uint64_t _interactionRevision = 0;
+    bool _componentStateDirty = false;
     bool _editMode = false;
   };
 } // namespace ao::uimodel
