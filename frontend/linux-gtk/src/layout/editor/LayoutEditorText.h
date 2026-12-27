@@ -13,7 +13,7 @@ namespace ao::i18n
 
 namespace ao::gtk::layout::editor
 {
-  /// Preserves diagnostic line breaks and quotes only lines containing malformed UTF-8.
+  /// Preserve line breaks and quote lines with malformed UTF-8 or a NUL that would truncate GTK text.
   std::string diagnosticText(std::string_view text);
 
   /** Resolves built-in schema entry vocabulary while preserving unknown extension text. */

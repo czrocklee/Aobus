@@ -919,7 +919,7 @@ namespace ao::gtk::test
     auto config = configDir.path() / "config.yaml";
     auto original = std::string{};
     bool newer = false;
-    bool malformedBytes = false;
+    auto expectedEscape = std::string_view{};
 
     SECTION("a newer version wrote the preferences")
     {
@@ -934,13 +934,19 @@ namespace ao::gtk::test
 
     SECTION("a duplicate key contains a non-UTF-8 byte")
     {
-      malformedBytes = true;
+      expectedEscape = R"(\x{ff})";
       original = "\xff: first\n\xff: second\n";
+    }
+
+    SECTION("a duplicate key contains an embedded NUL before the rejection reason")
+    {
+      expectedEscape = R"(pre\u{0}post appears more than once)";
+      original = "\"pre\\0post\": first\n\"pre\\0post\": second\n";
     }
 
     SECTION("the rejected file has a non-UTF-8 path")
     {
-      malformedBytes = true;
+      expectedEscape = R"(\x{ff})";
       config = configDir.path() / "config-\xff.yaml";
       original = "[]\n";
     }
@@ -1003,12 +1009,16 @@ namespace ao::gtk::test
       auto prefs = rt::AppPrefsState{};
       auto const loadedRes = fixture.configStorePtr->loadAppPrefsChecked(prefs);
       REQUIRE_FALSE(loadedRes);
-      auto const& detail = loadedRes.error().message;
-      REQUIRE(detail.contains('\xff') == malformedBytes);
+      auto expectedDetail = loadedRes.error().message;
+
+      if (!expectedEscape.empty())
+      {
+        expectedDetail = utility::quoteDiagnosticText(expectedDetail);
+        REQUIRE(expectedDetail.contains(expectedEscape));
+      }
+
       auto const expected =
-        i18n::requiredFormat(catalog,
-                             i18n::GtkMessageId::LayoutPreferencesUnreadable,
-                             {{"detail", malformedBytes ? utility::quoteDiagnosticText(detail) : detail}});
+        i18n::requiredFormat(catalog, i18n::GtkMessageId::LayoutPreferencesUnreadable, {{"detail", expectedDetail}});
       CHECK(findLabelByText(*error, expected) != nullptr);
     }
 

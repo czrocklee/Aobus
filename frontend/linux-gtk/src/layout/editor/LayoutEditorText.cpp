@@ -187,7 +187,7 @@ namespace ao::gtk::layout::editor
         result += '\n';
       }
 
-      if (auto const line = std::string_view{part}; utility::validateUtf8(line))
+      if (auto const line = std::string_view{part}; !line.contains('\0') && utility::validateUtf8(line))
       {
         result += line;
       }
