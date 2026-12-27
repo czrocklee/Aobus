@@ -2,28 +2,42 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "audio/testing/AudioFixtureSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/library/ScanApplyOperation.h"
 #include "runtime/test/library/ScanApplyTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
+#include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>
+#include <ao/PictureType.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/TrackBuilder.h>
+#include <ao/library/TrackLayout.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
+#include <ao/library/TrackWriter.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/ScanPlan.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -67,6 +81,158 @@ namespace ao::rt::test
       return *found;
     }
   } // namespace
+
+  TEST_CASE("CUE relink plan - moved carrier must fit after refreshing the last member's cover", "[concurrency]")
+  {
+    auto const oversized = GENERATE(false, true);
+    auto const* const wavDestination = oversized ? "track-with-a-much-longer-name.wav" : "track1234.wav";
+    auto const temp = ao::test::TempDir{};
+    auto const root = temp.path() / "music";
+    auto const database = temp.path() / "db";
+    std::filesystem::create_directories(root);
+    audio::test::installAudioFixture(root, "basic_metadata.wav", "track.wav");
+    writeCue(root / "track.cue", kSheet);
+
+    if (oversized)
+    {
+      writeScanFlacMetadataFixture(root / "disc.flac", {});
+      writeCue(root / "disc.cue", kSheet);
+    }
+
+    auto const value = std::string(65'444, 'v');
+    auto expectedUri = std::string{};
+    auto ids = std::vector<TrackId>{};
+    std::uint64_t before = 0;
+
+    {
+      auto library = library::test::makeTestMusicLibrary(root, database);
+      ids = scan(library).insertedIds;
+      REQUIRE(ids.size() == (oversized ? 4 : 2));
+      std::filesystem::rename(root / "track.wav", root / wavDestination);
+      std::filesystem::rename(root / "track.cue", (root / wavDestination).replace_extension(".cue"));
+
+      if (oversized)
+      {
+        std::filesystem::rename(root / "disc.flac", root / "disc-with-a-much-longer-name.flac");
+        std::filesystem::rename(root / "disc.cue", root / "disc-with-a-much-longer-name.cue");
+        audio::test::installAudioFixture(root, "basic_metadata.flac", "sibling.flac");
+      }
+
+      auto plan = planFor(library);
+      REQUIRE(plan.count(ScanClassification::Moved) == (oversized ? 2 : 1));
+      REQUIRE(plan.count(ScanClassification::New) == (oversized ? 1 : 0));
+
+      // Directory order varies. Reject the last move so an earlier move must roll back.
+      auto const lastMove =
+        std::ranges::find_last(plan.items(), ScanClassification::Moved, &ScanItem::classification).begin();
+      auto const destination = lastMove->uri;
+      CAPTURE(destination);
+      expectedUri = oversized ? lastMove->oldUri : destination;
+
+      if (oversized)
+      {
+        std::erase_if(ids, [&](TrackId id) { return storedTrackSpec(library, id).uri != expectedUri; });
+        REQUIRE(ids.size() == 2);
+      }
+
+      auto failures = std::vector<std::string>{};
+      auto operation = ScanApplyOperation{
+        library, std::move(plan), {}, [&](ScanFailure const& failure) { failures.emplace_back(failure.stage); }};
+      requirePrepared(operation);
+
+      auto transaction = library::test::writeTransaction(library);
+      REQUIRE(transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          auto writer = write.tracks();
+          auto optFirst = writer.loadForEdit(ids.front());
+          REQUIRE(optFirst);
+          optFirst->metadata().title("Curated after preparation");
+          optFirst->tags().add("favorite");
+          optFirst->property().bitDepth(BitDepth{24});
+          REQUIRE(writer.update(ids.front(), *optFirst));
+
+          auto optLast = writer.loadForEdit(ids.back());
+          REQUIRE(optLast);
+          auto const art = std::array{std::byte{1}, std::byte{2}};
+          optLast->coverArt().add(PictureType::FrontCover, art);
+          optLast->customMetadata().add("key", value);
+          auto moved = *optLast;
+          moved.property().uri(destination);
+          auto const intermediateRes = writer.validate(moved);
+          REQUIRE_FALSE(intermediateRes);
+          REQUIRE(intermediateRes.error().code == Error::Code::ValueTooLarge);
+          moved.coverArt().clear();
+          REQUIRE(writer.validate(moved).has_value() == !oversized);
+          return writer.update(ids.back(), *optLast);
+        }));
+      REQUIRE(transaction.commit());
+      before = library.libraryRevision(library.readTransaction());
+
+      auto const res = operation.run();
+      INFO((res ? "" : res.error().message));
+      REQUIRE(res);
+      CHECK(res->insertedIds.empty());
+      CHECK(res->mutatedIds.empty());
+      CHECK(res->statusChangedIds.empty());
+      CHECK(res->staleCount == 0);
+      CHECK(res->missingCount == 0);
+
+      if (oversized)
+      {
+        CHECK(failures == std::vector<std::string>{"serialize"});
+        CHECK(res->failureCount == 1);
+        CHECK(res->relinkedIds.empty());
+        CHECK(res->relinkedFileCount == 0);
+        CHECK(res->libraryRevision == 0);
+      }
+      else
+      {
+        CHECK(failures.empty());
+        CHECK(res->failureCount == 0);
+        CHECK(res->relinkedIds == ids);
+        CHECK(res->relinkedFileCount == 1);
+        CHECK(res->libraryRevision == before + 1);
+      }
+    }
+
+    auto const library = library::test::makeTestMusicLibrary(root, database);
+    auto const transaction = library.readTransaction();
+    CHECK(library.libraryRevision(transaction) == (oversized ? before : before + 1));
+    auto const manifest = library.manifest().reader(transaction);
+    CHECK(std::ranges::distance(manifest) == (oversized ? 2 : 1));
+    CHECK_FALSE(manifest.get("sibling.flac"));
+
+    if (oversized)
+    {
+      CHECK(manifest.get("track.wav"));
+      CHECK(manifest.get("disc.flac"));
+    }
+
+    auto const optBinding = manifest.get(expectedUri);
+    REQUIRE(optBinding);
+    CHECK(std::ranges::equal(optBinding->segmentTrackIds(), ids));
+    CHECK(optBinding->totalFrames() == 44100);
+
+    auto const tracks = library.tracks().reader(transaction);
+    auto const optFirst = tracks.get(ids.front());
+    auto const optLast = tracks.get(ids.back());
+    REQUIRE(optFirst);
+    REQUIRE(optLast);
+    CHECK(optFirst->property().uri() == expectedUri);
+    CHECK(optLast->property().uri() == expectedUri);
+    CHECK(optFirst->property().segment() == library::TrackSegment{.startFrame = 0, .frameCount = 588, .ordinal = 1});
+    CHECK(optLast->property().segment() == library::TrackSegment{.startFrame = 588, .frameCount = 43512, .ordinal = 2});
+    auto const curated = library::test::trackSpecFromView(library, *optFirst);
+    CHECK(curated.title == "Curated after preparation");
+    CHECK(curated.tags == std::vector<std::string>{"favorite"});
+    CHECK(curated.bitDepth == (oversized ? 24 : 16));
+    CHECK(optLast->coverArt().count() == (oversized ? 1 : 0));
+    auto const metadata = library::test::trackSpecFromView(library, *optLast).customMetadata;
+    REQUIRE(metadata.size() == 1);
+    CHECK(metadata.front().first == "key");
+    CHECK(metadata.front().second == value);
+  }
 
   TEST_CASE("CUE relink plan - rejects known carrier facts for rejected and ambiguous destinations")
   {

@@ -1854,8 +1854,8 @@ namespace ao::rt
 
     AO_INVARIANT(item.optManifestEvidence, "An existing carrier has no manifest evidence");
     auto const& expected = *item.optManifestEvidence;
-    auto parsed = prepared.optBuilder->makeBuilder();
-    auto const manifest = makeAvailableManifest(item, prepared.optIdentity);
+    auto const parsed = prepared.optBuilder->makeBuilder();
+    auto manifest = makeAvailableManifest(item, prepared.optIdentity);
 
     // Rate, range and derived duration belong to the immutable carrier structure.
     auto const mergeMember = [&](TrackId const trackId)
@@ -1881,29 +1881,46 @@ namespace ao::rt
       return {};
     }
 
-    // Validate every member before the first write, as a whole-file item is
-    // validated: a member the writer would reject skips this item, or aborts a
-    // relink, instead of failing the scan. Merged builders borrow the write
-    // transaction, so none is kept across the writes below.
-    for (auto const& member : expected.members)
-    {
-      if (!tryValidateTrack(mergeMember(member.trackId), writer, item.uri))
-      {
-        _abortTransaction = isRelink(item);
-        return {};
-      }
-    }
-
     if (isRelink(item))
     {
-      if (auto res = writer.relinkCarrier(item.oldUri, item.uri, manifest); !res)
+      auto finalMembers = std::vector<library::TrackBuilder>{};
+      finalMembers.reserve(expected.members.size());
+
+      for (auto const& member : expected.members)
+      {
+        auto const& merged = finalMembers.emplace_back(mergeMember(member.trackId));
+
+        if (!tryValidateTrack(merged, writer, item.uri))
+        {
+          _abortTransaction = true;
+          return {};
+        }
+      }
+
+      if (auto res = writer.relinkCarrierWithMembers(item.oldUri, item.uri, std::move(manifest), finalMembers); !res)
       {
         reportFailure(item.uri, "relink carrier", res.error().message);
         _abortTransaction = true;
         return {};
       }
 
+      for (auto const& member : expected.members)
+      {
+        _result.relinkedIds.push_back(member.trackId);
+      }
+
       ++_result.relinkedFileCount;
+      return {};
+    }
+
+    // A rejected refresh skips the entire item. Its builders borrow the write
+    // transaction, so they cannot survive the first individual update.
+    for (auto const& member : expected.members)
+    {
+      if (!tryValidateTrack(mergeMember(member.trackId), writer, item.uri))
+      {
+        return {};
+      }
     }
 
     for (auto const& member : expected.members)
@@ -1913,25 +1930,10 @@ namespace ao::rt
         return std::unexpected{res.error()};
       }
 
-      if (isRelink(item))
-      {
-        _result.relinkedIds.push_back(member.trackId);
-      }
-      else
-      {
-        _result.mutatedIds.push_back(member.trackId);
-      }
+      _result.mutatedIds.push_back(member.trackId);
     }
 
-    if (!isRelink(item))
-    {
-      if (auto res = writer.updateManifest(item.uri, manifest); !res)
-      {
-        return std::unexpected{res.error()};
-      }
-    }
-
-    return {};
+    return writer.updateManifest(item.uri, std::move(manifest));
   }
 
   Result<> ScanApplyOperation::applyNewItem(ScanItem const& item,
