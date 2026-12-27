@@ -377,27 +377,20 @@ namespace ao::tui
 
   void LibraryController::reconcileMarks()
   {
+    if (_optVisualAnchor && containsTrackId(*_optVisualAnchor))
+    {
+      _visualBaseIds = liveSubset(_visualBaseIds);
+      applyVisualRange();
+      return;
+    }
+
     _markedIds = liveSubset(_markedIds);
 
-    if (!_optVisualAnchor)
+    if (_optVisualAnchor)
     {
-      return;
-    }
-
-    if (!containsTrackId(*_optVisualAnchor))
-    {
-      // A range without its anchor cannot be extended or cancelled coherently,
-      // so the selection ends and the rows it had already reached stay marked.
+      // Losing the anchor ends the range without cancelling back to its base.
       endVisualSelection();
-      return;
     }
-
-    _visualBaseIds = liveSubset(_visualBaseIds);
-
-    // The range is defined by row order, so a rematerialized view has to derive
-    // it again; keeping the previous ids would show a range that is no longer
-    // contiguous until the next motion snapped it back.
-    applyVisualRange();
   }
 
   std::unordered_set<TrackId> LibraryController::liveSubset(std::unordered_set<TrackId> const& ids) const
