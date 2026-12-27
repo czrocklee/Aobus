@@ -4,6 +4,7 @@
 #include "runtime/TrackFieldReaderInternal.h"
 #include <ao/AudioCodecText.h>
 #include <ao/AudioScalars.h>
+#include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/FileTimestamp.h>
 #include <ao/library/Credits.h>
@@ -115,33 +116,25 @@ namespace ao::rt
         return TrackFieldRawValue{std::in_place_type<std::uint32_t>, view.property().bitrate().raw()};
 
       case TrackField::FileSize:
-      {
-        if (manifestReader != nullptr)
-        {
-          auto const optManifest = manifestReader->get(view.property().uri());
-
-          if (optManifest)
-          {
-            return TrackFieldRawValue{std::in_place_type<std::uint64_t>, optManifest->fileSize()};
-          }
-        }
-
-        return std::monostate{};
-      }
-
       case TrackField::ModifiedTime:
       {
-        if (manifestReader != nullptr)
+        if (manifestReader == nullptr)
         {
-          auto const optManifest = manifestReader->get(view.property().uri());
+          return std::monostate{};
+        }
 
-          if (optManifest)
-          {
-            if (auto const optMtime = optManifest->mtime(); optMtime)
-            {
-              return TrackFieldRawValue{std::in_place_type<FileTimestamp>, *optMtime};
-            }
-          }
+        auto const uri = view.property().uri();
+        auto const optManifest = manifestReader->get(uri);
+        AO_INVARIANT(optManifest, "Track has no manifest binding for '{}' after library validation", uri);
+
+        if (field == TrackField::FileSize)
+        {
+          return TrackFieldRawValue{std::in_place_type<std::uint64_t>, optManifest->fileSize()};
+        }
+
+        if (auto const optMtime = optManifest->mtime(); optMtime)
+        {
+          return TrackFieldRawValue{std::in_place_type<FileTimestamp>, *optMtime};
         }
 
         return std::monostate{};

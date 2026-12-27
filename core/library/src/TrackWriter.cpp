@@ -442,6 +442,22 @@ namespace ao::library
                                       std::string_view newUri,
                                       FileManifestBuilder manifestBuilder)
   {
+    return applyCarrierRelink(oldUri, newUri, std::move(manifestBuilder), std::nullopt);
+  }
+
+  Result<> TrackWriter::relinkCarrierWithMembers(std::string_view oldUri,
+                                                 std::string_view newUri,
+                                                 FileManifestBuilder manifestBuilder,
+                                                 std::span<TrackBuilder const> finalMembers)
+  {
+    return applyCarrierRelink(oldUri, newUri, std::move(manifestBuilder), finalMembers);
+  }
+
+  Result<> TrackWriter::applyCarrierRelink(std::string_view oldUri,
+                                           std::string_view newUri,
+                                           FileManifestBuilder manifestBuilder,
+                                           std::optional<std::span<TrackBuilder const>> optFinalMembers)
+  {
     requireActiveOperation();
 
     if (!detail::isCanonicalLibraryUri(oldUri))
@@ -461,7 +477,14 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "Whole-file Track is not a carrier");
     }
 
-    if (oldUri == newUri)
+    auto const sameUri = oldUri == newUri;
+
+    if (sameUri && optFinalMembers)
+    {
+      return makeError(Error::Code::InvalidInput, "Carrier move requires a distinct destination URI");
+    }
+
+    if (sameUri)
     {
       return updateExistingManifest(oldUri, *optManifest, manifestBuilder);
     }
@@ -484,24 +507,38 @@ namespace ao::library
     }
 
     auto const oldUriText = std::string{oldUri};
-    auto ids = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
-    auto const totalFrames = optManifest->totalFrames();
-    auto prepared = std::vector<TrackBuilder::PreparedCold>{};
+    auto const destination =
+      std::move(*unboundRes).bindCarrier(optManifest->segmentTrackIds(), optManifest->totalFrames());
+    auto const ids = FileManifestView{destination.bytes()}.segmentTrackIds();
+    AO_INVARIANT(!ids.empty(), "Prepared carrier lost its members");
 
-    for (auto const id : ids)
+    if (optFinalMembers)
     {
-      auto const optView = get(id);
-      AO_INVARIANT(optView, "Validated carrier references a missing Track");
-      prepared.push_back(TrackBuilder::PreparedCold::relink(*optView, newUri));
-    }
-
-    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
-
-    for (std::size_t index = 0; index < ids.size(); ++index)
-    {
-      if (auto updateRes = updatePreparedColdTrackRecord(writer, ids[index], prepared[index]); !updateRes)
+      if (auto res = replaceCarrierMembers(ids, destination.uri(), *optFinalMembers); !res)
       {
-        throwAfterMutation(std::move(updateRes.error()));
+        return res;
+      }
+    }
+    else
+    {
+      auto prepared = std::vector<TrackBuilder::PreparedCold>{};
+      prepared.reserve(ids.size());
+
+      for (auto const id : ids)
+      {
+        auto const optView = get(id);
+        AO_INVARIANT(optView, "Validated carrier references a missing Track");
+        prepared.push_back(TrackBuilder::PreparedCold::relink(*optView, destination.uri()));
+      }
+
+      auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
+
+      for (std::size_t index = 0; index < ids.size(); ++index)
+      {
+        if (auto updateRes = updatePreparedColdTrackRecord(writer, ids[index], prepared[index]); !updateRes)
+        {
+          throwAfterMutation(std::move(updateRes.error()));
+        }
       }
     }
 
@@ -509,9 +546,58 @@ namespace ao::library
     auto const removed = manifestWriter.tryRemove(oldUriText);
     AO_INVARIANT(removed);
 
-    if (auto putRes = manifestWriter.put(std::move(*unboundRes).bindCarrier(ids, totalFrames)); !putRes)
+    if (auto putRes = manifestWriter.put(destination); !putRes)
     {
       throwAfterMutation(std::move(putRes.error()));
+    }
+
+    return {};
+  }
+
+  Result<> TrackWriter::replaceCarrierMembers(std::span<TrackId const> ids,
+                                              std::string_view newUri,
+                                              std::span<TrackBuilder const> finalMembers)
+  {
+    if (finalMembers.size() != ids.size())
+    {
+      return makeError(Error::Code::InvalidInput, "Carrier move requires every member in manifest order");
+    }
+
+    for (std::size_t index = 0; index < ids.size(); ++index)
+    {
+      auto const optView = get(ids[index]);
+      AO_INVARIANT(optView, "Validated carrier references a missing Track");
+      auto const current = optView->property();
+      auto const optSegment = current.segment();
+      AO_INVARIANT(optSegment, "Validated carrier member lost its segment");
+
+      if (auto const& candidate = finalMembers[index].property();
+          candidate.uri() != newUri || candidate.segment() != optSegment ||
+          candidate.sampleRate() != current.sampleRate() || candidate.duration() != current.duration())
+      {
+        return makeError(Error::Code::InvalidInput,
+                         "Carrier member must name the destination and preserve its segment and sample rate");
+      }
+
+      if (auto res = validate(finalMembers[index]); !res)
+      {
+        return res;
+      }
+    }
+
+    auto const prepared =
+      detail::TrackPreparation::stageValidatedMembers(finalMembers, *_transaction, _transaction->resourceStore())
+        .finish();
+    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
+
+    for (std::size_t index = 0; index < ids.size(); ++index)
+    {
+      auto const& [hot, cold] = prepared[index];
+
+      if (auto res = updatePreparedTrackRecord(writer, ids[index], hot, cold); !res)
+      {
+        throwAfterMutation(std::move(res.error()));
+      }
     }
 
     return {};

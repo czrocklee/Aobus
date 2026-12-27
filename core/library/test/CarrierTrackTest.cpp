@@ -20,6 +20,7 @@
 #include <ao/library/ListBuilder.h>
 #include <ao/library/ListStore.h>
 #include <ao/library/ListWriter.h>
+#include <ao/library/MusicLibrary.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackLayout.h>
@@ -581,6 +582,16 @@ namespace ao::library::test
         auto const conflictRes = writer.relinkCarrier("disc.flac", "taken.flac", FileManifestBuilder::makeEmpty());
         REQUIRE_FALSE(conflictRes);
         CHECK(conflictRes.error().code == Error::Code::Conflict);
+        auto members = std::array{segmentTrack(2, 0, 588), segmentTrack(9, 1000, 588)};
+        for (auto& member : members)
+        {
+          member.property().uri("taken.flac");
+        }
+
+        auto const moveRes =
+          writer.relinkCarrierWithMembers("disc.flac", "taken.flac", FileManifestBuilder::makeEmpty(), members);
+        REQUIRE_FALSE(moveRes);
+        CHECK(moveRes.error().code == Error::Code::Conflict);
 
         // Manifest lookup treats such text as a broken precondition, so each
         // carrier entry point must reject it before looking anything up.
@@ -629,6 +640,233 @@ namespace ao::library::test
       REQUIRE(optTrack);
       CHECK(optTrack->property().uri() == "moved.flac");
     }
+  }
+
+  TEST_CASE("Carrier Track - a shorter relink can add a cover that would overflow at the old URI")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const path = temp.path() / "db";
+    auto const value = std::string(65'444, 'v');
+    auto ids = std::vector<TrackId>{};
+    {
+      auto library = makeTestMusicLibrary(temp.path(), path);
+      auto tracks = std::array{segmentTrack(9, 1000, 588), segmentTrack(2, 0, 588)};
+      tracks[0].customMetadata().add("key", value);
+
+      for (auto& track : tracks)
+      {
+        track.property().uri("disc1234.flac");
+      }
+
+      auto setup = writeTransaction(library);
+      auto const idsRes =
+        setup.apply([&](LibraryWrite& write)
+                    { return write.tracks().createCarrier(tracks, FileManifestBuilder::makeEmpty(), 2000); });
+      REQUIRE(idsRes);
+      ids = *idsRes;
+      REQUIRE(setup.commit());
+
+      auto transaction = writeTransaction(library);
+      REQUIRE(transaction.apply(
+        [&](LibraryWrite& write) -> Result<>
+        {
+          auto writer = write.tracks();
+          auto members = std::array{writer.loadForEdit(ids[1]).value(), writer.loadForEdit(ids[0]).value()};
+          auto const oldUri = members[0].property().uri();
+          auto const cover = std::array{std::byte{1}, std::byte{2}};
+          members[0].metadata().artist("New artist");
+          members[1].coverArt().add(PictureType::FrontCover, cover);
+          auto const oversizedRes = writer.validate(members[1]);
+          REQUIRE_FALSE(oversizedRes);
+          CHECK(oversizedRes.error().code == Error::Code::ValueTooLarge);
+          for (auto& member : members)
+          {
+            member.property().uri("disc.flac");
+          }
+
+          return writer.relinkCarrierWithMembers(
+            oldUri, "disc.flac", FileManifestBuilder::makeEmpty().fileSize(9876), members);
+        }));
+      REQUIRE(transaction.commit());
+    }
+
+    auto const library = makeTestMusicLibrary(temp.path(), path);
+    auto const read = library.readTransaction();
+    auto const manifests = library.manifest().reader(read);
+    CHECK_FALSE(manifests.get("disc1234.flac"));
+    auto const optManifest = manifests.get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->fileSize() == 9876);
+    CHECK(optManifest->totalFrames() == 2000);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
+    auto const reader = library.tracks().reader(read);
+    auto const first = reader.get(ids[1]).value();
+    auto const last = reader.get(ids[0]).value();
+    CHECK(first.metadata().artistId() == library.dictionary().findId("New artist"));
+    CHECK(first.coverArt().empty());
+    CHECK(last.coverArt().count() == 1);
+    CHECK(last.customMetadata().get(library.dictionary().findId("key").value()) == value);
+  }
+
+  TEST_CASE("Carrier Track - rejected final members leave the original carrier and staged resources untouched")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const ids = createCarrier(library);
+    auto members = std::vector{segmentTrack(2, 0, 588), segmentTrack(9, 1000, 588)};
+    auto const cover = std::array{std::byte{1}, std::byte{2}};
+    auto value = std::string{};
+    members.front().metadata().artist("Rejected artist");
+    members.front().coverArt().add(PictureType::FrontCover, cover);
+    auto destination = std::string_view{"moved.flac"};
+    auto expected = Error::Code::InvalidInput;
+
+    SECTION("empty")
+    {
+      members.clear();
+    }
+
+    SECTION("incomplete")
+    {
+      members.pop_back();
+    }
+
+    SECTION("extra")
+    {
+      members.push_back(segmentTrack(10, 1600, 100));
+    }
+
+    SECTION("reordered")
+    {
+      std::ranges::reverse(members);
+    }
+
+    SECTION("duplicate")
+    {
+      members.back() = members.front();
+    }
+
+    SECTION("different ordinal with the same range")
+    {
+      members.back() = segmentTrack(8, 1000, 588);
+    }
+
+    SECTION("different range")
+    {
+      members.back() = segmentTrack(9, 1001, 588);
+    }
+
+    SECTION("different sample rate with the same duration")
+    {
+      members.back().property().sampleRate(SampleRate{45000});
+    }
+
+    SECTION("oversized last record")
+    {
+      value.assign(65'535, 'v');
+      members.back().customMetadata().add("key", value);
+      expected = Error::Code::ValueTooLarge;
+    }
+
+    SECTION("unchanged URI")
+    {
+      destination = "disc.flac";
+    }
+
+    SECTION("noncanonical destination")
+    {
+      destination = "./moved.flac";
+    }
+
+    SECTION("unknown resource")
+    {
+      members.back().coverArt().add(PictureType::FrontCover, ResourceId{123});
+      expected = Error::Code::NotFound;
+    }
+
+    for (auto& member : members)
+    {
+      member.property().uri(destination);
+    }
+
+    SECTION("wrong member destination")
+    {
+      members.back().property().uri("other.flac");
+    }
+
+    auto transaction = writeTransaction(library);
+    REQUIRE(transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        auto writer = write.tracks();
+        auto const rejectedRes =
+          writer.relinkCarrierWithMembers("disc.flac", destination, FileManifestBuilder::makeEmpty(), members);
+        REQUIRE_FALSE(rejectedRes);
+        CHECK(rejectedRes.error().code == expected);
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+    auto const read = library.readTransaction();
+    CHECK_FALSE(library.manifest().reader(read).get("moved.flac"));
+    auto const optManifest = library.manifest().reader(read).get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(optManifest->fileSize() == 12345);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), std::array{ids[1], ids[0]}));
+    CHECK(library.tracks().reader(read).get(ids[1]).value().property().uri() == "disc.flac");
+    CHECK_FALSE(library.dictionary().findId("Rejected artist"));
+    CHECK(library.resources().reader(read).maxKey() == kInvalidResourceId);
+  }
+
+  TEST_CASE("Carrier Track - running out of storage during a member move aborts the entire write")
+  {
+    auto const temp = ao::test::TempDir{};
+    constexpr auto kMapBytes = std::uint64_t{1024} * 1024;
+    auto library = ao::test::requireValue(MusicLibrary::open(
+      temp.path(), temp.path() / "db", MusicLibrary::Options{.pinnedMapBytes = kMapBytes, .flushCommits = false}));
+    auto members = std::vector<TrackBuilder>{};
+
+    for (std::uint16_t ordinal = 1; ordinal <= 20; ++ordinal)
+    {
+      members.push_back(segmentTrack(ordinal, ordinal, 1));
+    }
+
+    auto setup = writeTransaction(library);
+    auto const idsRes = setup.apply(
+      [&](LibraryWrite& write) { return write.tracks().createCarrier(members, FileManifestBuilder::makeEmpty(), 21); });
+    REQUIRE(idsRes);
+    REQUIRE(setup.commit());
+    auto const revision = library.libraryRevision(library.readTransaction());
+    auto const value = std::string(60'000, 'v');
+    auto const cover = std::array{std::byte{1}, std::byte{2}};
+    members.front().coverArt().add(PictureType::FrontCover, cover);
+
+    for (auto& member : members)
+    {
+      member.property().uri("moved.flac");
+      member.customMetadata().add("new field", value);
+    }
+
+    auto transaction = writeTransaction(library);
+    auto const failureRes = transaction.apply(
+      [&](LibraryWrite& write) -> Result<>
+      {
+        std::ignore =
+          write.tracks().relinkCarrierWithMembers("disc.flac", "moved.flac", FileManifestBuilder::makeEmpty(), members);
+        return {};
+      });
+    REQUIRE_FALSE(failureRes);
+    CHECK(failureRes.error().code == Error::Code::StorageFull);
+    auto const read = library.readTransaction();
+    CHECK(library.libraryRevision(read) == revision);
+    CHECK_FALSE(library.dictionary().findId("new field"));
+    CHECK(library.resources().reader(read).maxKey() == kInvalidResourceId);
+    CHECK_FALSE(library.manifest().reader(read).get("moved.flac"));
+    auto const optManifest = library.manifest().reader(read).get("disc.flac");
+    REQUIRE(optManifest);
+    CHECK(std::ranges::equal(optManifest->segmentTrackIds(), *idsRes));
+    auto const first = library.tracks().reader(read).get(idsRes->front()).value();
+    CHECK(first.property().uri() == "disc.flac");
+    CHECK(first.coverArt().empty());
   }
 
   TEST_CASE("Carrier Track - a later root failure rolls back aggregate membership relink and removal")

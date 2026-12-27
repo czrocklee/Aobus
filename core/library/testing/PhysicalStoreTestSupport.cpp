@@ -5,6 +5,7 @@
 
 #include "library/FileManifestValidation.h"
 #include "library/PhysicalStoreAccess.h"
+#include "library/TrackWrite.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
@@ -102,5 +103,21 @@ namespace ao::library::test
   bool tryRemoveColdTrackRecord(TrackStore const& store, WriteTransaction& transaction, TrackId const id)
   {
     return detail::PhysicalStoreAccess::tryRemoveColdTrackRecordForTest(store, transaction, id);
+  }
+
+  bool tryReplaceColdTrackRecord(TrackStore const& store,
+                                 WriteTransaction& transaction,
+                                 TrackId id,
+                                 TrackBuilder const& builder,
+                                 ResourceStore const& resources)
+  {
+    auto writer = detail::PhysicalStoreAccess::writer(store, transaction);
+    auto const preparedRes = detail::PhysicalStoreAccess::prepareColdTrack(builder, transaction, resources);
+    return preparedRes && updatePreparedColdTrackRecord(writer, id, *preparedRes);
+  }
+
+  bool tryRemoveManifestRecord(FileManifestStore const& store, WriteTransaction& transaction, std::string_view uri)
+  {
+    return detail::PhysicalStoreAccess::writer(store, transaction).tryRemove(uri);
   }
 } // namespace ao::library::test
