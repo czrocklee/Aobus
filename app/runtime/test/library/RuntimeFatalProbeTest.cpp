@@ -90,9 +90,9 @@ namespace ao::rt::test
     // Each registered scenario runs from its own case below, so a new registry
     // entry needs a matching case and an updated count here.
 #ifdef _WIN32
-    constexpr std::size_t kFatalScenarioCount = 46;
+    constexpr std::size_t kFatalScenarioCount = 49;
 #else
-    constexpr std::size_t kFatalScenarioCount = 44;
+    constexpr std::size_t kFatalScenarioCount = 47;
 #endif
     CHECK(runtimeFatalProbeExpectations().size() == kFatalScenarioCount);
     CHECK(runtimeCleanProbeScenarios().size() == 2);
@@ -107,6 +107,21 @@ namespace ao::rt::test
   TEST_CASE("Runtime fatal roots - YAML export rejects a missing cover resource")
   {
     requireFatalScenario("yaml-export-missing-cover-resource");
+  }
+
+  TEST_CASE("Runtime fatal roots - snapshot row projection rejects a Track without its manifest")
+  {
+    requireFatalScenario("snapshot-missing-manifest");
+  }
+
+  TEST_CASE("Runtime fatal roots - snapshot ordinal lookup rejects a missing carrier member")
+  {
+    requireFatalScenario("snapshot-missing-carrier-member");
+  }
+
+  TEST_CASE("Runtime fatal roots - snapshot ordinal lookup rejects a whole-file carrier member")
+  {
+    requireFatalScenario("snapshot-whole-file-member");
   }
 
   TEST_CASE("Runtime fatal roots - projection source-order mismatch aborts instead of publishing a reset")

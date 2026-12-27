@@ -4,13 +4,17 @@
 #include "runtime/test/fatal/RuntimeFatalProbeScenario.h"
 
 #include "audio/NullBackend.h"
+#include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/PhysicalStoreTestSupport.h"
 #include "library/testing/ResourceStoreTestSupport.h"
+#include "runtime/library/LibraryOwner.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/playback/PlaybackTransport.h"
 #include "runtime/playback/PreparedNextContract.h"
 #include "runtime/testing/library/LibraryChangesTestAccess.h"
 #include "runtime/testing/source/TrackSourceTestSupport.h"
+#include <ao/AudioScalars.h>
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -35,6 +39,7 @@
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>
+#include <ao/library/TrackLayout.h>
 #include <ao/library/WritableMusicLibrary.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
@@ -47,8 +52,10 @@
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
@@ -483,6 +490,93 @@ namespace ao::rt::test
       }
 
       std::ignore = LibraryYamlExporter{musicLibrary}.exportToYaml(scratchPath / "probe.yaml", ExportMode::Full);
+      return 3;
+    }
+
+    enum class BrokenBinding : std::uint8_t
+    {
+      MissingManifest,
+      MissingMember,
+      WholeFileMember,
+    };
+
+    std::int32_t runSnapshotBrokenBinding(std::string_view const scratchName, BrokenBinding const fault)
+    {
+      if (scratchName.empty())
+      {
+        return 3;
+      }
+
+      auto const scratchPath = std::filesystem::temp_directory_path() / std::string{scratchName};
+      auto libraryRes = library::test::openTestMusicLibrary(scratchPath, scratchPath / "db");
+
+      if (!libraryRes)
+      {
+        return 3;
+      }
+
+      auto writableRes = library::WritableMusicLibrary::acquire(*libraryRes);
+
+      if (!writableRes)
+      {
+        return 3;
+      }
+
+      constexpr auto kUri = std::string_view{"disc.flac"};
+      auto tracks = std::array{library::TrackBuilder::makeEmpty()};
+      tracks.front()
+        .property()
+        .uri(kUri)
+        .sampleRate(SampleRate{44100})
+        .segment(library::TrackSegment{.startFrame = 0, .frameCount = 588, .ordinal = 1});
+      auto transaction = writableRes->writeTransaction();
+      auto const idsRes = transaction.apply(
+        [&tracks](library::LibraryWrite& write)
+        { return write.tracks().createCarrier(tracks, library::FileManifestBuilder::makeEmpty(), 588); });
+
+      if (!idsRes || idsRes->size() != tracks.size())
+      {
+        return 3;
+      }
+
+      auto const id = idsRes->front();
+      bool injected = false;
+
+      switch (fault)
+      {
+        case BrokenBinding::MissingManifest:
+          injected = library::test::tryRemoveManifestRecord(libraryRes->manifest(), transaction, kUri);
+          break;
+        case BrokenBinding::MissingMember:
+          injected = library::test::tryRemoveColdTrackRecord(libraryRes->tracks(), transaction, id);
+          break;
+        case BrokenBinding::WholeFileMember:
+          tracks.front().property().segment(std::nullopt);
+          injected = library::test::tryReplaceColdTrackRecord(
+            libraryRes->tracks(), transaction, id, tracks.front(), libraryRes->resources());
+          break;
+      }
+
+      if (!injected || !transaction.commit())
+      {
+        return 3;
+      }
+
+      auto executor = ImmediateProbeExecutor{};
+      auto changes =
+        LibraryChanges{executor, libraryRes->libraryRevision(libraryRes->readTransaction()), "snapshot-probe"};
+      auto asyncRuntime = async::Runtime{executor, 1};
+      auto const owner = LibraryOwner{asyncRuntime, std::move(*writableRes), changes};
+
+      if (auto const snapshot = owner.library().snapshot(); fault == BrokenBinding::MissingManifest)
+      {
+        std::ignore = snapshot.trackRow(id);
+      }
+      else
+      {
+        std::ignore = snapshot.containsTrackUri(kUri, 1);
+      }
+
       return 3;
     }
 
@@ -1467,6 +1561,21 @@ namespace ao::rt::test
     if (name == "yaml-export-missing-cover-resource")
     {
       return runYamlExportMissingCoverResource(scratchName);
+    }
+
+    if (name == "snapshot-missing-manifest")
+    {
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::MissingManifest);
+    }
+
+    if (name == "snapshot-missing-carrier-member")
+    {
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::MissingMember);
+    }
+
+    if (name == "snapshot-whole-file-member")
+    {
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::WholeFileMember);
     }
 
     if (name == "projection-source-order-mismatch")

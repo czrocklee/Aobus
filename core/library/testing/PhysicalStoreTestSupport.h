@@ -9,11 +9,13 @@
 #include <ao/library/ListStore.h>
 
 #include <cstddef>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace ao::library
 {
+  class FileManifestStore;
   class LibraryWrite;
   class ResourceStore;
   class TrackBuilder;
@@ -42,4 +44,10 @@ namespace ao::library::test
                                                             WriteTransaction& transaction,
                                                             ResourceStore const& resources);
   bool tryRemoveColdTrackRecord(TrackStore const& store, WriteTransaction& transaction, TrackId id);
+  bool tryReplaceColdTrackRecord(TrackStore const& store,
+                                 WriteTransaction& transaction,
+                                 TrackId id,
+                                 TrackBuilder const& builder,
+                                 ResourceStore const& resources);
+  bool tryRemoveManifestRecord(FileManifestStore const& store, WriteTransaction& transaction, std::string_view uri);
 } // namespace ao::library::test

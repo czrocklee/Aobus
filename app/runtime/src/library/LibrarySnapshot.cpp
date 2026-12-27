@@ -4,13 +4,12 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 
 #include "runtime/TrackFieldReaderInternal.h"
+#include <ao/Contract.h>
 #include <ao/CoreIds.h>
-#include <ao/FileTimestamp.h>
 #include <ao/library/CoverArt.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>
-#include <ao/library/FileStatus.h>
 #include <ao/library/LibraryUri.h>
 #include <ao/library/ListStore.h>
 #include <ao/library/ListView.h>
@@ -145,21 +144,8 @@ namespace ao::rt
       auto const ensembles = performance.credits(library::CreditKind::Ensemble);
       auto const soloists = performance.credits(library::CreditKind::Soloist);
 
-      std::uint64_t fileSize = 0;
-      auto optModifiedTime = std::optional<FileTimestamp>{};
-      auto status = library::FileStatus::Available;
-
-      if (!uri.empty())
-      {
-        auto const manifestReader = library.manifest().reader(transaction);
-
-        if (auto optManifest = manifestReader.get(uri); optManifest)
-        {
-          fileSize = optManifest->fileSize();
-          optModifiedTime = optManifest->mtime();
-          status = optManifest->status();
-        }
-      }
+      auto const optManifest = library.manifest().reader(transaction).get(uri);
+      AO_INVARIANT(optManifest, "Track {} has no manifest binding for '{}' after library validation", id.raw(), uri);
 
       auto const resolvePath =
         pathMode == TrackRowPathMode::Resolve || (pathMode == TrackRowPathMode::IfUntitled && title.empty());
@@ -197,9 +183,9 @@ namespace ao::rt
         .bitDepth = property.bitDepth().raw(),
         .codec = property.codec(),
         .bitrate = property.bitrate().raw(),
-        .fileSize = fileSize,
-        .optModifiedTime = optModifiedTime,
-        .status = status,
+        .fileSize = optManifest->fileSize(),
+        .optModifiedTime = optManifest->mtime(),
+        .status = optManifest->status(),
       };
     }
 
@@ -381,19 +367,15 @@ namespace ao::rt
 
     auto const reader = _implPtr->library.tracks().reader(_implPtr->transaction);
 
-    return std::ranges::any_of(optManifest->segmentTrackIds(),
-                               [&reader, ordinal](TrackId const id)
-                               {
-                                 auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Cold);
-
-                                 if (!optView || !optView->isColdValid())
-                                 {
-                                   return false;
-                                 }
-
-                                 auto const optSegment = optView->property().segment();
-                                 return optSegment && optSegment->ordinal == ordinal;
-                               });
+    auto const matchesOrdinal = [&reader, uri, ordinal](TrackId const id)
+    {
+      auto const optTrack = reader.get(id, library::TrackStore::Reader::LoadMode::Cold);
+      AO_INVARIANT(optTrack, "Carrier '{}' references missing Track {}", uri, id.raw());
+      auto const optSegment = optTrack->property().segment();
+      AO_INVARIANT(optSegment, "Carrier '{}' references non-segment Track {}", uri, id.raw());
+      return optSegment->ordinal == ordinal;
+    };
+    return std::ranges::any_of(optManifest->segmentTrackIds(), matchesOrdinal);
   }
 
   ResourceId LibrarySnapshot::trackCoverArtId(TrackId id) const
