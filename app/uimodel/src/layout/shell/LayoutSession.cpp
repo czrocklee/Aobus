@@ -13,9 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <functional>
 #include <limits>
-#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -53,7 +51,7 @@ namespace ao::uimodel
            _session->_generation == _generation && _session->presetId() == _presetId;
   }
 
-  void ComponentStateBinding::write(std::map<std::string, LayoutValue, std::less<>> state)
+  void ComponentStateBinding::stage(LayoutValueMap state)
   {
     if (!canWrite())
     {
@@ -66,7 +64,22 @@ namespace ao::uimodel
       .baselineHash = _baselineHash,
       .state = std::move(state),
     };
-    _session->_componentStateStore->save(_presetId, _session->_componentState);
+    ++_session->_interactionRevision;
+    _session->_componentStateDirty = true;
+  }
+
+  void ComponentStateBinding::flush()
+  {
+    if (canWrite())
+    {
+      _session->flushComponentState();
+    }
+  }
+
+  void ComponentStateBinding::write(LayoutValueMap state)
+  {
+    stage(std::move(state));
+    flush();
   }
 
   LayoutSession::LayoutSession(LayoutComponentStateStore* const componentStateStore)
@@ -122,9 +135,19 @@ namespace ao::uimodel
     return ComponentStateBinding{*this, snapshot, surface, node};
   }
 
+  void LayoutSession::flushComponentState()
+  {
+    if (_componentStateDirty)
+    {
+      _componentStateStore->save(presetId(), _componentState);
+      _componentStateDirty = false;
+    }
+  }
+
   void LayoutSession::advanceGeneration(std::uint64_t const generation)
   {
     AO_EXPECTS(generation == _generation + 1, "A layout generation must commit exactly once and in order");
+    _componentStateDirty = false;
     _generation = generation;
   }
 

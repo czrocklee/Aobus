@@ -94,7 +94,7 @@ namespace ao::gtk::layout
         if (_saveDebounceConn.connected())
         {
           _saveDebounceConn.disconnect();
-          savePositionPercent();
+          _state.flush();
         }
 
         _positionChangedConn.disconnect();
@@ -143,23 +143,6 @@ namespace ao::gtk::layout
           return;
         }
 
-        _saveDebounceConn.disconnect();
-        _saveDebounceConn = Glib::signal_timeout().connect(
-          [this]
-          {
-            savePositionPercent();
-            return false;
-          },
-          kSplitPositionSaveDelay.count());
-      }
-
-      void savePositionPercent()
-      {
-        if (!_state.canWrite())
-        {
-          return;
-        }
-
         auto const total =
           (_paned.get_orientation() == Gtk::Orientation::HORIZONTAL) ? _paned.get_width() : _paned.get_height();
 
@@ -170,7 +153,15 @@ namespace ao::gtk::layout
 
         auto const percent =
           std::clamp(static_cast<double>(_paned.get_position()) / static_cast<double>(total), 0.0, 1.0);
-        _state.write({{"positionPercent", LayoutValue{percent}}});
+        _state.stage({{"positionPercent", LayoutValue{percent}}});
+        _saveDebounceConn.disconnect();
+        _saveDebounceConn = Glib::signal_timeout().connect(
+          [this]
+          {
+            _state.flush();
+            return false;
+          },
+          kSplitPositionSaveDelay.count());
       }
 
       struct ScopedPositionSaveSuppressor final

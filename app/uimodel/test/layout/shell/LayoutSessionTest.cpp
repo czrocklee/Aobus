@@ -303,6 +303,37 @@ namespace ao::uimodel::test
     CHECK(store.saved().front().first == successorPreset);
   }
 
+  TEST_CASE("ComponentStateBinding - deferred saves only flush changes from the current generation")
+  {
+    auto store = RecordingStateStore{};
+    auto session = LayoutSession{&store};
+    auto const node = splitNode();
+    auto const state = LayoutComponentStateDocument{.preset = "classic"};
+    auto const optInitial = session.buildSnapshot(state, false);
+    REQUIRE(optInitial);
+    session.apply({}, state, optInitial->generation());
+    auto retired = session.stateFor(*optInitial, LayoutSurface::Main, node);
+    retired.stage(positionState(0.4));
+    CHECK(store.saved().empty());
+    auto const optNext = session.buildSnapshot();
+    REQUIRE(optNext);
+    auto current = session.stateFor(*optNext, LayoutSurface::Main, node);
+    REQUIRE(current.restored());
+    CHECK(current.restored()->state.at("positionPercent").asDouble() == 0.4);
+
+    session.apply({}, optNext->componentState(), optNext->generation());
+    session.flushComponentState();
+    CHECK(store.saved().empty());
+    current.stage(positionState(0.6));
+    retired.stage(positionState(0.8));
+    retired.flush();
+    CHECK(store.saved().empty());
+    current.flush();
+    session.flushComponentState();
+    REQUIRE(store.saved().size() == 1);
+    CHECK(store.saved().front().second.components.at(node.id).state.at("positionPercent").asDouble() == 0.6);
+  }
+
   TEST_CASE("ComponentStateBinding - static eligibility prerequisites independently suppress writes")
   {
     auto const node = splitNode();
