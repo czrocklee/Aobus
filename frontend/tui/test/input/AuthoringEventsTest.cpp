@@ -28,12 +28,15 @@
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
 
 #include <string>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -69,9 +72,9 @@ namespace ao::tui::test
     }
   } // namespace
 
-  TEST_CASE("EventController - order keys and commands move the focused selection of a manual-order list")
+  TEST_CASE("EventController - order keys and commands move tracks and reset manual order")
   {
-    auto fixture = EventControllerFixture{};
+    auto fixture = EventControllerFixture{true};
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
     auto const firstId = library.tracks()[0].id;
@@ -90,11 +93,51 @@ namespace ao::tui::test
     REQUIRE(library.tracks().size() == 2);
     CHECK(library.tracks()[library.selectedTrack()].id == firstId);
 
-    enterCommand(controller, "order up");
-    REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return notificationCount(fixture) == 2; }));
+    SECTION("order up moves the focused track or the marks when present")
+    {
+      auto const moveMark = GENERATE(false, true);
+      CAPTURE(moveMark);
 
-    CHECK(lastNotification(fixture) == "Moved 1 track in Manual Order.");
-    CHECK(fixture.runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{firstId, secondId});
+      if (moveMark)
+      {
+        enterCommand(controller, "select toggle");
+        library.moveTrackSelection(-1);
+        REQUIRE(library.tracks()[library.selectedTrack()].id == secondId);
+        REQUIRE(library.markedIds() == std::unordered_set{firstId});
+      }
+
+      enterCommand(controller, "order up");
+      REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return notificationCount(fixture) == 2; }));
+
+      CHECK(lastNotification(fixture) == "Moved 1 track in Manual Order.");
+      CHECK(fixture.runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{firstId, secondId});
+    }
+
+    SECTION("order reset forgets every position without changing marks")
+    {
+      auto const markCount = GENERATE(0, 1, 2);
+      CAPTURE(markCount);
+      auto marks = std::unordered_set<TrackId>{};
+
+      if (markCount == 1)
+      {
+        enterCommand(controller, "select toggle");
+        marks = {firstId};
+      }
+      else if (markCount == 2)
+      {
+        enterCommand(controller, "select all");
+        marks = {firstId, secondId};
+      }
+
+      REQUIRE(library.markedIds() == marks);
+      enterCommand(controller, "order reset");
+      REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return notificationCount(fixture) == 2; }));
+
+      CHECK(lastNotification(fixture) == "Reset Manual Order and forgot 2 saved positions.");
+      CHECK(fixture.runtime.library().snapshot().listOrderTrackIds(listId).empty());
+      CHECK(library.markedIds() == marks);
+    }
   }
 
   TEST_CASE("EventController - an order key on a virtual source reports the blocking reason")

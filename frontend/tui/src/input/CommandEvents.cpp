@@ -36,6 +36,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace ao::tui
 {
@@ -91,7 +92,9 @@ namespace ao::tui
 
   void EventController::applyListOrderCommand(ListOrderCommand const command)
   {
-    _listOrder.apply(command, _library.activeViewId(), _library.selectedTrackIds());
+    _listOrder.apply(command,
+                     _library.activeViewId(),
+                     command == ListOrderCommand::Reset ? std::vector<TrackId>{} : _library.selectedTrackIds());
   }
 
   void EventController::executeKeyAction(KeyAction const action)
