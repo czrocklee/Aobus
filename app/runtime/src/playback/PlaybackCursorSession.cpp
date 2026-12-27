@@ -36,15 +36,17 @@ namespace ao::rt
   namespace
   {
     Result<std::unique_ptr<PlaybackCursorSession>> buildSession(PlaybackLaunchSpec launchSpec,
-                                                                TrackId const currentTrackId,
-                                                                std::optional<std::size_t> const optGapFallback,
+                                                                std::optional<TrackId> optCurrentTrackId,
+                                                                std::optional<std::size_t> const optSavedAnchor,
                                                                 TrackSourceCache& sources,
                                                                 ViewService const& views,
                                                                 RepeatMode const repeatMode,
                                                                 ShuffleMode const shuffleMode,
                                                                 ShuffleHistory::CandidateChooser candidateChooser)
     {
-      if (launchSpec.sourceListId == kInvalidListId || currentTrackId == kInvalidTrackId)
+      AO_EXPECTS(optCurrentTrackId || optSavedAnchor, "Playback session requires a current track or a saved anchor");
+
+      if (launchSpec.sourceListId == kInvalidListId || optCurrentTrackId == kInvalidTrackId)
       {
         return makeError(Error::Code::InvalidInput, "Playback launch requires valid source and track identities");
       }
@@ -83,16 +85,28 @@ namespace ao::rt
       }
 
       auto projectionPtr = views.createTransientTrackListProjection(std::move(projectionSourceLease), launchSpec.order);
-      auto const optCurrentIndex = projectionPtr->indexOf(currentTrackId);
+      auto optCurrentIndex = optCurrentTrackId ? projectionPtr->indexOf(*optCurrentTrackId) : std::nullopt;
 
-      if (!optCurrentIndex && !optGapFallback)
+      if (!optCurrentIndex && !optSavedAnchor)
       {
         return makeError(Error::Code::NotFound, "Start track is not present in the captured playback projection");
       }
 
-      auto currentAnchor = optCurrentIndex
-                             ? ProjectionAnchor::bound(currentTrackId, *optCurrentIndex, projectionPtr->size())
-                             : ProjectionAnchor::gap(currentTrackId, *optGapFallback, projectionPtr->size());
+      auto const size = projectionPtr->size();
+
+      if (!optCurrentTrackId)
+      {
+        if (*optSavedAnchor >= size && (size == 0 || repeatMode != RepeatMode::All))
+        {
+          return nullptr;
+        }
+
+        optCurrentIndex = *optSavedAnchor < size ? *optSavedAnchor : 0;
+        optCurrentTrackId = projectionPtr->trackIdAt(*optCurrentIndex);
+      }
+
+      auto currentAnchor = optCurrentIndex ? ProjectionAnchor::bound(*optCurrentTrackId, *optCurrentIndex, size)
+                                           : ProjectionAnchor::gap(*optCurrentTrackId, *optSavedAnchor, size);
       return std::make_unique<PlaybackCursorSession>(std::move(launchSpec),
                                                      std::move(baseSourceLease),
                                                      std::move(projectionPtr),
@@ -130,7 +144,7 @@ namespace ao::rt
 
   Result<std::unique_ptr<PlaybackCursorSession>> PlaybackCursorSession::createForRestore(
     PlaybackLaunchSpec launchSpec,
-    TrackId const currentTrackId,
+    std::optional<TrackId> const optCurrentTrackId,
     std::size_t const anchorIndex,
     TrackSourceCache& sources,
     ViewService const& views,
@@ -139,7 +153,7 @@ namespace ao::rt
     ShuffleHistory::CandidateChooser candidateChooser)
   {
     return buildSession(std::move(launchSpec),
-                        currentTrackId,
+                        optCurrentTrackId,
                         anchorIndex,
                         sources,
                         views,

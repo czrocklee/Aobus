@@ -18,7 +18,6 @@
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/PlaybackLaunchSpec.h>
-#include <ao/rt/PlaybackMode.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
@@ -427,18 +426,19 @@ namespace ao::rt
         return PlaybackSessionRestoreResult{};
       }
 
-      auto const currentExists = reader.containsTrack(loaded.currentTrackId);
+      auto const optCurrentTrackId =
+        reader.containsTrack(loaded.currentTrackId) ? std::optional{loaded.currentTrackId} : std::nullopt;
       auto const sourceExists = loaded.sourceListId == kAllTracksListId || reader.listNode(loaded.sourceListId);
 
-      if (!sourceExists && !currentExists)
+      if (!sourceExists && !optCurrentTrackId)
       {
         return PlaybackSessionRestoreResult{};
       }
 
       auto launchSpec = PlaybackLaunchSpec{
         .sourceListId = loaded.sourceListId,
-        .quickFilterExpression = loaded.quickFilterExpression,
-        .order = TrackOrderSpec{.sortBy = loaded.sortBy},
+        .quickFilterExpression = std::move(loaded.quickFilterExpression),
+        .order = TrackOrderSpec{.sortBy = std::move(loaded.sortBy)},
       };
 
       if (!sourceExists)
@@ -447,10 +447,8 @@ namespace ao::rt
         launchSpec.quickFilterExpression.clear();
       }
 
-      auto currentTrackId = loaded.currentTrackId;
-      auto positionMs = loaded.positionMs;
-      auto candidateRes = _succession.preparePlaybackSessionRestore(launchSpec,
-                                                                    currentTrackId,
+      auto candidateRes = _succession.preparePlaybackSessionRestore(std::move(launchSpec),
+                                                                    optCurrentTrackId,
                                                                     static_cast<std::size_t>(loaded.anchorIndex),
                                                                     loaded.shuffleMode,
                                                                     loaded.repeatMode);
@@ -460,45 +458,21 @@ namespace ao::rt
         return std::unexpected{candidateRes.error()};
       }
 
-      if (!currentExists)
+      if (!*candidateRes)
       {
-        auto optReplacementIndex = std::optional<std::size_t>{};
-        auto const savedAnchor = static_cast<std::size_t>(loaded.anchorIndex);
-
-        if (savedAnchor < (*candidateRes)->projectionSize())
-        {
-          optReplacementIndex = savedAnchor;
-        }
-        else if (loaded.repeatMode == RepeatMode::All && (*candidateRes)->projectionSize() != 0)
-        {
-          optReplacementIndex = 0;
-        }
-
-        if (!optReplacementIndex)
-        {
-          return PlaybackSessionRestoreResult{};
-        }
-
-        currentTrackId = (*candidateRes)->trackIdAt(*optReplacementIndex);
-        positionMs = 0;
-        candidateRes = _succession.preparePlaybackSessionRestore(
-          launchSpec, currentTrackId, *optReplacementIndex, loaded.shuffleMode, loaded.repeatMode);
-
-        if (!candidateRes)
-        {
-          return std::unexpected{candidateRes.error()};
-        }
+        return PlaybackSessionRestoreResult{};
       }
 
+      auto const& cursor = (*candidateRes)->cursor();
       auto const result = PlaybackSessionRestoreResult{
         .restored = true,
-        .trackId = currentTrackId,
-        .sourceListId = launchSpec.sourceListId,
+        .trackId = cursor.currentTrackId(),
+        .sourceListId = cursor.launchSpec().sourceListId,
       };
       auto const transport = PlaybackTransportSessionState{
-        .sourceListId = launchSpec.sourceListId,
-        .trackId = currentTrackId,
-        .positionMs = positionMs,
+        .sourceListId = result.sourceListId,
+        .trackId = result.trackId,
+        .positionMs = optCurrentTrackId ? loaded.positionMs : 0,
         .volume = loaded.volume,
         .muted = loaded.muted,
       };

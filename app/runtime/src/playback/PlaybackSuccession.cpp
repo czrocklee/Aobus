@@ -1616,14 +1616,14 @@ namespace ao::rt
 
   Result<std::unique_ptr<PlaybackCursorSession>> PlaybackSuccession::preparePlaybackSessionRestore(
     PlaybackLaunchSpec launchSpec,
-    TrackId const currentTrackId,
+    std::optional<TrackId> const optCurrentTrackId,
     std::size_t const anchorIndex,
     ShuffleMode const restoredShuffleMode,
     RepeatMode const restoredRepeatMode)
   {
     auto* const impl = checkedImpl();
     return PlaybackCursorSession::createForRestore(std::move(launchSpec),
-                                                   currentTrackId,
+                                                   optCurrentTrackId,
                                                    anchorIndex,
                                                    impl->sources,
                                                    impl->views,

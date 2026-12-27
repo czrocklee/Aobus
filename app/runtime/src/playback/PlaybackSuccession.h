@@ -128,11 +128,13 @@ namespace ao::rt
     bool tryCapturePlaybackSessionSnapshot(PlaybackLaunchSpec& launchSpec,
                                            TrackId& currentTrackId,
                                            std::size_t& anchorIndex) const;
-    Result<std::unique_ptr<PlaybackCursorSession>> preparePlaybackSessionRestore(PlaybackLaunchSpec launchSpec,
-                                                                                 TrackId currentTrackId,
-                                                                                 std::size_t anchorIndex,
-                                                                                 ShuffleMode shuffleMode,
-                                                                                 RepeatMode repeatMode);
+    /** A successful null session means the deleted track has no replacement; leave playback unchanged. */
+    Result<std::unique_ptr<PlaybackCursorSession>> preparePlaybackSessionRestore(
+      PlaybackLaunchSpec launchSpec,
+      std::optional<TrackId> optCurrentTrackId,
+      std::size_t anchorIndex,
+      ShuffleMode shuffleMode,
+      RepeatMode repeatMode);
     void commitPlaybackSessionRestore(std::unique_ptr<PlaybackCursorSession> sessionPtr,
                                       ShuffleMode shuffleMode,
                                       RepeatMode repeatMode,
