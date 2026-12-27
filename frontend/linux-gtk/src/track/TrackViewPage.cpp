@@ -743,14 +743,13 @@ namespace ao::gtk
                   });
     };
     auto& session = *sessionRes;
-    auto selectedIds = _viewHostPtr->selectionController().selectedTrackIds();
 
-    switch (command)
+    switch (auto const& selection = _viewHostPtr->selectionController(); command)
     {
-      case TrackOrderCommand::MoveUp: submit(session.moveUpAsync(std::move(selectedIds))); return;
-      case TrackOrderCommand::MoveDown: submit(session.moveDownAsync(std::move(selectedIds))); return;
-      case TrackOrderCommand::MoveToTop: submit(session.moveToTopAsync(std::move(selectedIds))); return;
-      case TrackOrderCommand::MoveToBottom: submit(session.moveToBottomAsync(std::move(selectedIds))); return;
+      case TrackOrderCommand::MoveUp: submit(session.moveUpAsync(selection.selectedTrackIds())); return;
+      case TrackOrderCommand::MoveDown: submit(session.moveDownAsync(selection.selectedTrackIds())); return;
+      case TrackOrderCommand::MoveToTop: submit(session.moveToTopAsync(selection.selectedTrackIds())); return;
+      case TrackOrderCommand::MoveToBottom: submit(session.moveToBottomAsync(selection.selectedTrackIds())); return;
       case TrackOrderCommand::Reset: submit(session.resetOrderAsync()); return;
       case TrackOrderCommand::ForgetHidden: submit(session.forgetHiddenPositionsAsync()); return;
     }

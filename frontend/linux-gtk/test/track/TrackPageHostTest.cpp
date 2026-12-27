@@ -17,6 +17,7 @@
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include "linux-gtk/track/TrackListItem.h"
 #include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackOrderActions.h"
 #include "linux-gtk/track/TrackRowCache.h"
 #include "runtime/PlaybackSessionState.h"
 #include "runtime/PlaybackSessionYamlSchema.h"
@@ -762,6 +763,55 @@ namespace ao::gtk::test
       CHECK(workspaceChangeCount == 0);
       CHECK(runtime.workspace().snapshot().activeViewId == workspaceBefore.activeViewId);
       CHECK(runtime.workspace().snapshot().revision == workspaceBefore.revision);
+    }
+
+    SECTION("Manual Order commands distinguish hidden positions from the current selection")
+    {
+      auto const firstId = addRuntimeTrack(fixture.owner(), {.title = "First", .year = 2020});
+      auto const secondId = addRuntimeTrack(fixture.owner(), {.title = "Second", .year = 2020});
+      auto const hiddenId = addRuntimeTrack(fixture.owner(), {.title = "Hidden", .year = 2020});
+      auto const listId = ao::test::requireValue(runGtkTask(
+        runtime, fixture.owner().libraryCommands().createListAsync({.name = "Recent", .expression = "$year >= 2020"})));
+      auto const& manual = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::ListOrder).spec;
+      auto const viewId = ao::test::requireValue(runtime.workspace().navigate({
+        .target = listId,
+        .optPresentation = rt::NavigationPresentation{.spec = manual},
+      }));
+      host.rebuild(cache);
+      drainGtkEvents();
+      auto* const entry = host.find(viewId);
+      REQUIRE(entry != nullptr);
+      auto& page = *entry->pagePtr;
+      auto const apply = [&page](TrackOrderCommand command, std::string const& outcome)
+      {
+        page.applyListOrderCommand(command);
+        REQUIRE(tryPumpGtkEventsUntil(
+          [&]
+          {
+            auto const* label = findLabelByText(page, outcome);
+            return label && label->get_visible();
+          }));
+      };
+      page.selectionController().selectTrack(firstId);
+      apply(TrackOrderCommand::MoveToBottom, "Moved 1 track in Manual Order.");
+      updateRuntimeTrack(fixture.owner(), hiddenId, [](library::test::TrackSpec& spec) { spec.year = 2019; });
+      drainGtkEvents();
+      REQUIRE(runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, hiddenId, firstId});
+      REQUIRE(ao::test::requireValue(runtime.views().listSourceTrackIds(viewId)) == std::vector{secondId, firstId});
+      page.selectionController().selectTrack(secondId);
+      REQUIRE(page.selectionController().selectedTrackIds() == std::vector{secondId});
+
+      SECTION("Reset clears every saved position")
+      {
+        apply(TrackOrderCommand::Reset, "Reset Manual Order and forgot 3 saved positions.");
+        CHECK(runtime.library().snapshot().listOrderTrackIds(listId).empty());
+      }
+
+      SECTION("Forget Hidden keeps selected and unselected members in their saved order")
+      {
+        apply(TrackOrderCommand::ForgetHidden, "Forgot 1 hidden saved position.");
+        CHECK(runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, firstId});
+      }
     }
 
     SECTION("title edits preserve selected track IDs when All Tracks reorders")
