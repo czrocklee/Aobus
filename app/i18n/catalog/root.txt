@@ -850,6 +850,7 @@ root:table {
     gtk_layout_unable_to_save { "Unable to Save Layout" }
     gtk_layout_preferences_newer { "A newer version of Aobus saved your preferences. Use that version to save layouts." }
     gtk_layout_preferences_unreadable { "Aobus needs to read your layout preset preferences before it can save a layout.\n\n{detail}" }
+    gtk_layout_preferences_save_failed { "Aobus could not save the selected layout preset in your preferences.\n\n{detail}" }
     gtk_config_newer_layout { "A custom layout was saved by a newer version of Aobus. This version shows the built-in layout instead and does not save changes to the custom one." }
     gtk_layout_tree_node { "Node" }
     gtk_layout_tree_type { "Type" }

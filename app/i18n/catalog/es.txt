@@ -847,6 +847,7 @@ es:table {
     gtk_layout_unable_to_save { "No se puede guardar el diseño" }
     gtk_layout_preferences_newer { "Una versión más reciente de Aobus guardó sus preferencias. Use esa versión para guardar diseños." }
     gtk_layout_preferences_unreadable { "Aobus necesita leer las preferencias de los ajustes de diseño antes de poder guardar un diseño.\n\n{detail}" }
+    gtk_layout_preferences_save_failed { "Aobus no pudo guardar el ajuste de diseño seleccionado en sus preferencias.\n\n{detail}" }
     gtk_config_newer_layout { "Una versión más reciente de Aobus guardó un diseño personalizado. Esta versión muestra en su lugar el diseño integrado y no guarda cambios en el diseño personalizado." }
     gtk_layout_tree_node { "Nodo" }
     gtk_layout_tree_type { "Tipo" }

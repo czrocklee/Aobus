@@ -26,12 +26,14 @@
 #include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/dialog.h>
+#include <gtkmm/label.h>
 #include <gtkmm/spinbutton.h>
 #include <gtkmm/treeview.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 #include <sigc++/signal.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -212,8 +214,22 @@ namespace ao::gtk::layout::editor::test
     auto const optEdited = encodedLayout(dialog.document());
     REQUIRE(optEdited);
     REQUIRE(optEdited != encodedLayout(fixture.doc));
-    auto const message = std::string{"Failed to save preferences: Disk full\n"
-                                     "Failed to restore '/config/layouts/classic.yaml': Permission denied"};
+    auto message = std::string{"Failed to save preferences: Disk full\n\n"
+                               "Failed to restore '/config/layouts/classic.yaml': Permission denied"};
+    auto expected = message;
+
+    SECTION("valid UTF-8 stays unchanged")
+    {
+      message += "\nFailed to restore '/配置/modern.yaml': Disk full";
+      expected = message;
+    }
+
+    SECTION("a bad path is escaped without flattening the recovery list")
+    {
+      message += "\nFailed to restore '/\xff/modern.yaml': Disk full";
+      expected += "\n\"Failed to restore '/\\x{ff}/modern.yaml': Disk full\"";
+    }
+
     dialog.signalSaveRequest().connect([message](LayoutSaveResult const&) -> Result<>
                                        { return makeError(Error::Code::IoError, message); });
 
@@ -223,11 +239,56 @@ namespace ao::gtk::layout::editor::test
       i18n::requiredText(fixture.textCatalog, i18n::SharedMessageId::LayoutUnableToSave));
     REQUIRE(error != nullptr);
     CHECK(error->get_visible());
-    CHECK(ao::gtk::test::findLabelByText(*error, message) != nullptr);
+    CHECK(ao::gtk::test::findLabelByText(*error, expected) != nullptr);
     error->close();
     ao::gtk::test::drainGtkEvents();
     CHECK(dialog.get_visible());
     CHECK(encodedLayout(dialog.document()) == optEdited);
+    dialog.close();
+  }
+
+  TEST_CASE("LayoutEditorDialog - Save reports malformed bytes from an expanded template")
+  {
+    auto fixture = DialogSessionFixture{};
+    auto doc = LayoutDocument{};
+    doc.root.type = "template";
+    doc.root.props["templateId"] = LayoutValue{std::string{"panel"}};
+    auto& panel = doc.templates["panel"];
+    auto title = i18n::SharedMessageId::LayoutInvalidDocument;
+
+    SECTION("duplicate stateful component id")
+    {
+      title = i18n::SharedMessageId::LayoutInvalidComponentIds;
+      panel.type = "box";
+      panel.children = {
+        LayoutNode{.id = "bad-\xff", .type = "split"},
+        LayoutNode{.id = "bad-\xff", .type = "collapsibleSplit"},
+      };
+    }
+
+    SECTION("unknown component type in a schema rejection")
+    {
+      panel.type = "bad-\xff";
+    }
+
+    auto dialog = LayoutEditorDialog{fixture.window,
+                                     fixture.registry,
+                                     fixture.actionRegistry,
+                                     fixture.textCatalog,
+                                     doc,
+                                     "classic",
+                                     "modern",
+                                     presetRootDocument};
+    dialog.present();
+    dialog.response(Gtk::ResponseType::OK);
+    ao::gtk::test::drainGtkEvents();
+    auto* const error = ao::gtk::test::findAppDialogByTitle(i18n::requiredText(fixture.textCatalog, title));
+    REQUIRE(error != nullptr);
+    CHECK(std::ranges::any_of(collectAll<Gtk::Label>(*error),
+                              [](Gtk::Label* label) { return label->get_text().raw().contains(R"(bad-\x{ff})"); }));
+    error->close();
+    ao::gtk::test::drainGtkEvents();
+    CHECK(dialog.get_visible());
     dialog.close();
   }
 

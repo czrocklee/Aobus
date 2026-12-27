@@ -43,6 +43,7 @@
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/preference/ThemePreset.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -912,21 +913,46 @@ namespace ao::gtk::test
 
   TEST_CASE("ShellLayoutController - editor save rejects edits and preset switches if stored preferences are rejected")
   {
-    auto fixture = ShellLayoutControllerFixture{};
-    auto& controller = fixture.controller;
-    auto const config = fixture.tempDir / "config.yaml";
-    auto const newer = GENERATE(true, false);
     auto const switchPreset = GENERATE(true, false);
-    CAPTURE(newer, switchPreset);
+    CAPTURE(switchPreset);
+    auto const configDir = ao::test::TempDir{};
+    auto config = configDir.path() / "config.yaml";
+    auto original = std::string{};
+    bool newer = false;
+    bool malformedBytes = false;
+
+    SECTION("a newer version wrote the preferences")
+    {
+      newer = true;
+      original = "runtime:\n  version: 99\n  future: kept\nwindow:\n  width: 1234\n";
+    }
+
+    SECTION("the preset is not a scalar")
+    {
+      original = "runtime:\n  version: 1\n  lastLayoutPreset: []\n  lastThemePreset: modern\n";
+    }
+
+    SECTION("a duplicate key contains a non-UTF-8 byte")
+    {
+      malformedBytes = true;
+      original = "\xff: first\n\xff: second\n";
+    }
+
+    SECTION("the rejected file has a non-UTF-8 path")
+    {
+      malformedBytes = true;
+      config = configDir.path() / "config-\xff.yaml";
+      original = "[]\n";
+    }
+
+    std::ofstream{config, std::ios::binary} << original;
+    auto fixture = ShellLayoutControllerFixture{.configStorePtr = std::make_shared<AppConfigStore>(config)};
+    auto& controller = fixture.controller;
     auto const layouts = fixture.tempDir / "layouts";
     auto const classic = layouts / "classic.yaml";
     REQUIRE(fixture.storePtr->save(panelLayoutDocument(), "classic"));
     auto const originalLayout = ao::test::readFile(classic);
     auto const classicTime = backdateWriteTime(classic);
-    auto const original =
-      newer ? std::string{"runtime:\n  version: 99\n  future: kept\nwindow:\n  width: 1234\n"}
-            : std::string{"runtime:\n  version: 1\n  lastLayoutPreset: []\n  lastThemePreset: modern\n"};
-    std::ofstream{config} << original;
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
     REQUIRE(fixture.configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup) == newer);
@@ -956,7 +982,14 @@ namespace ao::gtk::test
     CHECK(controller.layoutSession().presetId() == "classic");
     CHECK(controller.layoutSession().generation() == generation);
     REQUIRE(controller.editorDialog() == dialog);
+    CHECK(dialog->get_visible());
     CHECK(dialog->selectedPresetId() == (switchPreset ? "modern" : "classic"));
+
+    if (!switchPreset)
+    {
+      CHECK(dialog->document().root.children.size() == childCount + 1);
+    }
+
     auto* const error = findSaveErrorDialog();
     REQUIRE(error != nullptr);
 
@@ -970,8 +1003,12 @@ namespace ao::gtk::test
       auto prefs = rt::AppPrefsState{};
       auto const loadedRes = fixture.configStorePtr->loadAppPrefsChecked(prefs);
       REQUIRE_FALSE(loadedRes);
-      auto const expected = i18n::requiredFormat(
-        catalog, i18n::GtkMessageId::LayoutPreferencesUnreadable, {{"detail", loadedRes.error().message}});
+      auto const& detail = loadedRes.error().message;
+      REQUIRE(detail.contains('\xff') == malformedBytes);
+      auto const expected =
+        i18n::requiredFormat(catalog,
+                             i18n::GtkMessageId::LayoutPreferencesUnreadable,
+                             {{"detail", malformedBytes ? utility::quoteDiagnosticText(detail) : detail}});
       CHECK(findLabelByText(*error, expected) != nullptr);
     }
 
@@ -1030,6 +1067,14 @@ namespace ao::gtk::test
     CHECK(ao::test::readFile(state) == originalState);
     auto* const error = findSaveErrorDialog();
     REQUIRE(error != nullptr);
+    auto const context = i18n::requiredFormat(
+      ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutPreferencesSaveFailed, {{"detail", ""}});
+    CHECK(std::ranges::any_of(collectAll<Gtk::Label>(*error),
+                              [&](Gtk::Label* label)
+                              {
+                                auto const message = label->get_text();
+                                return message.raw().starts_with(context) && message.raw().contains(config.native());
+                              }));
     error->close();
     drainGtkEvents();
     std::filesystem::remove(config);

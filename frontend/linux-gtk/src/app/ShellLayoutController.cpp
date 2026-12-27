@@ -12,6 +12,7 @@
 #include "linux-gtk/layout/document/LayoutDialect.h"
 #include "linux-gtk/layout/document/LayoutPresets.h"
 #include "linux-gtk/layout/editor/LayoutEditorDialog.h"
+#include "linux-gtk/layout/editor/LayoutEditorText.h"
 #include "linux-gtk/layout/runtime/ActionRegistry.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/GioActionBridge.h"
@@ -82,6 +83,7 @@ namespace ao::gtk
   {
     using i18n::GtkMessageId;
     using i18n::SharedMessageId;
+    using layout::editor::diagnosticText;
 
     struct LayoutLoadResult final
     {
@@ -1034,17 +1036,30 @@ namespace ao::gtk
       if (!loadedRes)
       {
         auto& error = loadedRes.error();
-        error.message = _configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup)
-                          ? gtkText(_textCatalog, GtkMessageId::LayoutPreferencesNewer)
-                          : i18n::requiredFormat(
-                              _textCatalog, GtkMessageId::LayoutPreferencesUnreadable, {{"detail", error.message}});
+        error.message =
+          _configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup)
+            ? gtkText(_textCatalog, GtkMessageId::LayoutPreferencesNewer)
+            : i18n::requiredFormat(
+                _textCatalog, GtkMessageId::LayoutPreferencesUnreadable, {{"detail", diagnosticText(error.message)}});
         return std::unexpected{std::move(error)};
       }
 
       if (!*loadedRes || prefs.lastLayoutPreset != activePresetId)
       {
         prefs.lastLayoutPreset = activePresetId;
-        saveSelection = [this, &prefs] { return _configStorePtr->saveAppPrefsChecked(prefs); };
+        saveSelection = [this, &prefs]
+        {
+          auto savedRes = _configStorePtr->saveAppPrefsChecked(prefs);
+
+          if (!savedRes)
+          {
+            auto& error = savedRes.error();
+            error.message = i18n::requiredFormat(
+              _textCatalog, GtkMessageId::LayoutPreferencesSaveFailed, {{"detail", diagnosticText(error.message)}});
+          }
+
+          return savedRes;
+        };
       }
     }
 
@@ -1071,8 +1086,9 @@ namespace ao::gtk
   {
     auto const presetFailure = [this](std::string_view id, Error error)
     {
-      error.message = i18n::requiredFormat(
-        _textCatalog, SharedMessageId::LayoutValidationPreset, {{"preset", id}, {"detail", error.message}});
+      error.message = i18n::requiredFormat(_textCatalog,
+                                           SharedMessageId::LayoutValidationPreset,
+                                           {{"preset", diagnosticText(id)}, {"detail", diagnosticText(error.message)}});
       return std::unexpected{std::move(error)};
     };
     auto const edits = presetEdits(result);
