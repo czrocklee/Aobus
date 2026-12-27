@@ -79,6 +79,7 @@ Each node, template-map entry, `props`/`layout` entry, and string-list element c
 - Unknown or duplicate keys in root or node maps, empty or duplicate keys in `props`/`layout`/`templates`, unsupported `version`, empty `type`, or malformed sequence items reject the entire document.
 - Preset filenames reject empty IDs and `/`, `\`, or `..`.
 - User layout presets are protected configuration ([persistence and managed state](../../system/persistence/README.md), [decision 0020](../../decision/0020-versioning-and-upgrade-policy.md)): when `<config>/layouts/<preset-id>.yaml` has `version > 1`, GTK falls back to the built-in preset, posts one newer-layout warning, and refuses to overwrite or delete (`Reset`) that file (`NotSupported`). `Reset` also refuses to delete a file whose bytes cannot be read or exceed `256 KiB`.
+- A dangling symbolic link reads as a missing preset. A single override write or removal with no selection change replaces or removes the link itself. A [Save that may require rollback](../../system/shell.md#component-state-bindings-reset-promotion-and-layout-editor) (multiple presets or a selection write) rejects a dangling link at any affected override path before changing files.
 
 ```yaml
 layout:

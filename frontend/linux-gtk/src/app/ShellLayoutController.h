@@ -4,6 +4,7 @@
 #pragma once
 
 #include "linux-gtk/app/ShellLayoutCollaborators.h"
+#include "linux-gtk/app/ShellLayoutStore.h"
 #include "linux-gtk/app/ThemeCoordinator.h"
 #include "linux-gtk/common/MainContextCallbackScope.h"
 #include "linux-gtk/common/PopoverAttachment.h"
@@ -18,6 +19,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/AppState.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
@@ -62,7 +64,6 @@ namespace ao::gtk
   class ResourceImageLoader;
   class ListNavigationController;
   class ShellLayoutComponentStateStore;
-  class ShellLayoutStore;
   class TagEditController;
   class ThemeCoordinator;
   class TrackPageHost;
@@ -159,6 +160,10 @@ namespace ao::gtk
                          bool)> present,
       std::stop_token stopToken);
     Result<> handleEditorSaveRequested(layout::editor::LayoutSaveResult const& result);
+    Result<rt::AppPrefsState> persistEditorLayouts(ShellLayoutStore::PresetEdits const& edits,
+                                                   std::string_view activePresetId);
+    Result<layout::LayoutHost::PreparedTree> prepareEditorTree(uimodel::PreparedLayout const& prepared,
+                                                               uimodel::LayoutComponentStateDocument const& state);
 
     Result<layout::LayoutHost::PreparedTree> prepareHost(uimodel::PreparedLayout const& layout,
                                                          uimodel::LayoutBuildSnapshot buildSnapshot);

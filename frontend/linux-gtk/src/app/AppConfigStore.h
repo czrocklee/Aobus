@@ -41,6 +41,8 @@ namespace ao::gtk
     void saveWindow(WindowState const& state);
 
     void loadAppPrefs(rt::AppPrefsState& state) const;
+    Result<bool> loadAppPrefsChecked(rt::AppPrefsState& state) const;
+    Result<> saveAppPrefsChecked(rt::AppPrefsState const& state);
     void saveAppPrefs(rt::AppPrefsState const& state);
     void loadAppSession(rt::AppSessionState& state) const;
     Result<> saveAppSession(rt::AppSessionState const& state);

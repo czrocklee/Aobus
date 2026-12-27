@@ -5,6 +5,7 @@
 
 #include "linux-gtk/app/WindowState.h"
 #include "testing/TestFixtureSupport.h"
+#include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
@@ -39,6 +40,12 @@ namespace ao::gtk::test
     saved.width = 1440;
     configStore.saveWindow(saved);
 
+    auto update = rt::AppPrefsState{};
+    update.lastLayoutPreset = "modern";
+    REQUIRE(configStore.saveAppPrefsChecked(update));
+    auto prefs = rt::AppPrefsState{};
+    configStore.loadAppPrefs(prefs);
+    CHECK(prefs.lastLayoutPreset == "modern");
     CHECK_FALSE(std::filesystem::exists("config.yaml"));
   }
 
@@ -103,6 +110,19 @@ namespace ao::gtk::test
     CHECK(loadPrefs.preferredOutputSelection.profileId == "test-profile");
     CHECK(loadPrefs.lastLayoutPreset == "modern");
     CHECK(loadPrefs.lastThemePreset == "modern");
+  }
+
+  TEST_CASE("AppConfigStore - saving preferences reports a newer runtime group without a prior load")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const configPath = tempDir.path() / "config.yaml";
+    std::ofstream{configPath} << "runtime:\n  version: 2\n";
+    auto configStore = AppConfigStore{configPath};
+
+    auto const savedRes = configStore.saveAppPrefsChecked({});
+    REQUIRE_FALSE(savedRes);
+    CHECK(savedRes.error().code == Error::Code::NotSupported);
+    CHECK(configStore.hasNewerGroup(rt::kAppPrefsConfigGroup));
   }
 
   TEST_CASE("AppConfigStore - persists session state")

@@ -30,6 +30,7 @@
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/i18n/GtkMessageId.h>
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/AppState.h>
@@ -72,6 +73,7 @@
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace ao::gtk
@@ -131,33 +133,21 @@ namespace ao::gtk
       return state;
     }
 
-    Result<> persistEditorLayouts(ShellLayoutStore& store, layout::editor::LayoutSaveResult const& result)
+    ShellLayoutStore::PresetEdits presetEdits(layout::editor::LayoutSaveResult const& result)
     {
+      auto edits = ShellLayoutStore::PresetEdits{};
+
       for (auto const& [id, doc] : result.modified)
       {
-        if (auto savedRes = store.save(doc, id); !savedRes)
-        {
-          APP_LOG_ERROR("ShellLayoutController: Failed to save layout preset '{}': {}", id, savedRes.error().message);
-          return std::unexpected{savedRes.error()};
-        }
+        edits.emplace(id, id == result.activePresetId ? &result.activeDocument : &doc);
       }
 
       for (auto const& id : result.stateResets)
       {
-        if (result.modified.contains(id))
-        {
-          continue;
-        }
-
-        if (auto removedRes = store.remove(id); !removedRes)
-        {
-          APP_LOG_ERROR(
-            "ShellLayoutController: Failed to reset layout preset '{}': {}", id, removedRes.error().message);
-          return std::unexpected{removedRes.error()};
-        }
+        edits.try_emplace(id, nullptr);
       }
 
-      return {};
+      return edits;
     }
 
     LayoutLoadResult loadLayoutOnWorker(ShellLayoutStore const& store,
@@ -969,8 +959,18 @@ namespace ao::gtk
     dialogRaw->signalThemePreview().connect([this](std::string_view themeId)
                                             { _themeCoordinator.setTheme(uimodel::themePresetFromId(themeId)); });
 
-    dialogRaw->signalSaveRequest().connect([this](layout::editor::LayoutSaveResult const& result)
-                                           { return this->handleEditorSaveRequested(result); });
+    dialogRaw->signalSaveRequest().connect(
+      [this](layout::editor::LayoutSaveResult const& result)
+      {
+        auto savedRes = handleEditorSaveRequested(result);
+
+        if (!savedRes)
+        {
+          APP_LOG_ERROR("ShellLayoutController: Failed to save editor layouts: {}", savedRes.error().message);
+        }
+
+        return savedRes;
+      });
 
     dialogRaw->signal_hide().connect(
       [this, dialogRaw]
@@ -1007,89 +1007,150 @@ namespace ao::gtk
     dialogRaw->present();
   }
 
-  Result<> ShellLayoutController::handleEditorSaveRequested(layout::editor::LayoutSaveResult const& result)
+  Result<layout::LayoutHost::PreparedTree> ShellLayoutController::prepareEditorTree(
+    uimodel::PreparedLayout const& prepared,
+    uimodel::LayoutComponentStateDocument const& state)
   {
-    auto preparedModified = std::map<std::string, uimodel::PreparedLayout, std::less<>>{};
-
-    for (auto const& [id, doc] : result.modified)
-    {
-      auto preparedRes = prepareValidatedLayout(doc, layoutLimits(), _registry.schema());
-
-      if (!preparedRes)
-      {
-        APP_LOG_WARN(
-          "ShellLayoutController: Rejected editor save for preset '{}': {}", id, preparedRes.error().message);
-        return std::unexpected{preparedRes.error()};
-      }
-
-      preparedModified.emplace(id, std::move(*preparedRes));
-    }
-
-    auto activePreparedRes = prepareValidatedLayout(result.activeDocument, layoutLimits(), _registry.schema());
-
-    if (!activePreparedRes)
-    {
-      APP_LOG_WARN("ShellLayoutController: Rejected active editor layout '{}': {}",
-                   result.activePresetId,
-                   activePreparedRes.error().message);
-      return std::unexpected{activePreparedRes.error()};
-    }
-
-    auto const activeReset = result.stateResets.contains(result.activePresetId);
-    auto nextComponentState = componentStateForEditorSave(
-      _componentStateStorePtr.get(), result.activePresetId, activeReset, *activePreparedRes, _registry.schema());
-
-    auto optBuildSnapshot = _session.buildSnapshot(nextComponentState, false);
+    auto optBuildSnapshot = _session.buildSnapshot(state, false);
 
     if (!optBuildSnapshot)
     {
       return makeError(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
     }
 
-    auto pendingRes = prepareHost(*activePreparedRes, std::move(*optBuildSnapshot));
+    return prepareHost(prepared, std::move(*optBuildSnapshot));
+  }
 
-    if (!pendingRes)
+  Result<rt::AppPrefsState> ShellLayoutController::persistEditorLayouts(ShellLayoutStore::PresetEdits const& edits,
+                                                                        std::string_view activePresetId)
+  {
+    auto prefs = rt::AppPrefsState{};
+    auto saveSelection = std::function<Result<>()>{};
+
+    if (_configStorePtr)
     {
-      APP_LOG_ERROR("ShellLayoutController: Failed to prepare editor save for preset '{}': {}",
-                    result.activePresetId,
-                    pendingRes.error().message);
-      return std::unexpected{pendingRes.error()};
+      auto loadedRes = _configStorePtr->loadAppPrefsChecked(prefs);
+
+      if (!loadedRes)
+      {
+        auto& error = loadedRes.error();
+        error.message = _configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup)
+                          ? gtkText(_textCatalog, GtkMessageId::LayoutPreferencesNewer)
+                          : i18n::requiredFormat(
+                              _textCatalog, GtkMessageId::LayoutPreferencesUnreadable, {{"detail", error.message}});
+        return std::unexpected{std::move(error)};
+      }
+
+      if (!*loadedRes || prefs.lastLayoutPreset != activePresetId)
+      {
+        prefs.lastLayoutPreset = activePresetId;
+        saveSelection = [this, &prefs] { return _configStorePtr->saveAppPrefsChecked(prefs); };
+      }
     }
+
+    auto savedRes = Result<>{};
 
     if (_layoutStorePtr)
     {
-      if (auto savedRes = persistEditorLayouts(*_layoutStorePtr, result); !savedRes)
+      savedRes = _layoutStorePtr->saveEdits(edits, saveSelection);
+    }
+    else if (saveSelection)
+    {
+      savedRes = saveSelection();
+    }
+
+    if (!savedRes)
+    {
+      return std::unexpected{std::move(savedRes.error())};
+    }
+
+    return prefs;
+  }
+
+  Result<> ShellLayoutController::handleEditorSaveRequested(layout::editor::LayoutSaveResult const& result)
+  {
+    auto const presetFailure = [this](std::string_view id, Error error)
+    {
+      error.message = i18n::requiredFormat(
+        _textCatalog, SharedMessageId::LayoutValidationPreset, {{"preset", id}, {"detail", error.message}});
+      return std::unexpected{std::move(error)};
+    };
+    auto const edits = presetEdits(result);
+    auto preparedModified = std::map<std::string, uimodel::PreparedLayout, std::less<>>{};
+    auto const stateFor = [&](std::string const& id, uimodel::PreparedLayout const& prepared)
+    {
+      return componentStateForEditorSave(
+        _componentStateStorePtr.get(), id, result.stateResets.contains(id), prepared, _registry.schema());
+    };
+
+    for (auto const& [id, doc] : edits)
+    {
+      if (doc == nullptr || id == result.activePresetId)
       {
-        return savedRes;
+        continue;
       }
+
+      auto preparedRes = prepareValidatedLayout(*doc, layoutLimits(), _registry.schema());
+
+      if (!preparedRes)
+      {
+        return presetFailure(id, std::move(preparedRes.error()));
+      }
+
+      auto const& [presetId, prepared] = *preparedModified.emplace(id, std::move(*preparedRes)).first;
+
+      if (auto treeRes = prepareEditorTree(prepared, stateFor(presetId, prepared)); !treeRes)
+      {
+        return presetFailure(id, std::move(treeRes.error()));
+      }
+    }
+
+    auto activeRes = prepareValidatedLayout(result.activeDocument, layoutLimits(), _registry.schema());
+
+    if (!activeRes)
+    {
+      return presetFailure(result.activePresetId, std::move(activeRes.error()));
+    }
+
+    auto nextComponentState = stateFor(result.activePresetId, *activeRes);
+    auto pendingRes = prepareEditorTree(*activeRes, nextComponentState);
+
+    if (!pendingRes)
+    {
+      return presetFailure(result.activePresetId, std::move(pendingRes.error()));
+    }
+
+    if (result.modified.contains(result.activePresetId))
+    {
+      preparedModified.emplace(result.activePresetId, std::move(*activeRes));
+    }
+
+    auto prefsRes = persistEditorLayouts(edits, result.activePresetId);
+
+    if (!prefsRes)
+    {
+      return std::unexpected{std::move(prefsRes.error())};
     }
 
     if (_componentStateStorePtr)
     {
       for (auto const& [id, prepared] : preparedModified)
       {
-        if (!result.stateResets.contains(id) && !_componentStateStorePtr->tryPrune(id, prepared, _registry.schema()))
+        if (!result.stateResets.contains(id))
         {
-          APP_LOG_WARN("ShellLayoutController: Failed to prune runtime state for preset '{}'", id);
+          std::ignore = _componentStateStorePtr->tryPrune(id, prepared, _registry.schema());
         }
       }
 
       for (auto const& id : result.stateResets)
       {
-        if (!_componentStateStorePtr->tryRemovePreset(id))
-        {
-          APP_LOG_WARN("ShellLayoutController: Failed to remove runtime state for preset '{}'", id);
-        }
+        std::ignore = _componentStateStorePtr->tryRemovePreset(id);
       }
     }
 
     if (_configStorePtr)
     {
-      auto prefsUpdate = rt::AppPrefsState{};
-      _configStorePtr->loadAppPrefs(prefsUpdate);
-      prefsUpdate.lastLayoutPreset = result.activePresetId;
-      _configStorePtr->saveAppPrefs(prefsUpdate);
-      _themeCoordinator.setTheme(uimodel::themePresetFromId(prefsUpdate.lastThemePreset));
+      _themeCoordinator.setTheme(uimodel::themePresetFromId(prefsRes->lastThemePreset));
     }
 
     _session.apply(result.activeDocument, std::move(nextComponentState), pendingRes->generation());

@@ -6,6 +6,7 @@
 #include <ao/uimodel/layout/component/LayoutComponentStateStore.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <mutex>
 #include <optional>
@@ -42,7 +43,13 @@ namespace ao::gtk
 
     std::optional<uimodel::LayoutComponentStateDocument> loadUnlocked(std::string_view presetId) const;
     bool trySaveUnlocked(std::string_view presetId, uimodel::LayoutComponentStateDocument const& doc);
-    bool tryRemovePresetUnlocked(std::string_view presetId);
+    enum class Removal : std::uint8_t
+    {
+      Absent,
+      Removed,
+      Failed,
+    };
+    Removal removePresetUnlocked(std::string_view presetId);
 
     mutable std::mutex _mutex;
     std::filesystem::path _stateDir;

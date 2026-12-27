@@ -4,6 +4,7 @@
 #include "linux-gtk/app/ShellLayoutComponentStateStore.h"
 
 #include <ao/Contract.h>
+#include <ao/Error.h>
 #include <ao/rt/Log.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutComponentStateYaml.h>
@@ -154,16 +155,13 @@ namespace ao::gtk
     auto doc = loadUnlocked(presetId).value_or(uimodel::LayoutComponentStateDocument{.preset = std::string{presetId}});
     auto const beforeCount = doc.components.size();
     uimodel::pruneComponentState(doc, layout, schema);
-    auto const changed =
-      doc.components.size() != beforeCount || (doc.components.empty() && std::filesystem::exists(filePath(presetId)));
 
     if (doc.components.empty())
     {
-      tryRemovePresetUnlocked(presetId);
-      return changed;
+      return removePresetUnlocked(presetId) == Removal::Removed;
     }
 
-    if (!changed)
+    if (doc.components.size() == beforeCount)
     {
       return false;
     }
@@ -174,25 +172,24 @@ namespace ao::gtk
   bool ShellLayoutComponentStateStore::tryRemovePreset(std::string_view presetId)
   {
     auto const lock = std::scoped_lock{_mutex};
-    return tryRemovePresetUnlocked(presetId);
+    return removePresetUnlocked(presetId) != Removal::Failed;
   }
 
-  bool ShellLayoutComponentStateStore::tryRemovePresetUnlocked(std::string_view presetId)
+  ShellLayoutComponentStateStore::Removal ShellLayoutComponentStateStore::removePresetUnlocked(
+    std::string_view presetId)
   {
     auto const path = filePath(presetId);
     auto ec = std::error_code{};
+    auto const removed = std::filesystem::remove(path, ec);
 
-    auto const existed = std::filesystem::exists(path, ec);
-    std::filesystem::remove(path, ec);
-
-    if (ec && existed)
+    if (ec)
     {
       APP_LOG_WARN("ShellLayoutComponentStateStore: Failed to remove state file ({}): {}",
                    utility::pathToUtf8(path),
                    ec.message());
-      return false;
+      return Removal::Failed;
     }
 
-    return true;
+    return removed ? Removal::Removed : Removal::Absent;
   }
 } // namespace ao::gtk

@@ -249,6 +249,24 @@ namespace ao::i18n::test
     }
   }
 
+  TEST_CASE("MessageCatalog - layout save errors localize the reason and preserve the preference diagnostic")
+  {
+    for (auto const& locale : availableCatalogLocales())
+    {
+      INFO(locale.tag);
+      auto const catalogRes = MessageCatalog::create(locale.tag);
+      REQUIRE(catalogRes);
+      auto const newerRes = catalogRes->format(GtkMessageId::LayoutPreferencesNewer);
+      auto const invalidRes =
+        catalogRes->format(GtkMessageId::LayoutPreferencesUnreadable, {{"detail", "runtime: E42"}});
+      REQUIRE(newerRes);
+      REQUIRE(invalidRes);
+      CHECK(newerRes->locale == locale.tag);
+      CHECK(invalidRes->locale == locale.tag);
+      CHECK(invalidRes->text.contains("runtime: E42"));
+    }
+  }
+
   TEST_CASE("MessageCatalog - field clear names the field and track count in every maintained locale")
   {
     for (auto const& locale : availableCatalogLocales())

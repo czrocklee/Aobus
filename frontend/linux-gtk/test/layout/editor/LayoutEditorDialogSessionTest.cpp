@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2025 Aobus Contributors
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "linux-gtk/app/AppDialog.h"
 #include "linux-gtk/app/ShellLayoutCollaborators.h"
 #include "linux-gtk/layout/document/LayoutPresets.h"
 #include "linux-gtk/layout/editor/LayoutEditorDialog.h"
@@ -15,6 +16,7 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
@@ -190,6 +192,42 @@ namespace ao::gtk::layout::editor::test
     CHECK(*optActiveDocument == *optExpectedActiveDocument);
     CHECK(*optModifiedClassic == *optExpectedActiveDocument);
 
+    dialog.close();
+  }
+
+  TEST_CASE("LayoutEditorDialog - a failed restoration names the affected file and keeps the draft open")
+  {
+    auto fixture = DialogSessionFixture{};
+    auto dialog = LayoutEditorDialog{fixture.window,
+                                     fixture.registry,
+                                     fixture.actionRegistry,
+                                     fixture.textCatalog,
+                                     fixture.doc,
+                                     "classic",
+                                     "modern",
+                                     presetRootDocument};
+    dialog.present();
+    selectRoot(dialog);
+    REQUIRE(dialog.activate_action("editor.add_spacer"));
+    auto const optEdited = encodedLayout(dialog.document());
+    REQUIRE(optEdited);
+    REQUIRE(optEdited != encodedLayout(fixture.doc));
+    auto const message = std::string{"Failed to save preferences: Disk full\n"
+                                     "Failed to restore '/config/layouts/classic.yaml': Permission denied"};
+    dialog.signalSaveRequest().connect([message](LayoutSaveResult const&) -> Result<>
+                                       { return makeError(Error::Code::IoError, message); });
+
+    dialog.response(Gtk::ResponseType::OK);
+    ao::gtk::test::drainGtkEvents();
+    auto* const error = ao::gtk::test::findAppDialogByTitle(
+      i18n::requiredText(fixture.textCatalog, i18n::SharedMessageId::LayoutUnableToSave));
+    REQUIRE(error != nullptr);
+    CHECK(error->get_visible());
+    CHECK(ao::gtk::test::findLabelByText(*error, message) != nullptr);
+    error->close();
+    ao::gtk::test::drainGtkEvents();
+    CHECK(dialog.get_visible());
+    CHECK(encodedLayout(dialog.document()) == optEdited);
     dialog.close();
   }
 

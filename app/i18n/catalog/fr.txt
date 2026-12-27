@@ -845,6 +845,8 @@ fr:table {
     gtk_startup_launch_library_failed { "Aobus n''a pas pu lancer la bibliothèque sélectionnée : {detail}" }
     gtk_layout_editor_title { "Éditeur de disposition" }
     gtk_layout_unable_to_save { "Impossible d''enregistrer la disposition" }
+    gtk_layout_preferences_newer { "Une version plus récente d''Aobus a enregistré vos préférences. Utilisez cette version pour enregistrer des dispositions." }
+    gtk_layout_preferences_unreadable { "Aobus doit lire vos préférences de préréglage de disposition avant de pouvoir enregistrer une disposition.\n\n{detail}" }
     gtk_config_newer_layout { "Une disposition personnalisée a été enregistrée par une version plus récente d''Aobus. Cette version affiche à la place la disposition intégrée et n''enregistre aucune modification apportée à la disposition personnalisée." }
     gtk_layout_tree_node { "Nœud" }
     gtk_layout_tree_type { "Type" }

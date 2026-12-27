@@ -846,6 +846,8 @@ zh_Hant:table {
     gtk_startup_launch_library_failed { "Aobus 無法啟動所選音樂庫：{detail}" }
     gtk_layout_editor_title { "版面配置編輯器" }
     gtk_layout_unable_to_save { "無法儲存版面配置" }
+    gtk_layout_preferences_newer { "你的偏好設定由較新版本的 Aobus 儲存。請使用該版本儲存版面配置。" }
+    gtk_layout_preferences_unreadable { "Aobus 需要先讀取版面配置預設的偏好設定，才能儲存版面配置。\n\n{detail}" }
     gtk_config_newer_layout { "自訂版面配置由較新版本的 Aobus 儲存。此版本將改為顯示內建版面配置，且不會儲存對自訂版面配置所做的變更。" }
     gtk_layout_tree_node { "節點" }
     gtk_layout_tree_type { "型別" }
