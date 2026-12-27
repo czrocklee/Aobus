@@ -171,7 +171,8 @@ namespace ao::gtk
     uimodel::LayoutDocumentLimits const& layoutLimits() const noexcept;
 
     /// Retains the current tree if the replacement cannot be prepared.
-    void rebuildHost(uimodel::LayoutDocument const& doc, std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot);
+    Result<> rebuildHost(uimodel::LayoutDocument const& doc,
+                         std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot);
 
     rt::AppRuntime& _runtime;
     Gtk::Window& _parentWindow;

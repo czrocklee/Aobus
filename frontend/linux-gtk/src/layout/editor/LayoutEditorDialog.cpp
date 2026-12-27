@@ -12,6 +12,7 @@
 #include "linux-gtk/layout/editor/LayoutEditorText.h"
 #include "linux-gtk/layout/runtime/ActionRegistry.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
+#include <ao/Error.h>
 #include <ao/i18n/GtkMessageId.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
@@ -49,6 +50,7 @@
 #include <gtkmm/treeview.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
+#include <pangomm/layout.h>
 #include <sigc++/functors/mem_fun.h>
 #include <sigc++/scoped_connection.h>
 
@@ -101,6 +103,7 @@ namespace ao::gtk::layout::editor
     constexpr int kPropertiesMinContentWidth = 420;
     constexpr int kPropertiesMaxContentWidth = 560;
     constexpr int kPropertiesMaxContentHeight = 560;
+    constexpr int kPreviewErrorLines = 6;
   } // namespace
 
   LayoutEditorDialog::ModelColumns::ModelColumns()
@@ -345,6 +348,14 @@ namespace ao::gtk::layout::editor
 
     _treeBox.append(_toolbar);
     _treeBox.append(_treeScroll);
+    _previewError.add_css_class("error");
+    _previewError.set_visible(false);
+    _previewError.set_wrap(true);
+    _previewError.set_wrap_mode(Pango::WrapMode::WORD_CHAR);
+    _previewError.set_max_width_chars(32);
+    _previewError.set_lines(kPreviewErrorLines);
+    _previewError.set_ellipsize(Pango::EllipsizeMode::END);
+    _treeBox.append(_previewError);
 
     _propertiesBox.add_css_class("ao-layout-editor-properties");
 
@@ -548,6 +559,57 @@ namespace ao::gtk::layout::editor
 
       return std::nullopt;
     }
+
+    LayoutNode const& effectiveNode(LayoutDocument& document,
+                                    Result<PreparedLayout> const& preparedRes,
+                                    LayoutNode const& node)
+    {
+      auto const* result = &node;
+
+      if (preparedRes)
+      {
+        visitLayoutInstances(document,
+                             *preparedRes,
+                             [&](LayoutNode& source, LayoutNode const& effective)
+                             {
+                               if (&source == &node)
+                               {
+                                 result = &effective;
+                               }
+                             });
+      }
+
+      return *result;
+    }
+
+    bool canAddChild(std::optional<ComponentSchema> const& optSchema, LayoutNode const& parent)
+    {
+      return optSchema && (!optSchema->optMaxChildren || parent.children.size() < *optSchema->optMaxChildren);
+    }
+
+    void placeNewChild(LayoutNode const& parent, LayoutNode& child)
+    {
+      if (parent.type != "centerBox")
+      {
+        return;
+      }
+
+      for (auto const* slot : {"center", "start", "end"})
+      {
+        if (std::ranges::none_of(parent.children,
+                                 [slot](LayoutNode const& sibling)
+                                 { return sibling.layoutOr<std::string>("slot", "") == slot; }))
+        {
+          child.layout["slot"] = LayoutValue{std::string{slot}};
+          return;
+        }
+      }
+    }
+
+    bool hasChildPlacement(std::string_view type)
+    {
+      return type == "centerBox" || type == "tabs";
+    }
   } // namespace
 
   void LayoutEditorDialog::addComponent(std::string type)
@@ -566,10 +628,10 @@ namespace ao::gtk::layout::editor
       return;
     }
 
-    auto const optComponentSchema = _registry.schema().component(parentNode->type);
+    auto const preparedRes = prepareLayout(_document, _limits);
+    auto const& parent = effectiveNode(_document, preparedRes, *parentNode);
 
-    if (optComponentSchema && optComponentSchema->optMaxChildren &&
-        parentNode->children.size() >= *optComponentSchema->optMaxChildren)
+    if (!canAddChild(_registry.schema().component(parent.type), parent))
     {
       return;
     }
@@ -577,6 +639,7 @@ namespace ao::gtk::layout::editor
     auto newNode = LayoutNode{};
     newNode.type = std::move(type);
     newNode.id = uimodel::makeUniqueLayoutNodeId(_document, newNode.type, "new");
+    placeNewChild(parent, newNode);
 
     markEdited();
     // The parent path is unchanged by the insertion; the new child takes the last slot.
@@ -594,50 +657,76 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::wrapNode(std::string containerType)
   {
-    auto const row = _treeView.get_selection()->get_selected();
+    auto* const target = selectedNonRootNode();
 
-    if (!row)
+    if (target == nullptr)
     {
       return;
     }
 
-    auto* const targetNode = row->get_value(_columns.nodePtr);
+    auto const* const parent = findParentOf(&_document.root, target);
 
-    if (targetNode == nullptr || targetNode == &_document.root)
+    if (parent == nullptr)
     {
       return;
     }
 
-    auto* const parentNode = findParentOf(&_document.root, targetNode);
+    auto const preparedRes = prepareLayout(_document, _limits);
+    auto const& parentType = effectiveNode(_document, preparedRes, *parent).type;
+    auto wrapper = LayoutNode{.type = std::move(containerType)};
+    wrapper.id = makeUniqueLayoutNodeId(_document, wrapper.type, "wrap");
 
-    if (parentNode != nullptr)
+    if (hasChildPlacement(parentType))
     {
-      auto const it =
-        std::ranges::find_if(parentNode->children, [targetNode](auto const& child) { return &child == targetNode; });
+      auto const optSchema = _registry.schema().component(parentType);
 
-      if (it != parentNode->children.end())
+      if (!optSchema)
       {
-        auto containerNode = LayoutNode{};
-        containerNode.type = std::move(containerType);
-        containerNode.id = uimodel::makeUniqueLayoutNodeId(_document, containerNode.type, "wrap");
+        return;
+      }
 
-        markEdited();
-        // The wrapper occupies the wrapped node's slot, so it is the follow-up selection target.
-        auto optSelectedNodePath = findNodePath(_document.root, *parentNode);
-        auto const targetIndex = static_cast<std::size_t>(std::distance(parentNode->children.begin(), it));
-        containerNode.children.push_back(std::move(*it));
+      auto const& effective = effectiveNode(_document, preparedRes, *target);
 
-        *it = std::move(containerNode);
-
-        if (optSelectedNodePath)
+      for (auto const& prop : optSchema->layoutProperties)
+      {
+        if (auto const it = effective.layout.find(prop.name); it != effective.layout.end())
         {
-          optSelectedNodePath->push_back(targetIndex);
+          wrapper.layout.emplace(*it);
+          target->layout.erase(prop.name);
         }
+      }
 
-        populateTree(std::move(optSelectedNodePath));
-        notifyPreview();
+      if (parentType == "tabs")
+      {
+        wrapper.layout.try_emplace("title", effective.id.empty() ? "[Untitled]" : effective.id);
+      }
+
+      if (target->type == "template")
+      {
+        // A reference cannot unset a placement field inherited from its definition.
+        auto const strippedRes = prepareLayout(_document, _limits);
+        auto const& stripped = effectiveNode(_document, strippedRes, *target);
+
+        if (std::ranges::any_of(
+              optSchema->layoutProperties, [&](auto const& prop) { return stripped.layout.contains(prop.name); }))
+        {
+          *target = stripped;
+
+          for (auto const& prop : optSchema->layoutProperties)
+          {
+            target->layout.erase(prop.name);
+          }
+        }
       }
     }
+
+    markEdited();
+    auto optSelectedNodePath = findNodePath(_document.root, *target);
+    placeNewChild(wrapper, *target);
+    wrapper.children.push_back(std::move(*target));
+    *target = std::move(wrapper);
+    populateTree(std::move(optSelectedNodePath));
+    notifyPreview();
   }
 
   LayoutNode* LayoutEditorDialog::selectedNonRootNode() const
@@ -907,6 +996,23 @@ namespace ao::gtk::layout::editor
     }
   }
 
+  void LayoutEditorDialog::showPreviewResult(Result<> const& previewRes)
+  {
+    if (!previewRes)
+    {
+      auto const message = i18n::requiredFormat(_textCatalog,
+                                                SharedMessageId::LayoutValidationPreset,
+                                                {
+                                                  {"preset", diagnosticText(_currentPresetId)},
+                                                  {"detail", diagnosticText(previewRes.error().message)},
+                                                });
+      _previewError.set_text(message);
+      _previewError.set_tooltip_text(message);
+    }
+
+    _previewError.set_visible(!previewRes);
+  }
+
   void LayoutEditorDialog::notifyPreview()
   {
     _previewDebounceConn.disconnect();
@@ -1159,10 +1265,13 @@ namespace ao::gtk::layout::editor
     return createPropertyRow(layoutEditorVocabularyText(_textCatalog, prop.label), *entry);
   }
 
-  Gtk::Widget* LayoutEditorDialog::renderPropertyEditor(LayoutNode* node, PropertySchema const& prop, bool isLayoutProp)
+  Gtk::Widget* LayoutEditorDialog::renderPropertyEditor(LayoutNode* node,
+                                                        LayoutNode const& effective,
+                                                        PropertySchema const& prop,
+                                                        bool isLayoutProp)
   {
     auto currentVal = LayoutValue{prop.defaultValue};
-    auto const& propertyMap = isLayoutProp ? node->layout : node->props;
+    auto const& propertyMap = isLayoutProp ? effective.layout : effective.props;
 
     if (auto const it = propertyMap.find(prop.name); it != propertyMap.end())
     {
@@ -1191,21 +1300,28 @@ namespace ao::gtk::layout::editor
       _propertiesBox.remove(*child);
     }
 
+    _btnWrap.set_sensitive(node != nullptr && node != &_document.root);
+
     if (node == nullptr)
     {
+      _btnAdd.set_sensitive(false);
       auto* const label = Gtk::make_managed<Gtk::Label>(gtkText(_textCatalog, GtkMessageId::LayoutNoSelection));
       _propertiesBox.append(*label);
       return;
     }
 
-    auto* const titleLabel = Gtk::make_managed<Gtk::Label>(std::format("<b>{}</b>", node->type));
+    auto const preparedRes = prepareLayout(_document, _limits);
+    auto const& effective = effectiveNode(_document, preparedRes, *node);
+    auto* const titleLabel = Gtk::make_managed<Gtk::Label>(
+      std::format("<b>{}</b>", Glib::Markup::escape_text(diagnosticText(effective.type)).raw()));
     titleLabel->set_use_markup(true);
     titleLabel->set_halign(Gtk::Align::START);
     _propertiesBox.append(*titleLabel);
 
     _propertiesBox.append(*Gtk::make_managed<Gtk::Separator>());
 
-    auto const optComponentSchema = _registry.schema().component(node->type);
+    auto const optComponentSchema = _registry.schema().component(effective.type);
+    _btnAdd.set_sensitive(canAddChild(optComponentSchema, effective));
 
     auto const appendToListBox = [&](Gtk::ListBox* list, Gtk::Widget* rowContent)
     {
@@ -1232,14 +1348,26 @@ namespace ao::gtk::layout::editor
     {
       for (auto const& prop : optComponentSchema->properties)
       {
-        appendToListBox(generalList, renderPropertyEditor(node, prop, false));
+        appendToListBox(generalList, renderPropertyEditor(node, effective, prop, false));
       }
     }
 
     _propertiesBox.append(*generalList);
 
     {
-      auto layoutProps = optComponentSchema ? optComponentSchema->layoutProperties : std::vector<PropertySchema>{};
+      auto layoutProps = optComponentSchema && !hasChildPlacement(effective.type) ? optComponentSchema->layoutProperties
+                                                                                  : std::vector<PropertySchema>{};
+
+      if (auto const* parent = findParentOf(&_document.root, node); parent != nullptr)
+      {
+        auto const& parentType = effectiveNode(_document, preparedRes, *parent).type;
+
+        if (auto const optParent = _registry.schema().component(parentType); optParent && hasChildPlacement(parentType))
+        {
+          layoutProps.append_range(optParent->layoutProperties);
+        }
+      }
+
       auto const addCommon = [&](PropertySchema prop)
       {
         if (!std::ranges::contains(layoutProps, prop.name, &PropertySchema::name))
@@ -1293,7 +1421,7 @@ namespace ao::gtk::layout::editor
 
       for (auto const& prop : layoutProps)
       {
-        appendToListBox(layoutList, renderPropertyEditor(node, prop, true));
+        appendToListBox(layoutList, renderPropertyEditor(node, effective, prop, true));
       }
 
       _propertiesBox.append(*layoutList);

@@ -266,6 +266,30 @@ namespace ao::gtk::layout::editor::test
       dialog.close();
     }
 
+    SECTION("the Classic split already has both children from its template")
+    {
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0:3"});
+      auto const& split = dialog.document().root.children.at(3);
+      REQUIRE(split.id == "main-paned");
+      REQUIRE(split.type == "template");
+      REQUIRE(dialog.activate_action("editor.add_spacer"));
+      CHECK(split.children.empty());
+      CHECK(findLabelByText(dialog, "split") != nullptr);
+      auto* const label = findLabelByText(dialog, "Orientation");
+      REQUIRE(label != nullptr);
+      auto* const orientation = dynamic_cast<Gtk::ComboBoxText*>(label->get_next_sibling());
+      REQUIRE(orientation != nullptr);
+      REQUIRE(orientation->get_active_id() == "horizontal");
+      orientation->set_active_id("vertical");
+      CHECK(split.propertyOr<std::string>("orientation", "") == "vertical");
+      auto const& definition = dialog.document().templates.at("app.defaultMainPaned");
+      CHECK(definition.propertyOr<std::string>("orientation", "") == "horizontal");
+    }
+
     SECTION("wrapped nodes receive a unique container id")
     {
       auto dialog =
@@ -433,6 +457,124 @@ namespace ao::gtk::layout::editor::test
       return entries.front()->get_text().raw();
     }
   } // namespace
+
+  TEST_CASE("LayoutEditorDialog - placement follows the immediate parent through template references and wraps")
+  {
+    auto const appPtr = Gtk::Application::create("io.github.aobus.layout_editor_placement_test");
+    auto const& textCatalog = ao::test::englishMessageCatalog();
+    auto registry = ComponentRegistry{};
+    registerContainerComponents(registry, textCatalog);
+    auto const actionRegistry = ActionRegistry{registry.schema()};
+    auto window = Gtk::Window{};
+    auto const stubLoader = [](std::string_view) { return LayoutDocument{}; };
+    auto doc = LayoutDocument{.root = LayoutNode{.id = "pages", .type = "template"}};
+    doc.root.props["templateId"] = LayoutValue{"container"};
+    auto& container = doc.templates["container"];
+
+    SECTION("adding to a Center Box avoids slots occupied by inherited and appended children")
+    {
+      container.type = "centerBox";
+      container.children.emplace_back(LayoutNode{.type = "spacer"}).layout["slot"] = LayoutValue{"center"};
+      doc.root.children.emplace_back(LayoutNode{.type = "spacer"}).layout["slot"] = LayoutValue{"start"};
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0"});
+      REQUIRE(dialog.activate_action("editor.add_spacer"));
+      auto const& children = dialog.document().root.children;
+      REQUIRE(children.size() == 2);
+      CHECK(children.back().layoutOr<std::string>("slot", "") == "end");
+      REQUIRE(findLabelByText(dialog, "Slot") != nullptr);
+    }
+
+    SECTION("an ordinary Center Box reserves slots inherited by its children")
+    {
+      doc.root = LayoutNode{.type = "centerBox"};
+      container.type = "spacer";
+      container.layout["slot"] = LayoutValue{"center"};
+      doc.root.children.emplace_back(LayoutNode{.type = "template"}).props["templateId"] = LayoutValue{"container"};
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0"});
+      REQUIRE(dialog.activate_action("editor.add_spacer"));
+      auto const& children = dialog.document().root.children;
+      REQUIRE(children.size() == 2);
+      CHECK(children.back().layoutOr<std::string>("slot", "") == "start");
+    }
+
+    SECTION("moving an inherited slot leaves the template and its other use alone")
+    {
+      container.type = "centerBox";
+      auto& item = doc.templates["item"];
+      item.type = "spacer";
+      item.layout["slot"] = LayoutValue{"start"};
+      auto& first = doc.root.children.emplace_back(LayoutNode{.type = "template"});
+      first.props["templateId"] = LayoutValue{"item"};
+      first.layout["slot"] = LayoutValue{"end"};
+      auto& second = doc.root.children.emplace_back(LayoutNode{.type = "template"});
+      second.props["templateId"] = LayoutValue{"item"};
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0:0"});
+      REQUIRE(dialog.activate_action("editor.wrap_box"));
+      auto const preparedRes = prepareLayout(dialog.document());
+      REQUIRE(preparedRes);
+      auto const& children = preparedRes->effectiveRoot().children;
+      REQUIRE(children.at(0).type == "box");
+      CHECK(children.at(0).layoutOr<std::string>("slot", "") == "end");
+      CHECK_FALSE(children.at(0).children.at(0).layout.contains("slot"));
+      CHECK(children.at(1).layoutOr<std::string>("slot", "") == "start");
+      CHECK(dialog.document().root.children.at(1).type == "template");
+    }
+
+    SECTION("wrapping an untitled tab does not expose the generated wrapper id")
+    {
+      container.type = "tabs";
+      doc.root.children.emplace_back(LayoutNode{.type = "spacer"});
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0:0"});
+      REQUIRE(dialog.activate_action("editor.wrap_box"));
+      CHECK(dialog.document().root.children.at(0).layoutOr<std::string>("title", "") == "[Untitled]");
+    }
+
+    SECTION("a second wrap keeps the edited tab title and icon outside and the new slot inside")
+    {
+      container.type = "tabs";
+      auto& page = doc.root.children.emplace_back(LayoutNode{.id = "page", .type = "spacer"});
+      page.layout["icon"] = LayoutValue{"view-list-symbolic"};
+      auto dialog =
+        LayoutEditorDialog{window, registry, actionRegistry, textCatalog, doc, "classic", "modern", stubLoader};
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      selectRowByNodeName(*tree, "page");
+      auto* const label = findLabelByText(dialog, "Tab Title");
+      REQUIRE(label != nullptr);
+      auto* const title = dynamic_cast<Gtk::Entry*>(label->get_next_sibling());
+      REQUIRE(title != nullptr);
+      title->set_text("Albums");
+      REQUIRE(dialog.activate_action("editor.wrap_centerBox"));
+      REQUIRE(dialog.activate_action("editor.wrap_box"));
+      auto const& wrapper = dialog.document().root.children.at(0);
+      REQUIRE(wrapper.type == "box");
+      CHECK(wrapper.layoutOr<std::string>("title", "") == "Albums");
+      CHECK(wrapper.layoutOr<std::string>("icon", "") == "view-list-symbolic");
+      auto const& inner = wrapper.children.at(0);
+      REQUIRE(inner.type == "centerBox");
+      CHECK(inner.layout.empty());
+      auto const& child = inner.children.at(0);
+      CHECK(child.layoutOr<std::string>("slot", "") == "center");
+      CHECK_FALSE(child.layout.contains("title"));
+      CHECK_FALSE(child.layout.contains("icon"));
+    }
+  }
 
   TEST_CASE("LayoutEditorDialog - structural mutations keep the edited node selected")
   {
