@@ -15,6 +15,7 @@
 #include <glib-object.h>
 #include <glib.h>
 #include <glibmm/refptr.h>
+#include <gtk/gtk.h>
 #include <gtkmm/bitset.h>
 #include <gtkmm/columnview.h>
 #include <gtkmm/entry.h>
@@ -25,7 +26,6 @@
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/gesturelongpress.h>
 #include <gtkmm/multiselection.h>
-#include <gtkmm/selectionmodel.h>
 #include <gtkmm/stack.h>
 #include <gtkmm/widget.h>
 #include <sigc++/functors/mem_fun.h>
@@ -86,27 +86,6 @@ namespace ao::gtk
       }
 
       return kInvalidTrackId;
-    }
-
-    std::vector<std::uint32_t> selectedPositions(Gtk::SelectionModel const& selectionModel)
-    {
-      auto const bitsetPtr = selectionModel.get_selection();
-
-      if (!bitsetPtr)
-      {
-        return {};
-      }
-
-      auto const selectedCount = bitsetPtr->get_size();
-      auto positions = std::vector<std::uint32_t>{};
-      positions.reserve(selectedCount);
-
-      for (std::uint32_t index = 0U; index < selectedCount; ++index)
-      {
-        positions.push_back(static_cast<std::uint32_t>(bitsetPtr->get_nth(index)));
-      }
-
-      return positions;
     }
   } // namespace
 
@@ -293,9 +272,24 @@ namespace ao::gtk
       return {};
     }
 
-    auto ids = std::vector<TrackId>{};
+    auto const bitsetPtr = _selectionModelPtr->get_selection();
 
-    for (auto const position : selectedPositions(*_selectionModelPtr))
+    if (!bitsetPtr || bitsetPtr->is_empty())
+    {
+      return {};
+    }
+
+    // MultiSelection can change its bitset in place during a reentrant row lookup.
+    auto const positionsPtr = bitsetPtr->copy();
+    auto ids = std::vector<TrackId>{};
+    ids.reserve(positionsPtr->get_size());
+
+    // gtkmm 4.24 heap-allocates both begin and end iterators.
+    auto iter = ::GtkBitsetIter{};
+    ::guint position = 0;
+
+    for (auto valid = ::gtk_bitset_iter_init_first(&iter, positionsPtr->gobj(), &position); valid != 0;
+         valid = ::gtk_bitset_iter_next(&iter, &position))
     {
       if (auto const trackId = trackIdAtPosition(position); trackId != kInvalidTrackId)
       {
