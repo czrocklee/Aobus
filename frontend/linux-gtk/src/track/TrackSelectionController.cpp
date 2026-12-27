@@ -371,10 +371,4 @@ namespace ao::gtk
     auto const rowPosition = static_cast<guint>(*optIndex);
     _columnView.scroll_to(rowPosition, nullptr, Gtk::ListScrollFlags::NONE, {});
   }
-
-  void TrackSelectionController::setPlayingTrackId(TrackId trackId)
-  {
-    _playingTrackId = trackId;
-    _modelPtr->setPlayingTrackId(trackId);
-  }
 } // namespace ao::gtk

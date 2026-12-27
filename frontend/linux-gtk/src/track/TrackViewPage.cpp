@@ -525,12 +525,6 @@ namespace ao::gtk
     }
   }
 
-  void TrackViewPage::setPlayingTrackId(TrackId trackId)
-  {
-    _playingTrackId = trackId;
-    _viewHostPtr->selectionController().setPlayingTrackId(trackId);
-  }
-
   void TrackViewPage::setGroupCoverPlaceholderStyle(uimodel::CoverArtPlaceholderStyle const style)
   {
     if (_groupCoverPlaceholderStyle == style)
@@ -574,39 +568,23 @@ namespace ao::gtk
       uimodel::visibleTrackFieldsInStoredLayout(_renderedPresentation, _columnLayouts.layoutForList(_listId));
     auto const factoryProvider = columnFactoryProvider(visibleFields);
 
-    // 1. Detach UI from Model and Tree immediately.
     _viewHostPtr->columnController().disconnectSorting();
     _orderDragControllerPtr.reset();
     _viewHostPtr->columnView().set_model(Glib::RefPtr<Gtk::SelectionModel>{});
     _scrolledWindow.unset_child();
 
-    // 2. Create a new generation off-tree.
     auto& newView = _viewHostPtr->rebuild(_modelPtr, _columnLayouts, _selectionModelPtr, factoryProvider, _listId);
-
-    // 3. Configure structural properties before attaching model (Safe)
     applyColumnViewStyles(newView);
-
     installOrderDragController();
     _viewHostPtr->columnController().applyColumnLayout(visibleFields);
     _viewHostPtr->columnController().updateTitlePositionVariable();
     configureColumnSorting();
-
-    // 4. Apply decorations (Section Headers)
     updateSectionHeaders();
 
-    // 5. Attach the model first so items_changed has a listener
     newView.set_model(_selectionModelPtr);
-
-    // 6. Restore playing state after model is attached
-    if (_playingTrackId != kInvalidTrackId)
-    {
-      _viewHostPtr->selectionController().setPlayingTrackId(_playingTrackId);
-    }
-
-    // 7. Swap the child in the live UI tree
     _scrolledWindow.set_child(newView);
 
-    // 8. Restore scroll position to selection if possible (Deferred to idle for stability)
+    // Defer scrolling so GTK can process pending layout work for the replacement view.
     Glib::signal_idle().connect_once(sigc::track_object(
       [this]
       {

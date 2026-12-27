@@ -393,12 +393,9 @@ namespace ao::gtk
 
     _playingTrackId = trackId;
 
-    for (auto& [id, entry] : _trackPages)
+    for (auto const& [id, entry] : _trackPages)
     {
-      if (entry.pagePtr)
-      {
-        entry.pagePtr->setPlayingTrackId(trackId);
-      }
+      entry.modelPtr->setPlayingTrackId(trackId);
     }
   }
 
@@ -525,10 +522,7 @@ namespace ao::gtk
         _listNavigation.createSmartListFromExpression(parentId, expression);
       });
 
-    if (_playingTrackId != kInvalidTrackId)
-    {
-      page->setPlayingTrackId(_playingTrackId);
-    }
+    entry.modelPtr->setPlayingTrackId(_playingTrackId);
   }
 
   void TrackPageHost::handleTrackSelectionChanged(TrackViewPage& page, rt::ViewId const viewId)

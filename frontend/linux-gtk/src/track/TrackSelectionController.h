@@ -43,7 +43,6 @@ namespace ao::gtk
 
     void selectTrack(TrackId trackId);
     void scrollToTrack(TrackId trackId);
-    void setPlayingTrackId(TrackId trackId);
 
     /// Adopts a runtime-published selection into this controller's selection
     /// model. Ids absent from the current projection are skipped, so callers
@@ -67,8 +66,6 @@ namespace ao::gtk
     Gtk::ColumnView& _columnView;
     Glib::RefPtr<TrackListModel> _modelPtr;
     Glib::RefPtr<Gtk::MultiSelection> _selectionModelPtr;
-
-    TrackId _playingTrackId{kInvalidTrackId};
 
     sigc::scoped_connection _selectionChangedConnection;
 
