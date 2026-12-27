@@ -41,6 +41,7 @@
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/preference/ThemePreset.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <giomm/simpleaction.h>
@@ -105,7 +106,7 @@ namespace ao::gtk::test
         }};
     };
 
-    void selectModernPreset(layout::editor::LayoutEditorDialog& dialog)
+    Gtk::ComboBoxText& presetCombo(layout::editor::LayoutEditorDialog& dialog)
     {
       auto const combos = collectAll<Gtk::ComboBoxText>(dialog.headerBar());
       auto const classicPresetLabel =
@@ -113,7 +114,7 @@ namespace ao::gtk::test
       auto const preset = std::ranges::find_if(
         combos, [&](Gtk::ComboBoxText* combo) { return combo->get_active_text().raw() == classicPresetLabel; });
       REQUIRE(preset != combos.end());
-      (*preset)->set_active_id("modern");
+      return **preset;
     }
 
     void addRootSpacer(layout::editor::LayoutEditorDialog& dialog)
@@ -294,10 +295,164 @@ namespace ao::gtk::test
     CHECK(controller.editorDialog() != nullptr);
   }
 
+  TEST_CASE("ShellLayoutController - preset previews use the selected preset's panel state")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto doc = LayoutDocument{.root = splitNode("main-paned")};
+    doc.root.props.erase("position");
+    doc.root.props["initialPositionPercent"] = LayoutValue{0.2};
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    REQUIRE(fixture.storePtr->save(doc, "modern"));
+
+    auto const savePosition = [&](std::string const& preset, double percent)
+    {
+      auto state = LayoutComponentStateDocument{.preset = preset};
+      state.components[doc.root.id] = LayoutComponentStateEntry{
+        .type = doc.root.type,
+        .baselineHash = componentBaselineHash(doc.root),
+        .state = {{"positionPercent", LayoutValue{percent}}},
+      };
+      fixture.componentStateStorePtr->save(preset, state);
+    };
+    savePosition("classic", 0.4);
+
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == doc.root.id; }));
+    auto allocationHost = AllocationHost{controller.host()};
+    auto const currentPaned = [&] -> Gtk::Paned&
+    {
+      allocationHost.allocateChild(3000, 1000);
+      auto* const paned = findWidget<Gtk::Paned>(controller.host());
+      REQUIRE(paned != nullptr);
+      return *paned;
+    };
+    REQUIRE(currentPaned().get_position() == 1200);
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    auto& combo = presetCombo(*dialog);
+    auto const checkReset = [&](std::string_view presetId)
+    {
+      auto const buttons = collectAll<Gtk::Button>(dialog->headerBar());
+      auto const resetLabel =
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutResetPreset);
+      auto const reset =
+        std::ranges::find_if(buttons, [&](auto* button) { return button->get_tooltip_text().raw() == resetLabel; });
+      REQUIRE(reset != buttons.end());
+      emitClicked(**reset);
+
+      auto const preparedRes = prepareLayout(dialog->document());
+      REQUIRE(preparedRes);
+      auto const* split = findNodeById(preparedRes->effectiveRoot(), doc.root.id);
+      REQUIRE(split != nullptr);
+      auto const optState = fixture.componentStateStorePtr->load(presetId);
+      REQUIRE(optState);
+      REQUIRE(resolveComponentState(*optState, *split));
+      CHECK(currentPaned().get_position() == 600);
+    };
+
+    SECTION("Apply keeps the draft's panel state when the preset row is unselected")
+    {
+      combo.set_active(-1);
+      currentPaned().set_position(500);
+      dialog->response(Gtk::ResponseType::APPLY);
+      CHECK(currentPaned().get_position() == 1200);
+    }
+
+    SECTION("saving an unedited reset removes the layout override and its panel state")
+    {
+      checkReset("classic");
+      dialog->response(Gtk::ResponseType::OK);
+      drainGtkEvents();
+      REQUIRE(controller.editorDialog() == nullptr);
+      CHECK(currentPaned().get_position() == 600);
+      CHECK_FALSE(fixture.componentStateStorePtr->load("classic"));
+      auto const savedRes = fixture.storePtr->load("classic");
+      REQUIRE(savedRes);
+      CHECK_FALSE(*savedRes);
+      return;
+    }
+
+    SECTION("editing after a reset saves the new layout without restoring the old panel state")
+    {
+      checkReset("classic");
+      addRootSpacer(*dialog);
+      CHECK(currentPaned().get_position() == 600);
+      REQUIRE(fixture.componentStateStorePtr->load("classic"));
+
+      dialog->response(Gtk::ResponseType::OK);
+      drainGtkEvents();
+      REQUIRE(controller.editorDialog() == nullptr);
+      CHECK(currentPaned().get_position() == 600);
+      CHECK_FALSE(fixture.componentStateStorePtr->load("classic"));
+      auto const savedRes = fixture.storePtr->load("classic");
+      REQUIRE(savedRes);
+      REQUIRE(*savedRes);
+      auto const& children = (**savedRes).root.children;
+      REQUIRE_FALSE(children.empty());
+      CHECK(children.back().type == "spacer");
+      return;
+    }
+
+    SECTION("saving Modern installs its saved panel position without a reset")
+    {
+      savePosition("modern", 0.6);
+      combo.set_active_id("modern");
+      currentPaned().set_position(500);
+      dialog->response(Gtk::ResponseType::OK);
+      drainGtkEvents();
+      REQUIRE(controller.editorDialog() == nullptr);
+      CHECK(controller.layoutSession().presetId() == "modern");
+      CHECK(currentPaned().get_position() == 1800);
+      return;
+    }
+
+    SECTION("switching presets uses the selected preset's position or its authored default")
+    {
+      auto const hasModernState = GENERATE(true, false);
+      CAPTURE(hasModernState);
+
+      if (hasModernState)
+      {
+        savePosition("modern", 0.6);
+      }
+
+      combo.set_active_id("modern");
+      auto const expectedPosition = hasModernState ? 1800 : 600;
+      CHECK(currentPaned().get_position() == expectedPosition);
+      CHECK(controller.layoutSession().presetId() == "classic");
+
+      currentPaned().set_position(500);
+      dialog->response(Gtk::ResponseType::APPLY);
+      CHECK(currentPaned().get_position() == expectedPosition);
+      CHECK(controller.layoutSession().presetId() == "classic");
+
+      if (hasModernState)
+      {
+        checkReset("modern");
+      }
+    }
+
+    dialog->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    CHECK(currentPaned().get_position() == 1200);
+  }
+
   TEST_CASE("ShellLayoutController - Apply previews a customized preset and only Save persists the draft")
   {
     auto fixture = ShellLayoutControllerFixture{};
     auto& controller = fixture.controller;
+    auto initialPrefs = rt::AppPrefsState{};
+    initialPrefs.lastLayoutPreset = "classic";
+    fixture.configStorePtr->saveAppPrefs(initialPrefs);
+    auto const savedPreset = [&]
+    {
+      auto prefs = rt::AppPrefsState{};
+      fixture.configStorePtr->loadAppPrefs(prefs);
+      return prefs.lastLayoutPreset;
+    };
+
     auto custom = LayoutDocument{};
     custom.root = LayoutNode{.id = "custom-classic", .type = "box"};
     REQUIRE(fixture.storePtr->save(custom, "classic"));
@@ -312,7 +467,7 @@ namespace ao::gtk::test
     controller.openEditor(*fixture.configStorePtr);
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
-    selectModernPreset(*dialog);
+    presetCombo(*dialog).set_active_id("modern");
     REQUIRE(dialog->document().root.id == "custom-modern");
     REQUIRE(findWidgetByClass<Gtk::Widget>(controller.host(), "custom-modern") != nullptr);
 
@@ -327,6 +482,7 @@ namespace ao::gtk::test
     CHECK(controller.layoutSession().generation() == generation + 1);
     CHECK(controller.layoutSession().isEditMode());
     CHECK(controller.activeLayout().root.id == "custom-classic");
+    CHECK(savedPreset() == "classic");
     CHECK(ao::test::readFile(path) == original);
 
     SECTION("closing discards the draft")
@@ -335,6 +491,7 @@ namespace ao::gtk::test
       drainGtkEvents();
       CHECK(findWidgetByClass<Gtk::Widget>(controller.host(), "custom-modern") == nullptr);
       CHECK(controller.activeLayout().root.id == "custom-classic");
+      CHECK(savedPreset() == "classic");
       CHECK(ao::test::readFile(path) == original);
     }
 
@@ -342,6 +499,7 @@ namespace ao::gtk::test
     {
       dialog->response(Gtk::ResponseType::OK);
       drainGtkEvents();
+      CHECK(savedPreset() == "modern");
       CHECK(controller.activeLayout().root.id == "custom-modern");
       REQUIRE(controller.activeLayout().root.children.size() == 1);
       CHECK(controller.activeLayout().root.children.front().type == "spacer");
@@ -560,7 +718,7 @@ namespace ao::gtk::test
     drainGtkEvents();
     auto* const dialog = controller.editorDialog();
     REQUIRE(dialog != nullptr);
-    selectModernPreset(*dialog);
+    presetCombo(*dialog).set_active_id("modern");
     drainGtkEvents();
 
     auto const feed = notifications.feed();

@@ -37,6 +37,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,7 +53,7 @@ namespace ao::gtk::layout::editor
   struct LayoutSaveResult final
   {
     std::map<std::string, uimodel::LayoutDocument, std::less<>> modified;
-    std::vector<std::string> resets;
+    std::set<std::string> stateResets;
     std::string activePresetId;
     uimodel::LayoutDocument activeDocument;
   };
@@ -81,7 +82,8 @@ namespace ao::gtk::layout::editor
     LayoutEditorDialog& operator=(LayoutEditorDialog&&) = delete;
 
     uimodel::LayoutDocument const& document() const { return _document; }
-    std::string selectedPresetId() const { return _comboPresets.get_active_id(); }
+    std::string selectedPresetId() const { return _currentPresetId; }
+    bool isResetPending() const { return _session.at(_currentPresetId).resetPending; }
     std::string selectedThemeId() const { return _comboThemePresets.get_active_id(); }
     void setSelectedThemeId(std::string_view themeId) { _comboThemePresets.set_active_id(std::string{themeId}); }
 

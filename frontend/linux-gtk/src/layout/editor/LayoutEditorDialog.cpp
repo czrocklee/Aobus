@@ -176,13 +176,14 @@ namespace ao::gtk::layout::editor
               {
                 result.modified[id] = entry.doc;
               }
-              else if (entry.resetPending)
+
+              if (entry.resetPending)
               {
-                result.resets.push_back(id);
+                result.stateResets.insert(id);
               }
             }
 
-            result.activePresetId = _comboPresets.get_active_id().raw();
+            result.activePresetId = _currentPresetId;
             result.activeDocument = _document;
 
             if (auto savedRes = _signalSaveRequest.emit(result); !savedRes)
@@ -221,10 +222,6 @@ namespace ao::gtk::layout::editor
 
   LayoutEditorDialog::~LayoutEditorDialog()
   {
-    // The selection callback reaches members declared after the connection
-    // (_propertiesBox, _previewDebounceConn), which member teardown destroys
-    // before it. Disconnect first: a selection change during child teardown
-    // must not depend on declaration order (gtk-lifetime.md).
     _selectionChangedConn.disconnect();
     _previewDebounceConn.disconnect();
     _actionRegistration.reset();
@@ -776,22 +773,10 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::handleResetDefaultClicked()
   {
-    auto const presetId = _comboPresets.get_active_id();
-
-    if (presetId.empty())
-    {
-      return;
-    }
-
-    auto const presetEnum = presetIdFromString(presetId.raw());
-    _document = makeBuiltInLayout(presetEnum);
-
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.doc = _document;
-      it->second.dirty = false;
-      it->second.resetPending = true;
-    }
+    _document = makeBuiltInLayout(presetIdFromString(_currentPresetId));
+    auto& entry = _session.at(_currentPresetId);
+    entry.dirty = false;
+    entry.resetPending = true;
 
     populateTree();
     notifyPreview();
@@ -806,7 +791,6 @@ namespace ao::gtk::layout::editor
       return;
     }
 
-    _previewDebounceConn.disconnect();
     stashCurrentDocument();
 
     if (auto const it = _session.find(id.raw()); it != _session.end())
@@ -826,19 +810,12 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::markEdited()
   {
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.dirty = true;
-      it->second.resetPending = false;
-    }
+    _session.at(_currentPresetId).dirty = true;
   }
 
   void LayoutEditorDialog::stashCurrentDocument()
   {
-    if (auto const it = _session.find(_currentPresetId); it != _session.end())
-    {
-      it->second.doc = _document;
-    }
+    _session.at(_currentPresetId).doc = _document;
   }
 
   bool LayoutEditorDialog::tryValidateAllDirtyDocuments()
@@ -925,6 +902,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::notifyPreview()
   {
+    _previewDebounceConn.disconnect();
     _signalApplyPreview.emit(_document);
   }
 
@@ -952,7 +930,7 @@ namespace ao::gtk::layout::editor
     _previewDebounceConn = _previewScheduler(
       [this] -> bool
       {
-        notifyPreview();
+        _signalApplyPreview.emit(_document);
         return false;
       });
   }
@@ -1200,8 +1178,6 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::updatePropertiesPanel(LayoutNode* node)
   {
-    _previewDebounceConn.disconnect();
-
     while (auto* child = _propertiesBox.get_first_child())
     {
       _propertiesBox.remove(*child);
@@ -1303,19 +1279,16 @@ namespace ao::gtk::layout::editor
         .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
       });
 
-      if (!layoutProps.empty())
+      addSectionTitle(gtkText(_textCatalog, SharedMessageId::LayoutProperties));
+      auto* const layoutList = Gtk::make_managed<Gtk::ListBox>();
+      layoutList->add_css_class("ao-boxed-list");
+
+      for (auto const& prop : layoutProps)
       {
-        addSectionTitle(gtkText(_textCatalog, SharedMessageId::LayoutProperties));
-        auto* const layoutList = Gtk::make_managed<Gtk::ListBox>();
-        layoutList->add_css_class("ao-boxed-list");
-
-        for (auto const& prop : layoutProps)
-        {
-          appendToListBox(layoutList, renderPropertyEditor(node, prop, true));
-        }
-
-        _propertiesBox.append(*layoutList);
+        appendToListBox(layoutList, renderPropertyEditor(node, prop, true));
       }
+
+      _propertiesBox.append(*layoutList);
     }
 
     if (!optComponentSchema)
