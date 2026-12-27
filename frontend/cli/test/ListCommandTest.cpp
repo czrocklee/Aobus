@@ -8,9 +8,13 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/yaml/RymlAdapter.h>
 
+#include <CLI/Error.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <initializer_list>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -34,6 +38,23 @@ namespace ao::cli::test
       REQUIRE_FALSE(value.empty());
       return static_cast<std::uint32_t>(std::stoul(std::string{value}));
     }
+
+    std::multiset<std::string> storedListNames(CliFixture const& fixture)
+    {
+      auto const result = fixture.run({"-O", "json", "list", "show"});
+      REQUIRE(result.status == 0);
+      auto tree = parseYaml(result.out);
+      auto const lists = tree.rootref()["lists"];
+      REQUIRE(lists.is_seq());
+      auto names = std::multiset<std::string>{};
+
+      for (auto const list : lists.children())
+      {
+        names.emplace(yaml::scalarView(list["name"]));
+      }
+
+      return names;
+    }
   } // namespace
 
   TEST_CASE("CLI - List order authoring statuses preserve command failure semantics")
@@ -50,6 +71,68 @@ namespace ao::cli::test
     REQUIRE_FALSE(unavailableRes);
     CHECK(unavailableRes.error().code == Error::Code::InvalidState);
     CHECK(unavailableRes.error().message == "Library is busy");
+  }
+
+  TEST_CASE("CLI - list create runs once for plain and dotted spellings")
+  {
+    auto const fixture = CliFixture{};
+    REQUIRE(fixture.run({"init"}).status == 0);
+
+    auto const checkCreate = [](CliResult const& result, std::string_view name, bool dryRun)
+    {
+      CAPTURE(name, result.out);
+      REQUIRE(result.status == 0);
+      CHECK(result.err.empty());
+      auto tree = parseYaml(result.out);
+      REQUIRE(tree.rootref().is_map());
+      CHECK(yaml::scalarView(tree.rootref()["name"]) == name);
+      CHECK(yaml::scalarView(tree.rootref()["dryRun"]) == (dryRun ? "true" : "false"));
+    };
+
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--name=Normal", "--dry-run"}), "Normal", true);
+    checkCreate(fixture.run({"-O", "json", "list.create", "--name=Command", "--dry-run"}), "Command", true);
+    checkCreate(
+      fixture.run({"-O", "json", "list.create", "--dry-run", "--name", "--scan.dry-run"}), "--scan.dry-run", true);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--create.name=OneLevel", "--dry-run"}), "OneLevel", true);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--list.create.name=Full", "--dry-run"}), "Full", true);
+    auto const preview = fixture.run(
+      {"-Ojson", "list", "create", "--list.create.name=Preview", "--list.create.desc=two", "--list.create.dry-run"});
+    checkCreate(preview, "Preview", true);
+
+    auto const rejected = fixture.run({"-O", "json", "list", "create", "--list.create.name=Rejected", "show"});
+    CHECK(rejected.status == static_cast<int>(CLI::ExitCodes::ExtrasError));
+    CHECK(rejected.out.empty());
+    CHECK(contains(rejected.err, "show"));
+    auto const beforeWrites = storedListNames(fixture);
+    CHECK(beforeWrites.empty());
+
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--list.create.name=Alpha"}), "Alpha", false);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--name=Beta"}), "Beta", false);
+    auto const afterWrites = storedListNames(fixture);
+    CHECK(afterWrites == std::multiset<std::string>{"Alpha", "Beta"});
+  }
+
+  TEST_CASE("CLI - conflicting command paths fail before any list is saved")
+  {
+    auto const fixture = CliFixture{};
+    REQUIRE(fixture.run({"init"}).status == 0);
+
+    auto const checkRejected = [&fixture](std::initializer_list<std::string_view> args)
+    {
+      auto const result = fixture.run(args);
+      CAPTURE(args, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "exactly one command"));
+    };
+
+    checkRejected({"--scan.dry-run", "list.create", "--name=Mixed"});
+    checkRejected({"list", "create", "--name=Top", "++", "++", "lib.verify"});
+    checkRejected({"list", "create", "--name=Nested", "++", "order.reset", "999"});
+
+    auto const names = storedListNames(fixture);
+    CAPTURE(names);
+    CHECK(names.empty());
   }
 
   TEST_CASE("CLI - list create and delete round-trip through the library")

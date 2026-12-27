@@ -5,26 +5,28 @@
 #include "testing/TestFixtureSupport.h"
 #include <ao/AppVersion.h>
 
+#include <CLI/Error.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #ifdef _WIN32
 #include <ao/utility/Path.h>
 #include <ao/yaml/RymlAdapter.h>
 
-#include <catch2/catch_message.hpp>
 #include <windows.h>
 
 #include <array>
 #include <iterator>
-#include <string_view>
 #else
 #include <stdlib.h> // NOLINT(modernize-deprecated-headers) -- POSIX setenv/unsetenv require this header.
 #endif
 
 #include <cstdlib>
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <tuple>
 
@@ -243,6 +245,46 @@ namespace ao::cli::test
       CHECK(result.status != 0);
       CHECK(result.out.empty());
     }
+  }
+
+  TEST_CASE("CLI - dotted options cannot stand in for an explicit command")
+  {
+    auto const fixture = CliFixture{};
+    auto const checkRejected = [&fixture](std::initializer_list<std::string_view> args, std::string_view command)
+    {
+      auto const result = fixture.run(args);
+      CAPTURE(args, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, command));
+    };
+
+    checkRejected({"--init.dry-run"}, "init");
+    checkRejected({"--list.create.name=Alpha"}, "list create");
+    checkRejected({"list", "--create.name=Alpha"}, "list create");
+    checkRejected({"list", "--order.move.before=1"}, "list order move");
+    checkRejected({"--lib.import.dry-run"}, "lib import");
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - help and parser errors take precedence over command selection")
+  {
+    auto const fixture = CliFixture{};
+    auto const help = fixture.run({"--list.create.name=Alpha", "--help"});
+    REQUIRE(help.status == 0);
+    CHECK(contains(help.out, "list create"));
+    CHECK(help.err.empty());
+
+    auto const missing = fixture.run({"--scan.dry-run", "list.create"});
+    CHECK(missing.status == static_cast<int>(CLI::ExitCodes::RequiredError));
+    CHECK(missing.out.empty());
+    CHECK(contains(missing.err, "--name"));
+
+    auto const extra = fixture.run({"--list.create.name=Alpha", "--unknown"});
+    CHECK(extra.status == static_cast<int>(CLI::ExitCodes::ExtrasError));
+    CHECK(extra.out.empty());
+    CHECK(contains(extra.err, "--unknown"));
+    CHECK(fs::is_empty(fixture.root()));
   }
 
   TEST_CASE("CLI - root option works outside the music root")

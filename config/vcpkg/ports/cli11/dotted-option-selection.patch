@@ -1,0 +1,119 @@
+Adapted for CLI11 2.7.2 from https://github.com/CLIUtils/CLI11/pull/1527
+(commit 59d2bda6ac43e19163a8fdff3f08f42cba6b699a, unmerged when adopted).
+
+A dotted option can select a subcommand before or after its explicit name.
+Recording both selections runs final callbacks twice per level, so one
+nested command can write four lists.
+
+diff --git a/include/CLI/App.hpp b/include/CLI/App.hpp
+index e51b101..125dff0 100644
+--- a/include/CLI/App.hpp
++++ b/include/CLI/App.hpp
+@@ -1323,6 +1323,9 @@ class App {
+     CLI11_NODISCARD App *
+     _find_subcommand(const std::string &subc_name, bool ignore_disabled, bool ignore_used) const noexcept;
+
++    /// Record a non-silent subcommand once, in order of first selection.
++    void _record_subcommand(App *sub);
++
+     /// Parse a subcommand, modify args and continue
+     ///
+     /// Unlike the others, this one will always allow fallthrough
+diff --git a/include/CLI/impl/App_inl.hpp b/include/CLI/impl/App_inl.hpp
+index 5eff672..07024a3 100644
+--- a/include/CLI/impl/App_inl.hpp
++++ b/include/CLI/impl/App_inl.hpp
+@@ -2181,6 +2181,13 @@ App::_find_subcommand(const std::string &subc_name, bool ignore_disabled, bool i
+     return bcom;
+ }
+
++CLI11_INLINE void App::_record_subcommand(App *sub) {
++    if(!sub->silent_ &&
++       std::find(parsed_subcommands_.begin(), parsed_subcommands_.end(), sub) == parsed_subcommands_.end()) {
++        parsed_subcommands_.push_back(sub);
++    }
++}
++
+ CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
+     if(_count_remaining_positionals(/* required */ true) > 0) {
+         _parse_positional(args, false);
+@@ -2200,16 +2207,12 @@ CLI11_INLINE bool App::_parse_subcommand(std::vector<std::string> &args) {
+     }
+     if(com != nullptr) {
+         args.pop_back();
+-        if(!com->silent_) {
+-            parsed_subcommands_.push_back(com);
+-        }
++        _record_subcommand(com);
+         com->_parse(args);
+         auto *parent_app = com->parent_;
+         while(parent_app != this) {
+             parent_app->_trigger_pre_parse(args.size());
+-            if(!com->silent_) {
+-                parent_app->parsed_subcommands_.push_back(com);
+-            }
++            parent_app->_record_subcommand(com);
+             parent_app = parent_app->parent_;
+         }
+         return true;
+@@ -2332,9 +2335,7 @@ App::_parse_arg(std::vector<std::string> &args, detail::Classifier current_type,
+                 }
+
+                 if(val) {
+-                    if(!sub->silent_) {
+-                        parsed_subcommands_.push_back(sub);
+-                    }
++                    _record_subcommand(sub);
+                     // deal with preparsing
+                     increment_parsed();
+                     _trigger_pre_parse(args.size());
+diff --git a/tests/SubcommandTest.cpp b/tests/SubcommandTest.cpp
+index 3d3122d..4806133 100644
+--- a/tests/SubcommandTest.cpp
++++ b/tests/SubcommandTest.cpp
+@@ -2300,6 +2300,31 @@ TEST_CASE_METHOD(TApp, "DotNotationSubcommand", "[subcom]") {
+     auto subs = app.get_subcommands();
+     REQUIRE(!subs.empty());
+     CHECK(subs.front()->get_name() == "sub2");
++
++    args = {"--sub2.value=val2", "sub1", "sub2"};
++    run();
++    CHECK(app.get_subcommands() == std::vector<CLI::App *>({sub2, sub1}));
++}
++
++TEST_CASE_METHOD(TApp, "DotNotationSubcommandCallbackOrder", "[subcom]") {
++    app.fallthrough();
++    vs_t calls;
++    app.add_subcommand("alpha")->callback([&calls]() { calls.emplace_back("alpha"); });
++    auto *group = app.add_subcommand("group");
++    auto *sub = group->add_subcommand("sub");
++    sub->add_option_function<std::string>("--value", [&calls](const std::string &value) { calls.push_back(value); })
++        ->trigger_on_parse();
++    sub->callback([&calls]() { calls.emplace_back("sub"); });
++    group->callback([&calls]() { calls.emplace_back("group"); });
++
++    SECTION("Select the command before its dotted options") {
++        args = {"group", "sub", "--group.sub.value=one", "alpha", "--group.sub.value=two"};
++    }
++    SECTION("Select the command after a dotted option") {
++        args = {"--group.sub.value=one", "group", "sub", "--group.sub.value=two", "alpha"};
++    }
++    run();
++    CHECK(calls == vs_t({"one", "two", "sub", "group", "alpha"}));
+ }
+
+ TEST_CASE_METHOD(TApp, "DotNotationSubcommandMax", "[subcom]") {
+@@ -2319,6 +2344,13 @@ TEST_CASE_METHOD(TApp, "DotNotationSubcommandMax", "[subcom]") {
+
+     args = {"--sub1.value=a", "--sub2.value=b"};
+     CHECK_THROWS_AS(run(), CLI::ExtrasError);
++
++    app.require_subcommand(2);
++    args = {"--sub1.value=a", "--sub1.other=b"};
++    CHECK_THROWS_AS(run(), CLI::RequiredError);
++    args.emplace_back("--sub2.value=c");
++    run();
++    CHECK(v2 == "c");
+ }
+
+ TEST_CASE_METHOD(TApp, "DotNotationSubcommandSingleChar", "[subcom]") {
