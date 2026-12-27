@@ -336,6 +336,25 @@ namespace ao::cli::test
     CHECK(contains(result.out, "updated 0 of 1 matched track(s)"));
   }
 
+  TEST_CASE("CLI - track update treats a lone zero year as an explicit clear")
+  {
+    auto const fixture = CliFixture{};
+    auto const id = fixture.addTrack(library::test::TrackSpec{.uri = "dated.flac", .year = 1984});
+    auto const trackArg = std::to_string(id.raw());
+    auto result = fixture.run({"track", "update", trackArg, "--year", "0"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
+
+    result = fixture.run({"-O", "json", "track", "show", trackArg});
+    REQUIRE(result.status == 0);
+    auto const tree = parseYaml(result.out);
+    CHECK_FALSE(tree.rootref().has_child("year"));
+
+    result = fixture.run({"track", "update", trackArg, "--year", "0"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "updated 0 of 1 matched track(s)"));
+  }
+
   TEST_CASE("CLI - track update reports explicit title clears without exposing the marker to queries")
   {
     auto const fixture = CliFixture{};
@@ -1167,6 +1186,14 @@ namespace ao::cli::test
     checkDomainFailure(fixture.run({"track", "delete", "999"}), "track not found: 999");
     checkDomainFailure(fixture.run({"track", "update", "999", "--title", "Missing"}), "track not found: 999");
     checkDomainFailure(fixture.run({"track", "update", "1"}), "track update requires at least one field or tag option");
+    checkDomainFailure(fixture.run({"track", "update", "999", "--filter", "", "--title", "Missing"}),
+                       "track update accepts either explicit ids or --filter, not both");
+    checkDomainFailure(fixture.run({"track", "update", "999", "--add-tag", "fav", "--dry-run"}),
+                       "--dry-run does not support tag changes yet");
+    checkDomainFailure(fixture.run({"track", "update", "1", "--recording-date", "bad", "--credit-scope", "soloist"}),
+                       "invalid --recording-date value");
+    checkDomainFailure(fixture.run({"track", "update", "1", "--credit-scope", "soloist", "--set", "invalid"}),
+                       "--credit-scope requires --credit or --clear-credits");
     checkDomainFailure(fixture.run({"track", "update", "--title", "Missing"}), "track update requires track ids");
     checkDomainFailure(
       fixture.run({"track", "show", "--filter", ""}), "track show requires a non-empty --filter expression");

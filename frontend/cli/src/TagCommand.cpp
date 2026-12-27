@@ -86,34 +86,6 @@ namespace ao::cli
 {
   namespace
   {
-    std::vector<TrackId> resolveTargets(CliRuntime& cli,
-                                        std::vector<std::uint32_t> const& rawIds,
-                                        std::optional<std::string> const& optFilter)
-    {
-      if (!rawIds.empty() && optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "tag command accepts either explicit ids or --filter, not both");
-      }
-
-      if (!rawIds.empty())
-      {
-        auto const reader = cli.library().snapshot();
-        return requireTrackIds(reader, rawIds);
-      }
-
-      if (!optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "tag command requires track ids or --filter");
-      }
-
-      if (optFilter->empty())
-      {
-        throwCommandError(Error::Code::InvalidInput, "tag command requires a non-empty --filter expression");
-      }
-
-      return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
-    }
-
     void printTags(std::span<TrackId const> trackIds,
                    std::vector<std::string> const& tagNames,
                    OutputFormat format,
@@ -155,7 +127,7 @@ namespace ao::cli
                            std::vector<std::uint32_t> const& rawIds,
                            std::optional<std::string> const& optFilter)
     {
-      auto const trackIds = resolveTargets(cli, rawIds, optFilter);
+      auto const trackIds = resolveRequiredTrackIds(cli, "tag command", rawIds, optFilter);
       auto const reader = cli.library().snapshot();
       auto const tags = reader.selectionTags(trackIds);
       printTags(trackIds, tags, cli.options().format, cli.io().out);
@@ -207,7 +179,7 @@ namespace ao::cli
                   std::optional<std::string> const& optFilter,
                   bool dryRun)
     {
-      auto const trackIds = resolveTargets(cli, rawIds, optFilter);
+      auto const trackIds = resolveRequiredTrackIds(cli, "tag command", rawIds, optFilter);
 
       // A filter that matches nothing is a successful no-op, not an authoring
       // error: the runtime refuses to bind an empty target set, so report zero

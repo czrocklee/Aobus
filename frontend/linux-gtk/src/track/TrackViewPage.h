@@ -113,7 +113,6 @@ namespace ao::gtk
     void setStatusMessage(std::string_view message);
     void clearStatusMessage();
 
-    void setPlayingTrackId(TrackId trackId);
     void setGroupCoverPlaceholderStyle(uimodel::CoverArtPlaceholderStyle style);
     uimodel::CoverArtPlaceholderStyle groupCoverPlaceholderStyle() const noexcept
     {
@@ -164,7 +163,6 @@ namespace ao::gtk
     ResourceImageLoader& _thumbnailLoader;
     Glib::RefPtr<Gtk::MultiSelection> _selectionModelPtr;
     Glib::RefPtr<Gtk::SignalListItemFactory> _sectionHeaderFactoryPtr;
-    TrackId _playingTrackId{kInvalidTrackId};
     uimodel::CoverArtPlaceholderStyle _groupCoverPlaceholderStyle{
       uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading),
     };

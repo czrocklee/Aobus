@@ -3,9 +3,11 @@
 
 #include "cli/TrackSelection.h"
 
+#include "cli/CliRuntime.h"
 #include "cli/CommandError.h"
 #include "cli/QueryHelp.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
@@ -14,11 +16,14 @@
 #include <ao/query/Parser.h>
 #include <ao/query/PlanEvaluator.h>
 #include <ao/query/QueryCompilation.h>
+#include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -99,5 +104,33 @@ namespace ao::cli
     }
 
     return ids;
+  }
+
+  std::vector<TrackId> resolveRequiredTrackIds(CliRuntime& cli,
+                                               std::string_view command,
+                                               std::vector<std::uint32_t> const& rawIds,
+                                               std::optional<std::string> const& optFilter)
+  {
+    if (!rawIds.empty() && optFilter)
+    {
+      throwCommandError(Error::Code::InvalidInput, "{} accepts either explicit ids or --filter, not both", command);
+    }
+
+    if (!rawIds.empty())
+    {
+      return requireTrackIds(cli.library().snapshot(), rawIds);
+    }
+
+    if (!optFilter)
+    {
+      throwCommandError(Error::Code::InvalidInput, "{} requires track ids or --filter", command);
+    }
+
+    if (optFilter->empty())
+    {
+      throwCommandError(Error::Code::InvalidInput, "{} requires a non-empty --filter expression", command);
+    }
+
+    return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
   }
 } // namespace ao::cli

@@ -27,6 +27,7 @@
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/enums.h>
 #include <glib-object.h>
+#include <gsl-lite/gsl-lite.hpp>
 #include <gtkmm/columnview.h>
 #include <gtkmm/columnviewcolumn.h>
 #include <gtkmm/entry.h>
@@ -169,9 +170,57 @@ namespace ao::gtk::test
         drainGtkEvents();
 
         CHECK(controller.selectedTrackCount() == 2);
+        CHECK(controller.primarySelectedTrackId() == trackId2);
+        CHECK(controller.selectedTrackIds() == std::vector<TrackId>{trackId2, trackId4});
+      }
+
+      SECTION("selectedTrackIds keeps the original positions when a row lookup clears the selection")
+      {
+        columnView.set_model({});
+        REQUIRE(selectionModelPtr->select_item(3, false));
+        REQUIRE(selectionModelPtr->select_item(1, false));
+
+        // Leave the model as the only owner of row 0 so the first selected row lookup disposes it.
+        auto cachedRowPtr = modelPtr->get_object(0);
+        REQUIRE(cachedRowPtr);
+        auto* const cachedRow = cachedRowPtr->gobj();
+        struct ClearOnDisposal final
+        {
+          Gtk::MultiSelection& selection;
+          std::size_t calls = 0;
+        };
+        auto clear = ClearOnDisposal{*selectionModelPtr};
+        auto const onDisposal = +[](void* data, ::GObject*)
+        {
+          auto& action = *static_cast<ClearOnDisposal*>(data);
+          ++action.calls;
+          action.selection.unselect_all();
+        };
+        ::g_object_weak_ref(cachedRow, onDisposal, &clear);
+        auto const detachWeakWatch = gsl_lite::finally(
+          [&]
+          {
+            if (clear.calls == 0)
+            {
+              ::g_object_weak_unref(cachedRow, onDisposal, &clear);
+            }
+          });
+        cachedRowPtr.reset();
+        REQUIRE(clear.calls == 0);
 
         auto const ids = controller.selectedTrackIds();
+        CHECK(clear.calls == 1);
         CHECK(ids == std::vector<TrackId>{trackId2, trackId4});
+        CHECK(controller.selectedTrackIds().empty());
+      }
+
+      SECTION("selectedTrackIds follows the attached model through select all and detachment")
+      {
+        CHECK(controller.selectedTrackIds().empty());
+        REQUIRE(selectionModelPtr->select_all());
+        CHECK(controller.selectedTrackIds() == std::vector<TrackId>{trackId1, trackId2, trackId3, trackId4});
+        selectionModelPtr->set_model({});
+        CHECK(controller.selectedTrackIds().empty());
       }
 
       SECTION("restoreSelection adopts live ids in one notification without clearing existing rows")

@@ -17,6 +17,7 @@
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include "linux-gtk/track/TrackListItem.h"
 #include "linux-gtk/track/TrackListModel.h"
+#include "linux-gtk/track/TrackOrderActions.h"
 #include "linux-gtk/track/TrackRowCache.h"
 #include "runtime/PlaybackSessionState.h"
 #include "runtime/PlaybackSessionYamlSchema.h"
@@ -55,6 +56,7 @@
 #include <gtkmm/label.h>
 #include <gtkmm/multiselection.h>
 #include <gtkmm/stack.h>
+#include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 
 #include <algorithm>
@@ -633,6 +635,72 @@ namespace ao::gtk::test
       CHECK(isAlbumVisible());
     }
 
+    SECTION("the playing row survives column replacement and follows playback on hidden pages")
+    {
+      auto const firstId = addRuntimeTrack(fixture.owner(), {.title = "First track"});
+      auto const secondId = addRuntimeTrack(fixture.owner(), {.title = "Second track"});
+      runtime.sources().reloadAllTracks();
+      auto const listId = ao::test::requireValue(
+        runGtkTask(runtime, fixture.owner().libraryCommands().createListAsync(rt::ListDraft{.name = "Other page"})));
+      auto const otherViewId = ao::test::requireValue(runtime.workspace().navigate({.target = listId}));
+      auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+      drainGtkEvents();
+      host.setPlayingTrack(firstId);
+      host.rebuild(cache);
+      window.set_child(stack);
+      window.set_default_size(900, 400);
+      window.present();
+
+      auto const onlyPlayingRow = [&host](std::string const& title)
+      {
+        auto rows = collectAll<Gtk::Widget>(currentColumnView(host));
+        std::erase_if(rows, [](auto const* row) { return !hasCssClass(*row, "ao-playing-row"); });
+        return rows.size() == 1 && rows.front()->get_mapped() && findLabelByText(*rows.front(), title);
+      };
+      auto const firstPlaying = [&] { return onlyPlayingRow("First track"); };
+      REQUIRE(tryPumpGtkEventsUntil(firstPlaying));
+      auto const columnsPtr = currentColumnView(host).get_columns();
+
+      REQUIRE(runtime.views().setFilter(viewId, R"($title ~ "track")"));
+      drainGtkEvents();
+      REQUIRE(currentColumnView(host).get_columns() != columnsPtr);
+      REQUIRE(tryPumpGtkEventsUntil(firstPlaying));
+
+      auto const* const otherPage = host.find(otherViewId);
+      REQUIRE(otherPage != nullptr);
+      REQUIRE(host.currentVisible() != nullptr);
+      REQUIRE(host.currentVisible()->viewId == viewId);
+      auto const modelPtr = host.currentVisible()->modelPtr;
+      auto const otherModelPtr = otherPage->modelPtr;
+      REQUIRE(otherModelPtr != modelPtr);
+      REQUIRE(otherModelPtr->playingTrackId() == firstId);
+      auto const focusPage = [&](rt::ViewId id, Glib::RefPtr<TrackListModel> const& expectedModelPtr)
+      {
+        REQUIRE(runtime.workspace().focusView(id));
+        drainGtkEvents();
+        REQUIRE(host.currentVisible() != nullptr);
+        REQUIRE(host.currentVisible()->modelPtr == expectedModelPtr);
+      };
+
+      host.setPlayingTrack(secondId);
+      CHECK(onlyPlayingRow("Second track"));
+      CHECK(otherModelPtr->playingTrackId() == secondId);
+      focusPage(otherViewId, otherModelPtr);
+      REQUIRE(tryPumpGtkEventsUntil([&] { return onlyPlayingRow("Second track"); }));
+
+      host.setPlayingTrack(kInvalidTrackId);
+      CHECK(findWidgetByClass<Gtk::Widget>(currentColumnView(host), "ao-playing-row") == nullptr);
+      CHECK(modelPtr->playingTrackId() == kInvalidTrackId);
+      focusPage(viewId, modelPtr);
+      REQUIRE(tryPumpGtkEventsUntil(
+        [&host]
+        {
+          auto const* label = findLabelByText(currentColumnView(host), "Second track");
+          return label && label->get_mapped();
+        }));
+      CHECK(findWidgetByClass<Gtk::Widget>(currentColumnView(host), "ao-playing-row") == nullptr);
+    }
+
     SECTION("rebuild restores the runtime selection into the new page generation")
     {
       auto const trackId = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Restored selection"});
@@ -695,6 +763,55 @@ namespace ao::gtk::test
       CHECK(workspaceChangeCount == 0);
       CHECK(runtime.workspace().snapshot().activeViewId == workspaceBefore.activeViewId);
       CHECK(runtime.workspace().snapshot().revision == workspaceBefore.revision);
+    }
+
+    SECTION("Manual Order commands distinguish hidden positions from the current selection")
+    {
+      auto const firstId = addRuntimeTrack(fixture.owner(), {.title = "First", .year = 2020});
+      auto const secondId = addRuntimeTrack(fixture.owner(), {.title = "Second", .year = 2020});
+      auto const hiddenId = addRuntimeTrack(fixture.owner(), {.title = "Hidden", .year = 2020});
+      auto const listId = ao::test::requireValue(runGtkTask(
+        runtime, fixture.owner().libraryCommands().createListAsync({.name = "Recent", .expression = "$year >= 2020"})));
+      auto const& manual = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::ListOrder).spec;
+      auto const viewId = ao::test::requireValue(runtime.workspace().navigate({
+        .target = listId,
+        .optPresentation = rt::NavigationPresentation{.spec = manual},
+      }));
+      host.rebuild(cache);
+      drainGtkEvents();
+      auto* const entry = host.find(viewId);
+      REQUIRE(entry != nullptr);
+      auto& page = *entry->pagePtr;
+      auto const apply = [&page](TrackOrderCommand command, std::string const& outcome)
+      {
+        page.applyListOrderCommand(command);
+        REQUIRE(tryPumpGtkEventsUntil(
+          [&]
+          {
+            auto const* label = findLabelByText(page, outcome);
+            return label && label->get_visible();
+          }));
+      };
+      page.selectionController().selectTrack(firstId);
+      apply(TrackOrderCommand::MoveToBottom, "Moved 1 track in Manual Order.");
+      updateRuntimeTrack(fixture.owner(), hiddenId, [](library::test::TrackSpec& spec) { spec.year = 2019; });
+      drainGtkEvents();
+      REQUIRE(runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, hiddenId, firstId});
+      REQUIRE(ao::test::requireValue(runtime.views().listSourceTrackIds(viewId)) == std::vector{secondId, firstId});
+      page.selectionController().selectTrack(secondId);
+      REQUIRE(page.selectionController().selectedTrackIds() == std::vector{secondId});
+
+      SECTION("Reset clears every saved position")
+      {
+        apply(TrackOrderCommand::Reset, "Reset Manual Order and forgot 3 saved positions.");
+        CHECK(runtime.library().snapshot().listOrderTrackIds(listId).empty());
+      }
+
+      SECTION("Forget Hidden keeps selected and unselected members in their saved order")
+      {
+        apply(TrackOrderCommand::ForgetHidden, "Forgot 1 hidden saved position.");
+        CHECK(runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, firstId});
+      }
     }
 
     SECTION("title edits preserve selected track IDs when All Tracks reorders")
@@ -833,6 +950,7 @@ namespace ao::gtk::test
       auto const* const page = host.currentVisible();
       REQUIRE(page != nullptr);
       CHECK(page->pagePtr->listId() == rt::kAllTracksListId);
+      CHECK(page->modelPtr->playingTrackId() == trackId);
       CHECK(page->pagePtr->selectionController().selectedTrackIds() == std::vector{trackId});
       CHECK(runtime.views().trackListState(page->viewId).selection == std::vector{trackId});
     }

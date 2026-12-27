@@ -66,29 +66,16 @@ namespace ao::cli
 {
   namespace
   {
-    bool tryAssignStringOption(CLI::Option const* option, std::optional<std::string>& optTarget)
+    template<typename T>
+    void assignOption(CLI::Option const* option, std::optional<T>& optTarget)
     {
-      if (option->count() == 0)
+      if (option->count() > 0)
       {
-        return false;
+        optTarget = option->as<T>();
       }
-
-      optTarget = option->as<std::string>();
-      return true;
     }
 
-    bool tryAssignUint16Option(CLI::Option const* option, std::optional<std::uint16_t>& optTarget)
-    {
-      if (option->count() == 0)
-      {
-        return false;
-      }
-
-      optTarget = option->as<std::uint16_t>();
-      return true;
-    }
-
-    bool tryApplyCustomSet(std::string_view assignment, rt::MetadataPatch& patch)
+    void applyCustomSet(std::string_view assignment, rt::MetadataPatch& patch)
     {
       auto const separator = assignment.find('=');
 
@@ -107,10 +94,9 @@ namespace ao::cli
       }
 
       patch.customUpdates[std::string{key}] = std::string{assignment.substr(separator + 1)};
-      return true;
     }
 
-    bool tryApplyCustomUnset(std::string_view key, rt::MetadataPatch& patch)
+    void applyCustomUnset(std::string_view key, rt::MetadataPatch& patch)
     {
       if (key.empty())
       {
@@ -118,35 +104,6 @@ namespace ao::cli
       }
 
       patch.customUpdates[std::string{key}] = std::nullopt;
-      return true;
-    }
-
-    std::vector<TrackId> resolveUpdateTargets(CliRuntime& cli,
-                                              std::vector<std::uint32_t> const& rawIds,
-                                              std::optional<std::string> const& optFilter)
-    {
-      if (!rawIds.empty() && optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update accepts either explicit ids or --filter, not both");
-      }
-
-      if (!rawIds.empty())
-      {
-        auto const snapshot = cli.library().snapshot();
-        return requireTrackIds(snapshot, rawIds);
-      }
-
-      if (!optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update requires track ids or --filter");
-      }
-
-      if (optFilter->empty())
-      {
-        throwCommandError(Error::Code::InvalidInput, "track update requires a non-empty --filter expression");
-      }
-
-      return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
     }
 
     std::vector<TrackId> resolveShowTargets(library::MusicLibrary const& ml,
@@ -1435,61 +1392,53 @@ namespace ao::cli
       patch.optCredits = std::move(replacement);
     }
 
-    bool tryApplyTrackUpdateFieldOptions(TrackUpdateCliOptions const& options, rt::MetadataPatch& patch)
+    void applyTrackUpdateOptions(TrackUpdateCliOptions const& options, rt::MetadataPatch& patch)
     {
-      bool hasPatch = false;
-      bool const hasRecordingDate = options.recordingDate->count() > 0;
-      bool const hasCredits = options.credit->count() > 0 || options.clearCredits->count() > 0;
-
-      if (hasRecordingDate)
+      if (options.recordingDate->count() > 0)
       {
         applyRecordingDateOption(options.recordingDate, patch);
       }
 
       applyCreditsOptions(options, patch);
-      hasPatch = hasRecordingDate || hasCredits || hasPatch;
-      hasPatch = tryAssignStringOption(options.title, patch.optTitle) || hasPatch;
-      hasPatch = tryAssignStringOption(options.artist, patch.optArtist) || hasPatch;
-      hasPatch = tryAssignStringOption(options.album, patch.optAlbum) || hasPatch;
-      hasPatch = tryAssignStringOption(options.albumArtist, patch.optAlbumArtist) || hasPatch;
-      hasPatch = tryAssignStringOption(options.genre, patch.optGenre) || hasPatch;
-      hasPatch = tryAssignStringOption(options.composer, patch.optComposer) || hasPatch;
-      hasPatch = tryAssignStringOption(options.work, patch.optWork) || hasPatch;
-      hasPatch = tryAssignStringOption(options.movement, patch.optMovement) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.year, patch.optYear) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.trackNumber, patch.optTrackNumber) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.trackTotal, patch.optTrackTotal) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.discNumber, patch.optDiscNumber) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.discTotal, patch.optDiscTotal) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.movementNumber, patch.optMovementNumber) || hasPatch;
-      hasPatch = tryAssignUint16Option(options.movementTotal, patch.optMovementTotal) || hasPatch;
-      return hasPatch;
-    }
-
-    bool tryApplyTrackUpdateCustomOptions(TrackUpdateCliOptions const& options, rt::MetadataPatch& patch)
-    {
-      bool hasPatch = false;
+      assignOption(options.title, patch.optTitle);
+      assignOption(options.artist, patch.optArtist);
+      assignOption(options.album, patch.optAlbum);
+      assignOption(options.albumArtist, patch.optAlbumArtist);
+      assignOption(options.genre, patch.optGenre);
+      assignOption(options.composer, patch.optComposer);
+      assignOption(options.work, patch.optWork);
+      assignOption(options.movement, patch.optMovement);
+      assignOption(options.year, patch.optYear);
+      assignOption(options.trackNumber, patch.optTrackNumber);
+      assignOption(options.trackTotal, patch.optTrackTotal);
+      assignOption(options.discNumber, patch.optDiscNumber);
+      assignOption(options.discTotal, patch.optDiscTotal);
+      assignOption(options.movementNumber, patch.optMovementNumber);
+      assignOption(options.movementTotal, patch.optMovementTotal);
 
       // Both options apply in argument order, so a later --set or --unset of a key
       // replaces an earlier one, as a repeated --set already does.
       for (auto const& operand : *options.customOperandsPtr)
       {
-        hasPatch =
-          (operand.set ? tryApplyCustomSet(operand.text, patch) : tryApplyCustomUnset(operand.text, patch)) || hasPatch;
+        if (operand.set)
+        {
+          applyCustomSet(operand.text, patch);
+        }
+        else
+        {
+          applyCustomUnset(operand.text, patch);
+        }
       }
-
-      return hasPatch;
     }
 
     void runTrackUpdateCommand(CliRuntime& cli, TrackUpdateCliOptions const& options)
     {
       // Copy the literal operands: dotted options can schedule this callback again.
       auto patch = rt::TrackPropertiesPatch{.tagsToAdd = *options.addTagsPtr, .tagsToRemove = *options.removeTagsPtr};
-      bool hasPatch = tryApplyTrackUpdateFieldOptions(options, patch.metadata);
-      hasPatch = tryApplyTrackUpdateCustomOptions(options, patch.metadata) || hasPatch;
+      applyTrackUpdateOptions(options, patch.metadata);
       bool const hasTags = !patch.tagsToAdd.empty() || !patch.tagsToRemove.empty();
 
-      if (!hasPatch && !hasTags)
+      if (!hasTags && patch.metadata == rt::MetadataPatch{})
       {
         throwCommandError(Error::Code::InvalidInput, "track update requires at least one field or tag option");
       }
@@ -1506,7 +1455,7 @@ namespace ao::cli
       auto const optFilter =
         options.filter->count() > 0 ? std::optional{options.filter->as<std::string>()} : std::nullopt;
 
-      auto const targetIds = resolveUpdateTargets(cli, rawIds, optFilter);
+      auto const targetIds = resolveRequiredTrackIds(cli, "track update", rawIds, optFilter);
 
       if (targetIds.empty())
       {
