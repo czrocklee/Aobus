@@ -16,7 +16,7 @@ An unset or empty `AOBUS_ROOT` falls back to the current directory when `-C` is 
 
 On Windows, the music root must be an ordinary local drive path such as `C:\Music`. Namespace-prefixed roots (`\\?\C:\Music`, `\\?\Volume{…}\Music`, or a relative root resolved against a namespace-prefixed working directory) are rejected before opening or creating the database; the [database storage requirements](../library/storage/database.md) also apply. Individual media path arguments may use extended DOS paths (`\\?\C:\Music\track.flac`) subject to library-root and file checks, while volume GUID paths and `\\.\` device namespace paths are rejected.
 
-Exactly one top-level command is required.
+Specify exactly one complete command, such as `list create` or `list.create`. Put dotted options after the command (`list create --list.create.name=Alpha`). Both `--list.create.name=Alpha` and `list --create.name=Alpha` are usage errors. Selecting multiple commands in one invocation is also a usage error, even with `++` between them. In either case, the CLI rejects the invocation before running any command.
 
 ## Command inventory
 

@@ -407,8 +407,8 @@ class NativeFrontendArtifactTest(unittest.TestCase):
 class WindowsCli11RefreshTest(unittest.TestCase):
     """The real Windows refresh/adapter/export path for the compiled CLI11 consumer.
 
-    Provider discovery is stubbed; installed header macros, ownership manifests
-    and pkg-config metadata remain independently mutable. Dummy archive bytes
+    Provider discovery is stubbed. The fixture writes header macros, ownership
+    manifests and optional pkg-config metadata to disk. Dummy archive bytes
     stand in for real payloads; no compiler or linker runs here.
     """
 
@@ -424,16 +424,12 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         native.write_json(self.policy_path, policy)
         self.overlay_path = native.PROJECT_ROOT / "config/vcpkg/ports/cli11/vcpkg.json"
         overlay = native.read_json(self.overlay_path)
-        version = overlay["version"]
-        self.observations = {
-            "upstream": version,
-            "raw_status": f"{version}#{overlay['port-version']}",
-            "metadata": version,
-        }
+        self.version = overlay["version"]
+        self.installed_version = f"{self.version}#{overlay['port-version']}"
         self.include = self.prefix / "include"
         header = self.include / "CLI/Version.hpp"
         header.parent.mkdir(parents=True)
-        major, minor, micro = version.split(".")
+        major, minor, micro = self.version.split(".")
         header.write_text(
             f"#define CLI11_VERSION_MAJOR {major}\n"
             f"#define CLI11_VERSION_MINOR {minor}\n"
@@ -450,12 +446,12 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         self.resolver.chmod(0o755)
         info = self.prefix.parent / "vcpkg/info"
         info.mkdir(parents=True)
-        (info / f"cli11_{version}_{self.prefix.name}.list").write_text(
+        (info / f"cli11_{self.version}_{self.prefix.name}.list").write_text(
             f"{self.prefix.name}/include/CLI/Version.hpp\n{self.prefix.name}/lib/CLI11.lib\n", encoding="utf-8"
         )
 
     def provider(self, prefix, config, host, *, identity_path, policy):
-        native.write_json(identity_path, {"packages": {"cli11": {"version": self.observations["raw_status"]}}})
+        native.write_json(identity_path, {"packages": {"cli11": {"version": self.installed_version}}})
         return (
             {
                 "provider": {"name": "vcpkg", "version": "fixture", "evidence": []},
@@ -463,7 +459,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
                 "library_dirs": [str(self.prefix / "lib")],
                 "pkg_config": {"executable": str(self.resolver), "pc_dirs": [str(self.pc_dir)]},
             },
-            {"cli11": self.observations["upstream"]},
+            {"cli11": self.version},
         )
 
     def query(self, argv, **kwargs):
@@ -476,7 +472,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         if argv == [str(self.resolver), "--variable=pcfiledir", "CLI11"]:
             answer = str(self.pc_dir)
         elif argv == [str(self.resolver), "--modversion", "CLI11"]:
-            answer = self.observations["metadata"]
+            answer = self.version
         elif argv in (
             [str(self.resolver), "--print-requires", "CLI11"],
             [str(self.resolver), "--print-requires-private", "CLI11"],
@@ -493,7 +489,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
     def refresh(self, tree, *, metadata=True):
         pcfile = self.pc_dir / "CLI11.pc"
         if metadata:
-            pcfile.write_text(f"Name: CLI11\nVersion: {self.observations['metadata']}\n", encoding="utf-8")
+            pcfile.write_text(f"Name: CLI11\nVersion: {self.version}\n", encoding="utf-8")
         elif pcfile.exists():
             pcfile.unlink()
         with (
@@ -509,13 +505,12 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         return repository["manifest"]["packages"][0]
 
     def test_official_port_with_the_same_upstream_version_is_rejected(self):
-        upstream = self.observations["upstream"]
-        patched = self.observations["raw_status"]
-        self.observations["raw_status"] = upstream
+        patched = self.installed_version
+        self.installed_version = self.version
         with self.assertRaises(native.BazelWorkspaceError) as error:
             self.refresh("official-port")
         self.assertIn(
-            f"cli11 {upstream} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
+            f"cli11 {self.version} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
         )
 
     def test_refresh_watches_the_overlay_revision(self):

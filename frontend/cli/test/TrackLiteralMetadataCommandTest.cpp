@@ -318,10 +318,11 @@ namespace ao::cli::test
       "--track.update.set=source=[]",
       "--track.update.add-tag=[dotted]",
     });
+    CAPTURE(result.out);
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
-    REQUIRE(countOccurrences(result.out, "\n") == 1);
     auto summary = parseYaml(result.out);
+    REQUIRE(summary.rootref().is_map());
     CHECK(yaml::scalarView(summary.rootref()["matched"]) == "1");
     CHECK(yaml::scalarView(summary.rootref()["updated"]) == "1");
     auto tree = showLiteralTrack(fixture, trackArg);

@@ -4,6 +4,8 @@ The Aobus CLI (`frontend/cli/src/`) is a non-interactive adapter over `CoreRunti
 
 ## Runtime lifecycle and stream discipline
 
+The root parse-complete callback validates the [command path](../../reference/cli/command.md#global-options) after CLI11 handles help, required arguments, and extras. An invalid selection fails before any command can open the library. CLI11 runs the selected command's final callback exactly once, even when several dotted options refer to it.
+
 `CliRuntime` lazily constructs one `CoreRuntime` (`CoreRuntime::create()`) per invocation for the selected music root (`-C`/`--root` or `AOBUS_ROOT`), validating persisted stores and materializing initial `All Tracks` state before any command payload is written. `LoopExecutor` confines all asynchronous task callbacks to the invocation thread, and `CliRuntime::runTask()` pumps that loop until the task's terminal marker completes, returning the value or rethrowing any task exception on the invocation thread. During teardown, `CliRuntime` stops and joins runtime workers before draining already-queued `LoopExecutor` callbacks while `CoreRuntime` targets remain alive.
 
 | Channel / status | Contract                                                                                                                                                                                                        |

@@ -25,6 +25,37 @@ namespace ao::cli
 {
   namespace
   {
+    void validateCommandPath(CLI::App const& app)
+    {
+      auto selected = app.get_subcommands();
+
+      while (!selected.empty())
+      {
+        if (selected.size() != 1)
+        {
+          throwArgumentMismatch(CLI::ArgumentMismatch{"Specify exactly one command"});
+        }
+
+        auto const& command = *selected.front();
+
+        // CLI11 2.7.2 can select a child via a dotted option without parsing its name.
+        // https://github.com/CLIUtils/CLI11/issues/1529
+        if (!command.parsed())
+        {
+          auto path = command.get_name();
+
+          for (auto const* parent = command.get_parent(); parent != &app; parent = parent->get_parent())
+          {
+            path.insert(0, parent->get_name() + ' ');
+          }
+
+          throwArgumentMismatch(CLI::ArgumentMismatch{"Specify the command explicitly: " + path});
+        }
+
+        selected = command.get_subcommands();
+      }
+    }
+
     void writeHelpTree(CLI::App const& app, std::string const& commandPath, std::ostream& out)
     {
       out << app.help(commandPath, CLI::AppFormatMode::Normal);
@@ -81,6 +112,7 @@ namespace ao::cli
       configureTagCommand(app, cli);
       configureLibCommand(app, cli);
       bindBooleanFlagChecks(app, args, originalArgs);
+      app.parse_complete_callback([&app] { validateCommandPath(app); });
 
       app.parse(args);
       return 0;

@@ -83,7 +83,10 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   to CLI11 2.7.2. Without it, dotted options can run a command repeatedly and
   write duplicate lists. Retire the overlay, Nix patch and SDK revision check
   when both providers ship the fix and the dotted list and track cases in
-  `//frontend/cli:cli_test` pass without the patch.
+  `//frontend/cli:cli_test` pass without the patch. On upgrade, verify that
+  [dotted options alone](https://github.com/CLIUtils/CLI11/issues/1529) remain
+  usage errors in Aobus: the command path check relies on CLI11 distinguishing
+  a selected subcommand from a parsed one.
 - **`config/vcpkg/ports/stb`:** Replaces `stb_image_resize2.h` v2.10 (which
   triggers UBSan in vertical edge-region math) with the hash-verified v2.18
   header already pinned in `shell.nix` while freezing other `stb` headers at the
@@ -113,11 +116,13 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
 
 Version contracts ignore the vcpkg port revision. On Windows and macOS, SDK
 admission therefore checks `cli11` and `ftxui` against their overlay versions
-and port revisions, and `stb` against its overlay version string. An SDK that
-fails one of these checks needs `ao setup deps`. Other overlay changes, such
-as a new `ryml` patch, still pass an old SDK: rerun
-`./ao setup deps` (`ao.bat` on Windows) for each SDK tree that builds the
-checkout.
+and port revisions, and `stb` against its overlay version string. Other overlay
+changes, such as a new `ryml` patch, can still pass these checks with an old SDK.
+
+After an overlay change, rerun `./ao setup deps` (`ao.bat setup deps` on
+Windows) for each [build tree](build.md#managed-build-trees) that uses the SDK.
+Use the same `--path` or `--config` you used to provision it. If you selected
+an external prefix, update that SDK or point the build at a compatible one.
 
 ### Windows App SDK and Runtime
 
