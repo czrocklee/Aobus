@@ -9,6 +9,7 @@ let
   buildifierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/buildifier.json);
   prettierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/prettier.json);
   aobus-prettier = pkgs.prettier.override { nodejs = pkgs.nodejs_24; };
+  cli11Patches = [ ./config/vcpkg/ports/cli11/dotted-option-selection.patch ];
   rapidyamlPatches = [
     ./config/vcpkg/ports/ryml/escape-scalar-nul.patch
     ./config/vcpkg/ports/ryml/limit-alias-expansion.patch
@@ -27,7 +28,7 @@ let
     ./script/ao/bazel-toolchain.json
     ./script/ao/buildifier.json
     ./script/ao/prettier.json
-  ] ++ rapidyamlPatches ++ ftxuiPatches;
+  ] ++ cli11Patches ++ rapidyamlPatches ++ ftxuiPatches;
   portalFingerprint = builtins.hashString "sha256" (
     pkgs.lib.concatMapStrings (file: builtins.hashFile "sha256" file + "\n") portalInputs
     + "gtk-unstripped=${if useUnstrippedGtk then "1" else "0"}\n"
@@ -106,6 +107,9 @@ let
       "-DSPDLOG_USE_STD_FORMAT=ON"
       "-DSPDLOG_FMT_EXTERNAL=OFF"
     ];
+  });
+  aobus-cli11 = pkgs.cli11.overrideAttrs (oldAttrs: {
+    patches = (oldAttrs.patches or [ ]) ++ cli11Patches;
   });
   aobus-rapidyaml = pkgs.rapidyaml.overrideAttrs (oldAttrs: {
     patches = (oldAttrs.patches or [ ]) ++ rapidyamlPatches;
@@ -257,7 +261,7 @@ let
       xxhash = dependencyEntry pkgs.xxhash;
       spdlog = dependencyEntry aobus-spdlog;
       catch2 = dependencyEntry pkgs.catch2_3;
-      cli11 = dependencyEntry pkgs.cli11;
+      cli11 = dependencyEntry aobus-cli11;
       rapidyaml = dependencyEntry aobus-rapidyaml;
       gsl-lite = dependencyEntry pkgs.gsl-lite;
       lexy = dependencyEntry lexy;
@@ -373,7 +377,7 @@ pkgs.mkShell {
       xxhash
       aobus-spdlog
       mimalloc
-      cli11
+      aobus-cli11
       catch2_3
       gsl-lite
       aobus-rapidyaml

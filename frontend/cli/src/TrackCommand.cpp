@@ -1433,7 +1433,6 @@ namespace ao::cli
 
     void runTrackUpdateCommand(CliRuntime& cli, TrackUpdateCliOptions const& options)
     {
-      // Copy the literal operands: dotted options can schedule this callback again.
       auto patch = rt::TrackPropertiesPatch{.tagsToAdd = *options.addTagsPtr, .tagsToRemove = *options.removeTagsPtr};
       applyTrackUpdateOptions(options, patch.metadata);
       bool const hasTags = !patch.tagsToAdd.empty() || !patch.tagsToRemove.empty();

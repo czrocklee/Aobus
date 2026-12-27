@@ -8,9 +8,11 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/yaml/RymlAdapter.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -50,6 +52,60 @@ namespace ao::cli::test
     REQUIRE_FALSE(unavailableRes);
     CHECK(unavailableRes.error().code == Error::Code::InvalidState);
     CHECK(unavailableRes.error().message == "Library is busy");
+  }
+
+  TEST_CASE("CLI - list create runs once for plain and dotted spellings")
+  {
+    auto const fixture = CliFixture{};
+    REQUIRE(fixture.run({"init"}).status == 0);
+
+    auto const checkCreate = [](CliResult const& result, std::string_view name, bool dryRun)
+    {
+      CAPTURE(name);
+      REQUIRE(result.status == 0);
+      CHECK(result.err.empty());
+      REQUIRE(countOccurrences(result.out, "\n") == 1);
+      auto tree = parseYaml(result.out);
+      CHECK(yaml::scalarView(tree.rootref()["name"]) == name);
+      CHECK(yaml::scalarView(tree.rootref()["dryRun"]) == (dryRun ? "true" : "false"));
+    };
+    auto const storedNames = [&fixture]
+    {
+      auto const result = fixture.run({"-O", "json", "list", "show"});
+      REQUIRE(result.status == 0);
+      auto tree = parseYaml(result.out);
+      auto const lists = tree.rootref()["lists"];
+      REQUIRE(lists.is_seq());
+      auto names = std::multiset<std::string>{};
+
+      for (auto const list : lists.children())
+      {
+        names.emplace(yaml::scalarView(list["name"]));
+      }
+
+      return names;
+    };
+
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--name=Normal", "--dry-run"}), "Normal", true);
+    checkCreate(fixture.run({"-O", "json", "list.create", "--name=Command", "--dry-run"}), "Command", true);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--create.name=OneLevel", "--dry-run"}), "OneLevel", true);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--list.create.name=Full", "--dry-run"}), "Full", true);
+    auto const preview = fixture.run(
+      {"-Ojson", "list", "create", "--list.create.name=Preview", "--list.create.desc=two", "--list.create.dry-run"});
+    checkCreate(preview, "Preview", true);
+
+    auto const rejected = fixture.run({"-O", "json", "list", "create", "--list.create.name=Rejected", "show"});
+    CHECK(rejected.status != 0);
+    CHECK(rejected.status != 1);
+    CHECK(rejected.out.empty());
+    CHECK(contains(rejected.err, "show"));
+    auto const beforeWrites = storedNames();
+    CHECK(beforeWrites.empty());
+
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--list.create.name=Alpha"}), "Alpha", false);
+    checkCreate(fixture.run({"-O", "json", "list", "create", "--name=Beta"}), "Beta", false);
+    auto const afterWrites = storedNames();
+    CHECK(afterWrites == std::multiset<std::string>{"Alpha", "Beta"});
   }
 
   TEST_CASE("CLI - list create and delete round-trip through the library")

@@ -42,7 +42,7 @@ build tree and query the owning resolver (`shell.nix`, the tree's
 
 `shell.nix` fetches the exact `config/nixpkgs.json` tarball hash, overrides
 source-hashed packages (`lmdb`, `fast-float`, `lexy`, `fakeit`, `stb`, `spdlog`,
-`rapidyaml`, `ftxui`), and asserts exact version parity with
+`cli11`, `rapidyaml`, `ftxui`), and asserts exact version parity with
 `script/ao/{toolchain,bazel-toolchain,buildifier,prettier}.json`. Moving
 `config/nixpkgs.json` across a tool version change requires updating the
 corresponding tool contract and cross-platform locks in the same change. Linux
@@ -78,6 +78,12 @@ tooling only, separate from the portal's NuGet CPython.
 
 Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
 
+- **`config/vcpkg/ports/cli11`:** Both providers use `dotted-option-selection.patch`
+  to apply the fix proposed in [CLI11 #1527](https://github.com/CLIUtils/CLI11/pull/1527)
+  to CLI11 2.7.2. Without it, dotted options can run a command repeatedly and
+  write duplicate lists. Retire the overlay, Nix patch and SDK revision check
+  when both providers ship the fix and the dotted list and track cases in
+  `//frontend/cli:cli_test` pass without the patch.
 - **`config/vcpkg/ports/stb`:** Replaces `stb_image_resize2.h` v2.10 (which
   triggers UBSan in vertical edge-region math) with the hash-verified v2.18
   header already pinned in `shell.nix` while freezing other `stb` headers at the
@@ -106,10 +112,10 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   `script/ao/portal/bazel_dependencies.py` with the overlay.
 
 Version contracts ignore the vcpkg port revision. On Windows and macOS, SDK
-admission therefore also requires the installed `ftxui` to carry its overlay's
-version and port revision, and `stb` its overlay's version string. An SDK
-provisioned before either overlay changed fails and names `ao setup deps`. Other
-overlay changes, such as a new `ryml` patch, still pass an old SDK: rerun
+admission therefore checks `cli11` and `ftxui` against their overlay versions
+and port revisions, and `stb` against its overlay version string. An SDK that
+fails one of these checks needs `ao setup deps`. Other overlay changes, such
+as a new `ryml` patch, still pass an old SDK: rerun
 `./ao setup deps` (`ao.bat` on Windows) for each SDK tree that builds the
 checkout.
 

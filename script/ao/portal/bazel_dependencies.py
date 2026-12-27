@@ -1294,10 +1294,11 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
             )
     # Admission compares these native SDK ports with their overlays; watch
     # the overlays so a changed one reruns it.
+    revision_overlays = {"cli11", "ftxui"}
     overlay_manifests = [
         native.PROJECT_ROOT / providers.VCPKG_DIRECTORY / f"ports/{package['name']}/vcpkg.json"
         for package in groups[group]
-        if host != "linux" and package["name"] in {"ftxui", "stb"}
+        if host != "linux" and (package["name"] in revision_overlays or package["name"] == "stb")
     ]
     common_evidence = native.evidence([providers.POLICY, contract_path, *overlay_manifests])
     base["provider"]["evidence"].extend(common_evidence)
@@ -1397,7 +1398,7 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
                 continue
             if name == "ftxui" or (name == "cli11" and host != "linux"):
                 selected["linkage"] = "static"
-            if name == "ftxui" and host != "linux":
+            if host != "linux" and name in revision_overlays:
                 _verify_overlay_revision(identity, name)
             metadata = _has_metadata(spec, selected["modules"])
             if name == "stb":

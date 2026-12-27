@@ -422,9 +422,24 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         policy["packages"] = {"native": [cli11], "test": []}
         self.policy_path = self.root / "cli11-policy.json"
         native.write_json(self.policy_path, policy)
+        self.overlay_path = native.PROJECT_ROOT / "config/vcpkg/ports/cli11/vcpkg.json"
+        overlay = native.read_json(self.overlay_path)
+        version = overlay["version"]
+        self.observations = {
+            "upstream": version,
+            "raw_status": f"{version}#{overlay['port-version']}",
+            "metadata": version,
+        }
         self.include = self.prefix / "include"
-        self.header = self.include / "CLI/Version.hpp"
-        self.header.parent.mkdir(parents=True)
+        header = self.include / "CLI/Version.hpp"
+        header.parent.mkdir(parents=True)
+        major, minor, micro = version.split(".")
+        header.write_text(
+            f"#define CLI11_VERSION_MAJOR {major}\n"
+            f"#define CLI11_VERSION_MINOR {minor}\n"
+            f"#define CLI11_VERSION_PATCH {micro}\n",
+            encoding="utf-8",
+        )
         (self.prefix / "lib").mkdir(parents=True)
         (self.prefix / "lib/CLI11.lib").write_bytes(static_archive())
         self.pc_dir = self.prefix / "lib/pkgconfig"
@@ -433,27 +448,10 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         self.resolver.parent.mkdir()
         self.resolver.write_bytes(b"fixture resolver; never executed")
         self.resolver.chmod(0o755)
-        self.info = self.prefix.parent / "vcpkg/info"
-        self.info.mkdir(parents=True)
-        self.observations = {"upstream": "2.6.2", "raw_status": "2.6.2#1", "metadata": "2.6.2"}
-
-    def install(self, version):
-        """Publish one coherent selected release across every observation."""
-        self.write_header(version)
-        self.observations.update(upstream=version, raw_status=version + "#1", metadata=version)
-        for path in list(self.info.iterdir()):
-            path.unlink()
-        (self.info / f"cli11_{version}_{self.prefix.name}.list").write_text(
+        info = self.prefix.parent / "vcpkg/info"
+        info.mkdir(parents=True)
+        (info / f"cli11_{version}_{self.prefix.name}.list").write_text(
             f"{self.prefix.name}/include/CLI/Version.hpp\n{self.prefix.name}/lib/CLI11.lib\n", encoding="utf-8"
-        )
-
-    def write_header(self, version):
-        major, minor, micro = (int(value) for value in version.split("."))
-        self.header.write_text(
-            f"#define CLI11_VERSION_MAJOR {major}\n"
-            f"#define CLI11_VERSION_MINOR {minor}\n"
-            f"#define CLI11_VERSION_PATCH {micro}\n",
-            encoding="utf-8",
         )
 
     def provider(self, prefix, config, host, *, identity_path, policy):
@@ -503,7 +501,6 @@ class WindowsCli11RefreshTest(unittest.TestCase):
             patch.object(native, "native_platform", return_value="windows"),
             patch.object(providers, "vcpkg_prefix", return_value=self.prefix),
             patch.object(providers, "native_provider", side_effect=self.provider),
-            patch.object(native, "evidence", return_value=[]),
             patch.object(bazel_deps.subprocess, "run", side_effect=self.query),
         ):
             return dependencies.resolve_dependencies(self.root / tree, "release", prefix=self.prefix, group="native")
@@ -511,8 +508,21 @@ class WindowsCli11RefreshTest(unittest.TestCase):
     def package(self, repository):
         return repository["manifest"]["packages"][0]
 
+    def test_official_port_with_the_same_upstream_version_is_rejected(self):
+        upstream = self.observations["upstream"]
+        patched = self.observations["raw_status"]
+        self.observations["raw_status"] = upstream
+        with self.assertRaises(native.BazelWorkspaceError) as error:
+            self.refresh("official-port")
+        self.assertIn(
+            f"cli11 {upstream} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
+        )
+
+    def test_refresh_watches_the_overlay_revision(self):
+        repository = self.refresh("overlay")
+        self.assertIn(str(self.overlay_path.resolve()), repository["watch_files"])
+
     def test_metadata_and_reviewed_fallback_export_the_same_consumer_interface(self):
-        self.install("2.6.2")
         interfaces = []
         for metadata in (True, False):
             with self.subTest(metadata=metadata):

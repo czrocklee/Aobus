@@ -306,18 +306,32 @@ namespace ao::cli::test
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Dotted", .uri = "dotted.flac"}).raw());
     // Select the leaf command before root-qualified options fall through to native dot rewriting.
     auto const result = fixture.run({
+      "-Ojson",
       "track",
       "update",
       "--track.update.filter=$title = \"Dotted\"",
+      "--track.update.set=temp=first",
+      "keep=[a,b]",
+      "--",
+      "--unset=temp",
+      "source",
       "--track.update.set=source=[]",
       "--track.update.add-tag=[dotted]",
     });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
+    REQUIRE(countOccurrences(result.out, "\n") == 1);
+    auto summary = parseYaml(result.out);
+    CHECK(yaml::scalarView(summary.rootref()["matched"]) == "1");
+    CHECK(yaml::scalarView(summary.rootref()["updated"]) == "1");
     auto tree = showLiteralTrack(fixture, trackArg);
     REQUIRE(tree.rootref().has_child("custom"));
-    REQUIRE(tree.rootref()["custom"].has_child("source"));
-    CHECK(yaml::scalarView(tree.rootref()["custom"]["source"]) == "[]");
+    auto const custom = tree.rootref()["custom"];
+    REQUIRE(custom.has_child("keep"));
+    CHECK(yaml::scalarView(custom["keep"]) == "[a,b]");
+    CHECK_FALSE(custom.has_child("temp"));
+    REQUIRE(custom.has_child("source"));
+    CHECK(yaml::scalarView(custom["source"]) == "[]");
     CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"[dotted]"});
     auto const help = fixture.run({"-h-track.update.set=from-short=[]"});
     CHECK(help.status == 0);
