@@ -20,6 +20,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gtkmm/button.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/label.h>
@@ -269,13 +270,15 @@ namespace ao::gtk::layout::test
 
   TEST_CASE("PlaybackLayoutComponents - Soul components apply custom stroke and glyph scale properties")
   {
+    auto const integerStroke = GENERATE(false, true);
     auto fixture = LayoutRuntimeFixture{};
 
     for (auto const* const type : {"playback.soulButton", "playback.soulPlayPauseButton"})
     {
+      CAPTURE(type, integerStroke);
       auto node = LayoutNode{.type = type};
-      node.props["strokeWidth"] = LayoutValue{5.0};
-      node.props["glyphScale"] = LayoutValue{0.85};
+      node.props["strokeWidth"] = integerStroke ? LayoutValue{std::int64_t{5}} : LayoutValue{6.5};
+      node.props["glyphScale"] = integerStroke ? LayoutValue{0.85} : LayoutValue{std::int64_t{2}};
       auto const compPtr = fixture.create(node);
 
       REQUIRE(compPtr != nullptr);
@@ -283,8 +286,8 @@ namespace ao::gtk::layout::test
       REQUIRE(button != nullptr);
       auto* const soul = dynamic_cast<AobusSoul*>(button->get_child());
       REQUIRE(soul != nullptr);
-      CHECK(soul->baseStrokeWidth() == 5.0F);
-      CHECK(soul->innerGlyphScale() == 0.85F);
+      CHECK(soul->baseStrokeWidth() == (integerStroke ? 5.0F : 6.5F));
+      CHECK(soul->innerGlyphScale() == (integerStroke ? 0.85F : 2.0F));
     }
   }
 

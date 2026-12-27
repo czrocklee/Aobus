@@ -44,13 +44,6 @@ namespace ao::winui::layout
       return (value == nullptr ? fallback : std::string_view{*value}) == "vertical";
     }
 
-    /// A numeric property, accepting either YAML spelling the schema admits.
-    double numberProp(uimodel::LayoutNode const& node, std::string_view const name, double const fallback)
-    {
-      auto const it = node.props.find(name);
-      return it == node.props.end() || !it->second.isNumber() ? fallback : it->second.asDouble();
-    }
-
     GridLength starLength(double const weight) noexcept
     {
       return {.Value = weight, .GridUnitType = GridUnitType::Star};
@@ -174,7 +167,7 @@ namespace ao::winui::layout
       [](LayoutBuildContext& /*ctx*/, uimodel::LayoutNode const& node) -> Result<std::unique_ptr<LayoutComponent>>
       {
         return std::make_unique<BoxComponent>(
-          isVertical(node, "vertical"), numberProp(node, uimodel::kSpacingProp, 0.0));
+          isVertical(node, "vertical"), node.propertyOr<double>(uimodel::kSpacingProp, 0.0));
       });
 
     registry.registerComponent(
@@ -182,7 +175,7 @@ namespace ao::winui::layout
       [](LayoutBuildContext& /*ctx*/, uimodel::LayoutNode const& node) -> Result<std::unique_ptr<LayoutComponent>>
       {
         return std::make_unique<SplitComponent>(
-          isVertical(node, "vertical"), numberProp(node, "initialPositionPercent", kDefaultSplitWeight));
+          isVertical(node, "vertical"), node.propertyOr<double>("initialPositionPercent", kDefaultSplitWeight));
       });
 
     registry.registerComponent(
