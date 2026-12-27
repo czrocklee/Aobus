@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "linux-gtk/test/GtkSessionBusTestSupport.h"
+#include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
 #include "testing/ProbeProcess.h"
 
 #include <catch2/catch_session.hpp>
@@ -203,6 +204,12 @@ int main(int argc, char* argv[])
   {
     ao::test::reportProbeChildStarted();
     ao::test::suppressProbeChildCrashDump();
+
+    if (probe == "layout-publication")
+    {
+      return ao::gtk::test::runLayoutPublicationProbe();
+    }
+
     ::g_setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/aobus-inert-probe", TRUE);
     ::g_unsetenv("AOBUS_OWNED_GTK_BUS");
     ::g_log_set_always_fatal(static_cast<::GLogLevelFlags>(G_LOG_FATAL_MASK));

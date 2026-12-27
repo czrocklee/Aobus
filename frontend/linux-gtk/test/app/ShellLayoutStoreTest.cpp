@@ -3,6 +3,7 @@
 
 #include "linux-gtk/app/ShellLayoutStore.h"
 
+#include "testing/ProbeProcess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
@@ -314,6 +315,21 @@ namespace ao::gtk::test
     CHECK(std::filesystem::last_write_time(classic) == originalTime);
     CHECK(ao::test::readFile(classic) == original);
     CHECK_FALSE(std::filesystem::exists(modern));
+  }
+
+  TEST_CASE("ShellLayoutStore - a failed second publication restores the first override before saving preferences")
+  {
+    auto const result =
+      ao::test::runProbeProcess(ao::test::currentProbeExecutablePath(), "layout-publication", std::chrono::seconds{10});
+    INFO(result.launchError);
+    INFO(result.standardError);
+    INFO(result.standardOutput);
+    REQUIRE(result.hasSuccessfulExit());
+    CHECK(result.standardOutput.contains("modern.yaml"));
+    CHECK(result.standardOutput.contains("EFBIG=true"));
+    CHECK(result.standardOutput.contains("classic restored=true"));
+    CHECK(result.standardOutput.contains("modern unchanged=true"));
+    CHECK(result.standardOutput.contains("selection called=false"));
   }
 
   TEST_CASE("ShellLayoutStore - a failed selection restores the bytes of a replaced override")
