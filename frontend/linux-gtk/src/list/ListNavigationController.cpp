@@ -253,33 +253,7 @@ namespace ao::gtk
 
   void ListNavigationController::handleContextMenuRequested(ListId listId, Gdk::Rectangle const& rect)
   {
-    auto const state = ao::uimodel::describeListActions(listId, _panelPtr->hasListChildren(listId));
-
-    if (_newListActionPtr)
-    {
-      _newListActionPtr->set_enabled(state.canCreate);
-    }
-
-    if (_newPlaylistActionPtr)
-    {
-      _newPlaylistActionPtr->set_enabled(state.canCreate);
-    }
-
-    if (_deleteListActionPtr)
-    {
-      _deleteListActionPtr->set_enabled(state.canDelete);
-    }
-
-    if (_deleteListSubtreeActionPtr)
-    {
-      _deleteListSubtreeActionPtr->set_enabled(state.canDeleteSubtree);
-    }
-
-    if (_editListActionPtr)
-    {
-      _editListActionPtr->set_enabled(state.canEdit);
-    }
-
+    updateListActions(listId);
     _panelPtr->openContextMenu(rect);
   }
 

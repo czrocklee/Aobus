@@ -35,6 +35,7 @@
 #include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <gdk/gdk.h>
 #include <giomm/simpleaction.h>
 #include <giomm/simpleactiongroup.h>
 #include <gtkmm/button.h>
@@ -42,19 +43,23 @@
 #include <gtkmm/dialog.h>
 #include <gtkmm/dropdown.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/gestureclick.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listview.h>
+#include <gtkmm/popovermenu.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/singleselection.h>
 #include <gtkmm/treelistrow.h>
 #include <gtkmm/window.h>
+#include <sigc++/scoped_connection.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -487,6 +492,82 @@ namespace ao::gtk::test
     CHECK(editActionPtr->get_enabled());
     CHECK(deleteActionPtr->get_enabled());
     CHECK_FALSE(deleteSubtreeActionPtr->get_enabled());
+  }
+
+  TEST_CASE("ListNavigationController - refreshes actions before opening the row context menu")
+  {
+    auto state = NavigationFixture{};
+    auto const parentId = createList(state.runtimeFixture, "Menu Parent");
+    auto const childId = createList(state.runtimeFixture, "Menu Child", parentId);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
+    state.window.insert_action_group("win", groupPtr);
+    state.controller.rebuildTree(state.cache);
+    state.controller.select(parentId);
+    state.window.set_default_size(400, 400);
+    state.window.present();
+
+    auto& navigation = state.controller.widget();
+    auto* const menu = findWidget<Gtk::PopoverMenu>(navigation);
+    REQUIRE(menu != nullptr);
+    REQUIRE(tryPumpGtkEventsUntil(
+      [&]
+      {
+        auto const* child = findLabelByText(navigation, "Menu Child");
+        return child != nullptr && child->get_mapped();
+      }));
+    REQUIRE(selectedNavigationListId(state.controller) == parentId);
+    auto const attemptsBefore = state.selectionAttemptCount;
+    auto const actions = {
+      simpleAction(*groupPtr, "list-new-smart-list"),
+      simpleAction(*groupPtr, "list-new-playlist"),
+      simpleAction(*groupPtr, "list-edit"),
+      simpleAction(*groupPtr, "list-delete"),
+      simpleAction(*groupPtr, "list-delete-subtree"),
+    };
+
+    for (auto const& actionPtr : actions)
+    {
+      REQUIRE(actionPtr);
+      actionPtr->set_enabled(actionPtr->get_name() == "list-delete");
+    }
+
+    auto const rightClick = [&](std::string const& name)
+    {
+      auto* const label = findLabelByText(navigation, name);
+      REQUIRE(label != nullptr);
+      auto* const row = label->get_parent();
+      REQUIRE(row != nullptr);
+      auto const clickPtr = findControllerIf<Gtk::GestureClick>(
+        *row, [](Gtk::GestureClick const& gesture) { return gesture.get_button() == GDK_BUTTON_SECONDARY; });
+      REQUIRE(clickPtr);
+
+      auto enabledAtMap = std::set<std::string>{};
+      auto const connection = sigc::scoped_connection{menu->signal_map().connect(
+        [&]
+        {
+          for (auto const& actionPtr : actions)
+          {
+            if (actionPtr->get_enabled())
+            {
+              enabledAtMap.emplace(actionPtr->get_name());
+            }
+          }
+        })};
+      ::g_signal_emit_by_name(clickPtr->gobj(), "pressed", 1, 1.0, 1.0);
+      menu->popdown();
+      return enabledAtMap;
+    };
+
+    auto const parentActions = rightClick("Menu Parent");
+    CHECK(state.selectionAttemptCount == attemptsBefore);
+    CHECK(parentActions ==
+          std::set<std::string>{"list-new-smart-list", "list-new-playlist", "list-edit", "list-delete-subtree"});
+
+    auto const childActions = rightClick("Menu Child");
+    CHECK(state.selectedId == childId);
+    CHECK(childActions ==
+          std::set<std::string>{"list-new-smart-list", "list-new-playlist", "list-edit", "list-delete"});
   }
 
   TEST_CASE("ListNavigationController - opens the visible-tag playlist template")
@@ -1158,6 +1239,8 @@ namespace ao::gtk::test
     REQUIRE(replacementDeleteActionPtr);
     REQUIRE(replacementDeleteSubtreeActionPtr);
     REQUIRE(replacementEditActionPtr);
+    CHECK(replacementNewListActionPtr != firstNewListActionPtr);
+    CHECK(replacementDeleteActionPtr != firstDeleteActionPtr);
     CHECK(replacementNewListActionPtr->get_enabled());
     CHECK(replacementNewPlaylistActionPtr->get_enabled());
     CHECK_FALSE(replacementDeleteActionPtr->get_enabled());
