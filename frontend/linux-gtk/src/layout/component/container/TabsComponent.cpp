@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2025 Aobus Contributors
 
 #include "linux-gtk/layout/component/ComponentRegistrations.h"
+#include "linux-gtk/layout/document/LayoutDialect.h"
 #include "linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
@@ -49,15 +50,14 @@ namespace ao::gtk::layout
         {
           auto childPtr = ctx.registry.create(ctx, childNode);
 
-          auto const title =
-            childNode.layoutOr<std::string>("title", !childNode.id.empty() ? childNode.id : "[Untitled]");
+          auto const title = childNode.layoutOr<std::string>("title", defaultTabTitle(childNode.id));
           auto const name = !childNode.id.empty() ? childNode.id : childNode.type;
 
           auto const pagePtr = _stack.add(childPtr->widget(), name, title);
 
-          if (auto const it = childNode.layout.find("icon"); it != childNode.layout.end())
+          if (auto const icon = childNode.layoutOr<std::string>("icon", ""); !icon.empty())
           {
-            pagePtr->set_icon_name(it->second.asString());
+            pagePtr->set_icon_name(icon);
           }
 
           _children.push_back(std::move(childPtr));

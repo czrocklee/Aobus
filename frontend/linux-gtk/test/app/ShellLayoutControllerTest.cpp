@@ -759,6 +759,62 @@ namespace ao::gtk::test
     CHECK(ao::test::readFile(layoutPath) == original);
   }
 
+  TEST_CASE("ShellLayoutController - wrapping a child in a Center Box keeps it mounted after Save")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto doc = LayoutDocument{.root = LayoutNode{.type = "box"}};
+    auto& child = doc.root.children.emplace_back(LayoutNode{.type = "spacer"});
+    child.layout["cssClasses"] = LayoutValue{std::vector<std::string>{"wrapped-spacer"}};
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    REQUIRE(findWidgetByClass<Gtk::Widget>(controller.host(), "wrapped-spacer") != nullptr);
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    auto* const tree = findWidget<Gtk::TreeView>(*dialog);
+    REQUIRE(tree != nullptr);
+    tree->get_selection()->select(Gtk::TreeModel::Path{"0:0"});
+    REQUIRE(dialog->activate_action("editor.wrap_centerBox"));
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == nullptr);
+    CHECK(findWidgetByClass<Gtk::Widget>(controller.host(), "wrapped-spacer") != nullptr);
+    auto const optSaved = ao::test::requireValue(fixture.storePtr->load("classic"));
+    REQUIRE(optSaved);
+    auto const& wrapper = optSaved->root.children.at(0);
+    REQUIRE(wrapper.type == "centerBox");
+    CHECK(wrapper.children.at(0).layoutOr<std::string>("slot", "") == "center");
+  }
+
+  TEST_CASE("ShellLayoutController - wrapping the Modern search field previews the wrapper in the center slot")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    presetCombo(*dialog).set_active_id("modern");
+    auto* const tree = findWidget<Gtk::TreeView>(*dialog);
+    REQUIRE(tree != nullptr);
+    tree->get_selection()->select(Gtk::TreeModel::Path{"0:0:1:0:0:1"});
+    auto const generation = controller.layoutSession().generation();
+    REQUIRE(dialog->activate_action("editor.wrap_box"));
+    auto const* const wrapper = findNodeById(dialog->document().root, "box-wrap");
+    REQUIRE(wrapper != nullptr);
+    CHECK(wrapper->layoutOr<std::string>("slot", "") == "center");
+    auto const& filter = wrapper->children.at(0);
+    REQUIRE(filter.type == "track.quickFilter");
+    CHECK_FALSE(filter.layout.contains("slot"));
+    CHECK(filter.layoutOr<bool>("hexpand", false));
+    CHECK(controller.layoutSession().generation() == generation + 1);
+    dialog->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+  }
+
   TEST_CASE("ShellLayoutController - over-budget editor preview preserves the active GTK tree")
   {
     auto fixture = ShellLayoutControllerFixture{};
@@ -788,6 +844,20 @@ namespace ao::gtk::test
     dialog->signalApplyPreview().emit(overBudget);
 
     CHECK(controller.host().get_first_child() == activeChild);
+    auto const hasVisibleLabel = [&](std::string_view text)
+    {
+      return std::ranges::any_of(collectAll<Gtk::Label>(*dialog),
+                                 [text](auto* label)
+                                 { return label->get_visible() && label->get_text().raw().contains(text); });
+    };
+    auto const failure = std::string_view{"Validation failed on preset 'classic'"};
+    CHECK(hasVisibleLabel(failure));
+    auto const malformed = LayoutDocument{.root = LayoutNode{.type = "bad-\xff"}};
+    dialog->signalApplyPreview().emit(malformed);
+    CHECK(controller.host().get_first_child() == activeChild);
+    CHECK(hasVisibleLabel(R"(bad-\x{ff})"));
+    dialog->response(Gtk::ResponseType::APPLY);
+    CHECK_FALSE(hasVisibleLabel(failure));
 
     dialog->response(Gtk::ResponseType::CANCEL);
     drainGtkEvents();

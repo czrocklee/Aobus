@@ -200,6 +200,15 @@ namespace ao::gtk::layout::editor
     return result;
   }
 
+  std::string presetDiagnostic(i18n::MessageCatalog const& textCatalog,
+                               std::string_view const presetId,
+                               std::string_view const detail)
+  {
+    return i18n::requiredFormat(textCatalog,
+                                SharedMessageId::LayoutValidationPreset,
+                                {{"preset", diagnosticText(presetId)}, {"detail", diagnosticText(detail)}});
+  }
+
   std::string layoutEditorVocabularyText(i18n::MessageCatalog const& textCatalog, std::string_view const sourceText)
   {
     if (sourceText.empty())

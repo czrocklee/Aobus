@@ -682,13 +682,13 @@ namespace ao::gtk
     return _layoutStorePtr ? _layoutStorePtr->limits() : kDefaultLimits;
   }
 
-  void ShellLayoutController::rebuildHost(uimodel::LayoutDocument const& doc,
-                                          std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot)
+  Result<> ShellLayoutController::rebuildHost(uimodel::LayoutDocument const& doc,
+                                              std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot)
   {
     if (!optBuildSnapshot)
     {
       APP_LOG_ERROR("ShellLayoutController: Layout component-state generation is exhausted");
-      return;
+      return makeError(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
     }
 
     auto preparedRes = prepareValidatedLayout(doc, layoutLimits(), _registry.schema());
@@ -696,7 +696,7 @@ namespace ao::gtk
     if (!preparedRes)
     {
       APP_LOG_WARN("ShellLayoutController: Rejected layout rebuild: {}", preparedRes.error().message);
-      return;
+      return std::unexpected{std::move(preparedRes.error())};
     }
 
     auto pendingRes = prepareHost(*preparedRes, std::move(*optBuildSnapshot));
@@ -704,11 +704,12 @@ namespace ao::gtk
     if (!pendingRes)
     {
       APP_LOG_ERROR("ShellLayoutController: Failed to prepare layout rebuild: {}", pendingRes.error().message);
-      return;
+      return std::unexpected{std::move(pendingRes.error())};
     }
 
     _session.advanceGeneration(pendingRes->generation());
     _host.commit(std::move(*pendingRes));
+    return {};
   }
 
   void ShellLayoutController::loadLayout()
@@ -925,7 +926,7 @@ namespace ao::gtk
     _optEditorThemeToken = _themeCoordinator.registerToplevel(*dialogRaw);
 
     _session.setEditMode(true);
-    rebuildHost(_session.layout(), _session.buildSnapshot());
+    dialogRaw->showPreviewResult(rebuildHost(_session.layout(), _session.buildSnapshot()));
 
     dialogRaw->signalApplyPreview().connect(
       [this, dialogRaw, otherPresetState = uimodel::LayoutComponentStateDocument{}](
@@ -940,13 +941,14 @@ namespace ao::gtk
 
         if (dialogRaw->isResetPending())
         {
-          rebuildHost(doc, _session.buildSnapshot(uimodel::LayoutSession::emptyComponentState(presetId), true));
+          dialogRaw->showPreviewResult(
+            rebuildHost(doc, _session.buildSnapshot(uimodel::LayoutSession::emptyComponentState(presetId), true)));
           return;
         }
 
         if (presetId == _session.presetId())
         {
-          rebuildHost(doc, _session.buildSnapshot());
+          dialogRaw->showPreviewResult(rebuildHost(doc, _session.buildSnapshot()));
           return;
         }
 
@@ -955,7 +957,7 @@ namespace ao::gtk
           otherPresetState = loadComponentState(_componentStateStorePtr.get(), presetId);
         }
 
-        rebuildHost(doc, _session.buildSnapshot(otherPresetState, true));
+        dialogRaw->showPreviewResult(rebuildHost(doc, _session.buildSnapshot(otherPresetState, true)));
       });
 
     dialogRaw->signalThemePreview().connect([this](std::string_view themeId)
@@ -1001,7 +1003,7 @@ namespace ao::gtk
       {
         if (responseId == Gtk::ResponseType::CANCEL)
         {
-          rebuildHost(_session.layout(), _session.buildSnapshot(_session.componentState(), false));
+          std::ignore = rebuildHost(_session.layout(), _session.buildSnapshot(_session.componentState(), false));
           _themeCoordinator.setTheme(oldTheme);
         }
       });

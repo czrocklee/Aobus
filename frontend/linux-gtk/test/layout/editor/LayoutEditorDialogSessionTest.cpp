@@ -19,6 +19,7 @@
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
+#include <ao/uimodel/layout/document/LayoutPreparation.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -554,6 +555,74 @@ namespace ao::gtk::layout::editor::test
     REQUIRE_FALSE(dialog.get_visible());
     manualScheduler.emit();
     CHECK(previewCount == 0);
+  }
+
+  TEST_CASE("LayoutEditorDialog - a rejected structural edit delivers a pending property preview before the error")
+  {
+    auto fixture = DialogSessionFixture{};
+    auto doc = presetRootDocument("classic");
+    doc.root.props["spacing"] = LayoutValue{std::int64_t{5}};
+    doc.root.children.emplace_back(LayoutNode{.type = "spacer"});
+    auto limits = LayoutDocumentLimits{};
+    limits.effective.maxEntries = 3;
+    REQUIRE(prepareLayout(doc, limits));
+    auto manualScheduler = sigc::signal<bool()>{};
+    auto const scheduler = [&](std::function<bool()> callback) { return manualScheduler.connect(std::move(callback)); };
+    auto dialog = LayoutEditorDialog{fixture.window,
+                                     fixture.registry,
+                                     fixture.actionRegistry,
+                                     fixture.textCatalog,
+                                     doc,
+                                     "classic",
+                                     "modern",
+                                     presetRootDocument,
+                                     scheduler,
+                                     limits};
+    auto previews = std::vector<LayoutDocument>{};
+    dialog.signalApplyPreview().connect(
+      [&](LayoutDocument const& preview)
+      {
+        previews.push_back(preview);
+        dialog.showPreviewResult({});
+      });
+    selectRoot(dialog);
+    auto* const label = ao::gtk::test::findLabelByText(dialog, "Spacing");
+    REQUIRE(label != nullptr);
+    auto* const spacing = dynamic_cast<Gtk::SpinButton*>(label->get_next_sibling());
+    REQUIRE(spacing != nullptr);
+    spacing->set_value(9);
+    doc.root.props["spacing"] = LayoutValue{std::int64_t{9}};
+    auto const optEdited = encodedLayout(doc);
+    REQUIRE(optEdited);
+    REQUIRE(encodedLayout(dialog.document()) == optEdited);
+
+    auto const rejectAndCheck = [&](char const* action)
+    {
+      REQUIRE_FALSE(manualScheduler.empty());
+      REQUIRE(previews.empty());
+      REQUIRE(dialog.activate_action(action));
+      CHECK(encodedLayout(dialog.document()) == optEdited);
+      CHECK(previews.size() == 1);
+      CHECK_FALSE(manualScheduler.emit());
+      REQUIRE(previews.size() == 1);
+      CHECK(encodedLayout(previews.front()) == optEdited);
+      CHECK(std::ranges::any_of(
+        collectAll<Gtk::Label>(dialog),
+        [](auto* error) { return error->get_visible() && error->get_text().raw().contains("effective entries"); }));
+    };
+
+    SECTION("Add")
+    {
+      rejectAndCheck("editor.add_spacer");
+    }
+
+    SECTION("Wrap")
+    {
+      auto* const tree = findWidget<Gtk::TreeView>(dialog);
+      REQUIRE(tree != nullptr);
+      tree->get_selection()->select(Gtk::TreeModel::Path{"0:0"});
+      rejectAndCheck("editor.wrap_box");
+    }
   }
 
   TEST_CASE("LayoutEditorDialog - pending property previews follow the draft rather than the selected node")
