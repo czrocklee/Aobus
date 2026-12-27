@@ -90,9 +90,9 @@ namespace ao::rt::test
     // Each registered scenario runs from its own case below, so a new registry
     // entry needs a matching case and an updated count here.
 #ifdef _WIN32
-    constexpr std::size_t kFatalScenarioCount = 49;
+    constexpr std::size_t kFatalScenarioCount = 51;
 #else
-    constexpr std::size_t kFatalScenarioCount = 47;
+    constexpr std::size_t kFatalScenarioCount = 49;
 #endif
     CHECK(runtimeFatalProbeExpectations().size() == kFatalScenarioCount);
     CHECK(runtimeCleanProbeScenarios().size() == 2);
@@ -112,6 +112,16 @@ namespace ao::rt::test
   TEST_CASE("Runtime fatal roots - snapshot row projection rejects a Track without its manifest")
   {
     requireFatalScenario("snapshot-missing-manifest");
+  }
+
+  TEST_CASE("Runtime fatal roots - snapshot file size rejects a Track without its manifest")
+  {
+    requireFatalScenario("snapshot-file-size-missing-manifest");
+  }
+
+  TEST_CASE("Runtime fatal roots - snapshot modification time rejects a Track without its manifest")
+  {
+    requireFatalScenario("snapshot-modified-time-missing-manifest");
   }
 
   TEST_CASE("Runtime fatal roots - snapshot ordinal lookup rejects a missing carrier member")

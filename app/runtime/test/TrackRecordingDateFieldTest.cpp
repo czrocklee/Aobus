@@ -94,6 +94,22 @@ namespace ao::rt::test
           TrackFieldRawValue{library::RecordingDate{1981, 5, 12}});
   }
 
+  TEST_CASE("TrackFieldReader - file fields are absent without a manifest reader")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const id = fixture.addTrack(library::test::TrackSpec{});
+    auto const transaction = fixture.library().readTransaction();
+    auto const reader = fixture.library().tracks().reader(transaction);
+    auto const optHot = reader.get(id, library::TrackStore::Reader::LoadMode::Hot);
+    REQUIRE(optHot);
+
+    for (auto const field : {TrackField::FileSize, TrackField::ModifiedTime})
+    {
+      auto const raw = readTrackFieldRawValue(field, *optHot, fixture.library().dictionary(), nullptr);
+      CHECK(std::holds_alternative<std::monostate>(raw));
+    }
+  }
+
   TEST_CASE("TrackFieldReader - work metadata and performance projections retain independent values")
   {
     auto fixture = MusicLibraryFixture{};

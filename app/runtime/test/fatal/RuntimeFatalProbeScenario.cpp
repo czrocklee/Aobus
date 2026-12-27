@@ -495,7 +495,9 @@ namespace ao::rt::test
 
     enum class BrokenBinding : std::uint8_t
     {
-      MissingManifest,
+      RowWithoutManifest,
+      FileSizeWithoutManifest,
+      ModifiedTimeWithoutManifest,
       MissingMember,
       WholeFileMember,
     };
@@ -544,7 +546,9 @@ namespace ao::rt::test
 
       switch (fault)
       {
-        case BrokenBinding::MissingManifest:
+        case BrokenBinding::RowWithoutManifest:
+        case BrokenBinding::FileSizeWithoutManifest:
+        case BrokenBinding::ModifiedTimeWithoutManifest:
           injected = library::test::tryRemoveManifestRecord(libraryRes->manifest(), transaction, kUri);
           break;
         case BrokenBinding::MissingMember:
@@ -568,13 +572,15 @@ namespace ao::rt::test
       auto asyncRuntime = async::Runtime{executor, 1};
       auto const owner = LibraryOwner{asyncRuntime, std::move(*writableRes), changes};
 
-      if (auto const snapshot = owner.library().snapshot(); fault == BrokenBinding::MissingManifest)
+      switch (auto const snapshot = owner.library().snapshot(); fault)
       {
-        std::ignore = snapshot.trackRow(id);
-      }
-      else
-      {
-        std::ignore = snapshot.containsTrackUri(kUri, 1);
+        case BrokenBinding::RowWithoutManifest: std::ignore = snapshot.trackRow(id); break;
+        case BrokenBinding::FileSizeWithoutManifest: std::ignore = snapshot.trackField(id, TrackField::FileSize); break;
+        case BrokenBinding::ModifiedTimeWithoutManifest:
+          std::ignore = snapshot.trackField(id, TrackField::ModifiedTime);
+          break;
+        case BrokenBinding::MissingMember:
+        case BrokenBinding::WholeFileMember: std::ignore = snapshot.containsTrackUri(kUri, 1); break;
       }
 
       return 3;
@@ -1565,7 +1571,17 @@ namespace ao::rt::test
 
     if (name == "snapshot-missing-manifest")
     {
-      return runSnapshotBrokenBinding(scratchName, BrokenBinding::MissingManifest);
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::RowWithoutManifest);
+    }
+
+    if (name == "snapshot-file-size-missing-manifest")
+    {
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::FileSizeWithoutManifest);
+    }
+
+    if (name == "snapshot-modified-time-missing-manifest")
+    {
+      return runSnapshotBrokenBinding(scratchName, BrokenBinding::ModifiedTimeWithoutManifest);
     }
 
     if (name == "snapshot-missing-carrier-member")
