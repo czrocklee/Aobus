@@ -20,6 +20,7 @@
 #include <ao/async/TaskFuture.h>
 #include <ao/library/AudioIdentity.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/FileStatus.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/WritableMusicLibrary.h>
@@ -184,6 +185,42 @@ namespace ao::rt::test
     bool isReady(std::shared_ptr<std::atomic_bool> const& completedPtr)
     {
       return completedPtr->load();
+    }
+
+    auto settleScanAndRequireFinished(LibraryCommandsFixture& fixture,
+                                      QueuedExecutor& executor,
+                                      async::Task<Result<ScanApplyResult>> task)
+    {
+      auto const completedPtr = std::make_shared<std::atomic_bool>(false);
+      auto updatedIds = std::vector<LibraryTaskProgressId>{};
+      auto finishedIds = std::vector<LibraryTaskProgressId>{};
+      bool finishedBeforeCompletion = false;
+      std::size_t updatesAtFinish = 0;
+      auto const progressSub = fixture.jobs().onProgress([&updatedIds](LibraryTaskProgressUpdated const& event)
+                                                         { updatedIds.push_back(event.id); });
+      auto const finishedSub = fixture.jobs().onProgressFinished(
+        [&](LibraryTaskProgressFinished const& event)
+        {
+          finishedBeforeCompletion = !isReady(completedPtr);
+          updatesAtFinish = updatedIds.size();
+          finishedIds.push_back(event.id);
+        });
+      auto future = spawnFuture(fixture.runtime(), std::move(task), completedPtr);
+      REQUIRE(
+        executor.tryDrainUntil([&completedPtr] { return isReady(completedPtr); }, kBackgroundTaskSettlementTimeout));
+      executor.drain();
+      REQUIRE(finishedIds.size() == 1);
+      CHECK(finishedBeforeCompletion);
+      CHECK(updatedIds.size() == updatesAtFinish);
+      CHECK(finishedIds.front() != kInvalidLibraryTaskProgressId);
+      REQUIRE_FALSE(updatedIds.empty());
+
+      for (auto const id : updatedIds)
+      {
+        CHECK(id == finishedIds.front());
+      }
+
+      return future;
     }
 
     void requireBackgroundTaskLeaseReleased(async::Runtime& runtime, QueuedExecutor& executor, LibraryJobs& jobs)
@@ -1832,6 +1869,173 @@ namespace ao::rt::test
     requireBackgroundTaskLeaseReleased(runtime, executor, jobs);
   }
 
+  TEST_CASE("LibraryJobs - a foreign scan plan returns its validation error even if the finished observer stops",
+            "[concurrency]")
+  {
+    auto other = MusicLibraryFixture{};
+    auto plan = ao::test::requireValue(LibraryScan{other.library()}.buildPlan());
+    auto libraryFixture = MusicLibraryFixture{};
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, libraryFixture.library());
+    auto fixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
+    auto& jobs = fixture.jobs();
+    auto stopSource = std::stop_source{};
+    std::size_t finished = 0;
+    auto const finishedSub = jobs.onProgressFinished(
+      [&](LibraryTaskProgressFinished const&)
+      {
+        ++finished;
+        std::ignore = stopSource.request_stop();
+      });
+    auto const res = fixture.runTask(jobs.applyScanPlanAsync(std::move(plan), {}, stopSource.get_token()));
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    CHECK(finished == 1);
+    requireBackgroundTaskLeaseReleased(fixture.runtime(), executor, jobs);
+  }
+
+  TEST_CASE("LibraryJobs - scan cancellation and evidence failures leave a planned move uncommitted", "[concurrency]")
+  {
+    bool const cancel = GENERATE(false, true);
+    CAPTURE(cancel);
+    auto libraryFixture = MusicLibraryFixture{};
+    auto& storage = libraryFixture.library();
+    auto const source = libraryFixture.root() / "song.flac";
+    auto const destination = libraryFixture.root() / "renamed.flac";
+    auto const peer = libraryFixture.root() / "peer.flac";
+    std::filesystem::copy_file(audio::test::requireAudioFixture("basic_metadata.flac"), source);
+    std::filesystem::copy_file(audio::test::requireAudioFixture("hires.flac"), peer);
+    auto failureStages = std::vector<std::string>{};
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto runtimeFixture = LibraryCommandsFixture{storage, changes, executor};
+    auto& jobs = runtimeFixture.jobs();
+    auto scan = LibraryScan{storage};
+    auto const importRes = runtimeFixture.runTask(jobs.applyScanPlanAsync(scan.buildPlan().value()));
+    REQUIRE(importRes);
+    REQUIRE(importRes->insertedIds.size() == 2);
+    std::filesystem::rename(source, destination);
+    std::filesystem::remove(peer);
+    auto plan = scan.buildPlan().value();
+    REQUIRE(plan.size() == 2);
+    REQUIRE(plan.items()[0].classification == ScanClassification::Moved);
+    REQUIRE(plan.items()[1].classification == ScanClassification::Missing);
+
+    auto stopSource = std::stop_source{};
+    auto progress = LibraryJobs::ScanProgressCallback{};
+    auto expectedStages = std::vector<std::string>{};
+    bool deletedSource = false;
+
+    SECTION("file revalidation of a restamped destination")
+    {
+      progress = [destination, cancel, stopSource](ScanApplyProgress const& event) mutable
+      {
+        if (event.stage == ScanApplyProgressStage::Updating && event.itemIndex == 1)
+        {
+          std::filesystem::last_write_time(
+            destination, std::filesystem::last_write_time(destination) + std::chrono::seconds{2});
+
+          if (cancel)
+          {
+            std::ignore = stopSource.request_stop();
+          }
+        }
+      };
+
+      if (!cancel)
+      {
+        expectedStages.emplace_back("revalidate relink destination");
+      }
+    }
+
+    SECTION("database admission of a deleted source")
+    {
+      REQUIRE(runtimeFixture.runTask(runtimeFixture.commands().deleteTrackAsync(plan.items()[0].trackId)));
+      deletedSource = true;
+      expectedStages.emplace_back("validate library evidence");
+    }
+
+    auto const revision = changes.appliedRevision();
+    auto observed = std::vector<LibraryChangeSet>{};
+    auto const changedSub =
+      changes.onChanged([&observed](LibraryChangeSet const& change) { observed.push_back(change); });
+    auto onFailure = [&failureStages, cancel, stopSource](ScanFailure const& failure) mutable
+    {
+      failureStages.emplace_back(failure.stage);
+
+      if (cancel && failure.stage == "validate library evidence")
+      {
+        std::ignore = stopSource.request_stop();
+      }
+    };
+    auto task =
+      jobs.applyScanPlanAsync(std::move(plan), {}, stopSource.get_token(), std::move(progress), std::move(onFailure));
+    auto future = settleScanAndRequireFinished(runtimeFixture, executor, std::move(task));
+
+    if (cancel)
+    {
+      CHECK(stopSource.stop_requested());
+      CHECK_THROWS_AS(future.get(), async::OperationCancelled);
+    }
+    else
+    {
+      auto const res = future.get();
+      REQUIRE(res);
+      CHECK(res->failureCount == 1);
+      CHECK(res->libraryRevision == 0);
+    }
+
+    CHECK(failureStages == expectedStages);
+    CHECK(observed.empty());
+    CHECK(changes.appliedRevision() == revision);
+    {
+      auto const transaction = storage.readTransaction();
+      CHECK(storage.libraryRevision(transaction) == revision);
+      auto const manifest = storage.manifest().reader(transaction);
+      CHECK(manifest.get("song.flac").has_value() == !deletedSource);
+      CHECK_FALSE(manifest.get("renamed.flac"));
+      auto const optPeer = manifest.get("peer.flac");
+      REQUIRE(optPeer);
+      CHECK(optPeer->status() == library::FileStatus::Available);
+    }
+    CHECK(runtimeFixture.library().authoringAvailability().state == LibraryAuthoringState::Available);
+    requireBackgroundTaskLeaseReleased(runtimeFixture.runtime(), executor, jobs);
+  }
+
+  TEST_CASE("LibraryJobs - a stop during scan publication or completion preserves the committed revision",
+            "[concurrency]")
+  {
+    bool const stopOnPublication = GENERATE(false, true);
+    CAPTURE(stopOnPublication);
+    auto libraryFixture = MusicLibraryFixture{};
+    std::filesystem::copy_file(
+      audio::test::requireAudioFixture("basic_metadata.flac"), libraryFixture.root() / "song.flac");
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, libraryFixture.library());
+    auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
+    auto& jobs = runtimeFixture.jobs();
+    auto stopSource = std::stop_source{};
+    auto observed = std::vector<LibraryChangeSet>{};
+    auto const changedSub =
+      changes.onChanged([&observed](LibraryChangeSet const& change) { observed.push_back(change); });
+    auto const requestStop = [&stopSource](auto const&) { std::ignore = stopSource.request_stop(); };
+    auto const stopSub = stopOnPublication ? changes.onChanged(requestStop) : jobs.onProgressFinished(requestStop);
+    auto const revision = changes.appliedRevision();
+    auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
+    auto future = settleScanAndRequireFinished(
+      runtimeFixture, executor, jobs.applyScanPlanAsync(std::move(plan), {}, stopSource.get_token()));
+    auto const res = future.get();
+
+    REQUIRE(res);
+    CHECK(stopSource.stop_requested());
+    REQUIRE(res->insertedIds.size() == 1);
+    REQUIRE(observed.size() == 1);
+    CHECK(observed.front().tracksInserted == res->insertedIds);
+    CHECK(res->libraryRevision == revision + 1);
+    CHECK(res->libraryRevision == observed.front().libraryRevision);
+    CHECK(res->libraryRevision == changes.appliedRevision());
+  }
+
   TEST_CASE("LibraryJobs - throwing scan progress callback propagates after background lease cleanup", "[concurrency]")
   {
     auto libraryFixture = MusicLibraryFixture{};
@@ -1846,23 +2050,16 @@ namespace ao::rt::test
     std::filesystem::copy_file(sourceFile, targetFile);
     auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto const callbackCount = AsyncTestState<std::int32_t>::create(0);
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
-    auto future =
-      spawnFuture(runtime,
-                  jobs.applyScanPlanAsync(std::move(plan),
-                                          {},
-                                          {},
-                                          [callbackCount](ScanApplyProgress const&)
-                                          {
-                                            callbackCount.increment();
-                                            throw std::runtime_error{"injected library task callback failure"};
-                                          }),
-                  completedPtr);
-
-    auto const completed =
-      executor.tryDrainUntil([&] { return isReady(completedPtr); }, kBackgroundTaskSettlementTimeout);
+    auto task = jobs.applyScanPlanAsync(std::move(plan),
+                                        {},
+                                        {},
+                                        [callbackCount](ScanApplyProgress const&)
+                                        {
+                                          callbackCount.increment();
+                                          throw std::runtime_error{"injected library task callback failure"};
+                                        });
+    auto future = settleScanAndRequireFinished(runtimeFixture, executor, std::move(task));
     CAPTURE(callbackCount.load(), executor.queuedCount());
-    REQUIRE(completed);
     CHECK_THROWS_AS(future.get(), std::runtime_error);
     CHECK(callbackCount.load() > 0);
     CHECK(runtimeLibrary.authoringAvailability().state == LibraryAuthoringState::Available);
@@ -1929,21 +2126,14 @@ namespace ao::rt::test
     std::filesystem::copy_file(sourceFile, targetFile);
     auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto stopSource = std::stop_source{};
-    auto const progressFinished = AsyncTestState<bool>::create(false);
-    auto const progressFinishedSub = jobs.onProgressFinished(
-      [progressFinished](LibraryTaskProgressFinished const&) noexcept { progressFinished.set(true); });
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
-    auto future = spawnFuture(
-      runtime,
-      jobs.applyScanPlanAsync(std::move(plan),
-                              {},
-                              stopSource.get_token(),
-                              [&stopSource](ScanApplyProgress const&) { std::ignore = stopSource.request_stop(); }),
-      completedPtr);
+    auto task = jobs.applyScanPlanAsync(std::move(plan),
+                                        {},
+                                        stopSource.get_token(),
+                                        [stopSource](ScanApplyProgress const&) mutable
+                                        { std::ignore = stopSource.request_stop(); });
+    auto future = settleScanAndRequireFinished(runtimeFixture, executor, std::move(task));
 
-    REQUIRE(executor.tryDrainUntil([&] { return isReady(completedPtr); }));
     CHECK(runtimeLibrary.authoringAvailability().state == LibraryAuthoringState::Available);
-    CHECK(progressFinished.load());
     CHECK_THROWS_AS(future.get(), async::OperationCancelled);
     requireBackgroundTaskLeaseReleased(runtime, executor, jobs);
   }
