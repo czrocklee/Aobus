@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "tui/common/AnchoredOverlay.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/input/EventController.h"
@@ -364,6 +365,26 @@ namespace ao::tui::test
     REQUIRE(fixture.trackEditPtr->isActive());
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(",")));
     CHECK_FALSE(fixture.settingsPtr->isActive());
+  }
+
+  TEST_CASE("EventController - opening Settings commits the active visual range")
+  {
+    auto fixture = EventControllerFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "Third"});
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    REQUIRE(library.tracks().size() == 3);
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("v")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("j")));
+    REQUIRE(library.isVisualSelectionActive());
+    auto const captured = library.selectedTrackIds();
+    REQUIRE(captured.size() == 2);
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(",")));
+    REQUIRE(fixture.settingsPtr->isActive());
+    CHECK_FALSE(library.isVisualSelectionActive());
+    CHECK(library.selectedTrackIds() == captured);
   }
 
   TEST_CASE("EventController - Settings remains clickable with no keyboard binding")

@@ -405,28 +405,86 @@ namespace ao::tui::test
     CHECK_FALSE(controller.markedIds().contains(deltaId));
   }
 
-  TEST_CASE("LibraryController - a visual selection whose anchor vanishes ends and keeps the rows it reached")
+  TEST_CASE("LibraryController - reloading a visual range reconciles its base and anchor")
   {
     auto fixture = LibraryControllerFixture{};
-    auto const firstId = fixture.addTrack("First");
-    auto const secondId = fixture.addTrack("Second");
-    fixture.addTrack("Third");
+    auto const baseId = fixture.addTrack("Alpha");
+    auto const anchorId = fixture.addTrack("Bravo");
+    auto const focusId = fixture.addTrack("Charlie");
+    fixture.addTrack("Delta");
     auto controller = fixture.makeController();
+    auto const viewId = controller.activeViewId();
+    auto const selectRange = [&]
+    {
+      controller.moveTrackSelection(1);
+      controller.toggleVisualSelection();
+      controller.moveTrackSelection(1);
+      REQUIRE(controller.isVisualSelectionActive());
+    };
 
+    auto const removeTrack = [&](TrackId id)
+    {
+      REQUIRE(
+        rt::test::runRuntimeTask(fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(id)));
+      rt::test::settleRuntimeCallbacks(fixture.runtime());
+      REQUIRE(controller.tracks().size() == 3);
+    };
+
+    SECTION("losing the anchor leaves the focused row explicitly marked")
+    {
+      selectRange();
+      REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{anchorId, focusId});
+      removeTrack(anchorId);
+      CHECK_FALSE(controller.isVisualSelectionActive());
+      CHECK(controller.markedIds() == std::unordered_set<TrackId>{focusId});
+      CHECK(fixture.runtime().views().trackListState(viewId).selection == std::vector<TrackId>{focusId});
+    }
+
+    SECTION("losing the anchor keeps both the base and the reached rows")
+    {
+      controller.toggleFocusedMark();
+      selectRange();
+      REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{baseId, anchorId, focusId});
+      removeTrack(anchorId);
+      CHECK_FALSE(controller.isVisualSelectionActive());
+      CHECK(controller.markedIds() == std::unordered_set<TrackId>{baseId, focusId});
+      CHECK(fixture.runtime().views().trackListState(viewId).selection == std::vector<TrackId>{baseId, focusId});
+    }
+
+    SECTION("cancelling a surviving range cannot restore a deleted base mark")
+    {
+      controller.toggleFocusedMark();
+      selectRange();
+      REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{baseId, anchorId, focusId});
+      removeTrack(baseId);
+      REQUIRE(controller.isVisualSelectionActive());
+      CHECK(controller.markedIds() == std::unordered_set<TrackId>{anchorId, focusId});
+      CHECK(fixture.runtime().views().trackListState(viewId).selection == std::vector<TrackId>{anchorId, focusId});
+
+      controller.cancelVisualSelection();
+      CHECK(controller.markedIds().empty());
+      CHECK(fixture.runtime().views().trackListState(viewId).selection == std::vector<TrackId>{focusId});
+    }
+  }
+
+  TEST_CASE("LibraryController - removing the last row ends the visual range and clears selection")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto const id = fixture.addTrack("Only");
+    auto controller = fixture.makeController();
+    auto const viewId = controller.activeViewId();
     controller.toggleVisualSelection();
-    controller.moveTrackSelection(1);
-    REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{firstId, secondId});
+    REQUIRE(controller.isVisualSelectionActive());
 
-    REQUIRE(rt::test::runRuntimeTask(
-      fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(firstId)));
+    REQUIRE(
+      rt::test::runRuntimeTask(fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(id)));
     rt::test::settleRuntimeCallbacks(fixture.runtime());
-    controller.reloadActiveList();
-    REQUIRE(controller.tracks().size() == 2);
 
-    // Without its anchor the range cannot be extended or cancelled coherently,
-    // so it ends where it stood rather than restoring the starting set.
+    CHECK(controller.tracks().empty());
     CHECK_FALSE(controller.isVisualSelectionActive());
-    CHECK(controller.markedIds() == std::unordered_set<TrackId>{secondId});
+    CHECK(controller.markedIds().empty());
+    CHECK(controller.selectedTrackRow() == nullptr);
+    CHECK(fixture.runtime().views().trackListState(viewId).selection.empty());
   }
 
   TEST_CASE("LibraryController - select all marks every materialized row and clear restores focus selection")

@@ -36,25 +36,24 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace ao::tui
 {
-  void EventController::editSelectedTrackProperties(TrackEditorMode const mode)
+  void EventController::handOffInputToModal()
   {
-    if (!_trackEdit.tryOpen(_library.trackSelection(), mode))
-    {
-      return;
-    }
-
-    // Both editor modes consume every event, so cancel pending workspace
-    // gestures and overlays before handing input to the editor.
     cancelTransientInteractions();
-    // The editor captured the range the moment it opened. Leaving the range
-    // armed would let the next motion key after the modal closes reshape the
-    // marks the user comes back to, and a library change under the modal would
-    // re-derive it against rows the edit itself reordered.
+    // Row changes under the modal and motion after dismissal must not reshape the captured marks.
     _library.commitVisualSelection();
     _shell.closeInput();
+  }
+
+  void EventController::editSelectedTrackProperties(TrackEditorMode const mode)
+  {
+    if (_trackEdit.tryOpen(_library.trackSelection(), mode))
+    {
+      handOffInputToModal();
+    }
   }
 
   ListId EventController::listAuthoringTargetId() const
@@ -77,39 +76,25 @@ namespace ao::tui
     auto const opened =
       mode == ListEditorMode::New ? _listAuthoring.tryOpenNew(targetId) : _listAuthoring.tryOpenEdit(targetId);
 
-    if (!opened)
+    if (opened)
     {
-      return;
+      handOffInputToModal();
     }
-
-    // The editor captured its target the moment it opened, so the same entry
-    // protocol as the track editors applies: retire transient gestures, commit
-    // a running visual range, and take the shell's text input away.
-    cancelTransientInteractions();
-    _library.commitVisualSelection();
-    _shell.closeInput();
   }
 
   void EventController::deleteList()
   {
-    if (!_listAuthoring.tryDelete(listAuthoringTargetId()))
+    if (_listAuthoring.tryDelete(listAuthoringTargetId()))
     {
-      return;
+      handOffInputToModal();
     }
-
-    // The confirmation owns input from this moment, while the runtime preview
-    // fills it, so this is the one entry transition: gestures retire and the
-    // running visual range commits exactly as the definition editors' entry
-    // does, because the deletion reorders rows beneath a mark set that must
-    // not keep reshaping.
-    cancelTransientInteractions();
-    _library.commitVisualSelection();
-    _shell.closeInput();
   }
 
   void EventController::applyListOrderCommand(ListOrderCommand const command)
   {
-    _listOrder.apply(command, _library.activeViewId(), _library.selectedTrackIds());
+    _listOrder.apply(command,
+                     _library.activeViewId(),
+                     command == ListOrderCommand::Reset ? std::vector<TrackId>{} : _library.selectedTrackIds());
   }
 
   void EventController::executeKeyAction(KeyAction const action)
@@ -253,9 +238,7 @@ namespace ao::tui
       case CommandAction::EditList: openListAuthoring(ListEditorMode::Edit); break;
       case CommandAction::DeleteList: deleteList(); break;
       case CommandAction::OpenSettings:
-        cancelTransientInteractions();
-        _library.commitVisualSelection();
-        _shell.closeInput();
+        handOffInputToModal();
         _settings.open();
         break;
       case CommandAction::Play: std::ignore = tryPlaySelectedTrack(); break;
