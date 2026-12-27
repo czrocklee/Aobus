@@ -115,7 +115,9 @@ maintained anchor.
   Failed pops stay discarded while recovery continues backward through history.
 
 `shuffle` and `repeat` preferences persist while `Inactive` and seed the next launch.
-`setPlaybackMode` settles both values before resolving the successor once, emitting
+When either preference changes, a `Live` cursor reconciles its anchor by track identity
+before resolving navigation: its track may have moved while a pending start was preparing.
+`setPlaybackMode` settles both values before resolving the successor once. It emits
 dedicated mode events only on actual change, while `onChanged` fires synchronously only when
 `(sourceState, currentTrackId, hasNext, hasPrevious, optResolvedSuccessor)` changes.
 

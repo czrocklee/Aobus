@@ -22,6 +22,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -462,6 +463,21 @@ namespace ao::rt::test
     CHECK(cursor.setPlaybackMode(ShuffleMode::Off, RepeatMode::All, policy) == PlaybackCursor::Changes{});
     CHECK(policy.queryCount() == beforeQueries);
     CHECK(policy.shuffleCandidateInvalidationCount() == beforeInvalidations + 1);
+  }
+
+  TEST_CASE("PlaybackCursor - mode change rebinds a stale in-bounds projection index by track identity")
+  {
+    auto policy = CursorPolicyDouble{{kFirstTrack, kSecondTrack, kThirdTrack, kFourthTrack}};
+    auto cursor = boundCursor(policy, kSecondTrack, 1, RepeatMode::Off, ShuffleMode::On);
+    auto const beforeShuffleQueries = policy.shuffleForwardQueryCount();
+    policy.setTracks({kThirdTrack, kFourthTrack, kSecondTrack, kFirstTrack});
+
+    std::ignore = cursor.setPlaybackMode(ShuffleMode::Off, RepeatMode::All, policy);
+
+    CHECK(cursor.anchor() == ProjectionAnchor::bound(kSecondTrack, 2, 4));
+    CHECK(cursor.resolvePrevious(policy) == startTrack(kFourthTrack));
+    CHECK(cursor.resolveNext() == startTrack(kFirstTrack));
+    CHECK(policy.shuffleForwardQueryCount() == beforeShuffleQueries);
   }
 
   TEST_CASE("PlaybackCursor - repeat one overrides shuffle forward but not previous policy")

@@ -40,6 +40,13 @@ namespace ao::rt
                     std::size_t projectionSize,
                     std::optional<std::size_t> optTrackIndex);
 
+    /**
+     * optTrackIndex must be indexOf(trackId()) in the live projection. If absent,
+     * the anchor becomes a gap at its existing index clamped to projectionSize.
+     * Use applyBatch for per-delta position adjustments.
+     */
+    void reconcile(std::size_t projectionSize, std::optional<std::size_t> optTrackIndex);
+
     bool operator==(ProjectionAnchor const&) const = default;
 
   private:
@@ -47,7 +54,6 @@ namespace ao::rt
 
     void applyInsert(std::size_t start, std::size_t count);
     void applyRemove(std::size_t start, std::size_t count);
-    void reconcile(std::size_t projectionSize, std::optional<std::size_t> optTrackIndex);
 
     TrackId _trackId = kInvalidTrackId;
     State _state = State::Gap;

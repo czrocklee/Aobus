@@ -83,12 +83,6 @@ namespace ao::rt
       std::size_t anchorIndex = 0;
     };
 
-    struct PendingViewStart final
-    {
-      TrackId trackId = kInvalidTrackId;
-      std::unique_ptr<PlaybackCursorSession> sessionPtr;
-    };
-
     struct PendingLookahead final
     {
       TrackId trackId = kInvalidTrackId;
@@ -237,7 +231,7 @@ namespace ao::rt
 
     void cancelPendingStart()
     {
-      optPendingViewStart.reset();
+      pendingSessionPtr.reset();
       transport.cancelSuccessionStartPreparation();
     }
 
@@ -268,28 +262,21 @@ namespace ao::rt
       return pendingLookaheadPtr == pendingPtr && isLookaheadCandidateCurrent(*pendingPtr);
     }
 
-    bool acceptsPendingStart()
+    bool acceptsPendingStart() const
     {
-      return !isClosing() && optPendingViewStart && optPendingViewStart->sessionPtr &&
-             optPendingViewStart->sessionPtr->cursor().sourceState() == PlaybackCursor::SourceState::Live &&
-             optPendingViewStart->sessionPtr->indexOf(optPendingViewStart->trackId).has_value();
+      return !isClosing() && pendingSessionPtr &&
+             pendingSessionPtr->indexOf(pendingSessionPtr->cursor().currentTrackId()).has_value();
     }
 
     void completePendingStart(Result<PreparedPlaybackStart> preparedStartRes)
     {
-      if (!optPendingViewStart)
+      auto candidateSessionPtr = std::move(pendingSessionPtr);
+
+      if (!candidateSessionPtr || !preparedStartRes)
       {
         return;
       }
 
-      if (!preparedStartRes)
-      {
-        optPendingViewStart.reset();
-        return;
-      }
-
-      auto pending = std::move(*optPendingViewStart);
-      optPendingViewStart.reset();
       auto startRes = transport.commitStagedPlayback(std::move(*preparedStartRes), false);
 
       if (!startRes || isClosing())
@@ -306,8 +293,8 @@ namespace ao::rt
       // The candidate was built at admission time. Mode commands remain live
       // while preparation runs, so settle it against the latest preferences
       // before the candidate becomes the authoritative cursor.
-      std::ignore = pending.sessionPtr->setPlaybackMode(shuffleMode, repeatMode);
-      sessionPtr = std::move(pending.sessionPtr);
+      std::ignore = candidateSessionPtr->setPlaybackMode(shuffleMode, repeatMode);
+      sessionPtr = std::move(candidateSessionPtr);
       startObservingCurrentSession();
       // An accepted user start begins a fresh streak, even if final setup failed.
       resetFailureState();
@@ -1230,8 +1217,7 @@ namespace ao::rt
 
           return PlaybackFailureDisposition::Unhandled;
         });
-      synchronousStartStagingSubscription =
-        transport.onSynchronousStartStaging([this] { optPendingViewStart.reset(); });
+      synchronousStartStagingSubscription = transport.onSynchronousStartStaging([this] { pendingSessionPtr.reset(); });
       idleSubscription = transport.onIdle(
         [this](std::optional<PlaybackTransport::EmptyPlayback> const& optEmpty)
         {
@@ -1332,7 +1318,7 @@ namespace ao::rt
     ShuffleMode shuffleMode = ShuffleMode::Off;
     RepeatMode repeatMode = RepeatMode::Off;
     std::unique_ptr<PlaybackCursorSession> sessionPtr;
-    std::optional<PendingViewStart> optPendingViewStart;
+    std::unique_ptr<PlaybackCursorSession> pendingSessionPtr;
     std::shared_ptr<PendingLookahead> pendingLookaheadPtr;
     std::optional<PendingLookahead> optInstalledLookahead;
     PlaybackOccurrenceId lookaheadOccurrenceId{};
@@ -1426,10 +1412,7 @@ namespace ao::rt
       return std::unexpected{requestRes.error()};
     }
 
-    impl->optPendingViewStart.emplace(Impl::PendingViewStart{
-      .trackId = startTrackId,
-      .sessionPtr = std::move(*candidateSessionRes),
-    });
+    impl->pendingSessionPtr = std::move(*candidateSessionRes);
     auto admittedRes = impl->transport.stageSuccessionPlaybackAsync(
       *requestRes,
       launchSpecRes->sourceListId,
@@ -1439,7 +1422,7 @@ namespace ao::rt
 
     if (!admittedRes)
     {
-      impl->optPendingViewStart.reset();
+      impl->pendingSessionPtr.reset();
       return std::unexpected{admittedRes.error()};
     }
 
@@ -1663,7 +1646,7 @@ namespace ao::rt
     }
 
     // Transport canceled the start worker without completing it; retire its cursor here.
-    impl->optPendingViewStart.reset();
+    impl->pendingSessionPtr.reset();
     impl->sessionPtr = std::move(sessionPtr);
     impl->optLastRestorableSnapshot.reset();
     impl->shuffleMode = restoredShuffleMode;
