@@ -195,6 +195,22 @@ function Finish {
 }
 function Fail { param([string]$Message) throw $Message }
 
+function Confirm-VcRedistResult {
+    param($ExitCode, [string]$RequiredVersion)
+    if ($ExitCode -ne 0 -and $ExitCode -ne 1638 -and $ExitCode -ne 3010) {
+        Fail ("VC redist returned unexpected exit code {0}; refusing to continue" -f $ExitCode)
+    }
+    $vcState = Get-VcRuntimeState -RequiredVersion $RequiredVersion
+    $Report.vcRuntime = $vcState
+    if ($ExitCode -eq 1638) { Add-Action 'vc-redist-1638-already-installed' }
+    if ($ExitCode -eq 3010) {
+        # A pending file rename can leave the CRT below the floor until reboot.
+        $Report.rebootRequired = $true
+    } elseif (-not $vcState.ready) {
+        Fail ("VC CRT postcondition not satisfied after redist exit {0}" -f $ExitCode)
+    }
+}
+
 try {
     # A host without a console may reject the encoding setter. Keep reporting
     # through its existing stdout writer instead of failing before the handler.
@@ -275,21 +291,8 @@ try {
                     $Report.error = 'UAC elevation was declined (1223); no runtime install was attempted.'
                     exit (Finish 1223)
                 }
-                # Only 0/1638/3010 are accepted; any other exit fails even if
-                # the DLLs currently look ready.
-                if ($vcExit -ne 0 -and $vcExit -ne 1638 -and $vcExit -ne 3010) {
-                    Fail ("VC redist returned unexpected exit code {0}; refusing to continue" -f $vcExit)
-                }
-                $vcState = Get-VcRuntimeState -RequiredVersion $VcFloor
-                $Report.vcRuntime = $vcState
-                if ($vcExit -eq 1638) { Add-Action 'vc-redist-1638-already-installed' }
-                if (($vcExit -eq 0 -or $vcExit -eq 1638) -and -not $vcState.ready) {
-                    Fail ("VC CRT postcondition not satisfied after redist exit {0}" -f $vcExit)
-                }
-                if ($vcExit -eq 3010) {
-                    # Reboot pending (file rename); stop after the CRT step
-                    # even if the postcondition is not yet satisfied.
-                    $Report.rebootRequired = $true
+                Confirm-VcRedistResult -ExitCode $vcExit -RequiredVersion $VcFloor
+                if ($Report.rebootRequired) {
                     Add-Action 'vc-redist-reboot-required-stop'
                     exit (Finish 3010)
                 }
@@ -321,18 +324,8 @@ try {
             $proc = Start-Process -FilePath $VcInstallerPath -ArgumentList @('/install', '/quiet', '/norestart') -Wait -PassThru
             $vcExit = $proc.ExitCode
             Add-Action ("vc-redist-exit={0}" -f $vcExit)
-            # Only 0/1638/3010 are accepted; any other exit fails even if the
-            # DLLs currently look ready.
-            if ($vcExit -ne 0 -and $vcExit -ne 1638 -and $vcExit -ne 3010) {
-                Fail ("VC redist returned unexpected exit code {0}; refusing to continue" -f $vcExit)
-            }
-            $vcState = Get-VcRuntimeState -RequiredVersion $VcFloor
-            $Report.vcRuntime = $vcState
-            if ($vcExit -eq 1638) { Add-Action 'vc-redist-1638-already-installed' }
-            if (($vcExit -eq 0 -or $vcExit -eq 1638) -and -not $vcState.ready) {
-                Fail ("VC CRT postcondition not satisfied after redist exit {0}" -f $vcExit)
-            }
-            if ($vcExit -eq 3010) { $Report.rebootRequired = $true; exit (Finish 3010) }
+            Confirm-VcRedistResult -ExitCode $vcExit -RequiredVersion $VcFloor
+            if ($Report.rebootRequired) { exit (Finish 3010) }
             exit (Finish 0)
         }
     }
