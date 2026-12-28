@@ -18,6 +18,7 @@
 #include <unicode/utf8.h>
 #include <unicode/utypes.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -25,6 +26,7 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace ao::utility
 {
@@ -92,7 +94,7 @@ namespace ao::utility
       }
     }
 
-    Result<std::int32_t> validatedUtf8Length(std::string_view const text)
+    Result<std::int32_t> validatedUtf8Length(std::string_view const text, std::size_t const diagnosticContextBytes = 0)
     {
       auto const lengthRes = checkedIcuLength(text);
 
@@ -107,7 +109,16 @@ namespace ao::utility
       {
         if (auto const byteOffset = index; nextScalar(text, index) < 0)
         {
-          return makeError(Error::Code::InvalidInput, std::format("Invalid UTF-8 sequence at byte {}", byteOffset));
+          auto message = std::format("Invalid UTF-8 sequence at byte {}", byteOffset);
+
+          if (diagnosticContextBytes != 0)
+          {
+            auto const before = std::min(byteOffset, diagnosticContextBytes);
+            auto const after = std::min(text.size() - byteOffset - 1, diagnosticContextBytes);
+            message += " near " + quoteDiagnosticText(text.substr(byteOffset - before, before + 1 + after));
+          }
+
+          return makeError(Error::Code::InvalidInput, std::move(message));
         }
       }
 
@@ -311,9 +322,9 @@ namespace ao::utility
     }
   } // namespace
 
-  Result<> validateUtf8(std::string_view const text)
+  Result<> validateUtf8(std::string_view const text, std::size_t const diagnosticContextBytes)
   {
-    if (auto const lengthRes = validatedUtf8Length(text); !lengthRes)
+    if (auto const lengthRes = validatedUtf8Length(text, diagnosticContextBytes); !lengthRes)
     {
       return std::unexpected{lengthRes.error()};
     }
