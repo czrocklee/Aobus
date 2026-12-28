@@ -207,26 +207,46 @@ namespace ao::cli::test
     CHECK(contains(result.out, ao::kAppVersion));
   }
 
-  TEST_CASE("CLI - help-all expands command tree and teaching footers")
+  TEST_CASE("CLI - help-all includes teaching footers and representative help pages once without opening storage")
   {
-    auto const result = runArgs({"aobus", "--help-all"});
-    REQUIRE(result.status == 0);
-    CHECK(result.err.empty());
-    CHECK(contains(result.out, "track update"));
-    CHECK(contains(result.out, "list create"));
-    CHECK(contains(result.out, "--dry-run"));
-    CHECK(contains(result.out, "not $genre?"));
-    CHECK(contains(result.out, "$artist + \" - \" + $title"));
+    auto const fixture = CliFixture{};
+    auto const all = fixture.run({"--help-all"});
+    auto const nestedAll = fixture.run({"list", "order", "--help-all"});
+    REQUIRE(all.status == 0);
+    REQUIRE(nestedAll.status == 0);
+    CHECK(all.err.empty());
+    CHECK(nestedAll.err.empty());
+    CHECK(contains(all.out, "track update"));
+    CHECK(contains(all.out, "list create"));
+    CHECK(contains(all.out, "--dry-run"));
+    CHECK(contains(all.out, "not $genre?"));
+    CHECK(contains(all.out, "$artist + \" - \" + $title"));
+
+    auto const checkPage = [&](std::initializer_list<std::string_view> args)
+    {
+      auto const help = fixture.run(args);
+      CAPTURE(args, help.out);
+      REQUIRE(help.status == 0);
+      REQUIRE_FALSE(help.out.empty());
+      CHECK(countOccurrences(all.out, help.out) == 1);
+      CHECK(countOccurrences(nestedAll.out, help.out) == 1);
+    };
+
+    checkPage({"--help"});
+    checkPage({"track", "show", "--help"});
+    checkPage({"list", "--help"});
+    checkPage({"list", "order", "move", "--help"});
+    CHECK(fs::is_empty(fixture.root()));
   }
 
   TEST_CASE("CLI - help-all follows parser option and literal boundaries")
   {
-    SECTION("A subcommand can request the recursive help tree")
+    SECTION("A subcommand can request the recursive help tree under an alternate executable name")
     {
-      auto const nested = runArgs({"aobus", "track", "--help-all"});
+      auto const nested = runArgs({"music-tool", "track", "--help-all"});
       REQUIRE(nested.status == 0);
       CHECK(nested.err.empty());
-      CHECK(contains(nested.out, "list create"));
+      CHECK(contains(nested.out, "music-tool list create"));
     }
 
     SECTION("An argument after the literal boundary remains an import path")

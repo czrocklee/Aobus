@@ -58,7 +58,7 @@ namespace ao::cli
 
     void writeHelpTree(CLI::App const& app, std::string const& commandPath, std::ostream& out)
     {
-      out << app.help(commandPath, CLI::AppFormatMode::Normal);
+      out << app.get_formatter()->make_help(&app, commandPath, CLI::AppFormatMode::Normal);
 
       for (auto const* const subcommand :
            app.get_subcommands([](CLI::App const* sub) { return !sub->get_name().empty(); }))
