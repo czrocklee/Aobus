@@ -21,10 +21,8 @@
 #include <CLI/App.hpp>
 
 #include <cstdint>
-#include <iostream>
 #include <memory>
 #include <optional>
-#include <ostream>
 #include <print>
 #include <span>
 #include <string>
@@ -86,41 +84,35 @@ namespace ao::cli
 {
   namespace
   {
-    void printTags(std::span<TrackId const> trackIds,
-                   std::vector<std::string> const& tagNames,
-                   OutputFormat format,
-                   std::ostream& os)
+    void printTags(std::span<TrackId const> trackIds, std::vector<std::string> const& tagNames, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
         bool const singleTrack = trackIds.size() == 1;
 
-        emitDocument(
-          os,
-          format,
-          TagSelectionDto{
-            .optTrackId = singleTrack ? std::optional{trackIds[0]} : std::nullopt,
-            .optTrackIds =
-              singleTrack ? std::nullopt : std::optional{std::vector<TrackId>{trackIds.begin(), trackIds.end()}},
-            .tags = tagNames,
-          });
+        io.emitDocument(TagSelectionDto{
+          .optTrackId = singleTrack ? std::optional{trackIds[0]} : std::nullopt,
+          .optTrackIds =
+            singleTrack ? std::nullopt : std::optional{std::vector<TrackId>{trackIds.begin(), trackIds.end()}},
+          .tags = tagNames,
+        });
         return;
       }
 
       if (tagNames.empty())
       {
-        std::println(os, "no tags");
+        std::println(io.out, "no tags");
         return;
       }
 
-      std::print(os, "tags: ");
+      std::print(io.out, "tags: ");
 
       for (auto const& name : tagNames)
       {
-        std::print(os, "{} ", uimodel::formatTagName(name));
+        std::print(io.out, "{} ", uimodel::formatTagName(name));
       }
 
-      std::println(os);
+      std::println(io.out);
     }
 
     void printSelectedTags(CliRuntime& cli,
@@ -130,17 +122,16 @@ namespace ao::cli
       auto const trackIds = resolveRequiredTrackIds(cli, "tag command", rawIds, optFilter);
       auto const reader = cli.library().snapshot();
       auto const tags = reader.selectionTags(trackIds);
-      printTags(trackIds, tags, cli.options().format, cli.io().out);
+      printTags(trackIds, tags, cli.io());
     }
 
     void formatMutation(std::string_view action,
                         std::string const& tagName,
                         rt::EditTrackTagsReply const& reply,
                         bool dryRun,
-                        OutputFormat format,
-                        std::ostream& os)
+                        CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
         auto trackIds = std::vector<TrackId>{};
         trackIds.reserve(reply.changes.size());
@@ -150,20 +141,18 @@ namespace ao::cli
           trackIds.push_back(change.trackId);
         }
 
-        emitDocument(os,
-                     format,
-                     TagMutationReportDto{
-                       .action = std::string{action},
-                       .tag = tagName,
-                       .dryRun = dryRun,
-                       .updated = static_cast<std::uint64_t>(reply.changes.size()),
-                       .trackIds = std::move(trackIds),
-                       .changes = reply.changes,
-                     });
+        io.emitDocument(TagMutationReportDto{
+          .action = std::string{action},
+          .tag = tagName,
+          .dryRun = dryRun,
+          .updated = static_cast<std::uint64_t>(reply.changes.size()),
+          .trackIds = std::move(trackIds),
+          .changes = reply.changes,
+        });
         return;
       }
 
-      std::println(os,
+      std::println(io.out,
                    "{} tag: {} {} {} track(s){}",
                    action == "add" ? "added" : "removed",
                    uimodel::formatTagName(tagName),
@@ -186,8 +175,7 @@ namespace ao::cli
       // counts without submitting a mutation.
       if (trackIds.empty())
       {
-        formatMutation(
-          add ? "add" : "remove", tagName, rt::EditTrackTagsReply{}, dryRun, cli.options().format, cli.io().out);
+        formatMutation(add ? "add" : "remove", tagName, rt::EditTrackTagsReply{}, dryRun, cli.io());
         return;
       }
 
@@ -203,7 +191,7 @@ namespace ao::cli
           throwCommandError(replyRes.error());
         }
 
-        formatMutation(add ? "add" : "remove", tagName, *replyRes, true, cli.options().format, cli.io().out);
+        formatMutation(add ? "add" : "remove", tagName, *replyRes, true, cli.io());
         return;
       }
 
@@ -233,14 +221,14 @@ namespace ao::cli
           throwCommandError(Error::Code::Conflict, "library authoring is unavailable");
       }
 
-      formatMutation(add ? "add" : "remove", tagName, replyRes->reply, false, cli.options().format, cli.io().out);
+      formatMutation(add ? "add" : "remove", tagName, replyRes->reply, false, cli.io());
     }
 
     void listTags(CliRuntime& cli)
     {
       auto const tags = cli.library().snapshot().allTagsByFrequency();
 
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
         auto report = TagFrequencyListDto{};
         report.tags.reserve(tags.size());
@@ -250,7 +238,7 @@ namespace ao::cli
           report.tags.push_back(TagFrequencyDto{.name = name, .count = static_cast<std::uint64_t>(count)});
         }
 
-        emitDocument(cli.io().out, cli.options().format, report);
+        cli.io().emitDocument(report);
         return;
       }
 

@@ -24,6 +24,7 @@
 #include <filesystem>
 #include <initializer_list>
 #include <optional>
+#include <ostream>
 #include <span>
 #include <sstream>
 #include <string>
@@ -67,9 +68,12 @@ namespace ao::cli::test
 
   CliResult runArgs(std::vector<std::string> args,
                     std::optional<std::filesystem::path> optCacheDirectory,
-                    rt::LibraryDurability const durability)
+                    rt::LibraryDurability const durability,
+                    std::stringbuf* output)
   {
-    auto out = std::ostringstream{};
+    auto capture = std::stringbuf{};
+    auto& buffer = output == nullptr ? capture : *output;
+    auto out = std::ostream{&buffer};
     auto err = std::ostringstream{};
     auto const status = run(args,
                             out,
@@ -79,7 +83,7 @@ namespace ao::cli::test
                               .musicLibraryDurability = durability,
                               .optCacheDirectory = std::move(optCacheDirectory),
                             });
-    return {.status = status, .out = out.str(), .err = err.str()};
+    return {.status = status, .out = buffer.str(), .err = err.str()};
   }
 
   void checkDomainFailure(CliResult const& result, std::string_view expectedError)
@@ -141,7 +145,7 @@ namespace ao::cli::test
     return *idRes;
   }
 
-  CliResult CliFixture::run(std::initializer_list<std::string_view> args) const
+  CliResult CliFixture::run(std::initializer_list<std::string_view> args, std::stringbuf* output) const
   {
     auto argv = std::vector<std::string>{"aobus", "-C", root().string()};
     argv.reserve(argv.size() + args.size());
@@ -151,7 +155,7 @@ namespace ao::cli::test
       argv.emplace_back(argument);
     }
 
-    auto result = runArgs(argv, cacheDirectory(), _durability);
+    auto result = runArgs(std::move(argv), cacheDirectory(), _durability, output);
 
     if (result.status != 0)
     {

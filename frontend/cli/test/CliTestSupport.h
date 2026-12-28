@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <initializer_list>
+#include <iosfwd>
 #include <optional>
 #include <span>
 #include <string>
@@ -46,10 +47,12 @@ namespace ao::cli::test
    * resolves the machine's own cache, where a test would both read entries it
    * did not write and evict the user's.
    * @param durability Whether the invocation's library commits are flushed.
+   * @param output Optional replacement for the default stdout capture buffer.
    */
   CliResult runArgs(std::vector<std::string> args,
                     std::optional<std::filesystem::path> optCacheDirectory = std::nullopt,
-                    rt::LibraryDurability durability = rt::LibraryDurability::Unflushed);
+                    rt::LibraryDurability durability = rt::LibraryDurability::Unflushed,
+                    std::stringbuf* output = nullptr);
   void checkDomainFailure(CliResult const& result, std::string_view expectedError);
   std::size_t countOccurrences(std::string_view text, std::string_view needle);
 
@@ -70,7 +73,7 @@ namespace ao::cli::test
     void copyAudio(std::string_view sourceName, std::string_view targetName) const;
     TrackId addTrack(library::test::TrackSpec const& spec) const;
     ResourceId addResource(std::span<std::byte const> bytes) const;
-    CliResult run(std::initializer_list<std::string_view> args) const;
+    CliResult run(std::initializer_list<std::string_view> args, std::stringbuf* output = nullptr) const;
 
   private:
     ao::test::TempDir _temp;

@@ -48,7 +48,9 @@ namespace ao::cli::test
   TEST_CASE("Output - emitDocument writes reflected YAML documents")
   {
     auto os = std::ostringstream{};
-    emitDocument(os, OutputFormat::Yaml, EmitReportDto{.name = "alpha", .count = 2, .ok = true, .ids = {4, 8}});
+    auto err = std::ostringstream{};
+    auto io = CliIo{.out = os, .err = err, .format = OutputFormat::Yaml};
+    io.emitDocument(EmitReportDto{.name = "alpha", .count = 2, .ok = true, .ids = {4, 8}});
 
     REQUIRE_FALSE(os.str().empty());
     CHECK(os.str().back() == '\n');
@@ -65,7 +67,9 @@ namespace ao::cli::test
   TEST_CASE("Output - emitDocument writes reflected JSON documents")
   {
     auto os = std::ostringstream{};
-    emitDocument(os, OutputFormat::Json, EmitReportDto{.name = "be\"ta", .count = 3, .ok = true, .ids = {5}});
+    auto err = std::ostringstream{};
+    auto io = CliIo{.out = os, .err = err, .format = OutputFormat::Json};
+    io.emitDocument(EmitReportDto{.name = "be\"ta", .count = 3, .ok = true, .ids = {5}});
 
     REQUIRE_FALSE(os.str().empty());
     CHECK(os.str().back() == '\n');
@@ -98,7 +102,9 @@ namespace ao::cli::test
   TEST_CASE("Output - emitDocument skips plain output")
   {
     auto os = std::ostringstream{};
-    emitDocument(os, OutputFormat::Plain, EmitReportDto{.name = "plain"});
+    auto err = std::ostringstream{};
+    auto io = CliIo{.out = os, .err = err};
+    io.emitDocument(EmitReportDto{.name = "plain"});
 
     CHECK(os.str().empty());
   }

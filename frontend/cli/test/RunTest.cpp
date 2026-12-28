@@ -2,8 +2,11 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "cli/test/CliTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/AppVersion.h>
+#include <ao/library/MusicLibrary.h>
+#include <ao/rt/library/LibraryPaths.h>
 #include <ao/yaml/RymlAdapter.h>
 
 #include <CLI/CLI.hpp>
@@ -24,8 +27,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <initializer_list>
+#include <ios>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -36,6 +42,25 @@ namespace ao::cli::test
   namespace
   {
     namespace fs = std::filesystem;
+
+    class FailedFlush final : public std::stringbuf
+    {
+    protected:
+      int sync() override { return view().empty() ? 0 : -1; }
+    };
+
+    CliResult runWithFailedFlush(CliFixture const& fixture, std::initializer_list<std::string_view> args)
+    {
+      auto buffer = FailedFlush{};
+      return fixture.run(args, &buffer);
+    }
+
+    std::uint64_t storedRevision(CliFixture const& fixture)
+    {
+      auto const ml =
+        library::test::makeTestMusicLibrary(fixture.root(), rt::LibraryPaths{fixture.root()}.databasePath());
+      return ml.libraryRevision(ml.readTransaction());
+    }
 
     void checkOnlyList(CliFixture const& fixture, std::string_view name, std::string_view description)
     {
@@ -205,6 +230,144 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, ao::kAppVersion));
+  }
+
+  TEST_CASE("CLI - help and version report stdout failures without opening storage")
+  {
+    auto const fixture = CliFixture{};
+
+    for (auto const* option : {"--help", "--help-all", "--version"})
+    {
+      CAPTURE(option);
+      auto const result = runWithFailedFlush(fixture, {option});
+      CHECK_FALSE(result.out.empty());
+      CHECK(result.status == 1);
+      CHECK(contains(result.err, "stdout"));
+    }
+
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - an immediate stdout write failure is not a successful query")
+  {
+    auto const fixture = CliFixture{};
+    REQUIRE(fixture.run({"init"}).status == 0);
+    auto readOnly = std::stringbuf{std::ios::in};
+    auto const result = fixture.run({"-Oyaml", "lib", "stats"}, &readOnly);
+    CHECK(result.status == 1);
+    CHECK(result.out.empty());
+    CHECK(contains(result.err, "stdout"));
+  }
+
+  TEST_CASE("CLI - a failed stdout flush distinguishes a committed edit from a preview or no-op")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "track.flac");
+    REQUIRE(fixture.run({"init"}).status == 0);
+    auto const before = storedRevision(fixture);
+    REQUIRE(before != 0);
+
+    auto const preview = runWithFailedFlush(fixture, {"-Ojson", "tag", "add", "live", "1", "--dry-run"});
+    CHECK(preview.status == 1);
+    CHECK(contains(preview.err, "stdout"));
+    CHECK(storedRevision(fixture) == before);
+    auto const empty = runWithFailedFlush(fixture, {"-Ojson", "track", "show", "-f", "#live"});
+    CHECK(empty.status == 0);
+    CHECK(empty.out.empty());
+    CHECK(empty.err.empty());
+
+    auto const edit = runWithFailedFlush(fixture, {"-Ojson", "tag", "add", "live", "1"});
+    CHECK(edit.status == 2);
+    CHECK(contains(edit.err, "stdout"));
+    CHECK(contains(edit.err, "committed"));
+    CHECK(contains(edit.err, "revision " + std::to_string(before + 1)));
+    CHECK(storedRevision(fixture) == before + 1);
+    auto const matches = fixture.run({"track", "show", "-f", "#live"});
+    REQUIRE(matches.status == 0);
+    CHECK(contains(matches.out, "Test Title"));
+
+    auto const repeat = runWithFailedFlush(fixture, {"tag", "add", "live", "1"});
+    CHECK(repeat.status == 1);
+    CHECK(contains(repeat.err, "stdout"));
+    CHECK(storedRevision(fixture) == before + 1);
+  }
+
+  TEST_CASE("CLI - lib export replaces the backup without a library commit when stdout flush fails")
+  {
+    auto const fixture = CliFixture{};
+    auto const path = fixture.root() / "backup.yaml";
+    auto const created = fixture.run({"list", "create", "--name", "Original"});
+    REQUIRE(created.status == 0);
+    auto const listId = std::to_string(parseCreatedListId(created.out));
+    auto const checkBackup = [&path](std::string_view name)
+    {
+      auto const document = parseYaml(ao::test::readFile(path));
+      auto const lists = document.rootref()["library"]["lists"];
+      REQUIRE(lists.num_children() == 1);
+      CHECK(yaml::scalarView(lists[0]["name"]) == name);
+    };
+
+    REQUIRE(fixture.run({"lib", "export", path.string()}).status == 0);
+    checkBackup("Original");
+    REQUIRE(fixture.run({"list", "update", listId, "--name", "Replacement"}).status == 0);
+    auto const before = storedRevision(fixture);
+
+    auto const result = runWithFailedFlush(fixture, {"lib", "export", path.string()});
+    CHECK_FALSE(result.out.empty());
+    CHECK(result.status == 1);
+    CHECK(contains(result.err, "stdout"));
+    CHECK_FALSE(contains(result.err, "committed"));
+    CHECK(storedRevision(fixture) == before);
+    checkBackup("Replacement");
+  }
+
+  TEST_CASE("CLI - the writer is free before final flush and the diagnostic keeps this invocation's revision")
+  {
+    struct EditOnFlush final : std::stringbuf
+    {
+      CliFixture fixture;
+      std::optional<CliResult> optEdit;
+
+    protected:
+      int sync() override
+      {
+        optEdit = fixture.run({"list", "create", "--name", "Second"});
+        return -1;
+      }
+    };
+
+    auto buffer = EditOnFlush{};
+    REQUIRE(buffer.fixture.run({"init"}).status == 0);
+    auto const result = buffer.fixture.run({"list", "create", "--name", "First"}, &buffer);
+    REQUIRE(buffer.optEdit);
+    REQUIRE(buffer.optEdit->status == 0);
+    CHECK(storedRevision(buffer.fixture) == 2);
+    CHECK(result.status == 2);
+    CHECK(contains(result.err, "revision 1"));
+  }
+
+  TEST_CASE("CLI - stdout failure preserves partial scan diagnostics and signals the commit")
+  {
+    auto readOnly = std::stringbuf{std::ios::in};
+    auto failedFlush = FailedFlush{};
+
+    for (auto* const output : std::array<std::stringbuf*, 2>{&readOnly, &failedFlush})
+    {
+      CAPTURE(output == &readOnly);
+      auto const fixture = CliFixture{};
+      fixture.copyAudio("basic_metadata.flac", "good.flac");
+      std::ofstream{fixture.root() / "bad.flac"} << "not FLAC";
+      auto const result = fixture.run({"-Ojson", "scan"}, output);
+      CHECK(result.status == 2);
+      CHECK(result.out.empty() == (output == &readOnly));
+      CHECK(contains(result.err, "scan apply failed"));
+      CHECK(contains(result.err, "stdout"));
+      CHECK(contains(result.err, "committed"));
+      CHECK(storedRevision(fixture) == 1);
+      auto const tracks = fixture.run({"track", "show"});
+      REQUIRE(tracks.status == 0);
+      CHECK(contains(tracks.out, "Test Title"));
+    }
   }
 
   TEST_CASE("CLI - help-all includes teaching footers and representative help pages once without opening storage")

@@ -51,10 +51,10 @@
 #include <filesystem>
 #include <format>
 #include <functional>
-#include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <print>
 #include <span>
 #include <string>
@@ -275,8 +275,7 @@ namespace ao::cli
     void formatUpdateReply(rt::UpdateTrackMetadataReply const& reply,
                            bool dryRun,
                            std::uint64_t matched,
-                           OutputFormat format,
-                           std::ostream& os,
+                           CliIo& io,
                            rt::EditTrackTagsReply const* tagsReply = nullptr)
     {
       // When a tag edit is part of the mutation, updated and trackIds cover the
@@ -303,7 +302,7 @@ namespace ao::cli
 
       auto const updated = static_cast<std::uint64_t>(trackIds.size());
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
         auto report = TrackUpdateReportDto{
           .dryRun = dryRun,
@@ -318,15 +317,15 @@ namespace ao::cli
           report.optTagChanges = tagsReply->changes;
         }
 
-        emitDocument(os, format, report);
+        io.emitDocument(report);
         return;
       }
 
-      std::println(os, "updated {} of {} matched track(s){}", updated, matched, dryRun ? " (dry-run)" : "");
+      std::println(io.out, "updated {} of {} matched track(s){}", updated, matched, dryRun ? " (dry-run)" : "");
 
       if (tagsReply != nullptr)
       {
-        printPlainTagChanges(*tagsReply, os);
+        printPlainTagChanges(*tagsReply, io.out);
       }
     }
 
@@ -336,8 +335,7 @@ namespace ao::cli
                            std::string const& title,
                            std::string const& artist,
                            bool dryRun,
-                           OutputFormat format,
-                           std::ostream& os)
+                           CliIo& io)
     {
       auto trackIds = std::vector<TrackId>{createdIds.begin(), createdIds.end()};
 
@@ -346,19 +344,17 @@ namespace ao::cli
         trackIds.push_back(*optTrackId);
       }
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os,
-                     format,
-                     TrackCreateReportDto{
-                       .action = "create",
-                       .dryRun = dryRun,
-                       .optTrackId = optTrackId,
-                       .trackIds = trackIds,
-                       .uri = uri,
-                       .title = title,
-                       .artist = artist,
-                     });
+        io.emitDocument(TrackCreateReportDto{
+          .action = "create",
+          .dryRun = dryRun,
+          .optTrackId = optTrackId,
+          .trackIds = trackIds,
+          .uri = uri,
+          .title = title,
+          .artist = artist,
+        });
         return;
       }
 
@@ -366,33 +362,31 @@ namespace ao::cli
       {
         for (auto const trackId : trackIds)
         {
-          std::println(os, "added track: {}{}", trackId, dryRun ? " (dry-run)" : "");
+          std::println(io.out, "added track: {}{}", trackId, dryRun ? " (dry-run)" : "");
         }
 
         return;
       }
 
-      std::println(os, "added track: {}{}", uri, dryRun ? " (dry-run)" : "");
+      std::println(io.out, "added track: {}{}", uri, dryRun ? " (dry-run)" : "");
     }
 
-    void formatTrackDelete(rt::DeleteTrackReply const& reply, bool dryRun, OutputFormat format, std::ostream& os)
+    void formatTrackDelete(rt::DeleteTrackReply const& reply, bool dryRun, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os,
-                     format,
-                     TrackDeleteReportDto{
-                       .action = "delete",
-                       .dryRun = dryRun,
-                       .trackId = reply.trackId,
-                       .uri = reply.uri,
-                       .title = reply.title,
-                       .removedFromListIds = reply.removedFromListIds,
-                     });
+        io.emitDocument(TrackDeleteReportDto{
+          .action = "delete",
+          .dryRun = dryRun,
+          .trackId = reply.trackId,
+          .uri = reply.uri,
+          .title = reply.title,
+          .removedFromListIds = reply.removedFromListIds,
+        });
         return;
       }
 
-      std::println(os, "deleted track: {}{}", reply.trackId, dryRun ? " (dry-run)" : "");
+      std::println(io.out, "deleted track: {}{}", reply.trackId, dryRun ? " (dry-run)" : "");
     }
 
     void updateTrackMetadata(CliRuntime& cli,
@@ -410,8 +404,7 @@ namespace ao::cli
           throwCommandError(replyRes.error());
         }
 
-        formatUpdateReply(
-          *replyRes, true, static_cast<std::uint64_t>(targetIds.size()), cli.options().format, cli.io().out);
+        formatUpdateReply(*replyRes, true, static_cast<std::uint64_t>(targetIds.size()), cli.io());
         return;
       }
 
@@ -441,8 +434,7 @@ namespace ao::cli
           throwCommandError(Error::Code::Conflict, "library authoring is unavailable");
       }
 
-      formatUpdateReply(
-        replyRes->reply, false, static_cast<std::uint64_t>(targetIds.size()), cli.options().format, cli.io().out);
+      formatUpdateReply(replyRes->reply, false, static_cast<std::uint64_t>(targetIds.size()), cli.io());
     }
 
     // Applies one atomic metadata-and-tag edit. There is no preview form for
@@ -475,12 +467,8 @@ namespace ao::cli
           throwCommandError(Error::Code::Conflict, "library authoring is unavailable");
       }
 
-      formatUpdateReply(replyRes->reply.metadata,
-                        false,
-                        static_cast<std::uint64_t>(targetIds.size()),
-                        cli.options().format,
-                        cli.io().out,
-                        &replyRes->reply.tags);
+      formatUpdateReply(
+        replyRes->reply.metadata, false, static_cast<std::uint64_t>(targetIds.size()), cli.io(), &replyRes->reply.tags);
     }
   } // namespace
 
@@ -835,24 +823,13 @@ namespace ao::cli
       return dto;
     }
 
-    void emitJsonTrackRecord(std::ostream& os,
-                             TrackId id,
-                             library::TrackView const& view,
-                             library::DictionaryStore const& dictionary)
-    {
-      emitDocument(os, OutputFormat::Json, toTrackRecordDto(id, view, dictionary));
-    }
-
-    void formatStructuredTracks(std::span<TrackId const> trackIds,
-                                library::MusicLibrary const& ml,
-                                OutputFormat format,
-                                std::ostream& os)
+    void formatStructuredTracks(std::span<TrackId const> trackIds, library::MusicLibrary const& ml, CliIo& io)
     {
       if (trackIds.empty())
       {
-        if (format == OutputFormat::Yaml)
+        if (io.format == OutputFormat::Yaml)
         {
-          emitDocument(os, format, TrackListDto{});
+          io.emitDocument(TrackListDto{});
         }
 
         return;
@@ -862,7 +839,7 @@ namespace ao::cli
       auto const reader = ml.tracks().reader(transaction);
       auto const& dictionary = ml.dictionary();
 
-      if (format == OutputFormat::Yaml)
+      if (io.format == OutputFormat::Yaml)
       {
         auto dto = TrackListDto{};
 
@@ -876,17 +853,22 @@ namespace ao::cli
           }
         }
 
-        emitDocument(os, format, dto);
+        io.emitDocument(dto);
         return;
       }
 
       for (auto const id : trackIds)
       {
+        if (io.optEncodingError || !io.out)
+        {
+          return;
+        }
+
         auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Both);
 
         if (optView)
         {
-          emitJsonTrackRecord(os, id, *optView, dictionary);
+          io.emitDocument(toTrackRecordDto(id, *optView, dictionary));
         }
       }
     }
@@ -906,6 +888,11 @@ namespace ao::cli
 
       for (auto const id : trackIds)
       {
+        if (!os)
+        {
+          return;
+        }
+
         // Only the cold record says whether a Track is a segment, and plain output prints its range.
         auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Both);
 
@@ -929,18 +916,17 @@ namespace ao::cli
 
     void show(library::MusicLibrary const& ml,
               std::span<TrackId const> trackIds,
-              OutputFormat format,
               std::string const& formatExpression,
               std::size_t limit,
               std::size_t offset,
-              std::ostream& os)
+              CliIo& io)
     {
       auto const tail = trackIds.subspan(std::min(offset, trackIds.size()));
       auto const page = limit == 0 ? tail : tail.first(std::min(limit, tail.size()));
 
       if (!formatExpression.empty())
       {
-        if (format != OutputFormat::Plain)
+        if (io.format != OutputFormat::Plain)
         {
           throwCommandError(Error::Code::InvalidInput, "track show --format supports only plain output");
         }
@@ -967,6 +953,11 @@ namespace ao::cli
 
         for (auto const id : page)
         {
+          if (!io.out)
+          {
+            return;
+          }
+
           auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Both);
 
           if (optView)
@@ -977,20 +968,20 @@ namespace ao::cli
             }
 
             evaluator.evaluate(binding, *optView, formattedTrack);
-            std::println(os, "{}", formattedTrack);
+            std::println(io.out, "{}", formattedTrack);
           }
         }
 
         return;
       }
 
-      if (format == OutputFormat::Plain)
+      if (io.format == OutputFormat::Plain)
       {
-        formatPlain(ml, page, tail.size() - page.size(), os);
+        formatPlain(ml, page, tail.size() - page.size(), io.out);
       }
       else
       {
-        formatStructuredTracks(page, ml, format, os);
+        formatStructuredTracks(page, ml, io);
       }
     }
 
@@ -1173,6 +1164,11 @@ namespace ao::cli
 
       for (auto const& [id, view] : reader)
       {
+        if (!os)
+        {
+          return;
+        }
+
         dumpTrack(id, view, dictionary, raw, os);
       }
     }
@@ -1197,11 +1193,10 @@ namespace ao::cli
           auto const targetIds = resolveShowTargets(cli.musicLibrary(), snapshot, rawIds, optFilter);
           show(cli.musicLibrary(),
                targetIds,
-               cli.options().format,
                formatExpression->count() > 0 ? formatExpression->as<std::string>() : std::string{},
                limit->as<std::size_t>(),
                offset->as<std::size_t>(),
-               cli.io().out);
+               cli.io());
         });
     }
 
@@ -1226,14 +1221,7 @@ namespace ao::cli
               throwCommandError(error, "error adding track from: {}: {}", pathValue, error.message);
             }
 
-            formatTrackCreate(std::nullopt,
-                              {},
-                              trackRes->uri,
-                              trackRes->title,
-                              trackRes->artist,
-                              true,
-                              cli.options().format,
-                              cli.io().out);
+            formatTrackCreate(std::nullopt, {}, trackRes->uri, trackRes->title, trackRes->artist, true, cli.io());
             return;
           }
 
@@ -1247,8 +1235,7 @@ namespace ao::cli
                               trackRes->title,
                               trackRes->artist,
                               false,
-                              cli.options().format,
-                              cli.io().out);
+                              cli.io());
           }
           else
           {
@@ -1465,7 +1452,7 @@ namespace ao::cli
         }
 
         auto const noTagChanges = rt::EditTrackTagsReply{};
-        formatUpdateReply({}, dryRun, 0, cli.options().format, cli.io().out, hasTags ? &noTagChanges : nullptr);
+        formatUpdateReply({}, dryRun, 0, cli.io(), hasTags ? &noTagChanges : nullptr);
         return;
       }
 
@@ -1683,7 +1670,7 @@ namespace ao::cli
               throwCommandError(deleteRes.error());
             }
 
-            formatTrackDelete(*deleteRes, true, cli.options().format, cli.io().out);
+            formatTrackDelete(*deleteRes, true, cli.io());
             return;
           }
 
@@ -1691,7 +1678,7 @@ namespace ao::cli
 
           if (deleteRes)
           {
-            formatTrackDelete(*deleteRes, false, cli.options().format, cli.io().out);
+            formatTrackDelete(*deleteRes, false, cli.io());
           }
           else
           {
@@ -1709,7 +1696,7 @@ namespace ao::cli
       dumpCmd->callback(
         [&cli, dumpId, dumpRaw]
         {
-          if (cli.options().format != OutputFormat::Plain)
+          if (cli.io().format != OutputFormat::Plain)
           {
             throwCommandError(Error::Code::InvalidInput,
                               "track dump supports only plain output; use track show -O yaml/json for structured data");

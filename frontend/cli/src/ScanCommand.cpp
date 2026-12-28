@@ -123,7 +123,7 @@ namespace ao::cli
       };
     }
 
-    void printScanResult(rt::ScanPlan const& plan, bool dryRun, OutputFormat format, std::ostream& os)
+    void printScanResult(rt::ScanPlan const& plan, bool dryRun, CliIo& io)
     {
       auto const newCount = plan.count(rt::ScanClassification::New);
       auto const changedCount = plan.count(rt::ScanClassification::Changed);
@@ -135,7 +135,7 @@ namespace ao::cli
       auto const errorCount = std::ranges::count_if(plan.items(), rt::isScanFailure);
       auto const warningCount = std::ranges::count_if(plan.items(), rt::isScanNotice);
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
         auto report = ScanReportDto{
           .dryRun = dryRun,
@@ -165,11 +165,11 @@ namespace ao::cli
           }
         }
 
-        emitDocument(os, format, report);
+        io.emitDocument(report);
         return;
       }
 
-      std::println(os,
+      std::println(io.out,
                    "new {}  changed {}  moved {}  missing {}  unchanged {}  errors {}  missing-segments {}  warnings {}"
                    "  spelling-changed {}",
                    newCount,
@@ -194,21 +194,21 @@ namespace ao::cli
           continue;
         }
 
-        std::print(os, "{} ", scanClassificationName(item.classification));
+        std::print(io.out, "{} ", scanClassificationName(item.classification));
 
         if (hasRelinkSource(item))
         {
-          std::print(os, "{} -> ", item.oldUri);
+          std::print(io.out, "{} -> ", item.oldUri);
         }
 
-        std::print(os, "{}", itemLabel(item));
+        std::print(io.out, "{}", itemLabel(item));
 
         if (!item.errorMessage.empty())
         {
-          std::print(os, " {}", item.errorMessage);
+          std::print(io.out, " {}", item.errorMessage);
         }
 
-        std::println(os);
+        std::println(io.out);
       }
     }
 
@@ -298,7 +298,7 @@ namespace ao::cli
     }
 
     auto plan = std::move(*planRes);
-    printScanResult(plan, dryRun, cli.options().format, cli.io().out);
+    printScanResult(plan, dryRun, cli.io());
 
     if (dryRun)
     {
@@ -341,7 +341,7 @@ namespace ao::cli
       throwCommandError(error, "scan apply failed: {}", error.message);
     }
 
-    if (cli.options().format == OutputFormat::Plain)
+    if (cli.io().format == OutputFormat::Plain)
     {
       printApplySummary(*applyRes, cli.io().out);
 

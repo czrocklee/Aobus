@@ -156,6 +156,7 @@ Field-level notes for structured reports:
 - **`lib fingerprint --verify`:** `uri` is normalized; `status` is `match`, `mismatch`, or `pending` (before any update). `stored` is omitted for `pending`. Both `stored` and `observed` contain `{payloadLength, signature}` (`signature` is 32 lowercase hex digits in canonical byte order). `confirmation` appears only in an actionable preview; `updated` is `true` only after a confirmed write.
 - **`list add` and `list remove`:** Top-level `tag` preserves the unnormalized tag spelling decoded from the List's local filter, whereas `changes[].addedTags` and `changes[].removedTags` use NFC-normalized tag names. `targetTrackIds` lists each requested Track once. Plain output counts Tracks whose tag actually changes (`changes`), separately from forgotten positions. `list add` leaves `forgottenPositionTrackIds` empty. Neither command rewrites the stored List filter.
 - **`list delete --descendants`:** `deletedLists` is root-first `{listId, name, forgottenPositionCount, tagImpact?}`. Only the root entry can carry `tagImpact` (`{tag, taggedTrackCount, removedFromTrackCount, otherListReferences[{listId, name}]}` with NFC `tag`) when its local filter is one positive writable-tag predicate. CLI deletion keeps track tags, so `removedFromTrackCount` is `0`.
+- **String maps:** Custom metadata keys and values are strings, including names such as `nan`, `.nan`, `true` and `007`. The same rule applies to custom metadata in library YAML exports. In `lib dump --dict`, dictionary IDs are string keys in both JSON and YAML. YAML readers that previously inferred integer keys should now look up `"1"` instead of `1`.
 - **`track update`:** `changes` holds metadata field diffs (`recordingDate` as canonical date text; `credits` as diagnostic-only text, never edit input). Recording an explicit title clear on an already empty title counts as an update and adds `reason: explicitClearRecorded` with `oldValue: ""` and `newValue: ""`; clearing a nonempty title omits `reason`. `tagChanges` is present only when tag options were supplied, and `updated`/`trackIds` then report the sorted deduplicated union of metadata- and tag-mutated tracks.
 - **`lib import`:** `payloadMode` is `delta`, `metadata`, `full`, or `list-only`; `targetScope` is `library` or `lists`.
 - **`lib stats`:** `resources` counts descriptor rows (never deleted), while `resourceBytes` sums the described byte lengths of descriptors currently referenced by tracks, counting each reachable descriptor once; neither stores cover bytes in LMDB. `diskBytes` measures allocated volume bytes of database-owned files, `mapBytes` is maximum environment map capacity, and `highWaterBytes` is peak environment usage (unchanged when deleted rows return pages to the free list).
@@ -169,20 +170,27 @@ new N  changed C  moved R  missing M  unchanged U  errors E  missing-segments S 
 ```
 
 - Plain `scan --dry-run` prints one line per non-unchanged item (and any `unchanged` item carrying a diagnostic), formatting relinks as `moved {oldUri} -> {uri}` or `spelling-changed {oldUri} -> {uri}` followed by any diagnostic message. Structured dry-run items populate `oldUri` only when `type` is `moved` or `spelling-changed`. See [scan and identity](../../system/library/scan-and-identity.md) for filename and directory spelling classification.
-- Non-dry-run `scan` and `init` write `warning: {uri}: {message}` to stderr for each notice in both plain and structured modes; warnings alone keep exit status `0`. Plain mode appends post-apply counts (`Skipped ...`, `Relinked N files` combining moves and spelling updates, `N missing files need review`, `N items failed to apply`, and the deferred-fingerprinting reminder when `--defer-fingerprint` is set), while structured output emits only the plan document before apply. Any apply failure writes `scan apply failed: ...` to stderr and exits `1`.
+- Non-dry-run `scan` and `init` write `warning: {uri}: {message}` to stderr for each notice in both plain and structured modes; warnings alone keep exit status `0`. Plain mode appends post-apply counts (`Skipped ...`, `Relinked N files` combining moves and spelling updates, `N missing files need review`, `N items failed to apply`, and the deferred-fingerprinting reminder when `--defer-fingerprint` is set), while structured output emits only the plan document before apply. Any apply failure writes `scan apply failed: ...` to stderr and normally exits `1` (see [output failures](#streams-and-exit-codes)).
 - `lib fingerprint --pending` prints `fingerprinted N  skipped N  failed N`. `--verify` prints status and URI, stored identity (when present), observed identity, and either `confirmation: <token>` on an actionable preview or ` (updated)` on the status line after a confirmed write.
 - `tag list` sorts by descending frequency then ascending name; `tag show` returns the tag intersection across selected tracks. Both include the empty-name tag when present. Plain `tag list`, `tag show`, non-raw `track dump`, and tag-edit receipts from `tag add`, `tag remove`, and `track update` render tag names with the [shared tag display format](../../system/presentation/authoring.md) (`#""` for the empty tag).
 - Plain `lib import` states whether the run is a preview and prints payload version, payload mode, target scope, track/list create-update-delete counts, ignored dangling references, and kept invalid filters (including zero counts).
 
 ### Streams and exit codes
 
-| Channel / status | Contract                               |
-| ---------------- | -------------------------------------- |
-| `stdout`         | Command payload                        |
-| `stderr`         | Domain errors, warnings, `--verbose`   |
-| Exit `0`         | Success, including empty/no-op results |
-| Exit `1`         | Domain or runtime failure              |
-| Other nonzero    | CLI11 usage/parse failure (`114`, etc) |
+| Channel / status | Contract                                                                     |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `stdout`         | Command payload                                                              |
+| `stderr`         | Errors, warnings, `--verbose`                                                |
+| Exit `0`         | Success, including empty/no-op results                                       |
+| Exit `1`         | Command failure, or failed stdout with no new library revision               |
+| Exit `2`         | Failed stdout and at least one library revision committed by this invocation |
+| Other nonzero    | CLI11 usage/parse failure (`114`, etc)                                       |
+
+Command-specific exit codes assume the CLI can encode the result, write it to stdout and flush the stream. On POSIX, a closed pipe or a file size limit on redirected stdout counts as a write failure. A failed write does not cancel an operation. If the invocation committed a library revision, the CLI exits `2` and reports the last committed revision on stderr alongside any command error. For example, a scan that commits some tracks and rejects others exits `1` with working stdout and `2` if output also fails.
+
+JSON and YAML require UTF-8. The CLI rejects an unencodable document rather than substituting bytes in a path. The diagnostic gives the byte offset and a short escaped excerpt, not a literal filename. For JSON Lines, the CLI stops at the first unencodable record and flushes any earlier records before reporting the error. Check the exit code before using the result.
+
+Exit `1` does not guarantee rollback. Besides partial scans, an export may already have replaced its destination before stdout fails. Exports do not advance the library revision.
 
 ## Validation rules
 
@@ -193,8 +201,8 @@ new N  changed C  moved R  missing M  unchanged U  errors E  missing-segments S 
 - `lib verify` lists `Changed`, `MissingSegments`, `Moved`, `SpellingChanged`, `Missing`, `Error`, `Notice`, and any item with a diagnostic, but exits `1` only for `Missing` or `Error`.
 - `lib fingerprint --verify` requires an existing library (never initializes one). If the library is missing, first run `aobus -C . scan` from the music root. Previews exit `0` even on `mismatch` or `pending`; stale or inapplicable confirmations (including confirming an already matching file) exit `1` without a success document. See [scan and identity](../../system/library/scan-and-identity.md) for adoption rules.
 - `lib relink` lists only unresolved missing/new audio-identity candidates (excluding `spelling-changed` and already matched `moved` items, which `scan` applies). Committed `lib relink` writes item warnings to stderr and exits `0`. If a scan already imported the destination as a separate Track, `lib relink` cannot merge the two records. Without a stored signature, identify the audio independently before restoring the old path. A scan covers the whole root and may import other moved files as new Tracks. Follow the [recovery steps](../../user/manage-library.md#recover-a-move-without-a-stored-fingerprint) before scanning or recording fingerprints.
-- `lib resource export` resolves cover bytes without the interactive size ceiling, creates no parent directories, writes nothing on failure (`resource not found`, `resource not available`, or I/O error), and replaces an existing destination atomically only after full content is available.
-- Committing `lib import --mode restore` requires `--confirm-destructive-restore` (`--dry-run` and `merge` do not). Import apply fails if the YAML file or target library identity/revision changed after preview preparation.
+- `lib resource export` resolves cover bytes without the interactive size ceiling, creates no parent directories, and replaces an existing destination atomically only after full content is available. A missing or unavailable resource or a pre-replacement I/O error leaves the destination unchanged.
+- Committing `lib import --mode restore` requires `--confirm-destructive-restore` (`--dry-run` and `merge` do not). Import apply fails if the YAML file or target library identity/revision changed after preview preparation. Preview and apply warn on stderr about [legacy non-UTF-8 Track paths](../library/format/yaml.md#library-uri) in imported Tracks or resolved `list-only` order entries. Ignored dangling references do not trigger this warning.
 
 ## Compatibility and versioning
 

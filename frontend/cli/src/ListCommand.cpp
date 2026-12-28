@@ -263,7 +263,7 @@ namespace ao::cli
       };
     }
 
-    void emitListCollectionDocument(library::MusicLibrary const& library, OutputFormat format, std::ostream& os)
+    void emitListCollectionDocument(library::MusicLibrary const& library, CliIo& io)
     {
       auto const transaction = library.readTransaction();
       auto const reader = library.lists().reader(transaction);
@@ -274,7 +274,7 @@ namespace ao::cli
         dto.lists.push_back(toListRecordDto(id, view));
       }
 
-      emitDocument(os, format, dto);
+      io.emitDocument(dto);
     }
 
     rt::TrackSourceLease acquireListSource(CliRuntime& cli, ListId const listId)
@@ -373,10 +373,10 @@ namespace ao::cli
       auto const rows = resolveRows(snapshot, ids);
       auto const order = snapshot.listOrderTrackIds(listId);
 
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
         auto const dto = toListDetailDto(*optNode, order, rows);
-        emitDocument(cli.io().out, cli.options().format, ListDetailDocumentDto{.list = dto});
+        cli.io().emitDocument(ListDetailDocumentDto{.list = dto});
         return;
       }
 
@@ -419,18 +419,16 @@ namespace ao::cli
                                  rt::ListDraft const& draft,
                                  bool const dryRun)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
-        emitDocument(cli.io().out,
-                     cli.options().format,
-                     ListCreateReportDto{
-                       .action = "create",
-                       .dryRun = dryRun,
-                       .optListId = optListId,
-                       .name = draft.name,
-                       .parentId = draft.parentId,
-                       .filter = draft.expression,
-                     });
+        cli.io().emitDocument(ListCreateReportDto{
+          .action = "create",
+          .dryRun = dryRun,
+          .optListId = optListId,
+          .name = draft.name,
+          .parentId = draft.parentId,
+          .filter = draft.expression,
+        });
         return;
       }
 
@@ -486,17 +484,15 @@ namespace ao::cli
                                  rt::UpdateListReply const& reply,
                                  bool const dryRun)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
-        emitDocument(cli.io().out,
-                     cli.options().format,
-                     ListUpdateReportDto{
-                       .action = "update",
-                       .dryRun = dryRun,
-                       .listId = listId,
-                       .changed = reply.changed,
-                       .fields = reply.fieldChanges,
-                     });
+        cli.io().emitDocument(ListUpdateReportDto{
+          .action = "update",
+          .dryRun = dryRun,
+          .listId = listId,
+          .changed = reply.changed,
+          .fields = reply.fieldChanges,
+        });
         return;
       }
 
@@ -552,17 +548,15 @@ namespace ao::cli
 
     void printListDeleteMutation(CliRuntime& cli, rt::DeleteListReply const& reply, bool const dryRun)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
-        emitDocument(cli.io().out,
-                     cli.options().format,
-                     ListDeleteReportDto{
-                       .action = "delete",
-                       .dryRun = dryRun,
-                       .listId = reply.listId,
-                       .name = reply.name,
-                       .forgottenPositionCount = reply.orderTrackIdCount,
-                     });
+        cli.io().emitDocument(ListDeleteReportDto{
+          .action = "delete",
+          .dryRun = dryRun,
+          .listId = reply.listId,
+          .name = reply.name,
+          .forgottenPositionCount = reply.orderTrackIdCount,
+        });
         return;
       }
 
@@ -576,7 +570,7 @@ namespace ao::cli
 
     void printListDeleteSubtreeMutation(CliRuntime& cli, rt::DeleteListSubtreeReply const& reply, bool const dryRun)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
         auto report = ListDeleteSubtreeReportDto{
           .action = "delete-subtree",
@@ -595,7 +589,7 @@ namespace ao::cli
           });
         }
 
-        emitDocument(cli.io().out, cli.options().format, report);
+        cli.io().emitDocument(report);
         return;
       }
 
@@ -663,9 +657,9 @@ namespace ao::cli
 
     void printListMembershipMutation(CliRuntime& cli, ListMembershipReportDto const& report)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
-        emitDocument(cli.io().out, cli.options().format, report);
+        cli.io().emitDocument(report);
         return;
       }
 
@@ -857,9 +851,9 @@ namespace ao::cli
 
     void printListOrderMutation(CliRuntime& cli, ListOrderReportDto const& report)
     {
-      if (cli.options().format != OutputFormat::Plain)
+      if (cli.io().format != OutputFormat::Plain)
       {
-        emitDocument(cli.io().out, cli.options().format, report);
+        cli.io().emitDocument(report);
         return;
       }
 
@@ -946,9 +940,9 @@ namespace ao::cli
                              });
     }
 
-    void dumpLists(library::MusicLibrary const& library, bool const raw, OutputFormat const format, std::ostream& os)
+    void dumpLists(library::MusicLibrary const& library, bool const raw, CliIo& io)
     {
-      if (raw && format != OutputFormat::Plain)
+      if (raw && io.format != OutputFormat::Plain)
       {
         throwCommandError(Error::Code::InvalidInput, "list dump --raw supports only plain output");
       }
@@ -959,30 +953,30 @@ namespace ao::cli
 
       for (auto const& [id, view] : reader)
       {
-        if (format != OutputFormat::Plain && !raw)
+        if (io.format != OutputFormat::Plain && !raw)
         {
           dto.lists.push_back(toListRecordDto(id, view));
         }
         else if (raw)
         {
-          std::println(os, "List ID: {}", id);
-          hexDump(view.rawData(), os);
+          std::println(io.out, "List ID: {}", id);
+          hexDump(view.rawData(), io.out);
         }
         else
         {
-          std::println(os, "List ID: {}", id);
-          std::println(os, "  Name: {}", view.name());
-          std::println(os, "  Description: {}", view.description());
-          std::print(os, "  Parent: ");
-          printParent(os, view.parentId());
-          std::println(os, "  Filter: {}", view.filter());
-          std::println(os, "  Saved positions: {}", view.orderTrackIds().size());
+          std::println(io.out, "List ID: {}", id);
+          std::println(io.out, "  Name: {}", view.name());
+          std::println(io.out, "  Description: {}", view.description());
+          std::print(io.out, "  Parent: ");
+          printParent(io.out, view.parentId());
+          std::println(io.out, "  Filter: {}", view.filter());
+          std::println(io.out, "  Saved positions: {}", view.orderTrackIds().size());
         }
       }
 
-      if (format != OutputFormat::Plain && !raw)
+      if (io.format != OutputFormat::Plain && !raw)
       {
-        emitDocument(os, format, dto);
+        io.emitDocument(dto);
       }
     }
   } // namespace
@@ -1001,13 +995,13 @@ namespace ao::cli
         {
           printListDetail(cli, ListId{showId->as<std::uint32_t>()});
         }
-        else if (cli.options().format == OutputFormat::Plain)
+        else if (cli.io().format == OutputFormat::Plain)
         {
           printListsPlain(cli.musicLibrary(), cli.io().out);
         }
         else
         {
-          emitListCollectionDocument(cli.musicLibrary(), cli.options().format, cli.io().out);
+          emitListCollectionDocument(cli.musicLibrary(), cli.io());
         }
       });
 
@@ -1145,7 +1139,6 @@ namespace ao::cli
 
     auto* dump = list->add_subcommand("dump", "Dump lists from database");
     auto const* dumpRaw = addBooleanFlag(*dump, "--raw", "hex dump raw bytes");
-    dump->callback([&cli, dumpRaw]
-                   { dumpLists(cli.musicLibrary(), dumpRaw->count() > 0, cli.options().format, cli.io().out); });
+    dump->callback([&cli, dumpRaw] { dumpLists(cli.musicLibrary(), dumpRaw->count() > 0, cli.io()); });
   }
 } // namespace ao::cli

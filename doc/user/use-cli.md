@@ -44,7 +44,10 @@ Initialize, scan, inspect, query, export, and update an Aobus library from a she
 | Standard error (`stderr`)  | Error diagnostics and `--verbose` progress output.                            |
 | Exit `0`                   | Command succeeded (including empty query results and no-op updates).          |
 | Exit `1`                   | Library, validation, I/O, or runtime failure.                                 |
+| Exit `2`                   | The library changed, but the CLI could not deliver the result.                |
 | Nonzero parser code        | Invalid command-line flags or arguments rejected by the CLI parser.           |
+
+**Do not retry a write automatically on exit `2`.** Check the library first. Stderr gives the last committed revision; stdout may be incomplete. A scan can also commit some tracks and exit `1` if other files fail. See [streams and exit codes](../reference/cli/command.md#streams-and-exit-codes).
 
 ## Related documents
 

@@ -50,9 +50,9 @@
 #include <expected>
 #include <filesystem>
 #include <format>
-#include <iostream>
 #include <map>
 #include <optional>
+#include <ostream>
 #include <print>
 #include <span>
 #include <string>
@@ -140,60 +140,58 @@ namespace ao::cli
       std::println(os, "Created:      {}", formatTimestamp(header.createdTime));
     }
 
-    void printMetadata(library::MusicLibrary const& ml, OutputFormat format, std::ostream& os)
+    void printMetadata(library::MusicLibrary const& ml, CliIo& io)
     {
-      if (format == OutputFormat::Plain)
+      if (io.format == OutputFormat::Plain)
       {
-        printMetadataPlain(ml, os);
+        printMetadataPlain(ml, io.out);
         return;
       }
 
-      emitDocument(os, format, toLibraryMetadataDto(ml));
+      io.emitDocument(toLibraryMetadataDto(ml));
     }
 
-    void printLibraryExport(std::ostream& os, OutputFormat format, std::string const& path, std::string const& modeStr)
+    void printLibraryExport(CliIo& io, std::string const& path, std::string const& modeStr)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, LibraryExportDto{.action = "export", .path = path, .mode = modeStr});
+        io.emitDocument(LibraryExportDto{.action = "export", .path = path, .mode = modeStr});
         return;
       }
 
-      std::println(os, "Library exported to '{}' using mode '{}'.", path, modeStr);
+      std::println(io.out, "Library exported to '{}' using mode '{}'.", path, modeStr);
     }
 
-    void printLibraryImport(std::ostream& os,
-                            OutputFormat format,
+    void printLibraryImport(CliIo& io,
                             std::string const& path,
                             std::string const& modeStr,
                             bool dryRun,
                             rt::ImportReport const& report)
     {
-      if (format != OutputFormat::Plain)
+      auto const* const targetScope = report.targetScope == rt::ImportTargetScope::Library ? "library" : "lists";
+
+      if (io.format != OutputFormat::Plain)
       {
-        auto const* const targetScope = report.targetScope == rt::ImportTargetScope::Library ? "library" : "lists";
-        emitDocument(os,
-                     format,
-                     ImportReportDto{
-                       .action = "import",
-                       .path = path,
-                       .mode = modeStr,
-                       .payloadVersion = report.payloadVersion,
-                       .payloadMode = std::string{rt::exportModeName(report.payloadMode)},
-                       .targetScope = targetScope,
-                       .dryRun = dryRun,
-                       .tracksCreated = report.tracksCreated,
-                       .tracksUpdated = report.tracksUpdated,
-                       .tracksDeleted = report.tracksDeleted,
-                       .listsCreated = report.listsCreated,
-                       .listsDeleted = report.listsDeleted,
-                       .danglingReferencesIgnored = report.danglingReferencesIgnored,
-                       .invalidFiltersKept = report.invalidFiltersKept,
-                     });
+        io.emitDocument(ImportReportDto{
+          .action = "import",
+          .path = path,
+          .mode = modeStr,
+          .payloadVersion = report.payloadVersion,
+          .payloadMode = std::string{rt::exportModeName(report.payloadMode)},
+          .targetScope = targetScope,
+          .dryRun = dryRun,
+          .tracksCreated = report.tracksCreated,
+          .tracksUpdated = report.tracksUpdated,
+          .tracksDeleted = report.tracksDeleted,
+          .listsCreated = report.listsCreated,
+          .listsDeleted = report.listsDeleted,
+          .danglingReferencesIgnored = report.danglingReferencesIgnored,
+          .invalidFiltersKept = report.invalidFiltersKept,
+        });
         return;
       }
 
-      auto const* const targetScope = report.targetScope == rt::ImportTargetScope::Library ? "library" : "lists";
+      auto& os = io.out;
       std::println(os, "Library import{} for '{}' using strategy '{}'.", dryRun ? " preview" : "", path, modeStr);
       std::println(os,
                    "Payload: YAML v{}, mode '{}', target scope '{}'.",
@@ -212,11 +210,7 @@ namespace ao::cli
         report.invalidFiltersKept);
     }
 
-    void exportLib(CliRuntime& cli,
-                   std::string const& path,
-                   std::string const& modeStr,
-                   OutputFormat format,
-                   std::ostream& os)
+    void exportLib(CliRuntime& cli, std::string const& path, std::string const& modeStr)
     {
       auto mode = rt::ExportMode::Full;
 
@@ -251,16 +245,14 @@ namespace ao::cli
         throwCommandError(error, "export failed: {}", error.message);
       }
 
-      printLibraryExport(os, format, path, modeStr);
+      printLibraryExport(cli.io(), path, modeStr);
     }
 
     void importLib(CliRuntime& cli,
                    std::string const& path,
                    std::string const& modeStr,
                    bool dryRun,
-                   bool confirmDestructiveRestore,
-                   OutputFormat format,
-                   std::ostream& os)
+                   bool confirmDestructiveRestore)
     {
       auto mode = rt::ImportMode::Restore;
 
@@ -292,9 +284,16 @@ namespace ao::cli
         throwCommandError(error, "import failed: {}", error.message);
       }
 
+      if (planRes->report().hasNonUtf8TrackUri)
+      {
+        std::println(cli.io().err,
+                     "warning: this import references non-UTF-8 Track paths. YAML exports containing these paths "
+                     "will fail. Keep the original backup.");
+      }
+
       if (dryRun)
       {
-        printLibraryImport(os, format, path, modeStr, true, planRes->report());
+        printLibraryImport(cli.io(), path, modeStr, true, planRes->report());
         return;
       }
 
@@ -306,7 +305,7 @@ namespace ao::cli
         throwCommandError(error, "import failed: {}", error.message);
       }
 
-      printLibraryImport(os, format, path, modeStr, false, *res);
+      printLibraryImport(cli.io(), path, modeStr, false, *res);
     }
 
     std::string_view formatFileStatus(library::FileStatus status)
@@ -403,16 +402,17 @@ namespace ao::cli
       return stats;
     }
 
-    void printStats(library::MusicLibrary const& ml, OutputFormat format, std::ostream& os)
+    void printStats(library::MusicLibrary const& ml, CliIo& io)
     {
       auto const stats = collectStats(ml);
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, stats);
+        io.emitDocument(stats);
         return;
       }
 
+      auto& os = io.out;
       std::println(os, "tracks: {}", stats.tracks);
       std::println(os, "lists: {}", stats.lists);
       std::println(os, "resources: {}", stats.resources);
@@ -618,9 +618,9 @@ namespace ao::cli
       };
     }
 
-    void printVerifyIssues(std::vector<rt::ScanItem> const& issues, bool failed, OutputFormat format, std::ostream& os)
+    void printVerifyIssues(std::vector<rt::ScanItem> const& issues, bool failed, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
         auto report = VerifyReportDto{.ok = !failed};
         report.issues.reserve(issues.size());
@@ -630,9 +630,11 @@ namespace ao::cli
           report.issues.push_back(toVerifyIssueDto(item));
         }
 
-        emitDocument(os, format, report);
+        io.emitDocument(report);
         return;
       }
+
+      auto& os = io.out;
 
       if (issues.empty())
       {
@@ -653,7 +655,7 @@ namespace ao::cli
       }
     }
 
-    void verifyLibrary(library::MusicLibrary const& ml, OutputFormat format, std::ostream& os)
+    void verifyLibrary(library::MusicLibrary const& ml, CliIo& io)
     {
       auto scanService = rt::LibraryScan{ml};
       auto planRes = scanService.buildPlan();
@@ -678,7 +680,7 @@ namespace ao::cli
         issues.push_back(item);
       }
 
-      printVerifyIssues(issues, failed, format, os);
+      printVerifyIssues(issues, failed, io);
 
       if (failed)
       {
@@ -843,15 +845,17 @@ namespace ao::cli
       return dto;
     }
 
-    void printRelinkCandidates(rt::ScanPlan const& plan, OutputFormat format, std::ostream& os)
+    void printRelinkCandidates(rt::ScanPlan const& plan, CliIo& io)
     {
       auto const dto = toRelinkListDto(plan);
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, dto);
+        io.emitDocument(dto);
         return;
       }
+
+      auto& os = io.out;
 
       if (dto.missing.empty() && dto.newFiles.empty())
       {
@@ -949,23 +953,21 @@ namespace ao::cli
       return makeRelinkCandidate(*missingItem, newUri);
     }
 
-    void printRelinkApply(RelinkCandidateDto const& candidate, bool dryRun, OutputFormat format, std::ostream& os)
+    void printRelinkApply(RelinkCandidateDto const& candidate, bool dryRun, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os,
-                     format,
-                     RelinkApplyDto{
-                       .dryRun = dryRun,
-                       .oldUri = candidate.oldUri,
-                       .newUri = candidate.newUri,
-                       .trackId = candidate.trackId,
-                       .optTrackIds = candidate.optTrackIds,
-                     });
+        io.emitDocument(RelinkApplyDto{
+          .dryRun = dryRun,
+          .oldUri = candidate.oldUri,
+          .newUri = candidate.newUri,
+          .trackId = candidate.trackId,
+          .optTrackIds = candidate.optTrackIds,
+        });
         return;
       }
 
-      std::println(os,
+      std::println(io.out,
                    "relinked {} -> {}{}{}",
                    candidate.oldUri,
                    candidate.newUri,
@@ -1005,16 +1007,11 @@ namespace ao::cli
       co_return Result<>{};
     }
 
-    void applyRelink(CliRuntime& cli,
-                     rt::ScanPlan relinkPlan,
-                     RelinkCandidateDto const& candidate,
-                     bool dryRun,
-                     OutputFormat format,
-                     std::ostream& os)
+    void applyRelink(CliRuntime& cli, rt::ScanPlan relinkPlan, RelinkCandidateDto const& candidate, bool dryRun)
     {
       if (dryRun)
       {
-        printRelinkApply(candidate, true, format, os);
+        printRelinkApply(candidate, true, cli.io());
         return;
       }
 
@@ -1041,15 +1038,13 @@ namespace ao::cli
         std::println(cli.io().err, "{}", notice);
       }
 
-      printRelinkApply(candidate, false, format, os);
+      printRelinkApply(candidate, false, cli.io());
     }
 
     void relinkLibrary(CliRuntime& cli,
                        std::optional<std::string> const& optOldUri,
                        std::optional<std::string> const& optNewUri,
-                       bool dryRun,
-                       OutputFormat format,
-                       std::ostream& os)
+                       bool dryRun)
     {
       auto const& ml = cli.musicLibrary();
       auto scanService = rt::LibraryScan{ml};
@@ -1065,7 +1060,7 @@ namespace ao::cli
 
       if (!optOldUri && !optNewUri)
       {
-        printRelinkCandidates(plan, format, os);
+        printRelinkCandidates(plan, cli.io());
         return;
       }
 
@@ -1085,7 +1080,7 @@ namespace ao::cli
         throwCommandError(error, "relink plan rejected: {}", error.message);
       }
 
-      applyRelink(cli, std::move(*relinkPlanRes), candidate, dryRun, format, os);
+      applyRelink(cli, std::move(*relinkPlanRes), candidate, dryRun);
     }
 
     void printBackfillFailure(rt::AudioIdentityIndexFailure const& failure, std::ostream& err)
@@ -1099,26 +1094,28 @@ namespace ao::cli
       std::println(err, "failed to {} {}: {}", failure.stage, failure.uri, failure.message);
     }
 
-    void printFingerprintReport(rt::AudioIdentityIndexResult const& result, OutputFormat format, std::ostream& os)
+    void printFingerprintReport(rt::AudioIdentityIndexResult const& result, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os,
-                     format,
-                     FingerprintReportDto{
-                       .completed = result.completedCount,
-                       .skipped = result.skippedCount,
-                       .failures = result.failureCount,
-                     });
+        io.emitDocument(FingerprintReportDto{
+          .completed = result.completedCount,
+          .skipped = result.skippedCount,
+          .failures = result.failureCount,
+        });
         return;
       }
 
-      std::println(
-        os, "fingerprinted {}  skipped {}  failed {}", result.completedCount, result.skippedCount, result.failureCount);
+      std::println(io.out,
+                   "fingerprinted {}  skipped {}  failed {}",
+                   result.completedCount,
+                   result.skippedCount,
+                   result.failureCount);
     }
 
-    void fingerprintPending(CliRuntime& cli, bool verbose, OutputFormat format, std::ostream& os, std::ostream& err)
+    void fingerprintPending(CliRuntime& cli, bool verbose)
     {
+      auto& err = cli.io().err;
       // The CLI drives its callback loop until the coordinated maintenance
       // operation reaches a terminal result. Diagnostic callbacks remain
       // worker-produced and indexer-serialized.
@@ -1142,7 +1139,7 @@ namespace ao::cli
         throwCommandError(error, "fingerprint failed: {}", error.message);
       }
 
-      printFingerprintReport(*res, format, os);
+      printFingerprintReport(*res, cli.io());
     }
 
     std::string_view fingerprintStatusName(rt::AudioFingerprintStatus status)
@@ -1165,7 +1162,7 @@ namespace ao::cli
       };
     }
 
-    void printFingerprintVerification(rt::AudioFingerprintReport const& report, OutputFormat format, std::ostream& os)
+    void printFingerprintVerification(rt::AudioFingerprintReport const& report, CliIo& io)
     {
       auto const dto = FingerprintVerificationDto{
         .uri = report.uri,
@@ -1176,12 +1173,13 @@ namespace ao::cli
         .updated = report.updated,
       };
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, dto);
+        io.emitDocument(dto);
         return;
       }
 
+      auto& os = io.out;
       std::println(os, "{} {}{}", dto.status, dto.uri, dto.updated ? " (updated)" : "");
 
       if (dto.optStored)
@@ -1218,7 +1216,7 @@ namespace ao::cli
         throwCommandError(error, "fingerprint verification failed: {}", error.message);
       }
 
-      printFingerprintVerification(*res, cli.options().format, cli.io().out);
+      printFingerprintVerification(*res, cli.io());
     }
 
     std::vector<ResourceRecordDto> resourceRecords(library::MusicLibrary const& ml)
@@ -1235,11 +1233,11 @@ namespace ao::cli
       return records;
     }
 
-    void listResources(library::MusicLibrary const& ml, OutputFormat format, std::ostream& os)
+    void listResources(library::MusicLibrary const& ml, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, ResourceListDto{.resources = resourceRecords(ml)});
+        io.emitDocument(ResourceListDto{.resources = resourceRecords(ml)});
         return;
       }
 
@@ -1248,26 +1246,20 @@ namespace ao::cli
 
       for (auto const& [id, descriptor] : reader)
       {
-        std::println(os, "{}  {}", id.raw(), descriptor.byteLength);
+        std::println(io.out, "{}  {}", id.raw(), descriptor.byteLength);
       }
     }
 
-    void printResourceExport(ResourceId id,
-                             std::filesystem::path const& path,
-                             std::size_t size,
-                             OutputFormat format,
-                             std::ostream& os)
+    void printResourceExport(ResourceId id, std::filesystem::path const& path, std::size_t size, CliIo& io)
     {
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(
-          os,
-          format,
+        io.emitDocument(
           ResourceExportDto{.id = id, .output = utility::pathToUtf8(path), .size = static_cast<std::uint64_t>(size)});
         return;
       }
 
-      std::println(os, "exported resource: {} {}", id, utility::pathToUtf8(path));
+      std::println(io.out, "exported resource: {} {}", id, utility::pathToUtf8(path));
     }
 
     /**
@@ -1288,11 +1280,7 @@ namespace ao::cli
      * row no source could reproduce; the row lookup takes its own transaction,
      * after the walk, and only on this path.
      */
-    void exportResource(CliRuntime& cli,
-                        ResourceId id,
-                        std::filesystem::path const& path,
-                        OutputFormat format,
-                        std::ostream& os)
+    void exportResource(CliRuntime& cli, ResourceId id, std::filesystem::path const& path)
     {
       auto res = cli.runTask(cli.core().readResourceBytesForExportAsync(id));
 
@@ -1334,7 +1322,7 @@ namespace ao::cli
         throwCommandError(Error::Code::IoError, "failed to write resource output: {}", utility::pathToUtf8(path));
       }
 
-      printResourceExport(id, path, bytes.size(), format, os);
+      printResourceExport(id, path, bytes.size(), cli.io());
     }
   } // namespace
 
@@ -1626,23 +1614,22 @@ namespace ao::cli
                  bool metadataFlag,
                  bool resourcesFlag,
                  bool raw,
-                 OutputFormat format,
-                 std::ostream& os)
+                 CliIo& io)
     {
-      if (raw && format != OutputFormat::Plain)
+      if (raw && io.format != OutputFormat::Plain)
       {
         throwCommandError(Error::Code::InvalidInput, "lib dump --raw supports only plain output");
       }
 
       bool const all = !(dictionaryFlag || manifestFlag || metadataFlag || resourcesFlag);
 
-      if (format != OutputFormat::Plain)
+      if (io.format != OutputFormat::Plain)
       {
-        emitDocument(os, format, toLibraryDumpDto(ml, all, dictionaryFlag, manifestFlag, metadataFlag, resourcesFlag));
+        io.emitDocument(toLibraryDumpDto(ml, all, dictionaryFlag, manifestFlag, metadataFlag, resourcesFlag));
         return;
       }
 
-      dumpLibSections(ml, all, dictionaryFlag, manifestFlag, metadataFlag, resourcesFlag, raw, os);
+      dumpLibSections(ml, all, dictionaryFlag, manifestFlag, metadataFlag, resourcesFlag, raw, io.out);
     }
   } // namespace
 
@@ -1652,13 +1639,13 @@ namespace ao::cli
     lib->require_subcommand(1);
 
     lib->add_subcommand("show", "Show library information")
-      ->callback([&cli] { printMetadata(cli.musicLibrary(), cli.options().format, cli.io().out); });
+      ->callback([&cli] { printMetadata(cli.musicLibrary(), cli.io()); });
 
     lib->add_subcommand("stats", "Show library statistics")
-      ->callback([&cli] { printStats(cli.musicLibrary(), cli.options().format, cli.io().out); });
+      ->callback([&cli] { printStats(cli.musicLibrary(), cli.io()); });
 
     lib->add_subcommand("verify", "Verify library files against the manifest")
-      ->callback([&cli] { verifyLibrary(cli.musicLibrary(), cli.options().format, cli.io().out); });
+      ->callback([&cli] { verifyLibrary(cli.musicLibrary(), cli.io()); });
 
     auto* relinkCmd = lib->add_subcommand("relink", "List or apply explicit file relinks");
     auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path");
@@ -1680,7 +1667,7 @@ namespace ao::cli
           optTo = relinkTo->as<std::string>();
         }
 
-        relinkLibrary(cli, optFrom, optTo, isDryRun(relinkDryRun), cli.options().format, cli.io().out);
+        relinkLibrary(cli, optFrom, optTo, isDryRun(relinkDryRun));
       });
 
     auto* fingerprintCmd = lib->add_subcommand("fingerprint", "Backfill or verify manifest audio identity");
@@ -1715,7 +1702,7 @@ namespace ao::cli
             throwCommandError(Error::Code::InvalidInput, "--confirm requires --verify");
           }
 
-          fingerprintPending(cli, verbose, cli.options().format, cli.io().out, cli.io().err);
+          fingerprintPending(cli, verbose);
           return;
         }
 
@@ -1732,12 +1719,8 @@ namespace ao::cli
     auto const* exportPath = exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->required();
     auto const* exportMode =
       exportCmd->add_option("-m,--mode", "Export mode (delta, metadata, full, list-only)")->default_val("full");
-    exportCmd->callback(
-      [&cli, exportPath, exportMode]
-      {
-        exportLib(
-          cli, exportPath->as<std::string>(), exportMode->as<std::string>(), cli.options().format, cli.io().out);
-      });
+    exportCmd->callback([&cli, exportPath, exportMode]
+                        { exportLib(cli, exportPath->as<std::string>(), exportMode->as<std::string>()); });
 
     auto* importCmd = lib->add_subcommand("import", "Import library from YAML");
     auto const* importPath = importCmd->add_option("input,-i,--input", "Input YAML file path")->required();
@@ -1754,9 +1737,7 @@ namespace ao::cli
                   importPath->as<std::string>(),
                   importMode->as<std::string>(),
                   isDryRun(importDryRun),
-                  importConfirmRestore->count() > 0,
-                  cli.options().format,
-                  cli.io().out);
+                  importConfirmRestore->count() > 0);
       });
 
     auto* dumpCmd = lib->add_subcommand("dump", "Dump infrastructure databases");
@@ -1775,15 +1756,14 @@ namespace ao::cli
                 dumpMetadataFlag->count() > 0,
                 dumpResources->count() > 0,
                 dumpRaw->count() > 0,
-                cli.options().format,
-                cli.io().out);
+                cli.io());
       });
 
     auto* resource = lib->add_subcommand("resource", "Library resource commands");
     resource->require_subcommand(1);
 
     resource->add_subcommand("list", "List resources")
-      ->callback([&cli] { listResources(cli.musicLibrary(), cli.options().format, cli.io().out); });
+      ->callback([&cli] { listResources(cli.musicLibrary(), cli.io()); });
 
     auto* resourceExport = resource->add_subcommand("export", "Export a resource to a file");
     auto const* resourceExportId = resourceExport->add_option("id", "resource id")->required();
@@ -1791,11 +1771,8 @@ namespace ao::cli
     resourceExport->callback(
       [&cli, resourceExportId, resourceExportPath]
       {
-        exportResource(cli,
-                       ResourceId{resourceExportId->as<std::uint32_t>()},
-                       resourceExportPath->as<std::filesystem::path>(),
-                       cli.options().format,
-                       cli.io().out);
+        exportResource(
+          cli, ResourceId{resourceExportId->as<std::uint32_t>()}, resourceExportPath->as<std::filesystem::path>());
       });
   }
 } // namespace ao::cli

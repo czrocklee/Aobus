@@ -271,7 +271,10 @@ test_suite(
 
 test_suite(
     name = "cli_tests",
-    tests = ["//frontend/cli:cli_test"],
+    tests = [
+        "//frontend/cli:cli_test",
+        "//frontend/cli:output_process_test",
+    ],
 )
 
 test_suite(

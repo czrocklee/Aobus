@@ -23,6 +23,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#ifndef _WIN32
+#include "library/testing/TrackTestSupport.h"
+#endif
+
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -961,6 +965,101 @@ library:
     result = target.run({"track", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Test Title"));
+  }
+
+#ifndef _WIN32
+  TEST_CASE("CLI - a non-UTF-8 URI stops structured output before the invalid record")
+  {
+    auto const fixture = CliFixture{};
+    fixture.addTrack(library::test::TrackSpec{.uri = "first.flac"});
+    fixture.addTrack(library::test::TrackSpec{.uri = "bad-\xff.flac"});
+    fixture.addTrack(library::test::TrackSpec{.uri = "last.flac"});
+    checkDomainFailure(fixture.run({"-Oyaml", "track", "show"}), R"(bad-\x{ff}.flac)");
+    auto const lines = fixture.run({"-Ojson", "track", "show"});
+    CHECK(lines.status == 1);
+    CHECK(contains(lines.err, "UTF-8"));
+    CHECK_FALSE(contains(lines.err, "failed to write stdout"));
+
+    auto const first = fixture.run({"-Ojson", "track", "show", "1"});
+    REQUIRE(first.status == 0);
+    REQUIRE_FALSE(first.out.empty());
+    CHECK(lines.out == first.out);
+
+    for (auto const* format : {"-Ojson", "-Oyaml"})
+    {
+      CAPTURE(format);
+      auto const result = fixture.run({format, "lib", "verify"});
+      checkDomainFailure(result, "library verification failed");
+      CHECK(contains(result.err, R"(bad-\x{ff}.flac)"));
+    }
+  }
+#endif
+
+  TEST_CASE("CLI - control characters survive structured output and full library restore")
+  {
+    auto const source = CliFixture{};
+    source.copyAudio("basic_metadata.flac", "track.flac");
+    REQUIRE(source.run({"init"}).status == 0);
+    constexpr auto kControls = std::string_view{"\x01\x02\x03\x1b"};
+    auto const edit = source.run({
+      "-Ojson",
+      "track",
+      "update",
+      "1",
+      "--title",
+      "a\x01z",
+      "--add-tag",
+      "tag\x1b",
+      "--set",
+      "key\x02=value\x03",
+      "--set",
+      "true=007",
+    });
+    REQUIRE(edit.status == 0);
+    CHECK(edit.out.find_first_of(kControls) == std::string::npos);
+    auto const receipt = parseYaml(edit.out);
+    auto newValues = std::map<std::string_view, std::string_view>{};
+
+    for (auto const field : receipt.rootref()["changes"][0]["fields"].children())
+    {
+      newValues.emplace(yaml::scalarView(field["field"]), yaml::scalarView(field["newValue"]));
+    }
+
+    CHECK(newValues.at("title") == "a\x01z");
+    CHECK(newValues.at("custom.key\x02") == "value\x03");
+    CHECK(newValues.at("custom.true") == "007");
+    CHECK(yaml::scalarView(receipt.rootref()["tagChanges"][0]["addedTags"][0]) == "tag\x1b");
+
+    auto const path = source.root() / "full.yaml";
+    REQUIRE(source.run({"lib", "export", path.string()}).status == 0);
+    auto const backup = ao::test::readFile(path);
+    CHECK(backup.find_first_of(kControls) == std::string::npos);
+    auto const exported = parseYaml(backup);
+    auto const custom = exported.rootref()["library"]["tracks"][0]["custom"]["true"];
+    REQUIRE(custom.readable());
+    CHECK(custom.is_key_quoted());
+    CHECK(custom.is_val_quoted());
+
+    auto const target = CliFixture{};
+    REQUIRE(target.run({"lib", "import", "--mode", "restore", "--confirm-destructive-restore", path.string()}).status ==
+            0);
+
+    for (std::string_view const format : {"json", "yaml"})
+    {
+      CAPTURE(format);
+      auto const result = target.run({"-O", format, "track", "show"});
+      REQUIRE(result.status == 0);
+      CHECK(result.out.find_first_of(kControls) == std::string::npos);
+      auto const tree = parseYaml(result.out);
+      auto const track = format == "json" ? tree.rootref() : tree.rootref()["tracks"][0];
+      CHECK(yaml::scalarView(track["title"]) == "a\x01z");
+      CHECK(yaml::scalarView(track["tags"][0]) == "tag\x1b");
+      CHECK(yaml::scalarView(track["custom"]["key\x02"]) == "value\x03");
+      auto const entry = track["custom"]["true"];
+      CHECK(yaml::scalarView(entry) == "007");
+      CHECK(entry.is_key_quoted());
+      CHECK(entry.is_val_quoted());
+    }
   }
 
   TEST_CASE("CLI - malformed restore confirmation does not replace the target lists")

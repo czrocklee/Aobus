@@ -34,13 +34,6 @@ namespace ao::cli
   struct CliOptions final
   {
     std::filesystem::path root{"."};
-    OutputFormat format = OutputFormat::Plain;
-  };
-
-  struct CliIo final
-  {
-    std::ostream& out;
-    std::ostream& err;
   };
 
   // Confined to the CLI invocation thread. Composition-root shutdown is
@@ -70,6 +63,9 @@ namespace ao::cli
     rt::Library const& library();
     // On first open, require an initialized library database rather than creating one.
     rt::LibraryJobs& existingLibraryJobs();
+
+    // The latest revision committed by this invocation, without opening storage.
+    std::optional<std::uint64_t> committedRevision() const noexcept;
 
     // Pumps the owner loop; a task submitted after stop is rejected with async::OperationCancelled.
     void runTask(async::Task<void> task);
