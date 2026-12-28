@@ -4,8 +4,8 @@
 #include "playback/SeekControl.h"
 
 #include "platform/ScopedBooleanFlag.h"
+#include "playback/PlaybackFrameTime.h"
 #include <ao/rt/playback/PlaybackService.h>
-#include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 #include <ao/uimodel/playback/seek/SeekStep.h>
@@ -128,13 +128,6 @@ namespace ao::winui
 
       return false;
     }
-
-    uimodel::FrameClock::TimePoint currentFrameTime() noexcept
-    {
-      auto const microsDuration =
-        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch());
-      return uimodel::FrameClock::fromMicros(microsDuration.count());
-    }
   } // namespace
 
   SeekControl::SeekControl(SeekControlConfig config, ao::rt::PlaybackService& playback)
@@ -144,7 +137,6 @@ namespace ao::winui
     , _finalSeekTimer{_slider.DispatcherQueue().CreateTimer()}
     , _pointerCallbackStatePtr{std::make_shared<PointerCallbackState>(this)}
     , _loaded{_slider.IsLoaded()}
-    , _presentationActive{config.presentationActive}
   {
     _finalSeekTimer.Interval(kFinalSeekDebounceInterval);
     _finalSeekTimer.IsRepeating(false);
@@ -158,7 +150,7 @@ namespace ao::winui
       [this](winrt::Windows::Foundation::IInspectable const&,
              winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs const& args)
       {
-        if (_updating || !_loaded || !_presentationActive || !_viewModelPtr)
+        if (_updating || !_loaded || !_viewModelPtr)
         {
           return;
         }
@@ -167,7 +159,7 @@ namespace ao::winui
         {
           // The native Slider still owns the old drag. Discard its value and
           // restore the live thumb in the same notification, until it ends.
-          setSliderValue(_interpolator.interpolateElapsed(currentFrameTime()));
+          setSliderValue(_interpolator.interpolateElapsed(playbackFrameTime()));
           return;
         }
 
@@ -240,12 +232,7 @@ namespace ao::winui
       {
         _loaded = true;
         resolveTrackElement();
-
-        if (_presentationActive)
-        {
-          applyStateToSlider();
-        }
-
+        applyStateToSlider();
         updateRenderingRegistration();
       });
     _unloadedRevoker = _slider.Unloaded(
@@ -257,7 +244,7 @@ namespace ao::winui
         _trackElement = nullptr;
         _decreaseTrackElement = nullptr;
         _thumbElement = nullptr;
-        stopRendering();
+        _renderingRevoker.revoke();
 
         if (_optPointerId)
         {
@@ -270,7 +257,6 @@ namespace ao::winui
       resolveTrackElement();
     }
 
-    resetPresentation();
     _viewModelPtr = std::make_unique<uimodel::PlaybackPositionViewModel>(
       playback, [this](uimodel::PlaybackPositionViewState const& state) { applyState(state); });
   }
@@ -297,74 +283,11 @@ namespace ao::winui
   {
     _viewModelPtr.reset();
     cancelPendingFinalSeek();
-    stopRendering();
+    _renderingRevoker.revoke();
     _optPointerId.reset();
     _interaction.reset();
     _interpolator.reset();
     _state = {};
-    _hasState = false;
-  }
-
-  void SeekControl::resetPresentation()
-  {
-    if (_slider && _presentationActive)
-    {
-      setSliderRange(std::chrono::milliseconds{0});
-      setSliderValue(std::chrono::milliseconds{0});
-      _slider.IsEnabled(false);
-    }
-  }
-
-  void SeekControl::setPresentationActive(bool const active)
-  {
-    if (_presentationActive == active)
-    {
-      return;
-    }
-
-    _presentationActive = active;
-
-    if (!_presentationActive)
-    {
-      _optPointerId.reset();
-      setPointerOver(false);
-      stopRendering();
-
-      auto commitUpdate = uimodel::SeekSliderUpdate{};
-
-      if (_interaction.isPointerActive())
-      {
-        commitUpdate = _interaction.endPointerInteraction(sliderElapsed());
-      }
-      else if (_finalSeekPending)
-      {
-        commitUpdate = _pendingFinalUpdate;
-      }
-
-      cancelPendingFinalSeek();
-
-      if (commitUpdate.action == uimodel::SeekSliderAction::Commit && _viewModelPtr)
-      {
-        _viewModelPtr->seekFinal(commitUpdate.occurrenceId, commitUpdate.elapsed);
-      }
-
-      _interaction.reset();
-
-      if (_slider)
-      {
-        _slider.IsEnabled(false);
-      }
-
-      return;
-    }
-
-    if (_hasState)
-    {
-      _interaction.applyViewState(_state.duration, _state.seekable, _state.occurrenceId);
-      applyStateToSlider();
-    }
-
-    updateRenderingRegistration();
   }
 
   void SeekControl::handlePreviewKeyDown(winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const& args)
@@ -376,9 +299,9 @@ namespace ao::winui
 
     auto const key = args.OriginalKey();
 
-    if ((key != VirtualKey::Left && key != VirtualKey::Right) || args.Handled() || !_presentationActive ||
-        !_slider.IsEnabled() || _slider.FocusState() == FocusState::Unfocused ||
-        _slider.Orientation() != Controls::Orientation::Horizontal || _interaction.isPointerActive())
+    if ((key != VirtualKey::Left && key != VirtualKey::Right) || args.Handled() || !_slider.IsEnabled() ||
+        _slider.FocusState() == FocusState::Unfocused || _slider.Orientation() != Controls::Orientation::Horizontal ||
+        _interaction.isPointerActive())
     {
       return;
     }
@@ -404,7 +327,7 @@ namespace ao::winui
 
   void SeekControl::beginPointerInteraction(winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args)
   {
-    if (!_loaded || !_presentationActive || !_viewModelPtr || _optPointerId || !hasCaptureOnPressRoute(_slider, args) ||
+    if (!_loaded || !_viewModelPtr || _optPointerId || !hasCaptureOnPressRoute(_slider, args) ||
         !_interaction.tryBeginPointerInteraction())
     {
       return;
@@ -412,20 +335,19 @@ namespace ao::winui
 
     // Keep the first admitted pointer even if its playback occurrence is replaced.
     _optPointerId = args.Pointer().PointerId();
-    auto const hadEarlyValueChange = _finalSeekPending;
-    auto const earlyUpdate = _pendingFinalUpdate;
+    auto const optEarlyUpdate = _optPendingFinalSeek;
     cancelPendingFinalSeek();
     updateRenderingRegistration();
 
-    if (hadEarlyValueChange && earlyUpdate.occurrenceId == _interaction.occurrenceId())
+    if (optEarlyUpdate && optEarlyUpdate->occurrenceId == _interaction.occurrenceId())
     {
-      applySeekUpdate(_interaction.valueChanged(earlyUpdate.elapsed));
+      applySeekUpdate(_interaction.valueChanged(optEarlyUpdate->elapsed));
     }
   }
 
   void SeekControl::endPointerInteraction(PointerEnd const end)
   {
-    if (!_optPointerId || !_presentationActive || !_viewModelPtr)
+    if (!_optPointerId || !_viewModelPtr)
     {
       return;
     }
@@ -448,7 +370,7 @@ namespace ao::winui
     if (update.action == uimodel::SeekSliderAction::None && !_interpolator.isPlaying() && !hasPendingFinalSeek())
     {
       // Without a pending Final, a paused slider must show its live anchor.
-      setSliderValue(_interpolator.interpolateElapsed(currentFrameTime()));
+      setSliderValue(_interpolator.interpolateElapsed(playbackFrameTime()));
     }
 
     updateRenderingRegistration();
@@ -481,9 +403,8 @@ namespace ao::winui
     }
 
     _finalSeekTimer.Stop();
-    _pendingFinalUpdate = update;
+    _optPendingFinalSeek = update;
     _finalSeekDeadline = std::chrono::steady_clock::now() + kFinalSeekDebounceInterval;
-    _finalSeekPending = true;
     _finalSeekTimer.Interval(kFinalSeekDebounceInterval);
     _finalSeekTimer.Start();
     updateRenderingRegistration();
@@ -491,7 +412,7 @@ namespace ao::winui
 
   void SeekControl::commitPendingFinalSeek()
   {
-    if (!_finalSeekPending)
+    if (!_optPendingFinalSeek)
     {
       return;
     }
@@ -506,9 +427,8 @@ namespace ao::winui
       return;
     }
 
-    auto const update = _pendingFinalUpdate;
-    _finalSeekPending = false;
-    _pendingFinalUpdate = {};
+    auto const update = *_optPendingFinalSeek;
+    _optPendingFinalSeek.reset();
 
     if (_viewModelPtr)
     {
@@ -520,8 +440,7 @@ namespace ao::winui
 
   void SeekControl::cancelPendingFinalSeek() noexcept
   {
-    _finalSeekPending = false;
-    _pendingFinalUpdate = {};
+    _optPendingFinalSeek.reset();
 
     if (_finalSeekTimer)
     {
@@ -531,18 +450,17 @@ namespace ao::winui
 
   bool SeekControl::hasPendingFinalSeek() const noexcept
   {
-    return _finalSeekPending || (_viewModelPtr && _viewModelPtr->hasPendingSliderFinal());
+    return _optPendingFinalSeek || (_viewModelPtr && _viewModelPtr->hasPendingSliderFinal());
   }
 
   void SeekControl::applyState(uimodel::PlaybackPositionViewState const& state)
   {
-    if (_hasState && state.occurrenceId != _state.occurrenceId)
+    if (_optPendingFinalSeek && state.occurrenceId != _optPendingFinalSeek->occurrenceId)
     {
       cancelPendingFinalSeek();
     }
 
     _state = state;
-    _hasState = true;
     auto const wasPointerCurrent = _interaction.isPointerCurrent();
     _interaction.applyViewState(state.duration, state.seekable, state.occurrenceId);
     auto const pointerBecameStale = wasPointerCurrent && !_interaction.isPointerCurrent();
@@ -551,28 +469,20 @@ namespace ao::winui
     {
       cancelPendingFinalSeek();
       _interpolator.reset();
-
-      if (_presentationActive)
-      {
-        applyStateToSlider();
-      }
-
+      applyStateToSlider();
       updateRenderingRegistration();
       return;
     }
 
     _interpolator.updateState(state.elapsed, state.duration, state.isPlaying);
-    std::ignore = _interpolator.interpolateElapsed(currentFrameTime());
+    std::ignore = _interpolator.interpolateElapsed(playbackFrameTime());
 
-    if (_presentationActive)
+    setSliderRange(state.duration);
+    _slider.IsEnabled(state.seekable);
+
+    if ((state.immediateUpdate || pointerBecameStale) && !_interaction.isPointerCurrent() && !hasPendingFinalSeek())
     {
-      setSliderRange(state.duration);
-      _slider.IsEnabled(state.seekable);
-
-      if ((state.immediateUpdate || pointerBecameStale) && !_interaction.isPointerCurrent() && !hasPendingFinalSeek())
-      {
-        setSliderValue(state.elapsed);
-      }
+      setSliderValue(state.elapsed);
     }
 
     updateRenderingRegistration();
@@ -580,7 +490,7 @@ namespace ao::winui
 
   void SeekControl::applyStateToSlider()
   {
-    if (!_slider || !_presentationActive)
+    if (!_slider)
     {
       return;
     }
@@ -596,7 +506,7 @@ namespace ao::winui
 
     if (!_interaction.isPointerCurrent() && !hasPendingFinalSeek())
     {
-      setSliderValue(_interpolator.interpolateElapsed(currentFrameTime()));
+      setSliderValue(_interpolator.interpolateElapsed(playbackFrameTime()));
     }
   }
 
@@ -730,43 +640,30 @@ namespace ao::winui
 
   void SeekControl::updateRenderingRegistration()
   {
-    auto const shouldRender = _presentationActive && _loaded && _hasState && _interpolator.isPlaying() &&
-                              !_interaction.isPointerCurrent() && !hasPendingFinalSeek();
+    auto const shouldRender =
+      _loaded && _interpolator.isPlaying() && !_interaction.isPointerCurrent() && !hasPendingFinalSeek();
 
-    if (shouldRender && !_rendering)
+    if (!shouldRender)
+    {
+      _renderingRevoker.revoke();
+    }
+    else if (!_renderingRevoker)
     {
       _renderingRevoker = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering(
         winrt::auto_revoke,
         [this](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&)
         { renderFrame(); });
-      _rendering = true;
     }
-    else if (!shouldRender)
-    {
-      stopRendering();
-    }
-  }
-
-  void SeekControl::stopRendering() noexcept
-  {
-    if (!_rendering)
-    {
-      return;
-    }
-
-    _renderingRevoker.revoke();
-
-    _rendering = false;
   }
 
   void SeekControl::renderFrame()
   {
-    if (!_presentationActive || !_loaded || _interaction.isPointerCurrent() || hasPendingFinalSeek())
+    if (!_loaded || _interaction.isPointerCurrent() || hasPendingFinalSeek())
     {
       updateRenderingRegistration();
       return;
     }
 
-    setSliderValue(_interpolator.interpolateElapsed(currentFrameTime()));
+    setSliderValue(_interpolator.interpolateElapsed(playbackFrameTime()));
   }
 } // namespace ao::winui

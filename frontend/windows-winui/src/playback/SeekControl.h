@@ -32,7 +32,6 @@ namespace ao::winui
   struct SeekControlConfig final
   {
     winrt::Microsoft::UI::Xaml::Controls::Slider slider{nullptr};
-    bool presentationActive = true;
     bool modernOverlay = false;
 
     /**
@@ -56,8 +55,6 @@ namespace ao::winui
     SeekControl(SeekControl&&) = delete;
     SeekControl& operator=(SeekControl&&) = delete;
 
-    void setPresentationActive(bool active);
-
   private:
     struct PointerCallbackState;
 
@@ -67,7 +64,6 @@ namespace ao::winui
       Cancel,
     };
 
-    void resetPresentation();
     void stop() noexcept;
 
     void handlePreviewKeyDown(winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const& args);
@@ -91,7 +87,6 @@ namespace ao::winui
     void applyPointerVisual();
 
     void updateRenderingRegistration();
-    void stopRendering() noexcept;
     void renderFrame();
 
     winrt::Microsoft::UI::Xaml::Controls::Slider _slider{nullptr};
@@ -119,14 +114,10 @@ namespace ao::winui
     uimodel::PlaybackPositionInterpolator _interpolator;
     uimodel::PlaybackPositionViewState _state{};
     std::unique_ptr<uimodel::PlaybackPositionViewModel> _viewModelPtr;
-    uimodel::SeekSliderUpdate _pendingFinalUpdate{};
+    std::optional<uimodel::SeekSliderUpdate> _optPendingFinalSeek;
     std::chrono::steady_clock::time_point _finalSeekDeadline{};
     bool _updating = false;
     bool _loaded = false;
-    bool _presentationActive = true;
-    bool _hasState = false;
-    bool _finalSeekPending = false;
-    bool _rendering = false;
     bool _pointerOver = false;
   };
 } // namespace ao::winui

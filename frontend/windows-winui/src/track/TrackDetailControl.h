@@ -68,7 +68,6 @@ namespace ao::winui
     TrackDetailControl& operator=(TrackDetailControl&&) = delete;
 
   private:
-    void resetPresentation();
     void stop() noexcept;
 
     void handleSnapshot(rt::TrackDetailSnapshot const& snapshot);

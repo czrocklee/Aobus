@@ -38,10 +38,17 @@ namespace ao::winui
   void OutputDeviceControl::bind(ao::rt::PlaybackService& playback)
   {
     unbind();
-    resetPresentation();
     _viewModelPtr = std::make_unique<uimodel::OutputDeviceViewModel>(
       playback, _textCatalog, [this](uimodel::OutputDeviceViewState const& state) { applyState(state); }, _intent);
-    _viewModelPtr->refresh();
+
+    if (_presenter)
+    {
+      _viewModelPtr->refresh();
+    }
+    else
+    {
+      _viewModelPtr->stopObserving();
+    }
   }
 
   void OutputDeviceControl::unbind() noexcept
@@ -49,16 +56,6 @@ namespace ao::winui
     _viewModelPtr.reset();
     closeFlyout();
     _state = {};
-  }
-
-  void OutputDeviceControl::resetPresentation()
-  {
-    if (_presenter)
-    {
-      _presenter.Content(winrt::box_value(L"--"));
-      winrt::Microsoft::UI::Xaml::Controls::ToolTipService::SetToolTip(
-        _presenter, winrt::box_value(resourceHstring(L"playback_output_device")));
-    }
   }
 
   void OutputDeviceControl::applyState(uimodel::OutputDeviceViewState const& state)

@@ -3,8 +3,8 @@
 
 #include "playback/PlaybackTimeControl.h"
 
+#include "playback/PlaybackFrameTime.h"
 #include <ao/rt/playback/PlaybackService.h>
-#include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 
@@ -14,26 +14,12 @@
 #include <chrono>
 #include <memory>
 #include <optional>
-#include <tuple>
 #include <utility>
 
 namespace ao::winui
 {
-  namespace
-  {
-    uimodel::FrameClock::TimePoint currentFrameTime() noexcept
-    {
-      auto const microsDuration =
-        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch());
-      return uimodel::FrameClock::fromMicros(microsDuration.count());
-    }
-  } // namespace
-
   PlaybackTimeControl::PlaybackTimeControl(PlaybackTimeControlConfig config, ao::rt::PlaybackService& playback)
-    : _text{std::move(config.text)}
-    , _mode{config.mode}
-    , _loaded{_text.IsLoaded()}
-    , _presentationActive{config.presentationActive}
+    : _text{std::move(config.text)}, _mode{config.mode}, _loaded{_text.IsLoaded()}
   {
     _loadedRevoker = _text.Loaded(
       winrt::auto_revoke,
@@ -48,10 +34,9 @@ namespace ao::winui
       [this](winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
       {
         _loaded = false;
-        stopRendering();
+        _renderingRevoker.revoke();
       });
 
-    resetPresentation();
     _viewModelPtr = std::make_unique<uimodel::PlaybackPositionViewModel>(
       playback, [this](uimodel::PlaybackPositionViewState const& state) { applyState(state); });
   }
@@ -64,10 +49,9 @@ namespace ao::winui
   void PlaybackTimeControl::stop() noexcept
   {
     _viewModelPtr.reset();
-    stopRendering();
+    _renderingRevoker.revoke();
     _interpolator.reset();
     _state = {};
-    _hasState = false;
     _dirty = true;
     _lastElapsed = std::chrono::seconds{0};
     _optLastDuration.reset();
@@ -75,122 +59,69 @@ namespace ao::winui
 
   void PlaybackTimeControl::resetPresentation()
   {
-    if (_text && _presentationActive)
+    if (_text)
     {
       _text.Text(winrt::to_hstring(uimodel::describeTimeTemplate(_mode)));
     }
   }
 
-  void PlaybackTimeControl::setPresentationActive(bool const active)
+  void PlaybackTimeControl::applyState(uimodel::PlaybackPositionViewState const& state)
   {
-    if (_presentationActive == active)
+    _state = state;
+
+    if (!state.hasTrack)
     {
-      return;
+      _interpolator.reset();
+      _dirty = true;
     }
-
-    _presentationActive = active;
-    _dirty = true;
-
-    if (!_presentationActive)
+    else if (!state.isPreviewing)
     {
-      stopRendering();
-      return;
+      _interpolator.updateState(state.elapsed, state.duration, state.isPlaying);
     }
 
     renderCurrentState();
     updateRenderingRegistration();
   }
 
-  void PlaybackTimeControl::applyState(uimodel::PlaybackPositionViewState const& state)
-  {
-    _state = state;
-    _hasState = true;
-
-    if (!state.hasTrack)
-    {
-      _interpolator.reset();
-      _dirty = true;
-
-      if (_presentationActive)
-      {
-        _text.Text(winrt::to_hstring(uimodel::describeTimeTemplate(_mode)));
-      }
-
-      updateRenderingRegistration();
-      return;
-    }
-
-    if (!state.isPreviewing)
-    {
-      _interpolator.updateState(state.elapsed, state.duration, state.isPlaying);
-      std::ignore = _interpolator.interpolateElapsed(currentFrameTime());
-    }
-
-    if (_presentationActive)
-    {
-      updateText(state.elapsed, state.isPreviewing ? _interpolator.lastDuration() : state.duration);
-    }
-
-    updateRenderingRegistration();
-  }
-
   void PlaybackTimeControl::updateRenderingRegistration()
   {
     auto const shouldRender =
-      _presentationActive && _loaded && _hasState && !_state.isPreviewing && _interpolator.isPlaying();
+      _mode != uimodel::PlaybackTimeMode::Duration && _loaded && !_state.isPreviewing && _interpolator.isPlaying();
 
-    if (shouldRender && !_rendering)
+    if (!shouldRender)
+    {
+      _renderingRevoker.revoke();
+    }
+    else if (!_renderingRevoker)
     {
       _renderingRevoker = winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering(
         winrt::auto_revoke,
         [this](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&)
         { renderFrame(); });
-      _rendering = true;
     }
-    else if (!shouldRender)
-    {
-      stopRendering();
-    }
-  }
-
-  void PlaybackTimeControl::stopRendering() noexcept
-  {
-    if (!_rendering)
-    {
-      return;
-    }
-
-    _renderingRevoker.revoke();
-    _rendering = false;
   }
 
   void PlaybackTimeControl::renderFrame()
   {
-    if (!_presentationActive || !_loaded || _state.isPreviewing)
+    if (!_loaded || _state.isPreviewing)
     {
       updateRenderingRegistration();
       return;
     }
 
-    updateText(_interpolator.interpolateElapsed(currentFrameTime()), _interpolator.lastDuration());
+    renderCurrentState();
   }
 
   void PlaybackTimeControl::renderCurrentState()
   {
-    if (!_presentationActive || !_loaded || !_hasState)
-    {
-      return;
-    }
-
     if (!_state.hasTrack)
     {
-      _text.Text(winrt::to_hstring(uimodel::describeTimeTemplate(_mode)));
+      resetPresentation();
       return;
     }
 
-    auto const elapsed = _state.isPreviewing ? _state.elapsed : _interpolator.interpolateElapsed(currentFrameTime());
-    auto const duration = _state.isPreviewing ? _interpolator.lastDuration() : _state.duration;
-    updateText(elapsed, duration);
+    auto const elapsed = _state.isPreviewing ? _state.elapsed : _interpolator.interpolateElapsed(playbackFrameTime());
+    updateText(elapsed, _interpolator.lastDuration());
   }
 
   void PlaybackTimeControl::updateText(std::chrono::milliseconds const elapsed,

@@ -58,9 +58,6 @@ namespace ao::winui
     void showAt(winrt::Microsoft::UI::Xaml::FrameworkElement const& anchor);
 
   private:
-    /// Blank the widget between bindings. Only a rebind has anything to show.
-    void resetPresentation();
-
     void applyState(uimodel::OutputDeviceViewState const& state);
     void closeFlyout() noexcept;
 
