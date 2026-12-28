@@ -669,7 +669,7 @@ namespace ao::cli
         return;
       }
 
-      auto const trackCount = report.targetTrackIds.size();
+      auto const trackCount = report.changes.size();
       auto const tag = tagExpression(report.tag);
 
       if (report.action == "add")
