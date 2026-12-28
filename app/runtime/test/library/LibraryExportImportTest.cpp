@@ -29,6 +29,7 @@
 #include <ao/library/TrackView.h>
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/utility/Sha256.h>
+#include <ao/yaml/RymlAdapter.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -181,11 +182,10 @@ namespace ao::rt::test
     REQUIRE(exporter.exportToYaml(yamlPath, rt::ExportMode::Full));
 
     {
-      auto ifs = std::ifstream{yamlPath};
-      auto const begin = std::istreambuf_iterator<char>{ifs};
-      auto const end = decltype(begin){};
-      auto const exported = std::string{begin, end};
-      REQUIRE_THAT(exported, Catch::Matchers::ContainsSubstring("codec: FLAC"));
+      auto state = yaml::ErrorCallbackState{};
+      auto tree = ryml::Tree{yaml::callbacks()};
+      REQUIRE(yaml::parseInArena(tree, ao::test::readFile(yamlPath), state));
+      CHECK(yaml::scalarView(tree.rootref()["library"]["tracks"][0]["codec"]) == "FLAC");
     }
 
     auto const temp2 = ao::test::TempDir{};

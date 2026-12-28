@@ -43,6 +43,7 @@
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
 #include <ao/utility/String.h>
+#include <ao/utility/UnicodeText.h>
 #include <ao/yaml/RymlAdapter.h>
 
 #include <boost/filesystem/cstdio.hpp>
@@ -1755,6 +1756,8 @@ namespace ao::rt
     preparedPtr->initialReport.targetScope = preparedPtr->validated.payloadMode == ExportMode::ListOnly
                                                ? ImportTargetScope::Lists
                                                : ImportTargetScope::Library;
+    preparedPtr->initialReport.hasNonUtf8TrackUri = std::ranges::any_of(
+      preparedPtr->validated.tracks, [](ValidatedTrack const& track) { return !utility::validateUtf8(track.uri); });
 
     auto const& ml = _implPtr->ml;
     auto const readTransaction = ml.readTransaction();
@@ -3223,6 +3226,7 @@ namespace ao::rt
       if (optTrackId)
       {
         builder.orderTrackIds().add(*optTrackId);
+        report.hasNonUtf8TrackUri = report.hasNonUtf8TrackUri || !utility::validateUtf8(uriReference.uri);
       }
       else
       {
