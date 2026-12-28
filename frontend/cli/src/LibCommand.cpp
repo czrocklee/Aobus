@@ -900,21 +900,37 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "missing manifest row is not unresolved: {}", oldUri);
       }
 
-      if (!rt::hasAudioIdentity(*missingItem))
-      {
-        throwCommandError(Error::Code::InvalidInput,
-                          "missing manifest row has no audio signature: {}; run `aobus lib fingerprint --pending` "
-                          "before relinking",
-                          oldUri);
-      }
-
       auto const newItem = std::ranges::find_if(plan.items(),
                                                 [&newUri](rt::ScanItem const& item)
                                                 { return item.uri == newUri && rt::isRelinkDestination(item); });
 
       if (newItem == plan.items().end())
       {
+        auto const ownsDestination = [&newUri](rt::ScanItem const& item)
+        { return item.uri == newUri && item.oldUri.empty() && item.optManifestEvidence; };
+
+        if (newUri != oldUri && std::ranges::any_of(plan.items(), ownsDestination))
+        {
+          throwCommandError(
+            Error::Code::InvalidInput, "relink destination already belongs to another manifest entry: {}", newUri);
+        }
+
         throwCommandError(Error::Code::InvalidInput, "new file is not unresolved: {}", newUri);
+      }
+
+      if (!rt::hasAudioIdentity(*missingItem))
+      {
+        throwCommandError(Error::Code::InvalidInput,
+                          "missing manifest row has no audio signature: {}. Confirm the original audio independently; "
+                          "a new fingerprint cannot prove it is the same file. Restore its original path under the "
+                          "same music root.\n"
+                          "Scan only if the entry is marked Missing or its size or modification time is stale or "
+                          "unknown. Otherwise skip to backfill. Before scanning the whole library, restore all pending "
+                          "moves or keep the other moved files outside the root. Review `aobus scan --dry-run` before "
+                          "applying `aobus scan`. Stop on unexpected new/missing pairs.\n"
+                          "Backfill with `aobus lib fingerprint --pending`. Check for `match` with "
+                          "`aobus lib fingerprint --verify <old-uri>` before moving again.",
+                          oldUri);
       }
 
       auto const newIdentity = readRelinkAudioIdentity(newItem->fullPath);

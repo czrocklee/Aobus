@@ -31,6 +31,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -611,6 +612,110 @@ library:
     result = fixture.run({"-O", "json", "track", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, R"("uri": "moved-first.flac")"));
+  }
+
+  TEST_CASE("CLI - lib relink explains how to recover a moved file with pending audio identity")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "original.flac");
+    fixture.copyAudio("hires.flac", "other.flac");
+    REQUIRE(fixture.run({"scan", "--defer-fingerprint"}).status == 0);
+    auto const initial = fixture.run({"-O", "yaml", "track", "show"});
+    REQUIRE(initial.status == 0);
+    auto const initialTree = parseYaml(initial.out);
+    auto originalUris = std::map<std::string_view, std::string_view>{};
+
+    for (auto const track : initialTree.rootref()["tracks"].children())
+    {
+      auto const id = yaml::scalarView(track["id"]);
+      auto const uri = yaml::scalarView(track["uri"]);
+      originalUris.emplace(id, uri);
+      REQUIRE(fixture.run({"track", "update", id, "--title", uri}).status == 0);
+    }
+
+    REQUIRE(originalUris.size() == 2);
+    auto const& root = fixture.root();
+    auto const markedMissing = GENERATE(false, true);
+    fs::rename(root / "original.flac", root / "original.tmp");
+    fs::rename(root / "other.flac", root / "other.tmp");
+
+    if (markedMissing)
+    {
+      REQUIRE(fixture.run({"scan"}).status == 0);
+      auto const manifest = fixture.run({"lib", "dump", "--manifest"});
+      REQUIRE(manifest.status == 0);
+      REQUIRE(countOccurrences(manifest.out, "Status: Missing") == 2);
+    }
+
+    fs::rename(root / "original.tmp", root / "moved-original.flac");
+    fs::rename(root / "other.tmp", root / "moved-other.flac");
+
+    auto const result = fixture.run({"lib", "relink", "--from", "original.flac", "--to", "moved-original.flac"});
+    checkDomainFailure(result, "missing manifest row has no audio signature: original.flac");
+    CHECK(contains(result.err, "Confirm the original audio independently"));
+    CHECK(contains(result.err, "original path under the same music root"));
+    CHECK(contains(result.err, "Scan only if"));
+    CHECK(contains(result.err, "restore all pending moves"));
+    CHECK(contains(result.err, "other moved files outside the root"));
+    CHECK(contains(result.err, "Stop on unexpected new/missing pairs"));
+    CHECK(contains(result.err, "`aobus scan`"));
+    CHECK(result.err.find("aobus scan --dry-run") < result.err.find("`aobus scan`"));
+    CHECK(contains(result.err, "aobus lib fingerprint --pending"));
+    CHECK(contains(result.err, "--verify"));
+
+    fs::rename(root / "moved-original.flac", root / "original.flac");
+    auto const partial = fixture.run({"scan", "--dry-run"});
+    REQUIRE(partial.status == 0);
+    CHECK(contains(partial.out, "new moved-other.flac"));
+    CHECK(contains(partial.out, "missing other.flac"));
+    fs::rename(root / "moved-other.flac", root / "other.flac");
+
+    if (markedMissing)
+    {
+      auto const restored = fixture.run({"-O", "yaml", "scan", "--dry-run"});
+      REQUIRE(restored.status == 0);
+      auto const restoredTree = parseYaml(restored.out);
+      REQUIRE(yaml::scalarView(restoredTree.rootref()["new"]) == "0");
+      REQUIRE(fixture.run({"scan"}).status == 0);
+    }
+
+    REQUIRE(fixture.run({"lib", "fingerprint", "--pending"}).status == 0);
+    fs::rename(root / "original.flac", root / "moved-original.flac");
+    fs::rename(root / "other.flac", root / "moved-other.flac");
+    auto const preview = fixture.run({"scan", "--dry-run"});
+    REQUIRE(preview.status == 0);
+    CHECK(contains(preview.out, "moved original.flac -> moved-original.flac"));
+    CHECK(contains(preview.out, "moved other.flac -> moved-other.flac"));
+    REQUIRE(fixture.run({"scan"}).status == 0);
+    auto const reopened = fixture.run({"-O", "yaml", "track", "show"});
+    REQUIRE(reopened.status == 0);
+    auto const reopenedTree = parseYaml(reopened.out);
+    auto const tracks = reopenedTree.rootref()["tracks"];
+    REQUIRE(tracks.num_children() == 2);
+
+    for (auto const track : tracks.children())
+    {
+      auto const originalUri = originalUris.at(yaml::scalarView(track["id"]));
+      CHECK(yaml::scalarView(track["uri"]) == std::format("moved-{}", originalUri));
+      CHECK(yaml::scalarView(track["title"]) == originalUri);
+    }
+  }
+
+  TEST_CASE("CLI - lib relink rejects an already imported destination before suggesting fingerprint recovery")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "original.flac");
+    REQUIRE(fixture.run({"scan", "--defer-fingerprint"}).status == 0);
+    fs::rename(fixture.root() / "original.flac", fixture.root() / "moved.flac");
+    REQUIRE(fixture.run({"scan"}).status == 0);
+    auto const manifest = fixture.run({"lib", "dump", "--manifest"});
+    REQUIRE(manifest.status == 0);
+    REQUIRE(contains(manifest.out, "URI: moved.flac"));
+
+    auto const result = fixture.run({"lib", "relink", "--from", "original.flac", "--to", "moved.flac"});
+    checkDomainFailure(result, "relink destination already belongs to another manifest entry: moved.flac");
+    CHECK_FALSE(contains(result.err, "restore all pending moves"));
+    CHECK_FALSE(contains(result.err, "fingerprint --pending"));
   }
 
   TEST_CASE("CLI - lib relink rejects incomplete and invalid bindings")

@@ -29,6 +29,14 @@ Keep these compatibility and boundary rules in mind:
   aobus -C /music lib export /backup/library.yaml --mode full
   ```
 
+### Non-UTF-8 filenames
+
+One Track path that is not valid UTF-8 can block **Full**, **Metadata**, and **Delta** exports. It also blocks **Lists only** if a Manual Order entry resolves to that path. Aobus leaves the previous backup intact rather than substitute bytes that could point to another file.
+
+**Keep the original backup.** Use plain CLI output, not JSON or YAML. The Track ID and any escaped path are diagnostic clues, not filenames. Locate the exact file on disk and use its actual root-relative filename bytes, for example through shell completion. Never paste the escaped text as a path or guess which file it means.
+
+Follow the [pre-rename checks](manage-library.md#before-renaming-files) to backfill pending fingerprints and verify a match at the original path. Rename the file to a valid UTF-8 name, confirm the move in the scan preview, then apply the scan and retry export.
+
 ## Preview and import a backup
 
 - **Merge** keeps target tracks and Lists absent from the backup, updates matched tracks, and adds backup Lists as new Lists.
@@ -43,6 +51,8 @@ Keep these compatibility and boundary rules in mind:
    ```
 
    Inspect `payloadVersion`, `payloadMode`, `targetScope`, the track and List create/update/delete counts, `danglingReferencesIgnored`, and `invalidFiltersKept`. Lists counted under `invalidFiltersKept` restore with their filter text preserved and show zero members until you fix the filter.
+
+   If the CLI warns about [non-UTF-8 filenames](#non-utf-8-filenames), **keep the original backup**. Import preserves legacy path bytes on filesystems that accept them. The warning also applies when a **Lists only** import resolves a Manual Order entry to such a path.
 
 2. Keep the backup file, target library, and audio files unchanged, then apply:
 
@@ -77,7 +87,7 @@ Canceling any dialog or file chooser leaves the library unchanged.
 Keep these post-import behaviors in mind:
 
 - **Track and List IDs:** **Restore** assigns new Track and List IDs, so scripts referencing old numeric IDs must look them up again, and saved UI state tied to previous IDs (open List views, per-List column layouts and presentations, and the saved playback position) resets. **Merge** preserves existing Track IDs for updated tracks and assigns new IDs to imported Lists.
-- **Renaming files after import:** Before renaming audio files whose fingerprints are still pending, ensure their file records are current (`aobus -C /target scan` if size or timestamp differs, then `aobus -C /target lib fingerprint --pending`) so a subsequent scan reconnects your curated tracks rather than importing duplicates.
+- **Renaming files after Restore:** `lib verify` can report `changed` and still exit successfully. If a file is marked `Missing` or its size or modification time differs, scan at its original path before backfilling fingerprints. Follow the [pre-rename checks](manage-library.md#before-renaming-files) before any scan. If you already moved files, [diagnose the moves](manage-library.md#recover-a-move-without-a-stored-fingerprint) before scanning to avoid importing duplicates.
 
 ## Related documents
 

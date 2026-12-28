@@ -18,7 +18,9 @@ A scan imports new supported audio files, refreshes technical audio properties f
 
   In verbose dry-run output, `moved` and `spelling-changed` items show `old -> new` and reconnect existing tracks without creating duplicates; `missing-segments` indicates a split disc image will regain a deleted CUE track.
 
-If a case-only rename involves a cloud placeholder or link that prevents safe file-ID matching, or if its audio fingerprint is still pending, keep or restore the filename stored in the library, backfill pending fingerprints (`aobus -C /music lib fingerprint --pending`), and verify that `scan --dry-run --verbose` reports `moved` or `spelling-changed` before applying.
+If a preview shows `new` and `missing` for a rename, **do not apply the scan yet**. A case-only rename involving a cloud placeholder or link can prevent safe file-ID matching. [Diagnose the move](#recover-a-move-without-a-stored-fingerprint) before scanning to avoid importing a duplicate.
+
+On POSIX systems, even an ordinary scan can import a filename that is not valid UTF-8 without warning. A single such path can [block a backup](backup-and-restore.md#non-utf-8-filenames).
 
 ## Disc images and CUE sheets
 
@@ -38,13 +40,7 @@ Scanning never deletes tracks, alters stored segment ranges, or splits an audio 
 
 Close any other Aobus session that has the library open before running `lib fingerprint`; even read-only verification acquires the library writer lease.
 
-To backfill pending fingerprints in bulk for available files whose size and modification time still match the library:
-
-```bash
-aobus -C /music lib fingerprint --pending
-```
-
-To check whether encoded audio changed in place without altering file size or modification time—or to fill a pending fingerprint for one root-relative path before renaming the file:
+To check whether encoded audio changed in place without altering file size or modification time, use the file's path relative to the music root:
 
 ```bash
 aobus -C /music lib fingerprint --verify 'Album/Track.flac'
@@ -53,6 +49,25 @@ aobus -C /music lib fingerprint --verify 'Album/Track.flac'
 - `--verify` compares encoded audio (not file tags) and reports `match`, `mismatch`, or `pending` without modifying the library (`pending` means no fingerprint is stored yet). If the file is missing or its size or modification time changed, preview `scan` instead.
 - When `--verify` offers a confirmation token and you want to record the observed audio identity, rerun the command with `--confirm <TOKEN>` before renaming the file. Confirming updates the stored fingerprint and keeps your track edits, though whole-file technical properties (such as duration or sample rate) are not refreshed when file size and timestamp are unchanged.
 - For a library-wide manifest check without modifying the database, run `aobus -C /music lib verify`.
+
+### Before renaming files
+
+Fingerprints can be pending after `scan --defer-fingerprint` or **Restore**. Use plain CLI output and the same music root throughout.
+
+1. Keep each file at its original path. If it is available and its size and modification time match the library, skip to step 2. Otherwise, including when a file is marked `Missing`, refresh its record at the original path. **A scan covers the entire root.** Restore all pending moves or keep other moved files outside the root, then review `aobus -C /music scan --dry-run`. Stop on unexpected `new` or `missing` entries. If the preview shows only intended changes, run `aobus -C /music scan`.
+2. Run `aobus -C /music lib fingerprint --pending` to backfill available files whose size and modification time match the library. It can skip files and still exit successfully. Before renaming, require `match` from `aobus -C /music lib fingerprint --verify <old-uri>` for **each file**.
+3. After renaming, preview `aobus -C /music scan --dry-run --verbose`. Apply the scan only if the intended paths show `moved` or `spelling-changed` and there are no unexpected `new` or `missing` entries. If a move is unresolved, follow the steps below instead.
+
+### Recover a move without a stored fingerprint
+
+Use the same music root throughout. `aobus -C /music lib dump --manifest` shows which paths have entries, not whether fingerprints are pending. If the destination already has its own entry, `lib relink` cannot merge the records. `--verify` cannot check an absent original file. For an unbound destination, try:
+
+```bash
+aobus -C /music lib relink --dry-run --from 'Old/Track.flac' --to 'New/Track.flac'
+```
+
+- **No audio signature:** Identify the original audio independently, for example from a trusted backup. If unsure, stop: a new fingerprint cannot authenticate the file you restore. Return it to its original path and follow the [pre-rename steps](#before-renaming-files).
+- **Ambiguous matches:** Identical audio can match several old paths to several new ones. Preview only a pair you trust with the command above. If the preview confirms that pair, repeat without `--dry-run` to apply it, then preview the remaining moves with `aobus -C /music scan --dry-run`.
 
 ## Filter tracks and save a List
 
