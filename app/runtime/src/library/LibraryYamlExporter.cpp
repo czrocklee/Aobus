@@ -31,7 +31,9 @@
 #include <ao/utility/FileAccessPath.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
+#include <ao/utility/UnicodeText.h>
 #include <ao/yaml/RymlAdapter.h>
+#include <ao/yaml/Serialization.h>
 
 #include <array>
 #include <cstddef>
@@ -57,9 +59,7 @@ namespace ao::rt
     template<typename T>
     void appendKeyValue(ryml::NodeRef node, std::string_view key, T const& value)
     {
-      auto child = node.append_child();
-      child.save_key(key);
-      child.save(value);
+      yaml::writeScalar(yaml::appendChild(node, key), value);
     }
 
     using MetadataStringGetter = std::string_view (*)(library::TrackView const&, library::DictionaryStore const&);
@@ -184,13 +184,6 @@ namespace ao::rt
       },
     });
 
-    void appendString(ryml::NodeRef& node, std::string_view key, std::string_view value)
-    {
-      auto const child = node.append_child();
-      yaml::setKey(child, key);
-      yaml::setValue(child, value);
-    }
-
     /// Whether a stored list and a delta baseline describe the same credits,
     /// entry for entry. The baseline is admitted through the shared gate
     /// before comparing, because stored dictionary text is admitted text and
@@ -246,12 +239,12 @@ namespace ao::rt
         {
           auto entryNode = creditsNode.append_child();
           entryNode.set_map();
-          appendString(entryNode, "name", dictionary.get(entry.nameId));
-          appendString(entryNode, "kind", library::creditKindToken(kind));
+          appendKeyValue(entryNode, "name", dictionary.get(entry.nameId));
+          appendKeyValue(entryNode, "kind", library::creditKindToken(kind));
 
           if (entry.roleId != kInvalidDictionaryId)
           {
-            appendString(entryNode, "role", dictionary.get(entry.roleId));
+            appendKeyValue(entryNode, "role", dictionary.get(entry.roleId));
           }
         }
       }
@@ -264,11 +257,11 @@ namespace ao::rt
         auto titleNode = node.append_child();
         yaml::setKey(titleNode, key);
         titleNode.set_map();
-        appendString(titleNode, "clear", "true");
+        appendKeyValue(titleNode, "clear", true);
       }
       else if (auto const title = metadata.title(); title != baselineTitle)
       {
-        appendString(node, key, title);
+        appendKeyValue(node, key, title);
       }
     }
 
@@ -290,7 +283,7 @@ namespace ao::rt
 
           if (shouldEmit)
           {
-            appendString(node, key, current);
+            appendKeyValue(node, key, current);
           }
         }
         else if (map.numberGetter != nullptr)
@@ -317,7 +310,7 @@ namespace ao::rt
       if (auto const date = performance.recordingDate();
           baseline != nullptr ? date != baseline->recordingDate() : date.isPresent())
       {
-        appendString(node, "recording-date", library::formatRecordingDate(date));
+        appendKeyValue(node, "recording-date", library::formatRecordingDate(date));
       }
 
       bool const emitCredits =
@@ -352,8 +345,8 @@ namespace ao::rt
           }
 
           auto const child = customNode.append_child();
-          yaml::setKey(child, key);
-          yaml::setValue(child, value);
+          yaml::setQuotedKey(child, key);
+          yaml::writeScalar(child, value);
         }
       }
 
@@ -523,7 +516,7 @@ namespace ao::rt
       {
         auto rowNode = resourcesNode.append_child();
         rowNode.set_map();
-        appendString(rowNode, "digest", utility::sha256Hex(digest));
+        appendKeyValue(rowNode, "digest", utility::sha256Hex(digest));
         appendKeyValue(rowNode, "length", byteLength);
       }
     }
@@ -557,7 +550,7 @@ namespace ao::rt
         AO_INVARIANT(found != digestText.end(),
                      "Cover Resource {} is missing from the collected reachable set",
                      cover.resourceId.raw());
-        appendString(coverNode, "resource", found->second);
+        appendKeyValue(coverNode, "resource", found->second);
       }
     }
 
@@ -573,39 +566,55 @@ namespace ao::rt
 
         for (auto const tagId : tags)
         {
-          yaml::setValue(tagsNode.append_child(), dictionary.get(tagId));
+          yaml::writeScalar(tagsNode.append_child(), dictionary.get(tagId));
         }
       }
     }
 
-    void emitList(ryml::NodeRef& listsNode,
-                  ListId const listId,
-                  library::ListView const& listView,
-                  ExportMode const mode,
-                  library::TrackStore::Reader const& trackReader)
+    Result<library::LibraryUri> exportUri(TrackId id, std::string_view uri)
+    {
+      if (!utility::validateUtf8(uri))
+      {
+        return makeError(Error::Code::InvalidState,
+                         std::format("Cannot export Track {} to YAML: its URI is not valid UTF-8: {}",
+                                     id.raw(),
+                                     utility::quoteDiagnosticText(uri)));
+      }
+
+      auto uriRes = library::LibraryUri::parse(uri);
+      AO_INVARIANT(
+        uriRes && uriRes->value() == uri, "Track {} contains a non-canonical URI after library validation", id.raw());
+      return uriRes;
+    }
+
+    Result<> emitList(ryml::NodeRef& listsNode,
+                      ListId const listId,
+                      library::ListView const& listView,
+                      ExportMode const mode,
+                      library::TrackStore::Reader const& trackReader)
     {
       auto listNode = listsNode.append_child();
       listNode.set_map();
 
       appendKeyValue(listNode, "id", listId.raw());
       appendKeyValue(listNode, "parent-id", listView.parentId().raw());
-      appendString(listNode, "name", listView.name());
+      appendKeyValue(listNode, "name", listView.name());
 
       if (!listView.description().empty())
       {
-        appendString(listNode, "description", listView.description());
+        appendKeyValue(listNode, "description", listView.description());
       }
 
       if (!listView.filter().empty())
       {
-        appendString(listNode, "filter", listView.filter());
+        appendKeyValue(listNode, "filter", listView.filter());
       }
 
       auto const orderTrackIds = listView.orderTrackIds();
 
       if (orderTrackIds.empty())
       {
-        return;
+        return {};
       }
 
       auto orderNode = listNode.append_child();
@@ -616,7 +625,7 @@ namespace ao::rt
       {
         if (mode != ExportMode::ListOnly)
         {
-          orderNode.append_child().save(trackId.raw());
+          yaml::writeScalar(orderNode.append_child(), trackId.raw());
           continue;
         }
 
@@ -627,20 +636,24 @@ namespace ao::rt
           continue;
         }
 
-        auto uriRes = library::LibraryUri::parse(optTrackView->property().uri());
-        AO_INVARIANT(uriRes && uriRes->value() == optTrackView->property().uri(),
-                     "Track {} contains a non-canonical URI after library validation",
-                     trackId.raw());
+        auto uriRes = exportUri(trackId, optTrackView->property().uri());
+
+        if (!uriRes)
+        {
+          return std::unexpected{uriRes.error()};
+        }
 
         auto refNode = orderNode.append_child();
         refNode.set_map();
-        appendString(refNode, "uri", uriRes->value());
+        appendKeyValue(refNode, "uri", uriRes->value());
 
         if (auto const optSegment = optTrackView->property().segment(); optSegment)
         {
           appendKeyValue(refNode, "ordinal", optSegment->ordinal);
         }
       }
+
+      return {};
     }
   } // namespace
 
@@ -663,10 +676,10 @@ namespace ao::rt
                          CoverDigestTextMap const& digestText,
                          library::DictionaryStore const& dictionary,
                          library::FileManifestStore::Reader const& manifestReader) const;
-    void exportLists(ryml::NodeRef& node,
-                     library::ReadTransaction const& transaction,
-                     ExportMode mode,
-                     std::stop_token const& stopToken) const;
+    Result<> exportLists(ryml::NodeRef& node,
+                         library::ReadTransaction const& transaction,
+                         ExportMode mode,
+                         std::stop_token const& stopToken) const;
 
     library::MusicLibrary const& ml;
   };
@@ -700,7 +713,7 @@ namespace ao::rt
     auto const transaction = ml.readTransaction();
 
     appendKeyValue(root, "version", kYamlFormatVersion);
-    appendString(root, "export-mode", exportModeName(mode));
+    appendKeyValue(root, "export-mode", exportModeName(mode));
 
     auto library = root.append_child();
     yaml::setKey(library, "library");
@@ -714,7 +727,10 @@ namespace ao::rt
       }
     }
 
-    exportLists(library, transaction, mode, stopToken);
+    if (auto res = exportLists(library, transaction, mode, stopToken); !res)
+    {
+      return res;
+    }
 
     // The destination directory is the user's to name, not this exporter's to
     // create: a path below a directory that does not exist is a mistyped
@@ -791,12 +807,14 @@ namespace ao::rt
     appendKeyValue(trackNode, "id", id.raw());
 
     auto const property = view.property();
-    auto uriRes = library::LibraryUri::parse(property.uri());
-    AO_INVARIANT(uriRes && uriRes->value() == property.uri(),
-                 "Track {} contains a non-canonical URI after library validation",
-                 id.raw());
+    auto uriRes = exportUri(id, property.uri());
 
-    appendString(trackNode, "uri", uriRes->value());
+    if (!uriRes)
+    {
+      return std::unexpected{uriRes.error()};
+    }
+
+    appendKeyValue(trackNode, "uri", uriRes->value());
 
     if (auto const optSegment = property.segment(); optSegment)
     {
@@ -870,10 +888,10 @@ namespace ao::rt
     return {};
   }
 
-  void LibraryYamlExporter::Impl::exportLists(ryml::NodeRef& node,
-                                              library::ReadTransaction const& transaction,
-                                              ExportMode mode,
-                                              std::stop_token const& stopToken) const
+  Result<> LibraryYamlExporter::Impl::exportLists(ryml::NodeRef& node,
+                                                  library::ReadTransaction const& transaction,
+                                                  ExportMode mode,
+                                                  std::stop_token const& stopToken) const
   {
     auto listsNode = node.append_child();
     yaml::setKey(listsNode, "lists");
@@ -886,7 +904,12 @@ namespace ao::rt
     {
       async::throwIfStopRequested(stopToken);
 
-      emitList(listsNode, listId, listView, mode, trackReader);
+      if (auto res = emitList(listsNode, listId, listView, mode, trackReader); !res)
+      {
+        return res;
+      }
     }
+
+    return {};
   }
 } // namespace ao::rt

@@ -59,6 +59,8 @@ namespace ao::rt
     std::uint64_t danglingReferencesIgnored = 0;
     // Imported List filters that do not parse or compile, kept byte-exactly.
     std::uint64_t invalidFiltersKept = 0;
+    // Covers imported Tracks and resolved List order URI references, not dangling references.
+    bool hasNonUtf8TrackUri = false;
 
     bool operator==(ImportReport const&) const = default;
   };

@@ -404,40 +404,29 @@ class NativeFrontendArtifactTest(unittest.TestCase):
             self.interface("cli11", "windows", "release")
 
 
-class WindowsCli11RefreshTest(unittest.TestCase):
-    """The real Windows refresh/adapter/export path for the compiled CLI11 consumer.
-
-    Provider discovery is stubbed. The fixture writes header macros, ownership
-    manifests and optional pkg-config metadata to disk. Dummy archive bytes
-    stand in for real payloads; no compiler or linker runs here.
-    """
+class WindowsOverlayRefreshTest(unittest.TestCase):
+    """Exercise SDK admission with fixture archives, not a native compiler or linker."""
 
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="aobus-cli11-refresh-")
+        temporary = tempfile.TemporaryDirectory(prefix="aobus-overlay-refresh-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         self.prefix = self.root / "installed/x64-windows"
         policy = native.read_json(providers.POLICY)
-        cli11 = next(p for p in policy["packages"]["native"] if p["name"] == "cli11")
-        policy["packages"] = {"native": [cli11], "test": []}
-        self.policy_path = self.root / "cli11-policy.json"
+        packages = {p["name"]: p for p in policy["packages"]["native"]}
+        policy["packages"] = {"native": [packages["cli11"], packages["rapidyaml"]], "test": []}
+        self.policy_path = self.root / "policy.json"
         native.write_json(self.policy_path, policy)
-        self.overlay_path = native.PROJECT_ROOT / "config/vcpkg/ports/cli11/vcpkg.json"
-        overlay = native.read_json(self.overlay_path)
-        self.version = overlay["version"]
-        self.installed_version = f"{self.version}#{overlay['port-version']}"
+        self.overlay_paths = {
+            port: native.PROJECT_ROOT / f"config/vcpkg/ports/{port}/vcpkg.json" for port in ("cli11", "ryml")
+        }
+        self.installed = {"c4core": "0.6.0"}
+        for port, path in self.overlay_paths.items():
+            overlay = native.read_json(path)
+            self.installed[port] = f"{overlay['version']}#{overlay['port-version']}"
+        self.cli11_version = self.installed["cli11"].partition("#")[0]
         self.include = self.prefix / "include"
-        header = self.include / "CLI/Version.hpp"
-        header.parent.mkdir(parents=True)
-        major, minor, micro = self.version.split(".")
-        header.write_text(
-            f"#define CLI11_VERSION_MAJOR {major}\n"
-            f"#define CLI11_VERSION_MINOR {minor}\n"
-            f"#define CLI11_VERSION_PATCH {micro}\n",
-            encoding="utf-8",
-        )
         (self.prefix / "lib").mkdir(parents=True)
-        (self.prefix / "lib/CLI11.lib").write_bytes(static_archive())
         self.pc_dir = self.prefix / "lib/pkgconfig"
         self.pc_dir.mkdir()
         self.resolver = self.root / "resolver/pkgconf.exe"
@@ -446,12 +435,31 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         self.resolver.chmod(0o755)
         info = self.prefix.parent / "vcpkg/info"
         info.mkdir(parents=True)
-        (info / f"cli11_{self.version}_{self.prefix.name}.list").write_text(
-            f"{self.prefix.name}/include/CLI/Version.hpp\n{self.prefix.name}/lib/CLI11.lib\n", encoding="utf-8"
-        )
+        for port, lib, header in (
+            ("cli11", "CLI11.lib", "CLI/Version.hpp"),
+            ("ryml", "ryml.lib", "c4/yml/version.hpp"),
+            ("c4core", "c4core.lib", "c4/version.hpp"),
+        ):
+            version = self.installed[port].partition("#")[0]
+            path = self.include / header
+            path.parent.mkdir(parents=True, exist_ok=True)
+            parts = zip(("MAJOR", "MINOR", "PATCH"), version.split("."), strict=True)
+            path.write_text(
+                "".join(f"#define {port.upper()}_VERSION_{part} {value}\n" for part, value in parts),
+                encoding="utf-8",
+            )
+            (self.prefix / "lib" / lib).write_bytes(static_archive())
+            files = [f"include/{header}", f"lib/{lib}"]
+            if port == "ryml":
+                (self.include / "ryml.hpp").touch()
+                files.append("include/ryml.hpp")
+            (info / f"{port}_{version}_{self.prefix.name}.list").write_text(
+                "".join(f"{self.prefix.name}/{file}\n" for file in files), encoding="utf-8"
+            )
 
     def provider(self, prefix, config, host, *, identity_path, policy):
-        native.write_json(identity_path, {"packages": {"cli11": {"version": self.installed_version}}})
+        native.write_json(identity_path, {"packages": {port: {"version": v} for port, v in self.installed.items()}})
+        versions = {port: v.partition("#")[0] for port, v in self.installed.items()}
         return (
             {
                 "provider": {"name": "vcpkg", "version": "fixture", "evidence": []},
@@ -459,7 +467,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
                 "library_dirs": [str(self.prefix / "lib")],
                 "pkg_config": {"executable": str(self.resolver), "pc_dirs": [str(self.pc_dir)]},
             },
-            {"cli11": self.version},
+            {"cli11": versions["cli11"], "rapidyaml": versions["ryml"]},
         )
 
     def query(self, argv, **kwargs):
@@ -472,7 +480,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         if argv == [str(self.resolver), "--variable=pcfiledir", "CLI11"]:
             answer = str(self.pc_dir)
         elif argv == [str(self.resolver), "--modversion", "CLI11"]:
-            answer = self.version
+            answer = self.cli11_version
         elif argv in (
             [str(self.resolver), "--print-requires", "CLI11"],
             [str(self.resolver), "--print-requires-private", "CLI11"],
@@ -489,7 +497,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
     def refresh(self, tree, *, metadata=True):
         pcfile = self.pc_dir / "CLI11.pc"
         if metadata:
-            pcfile.write_text(f"Name: CLI11\nVersion: {self.version}\n", encoding="utf-8")
+            pcfile.write_text(f"Name: CLI11\nVersion: {self.cli11_version}\n", encoding="utf-8")
         elif pcfile.exists():
             pcfile.unlink()
         with (
@@ -501,34 +509,38 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         ):
             return dependencies.resolve_dependencies(self.root / tree, "release", prefix=self.prefix, group="native")
 
-    def package(self, repository):
-        return repository["manifest"]["packages"][0]
+    def test_refresh_requires_the_exact_overlay_version_and_revision(self):
+        for port in self.overlay_paths:
+            expected = self.installed[port]
+            version, revision_text = expected.split("#")
+            revision = int(revision_text)
+            mismatches = [version, f"{version}#{revision + 1}", f"0.0.1#{revision}"]
+            if revision > 1:
+                mismatches.append(f"{version}#{revision - 1}")
+            for installed in mismatches:
+                with self.subTest(port=port, installed=installed), patch.dict(self.installed, {port: installed}):
+                    with self.assertRaises(native.BazelWorkspaceError) as error:
+                        self.refresh("stale-port")
+                    self.assertIn(
+                        f"{port} {installed} does not match its {expected} overlay; run `ao setup deps`",
+                        str(error.exception),
+                    )
 
-    def test_official_and_dotted_only_ports_are_rejected(self):
-        patched = self.installed_version
-        for installed in (self.version, "2.7.2#1"):
-            with self.subTest(installed=installed):
-                self.installed_version = installed
-                with self.assertRaises(native.BazelWorkspaceError) as error:
-                    self.refresh("stale-port")
-                self.assertIn(
-                    f"cli11 {installed} does not match its {patched} overlay; run `ao setup deps`", str(error.exception)
-                )
-
-    def test_refresh_watches_the_overlay_revision(self):
+    def test_refresh_watches_the_overlay_revisions(self):
         repository = self.refresh("overlay")
-        self.assertIn(str(self.overlay_path.resolve()), repository["watch_files"])
+        for path in self.overlay_paths.values():
+            self.assertIn(str(path.resolve()), repository["watch_files"])
 
     def test_metadata_and_reviewed_fallback_export_the_same_consumer_interface(self):
         interfaces = []
         for metadata in (True, False):
             with self.subTest(metadata=metadata):
                 repository = self.refresh("interface-" + str(metadata), metadata=metadata)
-                package = self.package(repository)
+                package = next(p for p in repository["manifest"]["packages"] if p["name"] == "cli11")
                 self.assertEqual([item["name"] for item in package["resolved_libraries"]], ["CLI11"])
                 self.assertEqual(package["interface"]["linkopts"], ["Shell32.lib"])
                 self.assertIn("CLI11_COMPILE", package["interface"]["defines"])
-                interfaces.append(repository["packages"][0])
+                interfaces.append(next(p for p in repository["packages"] if p["name"] == "cli11"))
         # The reviewed fallback exists so the same consumer interface is
         # exported with or without installed pkg-config metadata.
         self.assertEqual(interfaces[0], interfaces[1])

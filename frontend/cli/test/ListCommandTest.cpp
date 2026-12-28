@@ -12,6 +12,7 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <set>
@@ -249,6 +250,58 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Pinned"));
     CHECK(contains(result.out, "Pinned songs"));
+  }
+
+  TEST_CASE("CLI - list membership counts tag changes separately from forgotten positions")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
+    fixture.copyAudio("hires.flac", "hires.flac");
+    REQUIRE(fixture.run({"init"}).status == 0);
+
+    auto const created = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
+    REQUIRE(created.status == 0);
+    auto const listId = std::to_string(parseCreatedListId(created.out));
+
+    auto const checkMembership =
+      [&](
+        std::string_view action, std::string const& message, std::size_t changedTracks, std::size_t forgottenPositions)
+    {
+      CAPTURE(action, message);
+      auto const report = fixture.run({"-O", "json", "list", action, "--dry-run", listId, "1", "2"});
+      REQUIRE(report.status == 0);
+      auto const tree = parseYaml(report.out);
+      CHECK(tree.rootref()["changes"].num_children() == changedTracks);
+      CHECK(tree.rootref()["forgottenPositionTrackIds"].num_children() == forgottenPositions);
+
+      auto const preview = fixture.run({"list", action, "--dry-run", listId, "1", "2"});
+      REQUIRE(preview.status == 0);
+      CHECK(preview.out == message + " (dry-run)\n");
+      auto const commit = fixture.run({"list", action, listId, "1", "2"});
+      REQUIRE(commit.status == 0);
+      CHECK(commit.out == message + "\n");
+    };
+
+    SECTION("mixed and repeated adds followed by removal with one tag left")
+    {
+      REQUIRE(fixture.run({"list", "add", listId, "1"}).status == 0);
+      checkMembership("add", "Added #playlist to 1 track for Playlist.", 1, 0);
+      checkMembership("add", "Added #playlist to 0 tracks for Playlist.", 0, 0);
+      REQUIRE(fixture.run({"list", "order", "move", listId, "2", "--before", "1"}).status == 0);
+      REQUIRE(fixture.run({"tag", "remove", "playlist", "1"}).status == 0);
+      checkMembership("remove", "Removed #playlist from 1 track and forgot 2 saved positions in Playlist.", 1, 2);
+    }
+
+    SECTION("neither ranked track still has the tag")
+    {
+      REQUIRE(fixture.run({"list", "add", listId, "1", "2"}).status == 0);
+      REQUIRE(fixture.run({"list", "order", "move", listId, "2", "--before", "1"}).status == 0);
+      REQUIRE(fixture.run({"tag", "remove", "playlist", "1", "2"}).status == 0);
+      checkMembership("remove", "Removed #playlist from 0 tracks and forgot 2 saved positions in Playlist.", 0, 2);
+    }
+
+    checkMembership(
+      "remove", "Removed #playlist from 0 tracks and confirmed no saved position remains in Playlist.", 0, 0);
   }
 
   TEST_CASE("CLI - list show resolves filtered List tracks")

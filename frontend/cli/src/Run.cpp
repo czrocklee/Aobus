@@ -16,9 +16,11 @@
 #include <cstdint>
 #include <exception>
 #include <map>
+#include <optional>
 #include <ostream>
 #include <print>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ao::cli
@@ -58,7 +60,7 @@ namespace ao::cli
 
     void writeHelpTree(CLI::App const& app, std::string const& commandPath, std::ostream& out)
     {
-      out << app.help(commandPath, CLI::AppFormatMode::Normal);
+      out << app.get_formatter()->make_help(&app, commandPath, CLI::AppFormatMode::Normal);
 
       for (auto const* const subcommand :
            app.get_subcommands([](CLI::App const* sub) { return !sub->get_name().empty(); }))
@@ -66,6 +68,61 @@ namespace ao::cli
         out << "\n\n";
         writeHelpTree(*subcommand, commandPath + " " + subcommand->get_name(), out);
       }
+    }
+
+    std::int32_t runCommand(std::int32_t argc, char const* const* argv, CliRuntime& cli)
+    {
+      auto& io = cli.io();
+      // CLI11 parses args in place. Both vectors outlive the command tree: raw
+      // operands come from args, attached text from the immutable original copy.
+      auto args = std::vector<std::string>{};
+      auto originalArgs = std::vector<std::string>{};
+      auto app = CLI::App{"Aobus CLI - aobus"};
+      app.require_subcommand(1);
+      app.fallthrough();
+      app.strict_attached_values();
+      app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT");
+      auto const outputMapping = std::map<std::string, OutputFormat>{
+        {"plain", OutputFormat::Plain},
+        {"yaml", OutputFormat::Yaml},
+        {"json", OutputFormat::Json},
+      };
+      app.add_option("-O,--output", io.format, "output format (plain, yaml, json)")
+        ->transform(CLI::CheckedTransformer{outputMapping, CLI::ignore_case});
+      app.set_help_all_flag("--help-all", "Print this help message and all subcommand help");
+      app.set_version_flag("--version", kAppVersion);
+
+      try
+      {
+        app.name(argv[0]);
+
+        for (std::int32_t index = argc - 1; index > 0; --index)
+        {
+          args.emplace_back(argv[index]);
+        }
+
+        originalArgs = args;
+        configureTrackCommand(app, cli, args, originalArgs);
+        configureListCommand(app, cli);
+        configureInitCommand(app, cli);
+        configureScanCommand(app, cli);
+        configureTagCommand(app, cli);
+        configureLibCommand(app, cli);
+        bindBooleanFlagChecks(app, args, originalArgs);
+        app.parse_complete_callback([&app] { validateCommandPath(app); });
+
+        app.parse(args);
+      }
+      catch (CLI::CallForAllHelp const&)
+      {
+        writeHelpTree(app, app.get_name(), io.out);
+      }
+      catch (CLI::ParseError const& e)
+      {
+        return app.exit(e, io.out, io.err);
+      }
+
+      return 0;
     }
   } // namespace
 
@@ -75,70 +132,68 @@ namespace ao::cli
                    std::ostream& err,
                    CliRunOptions const options)
   {
-    auto cli = CliRuntime{
-      out, err, options.musicLibraryPinnedMapBytes, options.musicLibraryDurability, options.optCacheDirectory};
-    // CLI11 parses args in place. Both vectors outlive the command tree: raw
-    // operands come from args, attached text from the immutable original copy.
-    auto args = std::vector<std::string>{};
-    auto originalArgs = std::vector<std::string>{};
-    auto app = CLI::App{"Aobus CLI - aobus"};
-    app.require_subcommand(1);
-    app.fallthrough();
-    app.strict_attached_values();
-    app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT");
-    auto const outputMapping = std::map<std::string, OutputFormat>{
-      {"plain", OutputFormat::Plain},
-      {"yaml", OutputFormat::Yaml},
-      {"json", OutputFormat::Json},
-    };
-    app.add_option("-O,--output", cli.options().format, "output format (plain, yaml, json)")
-      ->transform(CLI::CheckedTransformer{outputMapping, CLI::ignore_case});
-    app.set_help_all_flag("--help-all", "Print this help message and all subcommand help");
-    app.set_version_flag("--version", kAppVersion);
+    auto optRevision = std::optional<std::uint64_t>{};
+    auto optError = std::optional<std::string>{};
+    auto optOutputError = std::optional<std::string>{};
 
-    try
+    // Capture the outcome under the writer lease, then release it before a potentially blocking flush.
     {
-      app.name(argv[0]);
+      auto cli = CliRuntime{
+        out, err, options.musicLibraryPinnedMapBytes, options.musicLibraryDurability, options.optCacheDirectory};
 
-      for (std::int32_t index = argc - 1; index > 0; --index)
+      try
       {
-        args.emplace_back(argv[index]);
+        if (auto const status = runCommand(argc, argv, cli); status != 0)
+        {
+          return status;
+        }
+      }
+      catch (CommandError const& e)
+      {
+        optError = e.what();
+      }
+      catch (...)
+      {
+        AO_FATAL_EXCEPTION(std::current_exception(), "CLI process root");
       }
 
-      originalArgs = args;
-      configureTrackCommand(app, cli, args, originalArgs);
-      configureListCommand(app, cli);
-      configureInitCommand(app, cli);
-      configureScanCommand(app, cli);
-      configureTagCommand(app, cli);
-      configureLibCommand(app, cli);
-      bindBooleanFlagChecks(app, args, originalArgs);
-      app.parse_complete_callback([&app] { validateCommandPath(app); });
+      optRevision = cli.committedRevision();
+      optOutputError = std::move(cli.io().optEncodingError);
+    }
 
-      app.parse(args);
-      return 0;
-    }
-    catch (CLI::CallForAllHelp const&)
+    out.flush();
+
+    if (optError)
     {
-      writeHelpTree(app, "aobus", out);
-      return 0;
+      std::println(err, "{}", *optError);
     }
-    catch (CLI::ParseError const& e)
+
+    if (!out)
     {
-      return app.exit(e, out, err);
+      if (optOutputError)
+      {
+        std::println(err, "{}", *optOutputError);
+      }
+
+      optOutputError = "failed to write stdout";
     }
-    catch (CommandError const& e)
+
+    if (!optOutputError)
     {
-      // Flush any buffered stdout summary before the stderr diagnostic so a
-      // merged stream keeps the summary ahead of the error.
-      out.flush();
-      std::println(err, "{}", e.what());
-      return 1;
+      return optError ? 1 : 0;
     }
-    catch (...)
+
+    if (optRevision)
     {
-      AO_FATAL_EXCEPTION(std::current_exception(), "CLI process root");
+      std::println(err,
+                   "{}; library changes committed through revision {}. Check the library before retrying.",
+                   *optOutputError,
+                   *optRevision);
+      return 2;
     }
+
+    std::println(err, "{}", *optOutputError);
+    return 1;
   }
 
   std::int32_t run(std::vector<std::string> const& args,

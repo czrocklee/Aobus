@@ -49,7 +49,8 @@ When a backing file exists, the first operation checks any configured `optMaxFil
 
 Callers emit trees through RapidYAML's emitters over Aobus's patched RapidYAML build:
 
-- Embedded NUL bytes in scalar keys or values emit as `\0` inside double-quoted YAML scalars (or `\u0000` in JSON), remaining distinct from literal `"\\0"`.
+- Scalar keys and values escape `U+0000`–`U+001F` in both formats. YAML also escapes `U+007F`–`U+009F`, `U+2028`, `U+2029`, `U+FFFE` and `U+FFFF` in double quotes. This keeps readers that treat Unicode separators as line breaks from folding adjacent spaces. An embedded NUL emits as `\0` in YAML or `\u0000` in JSON, distinct from literal `"\\0"`.
+- JSON object names retain their exact spelling, even for `nan` and `.nan`. Reflected string maps and library custom metadata use `setQuotedKey()` so YAML readers do not infer key types.
 - `setKey()`, `setValue()`, `appendChild()`, and `writeScalar()` copy dynamic strings into the tree arena. String values (including string literals; raw pointer overloads are deleted) always emit double-quoted so `"true"` never collides with boolean `true`, and overwriting a node with an arithmetic or boolean scalar clears prior quote styles.
 - Finite `float` and `double` scalars format via locale-independent `std::format` to preserve exact round-trip precision and signed zero without string quotes; nonfinite `.inf`, `-.inf`, and `.nan` retain RapidYAML spellings and are rejected by strict readers (`FormatRejected`).
 

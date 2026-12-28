@@ -6,21 +6,30 @@
 #include "audio/testing/AudioFixtureSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/test/library/ScanApplyTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/Credits.h>
+#include <ao/library/LibraryWrite.h>
+#include <ao/library/ListBuilder.h>
+#include <ao/library/ListWriter.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/rt/library/LibraryTransfer.h>
+#include <ao/yaml/RymlAdapter.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
+#ifndef _WIN32
+#include <ao/Error.h>
+
+#include <format>
+#endif
+
+#include <cstddef>
 #include <filesystem>
-#include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -44,20 +53,31 @@ namespace ao::rt::test
       return trackId;
     }
 
-    std::string exportMetadataText(MusicLibrary const& ml)
+    void addRankedList(MusicLibrary& ml, TrackId trackId)
     {
-      auto const temp = ao::test::TempDir{};
-      auto const yamlPath = temp.path() / "export.yaml";
-      REQUIRE(LibraryYamlExporter{ml}.exportToYaml(yamlPath, ExportMode::Metadata));
-      return ao::test::readFile(yamlPath);
+      auto transaction = library::test::writeTransaction(ml);
+      auto list = ListBuilder::makeEmpty().name("<<").description("true").filter("0123");
+      list.orderTrackIds().add(trackId);
+      REQUIRE(transaction.apply([&](LibraryWrite& write) { return write.lists().create(list); }));
+      REQUIRE(transaction.commit());
     }
 
-    std::string exportDeltaText(MusicLibrary const& ml)
+    ryml::Tree exportTree(MusicLibrary const& ml, ExportMode mode)
     {
       auto const temp = ao::test::TempDir{};
       auto const yamlPath = temp.path() / "export.yaml";
-      REQUIRE(LibraryYamlExporter{ml}.exportToYaml(yamlPath, ExportMode::Delta));
-      return ao::test::readFile(yamlPath);
+      REQUIRE(LibraryYamlExporter{ml}.exportToYaml(yamlPath, mode));
+      auto state = yaml::ErrorCallbackState{};
+      auto tree = ryml::Tree{yaml::callbacks()};
+      REQUIRE(yaml::parseInArena(tree, ao::test::readFile(yamlPath), state));
+      return tree;
+    }
+
+    void checkText(ryml::ConstNodeRef node, std::string_view expected)
+    {
+      REQUIRE(node.readable());
+      CHECK(yaml::scalarView(node) == expected);
+      CHECK(node.is_val_quoted());
     }
 
     // A library whose root carries one readable media file, so a delta export
@@ -69,15 +89,88 @@ namespace ao::rt::test
     }
   } // namespace
 
+  TEST_CASE("LibraryYamlExporter - implicit YAML types remain text only in string fields")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const trackId = library::test::addTrack(ml,
+                                                 library::test::TrackSpec{
+                                                   .title = "null",
+                                                   .artist = "0123",
+                                                   .credits = {{.name = "yes", .role = "~"}},
+                                                   .tags = {"="},
+                                                   .customMetadata = {{"<<", "false"}},
+                                                   .year = 1981,
+                                                 });
+    addRankedList(ml, trackId);
+
+    auto const tree = exportTree(ml, ExportMode::Full);
+    auto const contents = tree.rootref()["library"];
+    auto const track = contents["tracks"][0];
+    checkText(track["title"], "null");
+    checkText(track["artist"], "0123");
+    checkText(track["credits"][0]["name"], "yes");
+    checkText(track["credits"][0]["role"], "~");
+    checkText(track["tags"][0], "=");
+    auto const custom = track["custom"]["<<"];
+    checkText(custom, "false");
+    CHECK(custom.is_key_quoted());
+    CHECK(track["mtime"].val_is_null());
+    CHECK_FALSE(track["year"].is_val_quoted());
+    CHECK(yaml::asInt<int>(track["year"]) == 1981);
+
+    auto const exportedList = contents["lists"][0];
+    checkText(exportedList["name"], "<<");
+    checkText(exportedList["description"], "true");
+    checkText(exportedList["filter"], "0123");
+    CHECK_FALSE(exportedList["order"][0].is_val_quoted());
+    CHECK(yaml::asInt(exportedList["order"][0], 0U) == trackId.raw());
+
+    library::test::mutateTrack(ml, trackId, [](TrackBuilder& builder) { builder.metadata().clearTitleExplicitly(); });
+    auto const cleared = exportTree(ml, ExportMode::Metadata);
+    auto const flag = cleared.rootref()["library"]["tracks"][0]["title"]["clear"];
+    CHECK_FALSE(flag.is_val_quoted());
+    CHECK(yaml::scalarView(flag) == "true");
+  }
+
+#ifndef _WIN32
+  TEST_CASE("LibraryYamlExporter - an unencodable URI leaves the previous backup intact")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const path = temp.path() / "backup.yaml";
+    auto exporter = LibraryYamlExporter{ml};
+    auto const trackId = library::test::addTrack(ml, library::test::TrackSpec{.uri = "bad-\xff.flac"});
+    REQUIRE(exporter.exportToYaml(path, ExportMode::ListOnly));
+    auto const previous = ao::test::readFile(path);
+
+    addRankedList(ml, trackId);
+
+    for (auto const mode : {ExportMode::Full, ExportMode::ListOnly})
+    {
+      CAPTURE(mode);
+      auto const res = exporter.exportToYaml(path, mode);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::InvalidState);
+      CHECK(res.error().message.contains(std::format("Track {}", trackId.raw())));
+      CHECK(res.error().message.contains("UTF-8"));
+      CHECK(res.error().message.contains(R"(bad-\x{ff}.flac)"));
+      CHECK_FALSE(res.error().message.contains('\xff'));
+      CHECK(ao::test::readFile(path) == previous);
+    }
+  }
+#endif
+
   TEST_CASE("LibraryYamlExporter - a present recording date is recorded, an absent one is omitted")
   {
     auto const temp = ao::test::TempDir{};
     auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
     auto const trackId = addPerformanceTrack(ml, RecordingDate{}, {});
 
-    auto const exported = exportMetadataText(ml);
-    CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("uri: song.flac"));
-    CHECK_THAT(exported, !Catch::Matchers::ContainsSubstring("recording-date"));
+    auto const exported = exportTree(ml, ExportMode::Metadata);
+    auto const track = exported.rootref()["library"]["tracks"][0];
+    CHECK(yaml::scalarView(track["uri"]) == "song.flac");
+    CHECK_FALSE(track.has_child("recording-date"));
 
     library::test::mutateTrack(
       ml,
@@ -85,11 +178,8 @@ namespace ao::rt::test
       [](library::TrackBuilder& builder)
       { builder.metadata().recordingDate(RecordingDate{.year = 1981, .month = 5, .day = 12}); });
 
-    auto const withDate = exportMetadataText(ml);
-    CHECK_THAT(withDate, Catch::Matchers::ContainsSubstring("recording-date:"));
-    // The exact canonical value the date round trips through is pinned by the
-    // import tests; quoting style is the emitter's, not the contract's.
-    CHECK_THAT(withDate, Catch::Matchers::ContainsSubstring("1981"));
+    auto const withDate = exportTree(ml, ExportMode::Metadata);
+    checkText(withDate.rootref()["library"]["tracks"][0]["recording-date"], "1981-05-12");
   }
 
   TEST_CASE("LibraryYamlExporter - credits record stored names kinds roles and order")
@@ -100,10 +190,10 @@ namespace ao::rt::test
       auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
       addPerformanceTrack(ml, RecordingDate{}, {{.name = "Keith"}});
 
-      auto const exported = exportMetadataText(ml);
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("credits:"));
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("name: Keith"));
-      CHECK_THAT(exported, !Catch::Matchers::ContainsSubstring("role:"));
+      auto const exported = exportTree(ml, ExportMode::Metadata);
+      auto const credit = exported.rootref()["library"]["tracks"][0]["credits"][0];
+      CHECK(yaml::scalarView(credit["name"]) == "Keith");
+      CHECK_FALSE(credit.has_child("role"));
     }
 
     SECTION("entries with roles keep them beside their names")
@@ -112,9 +202,10 @@ namespace ao::rt::test
       auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
       addPerformanceTrack(ml, RecordingDate{}, {{.name = "Keith", .role = "Guitar"}});
 
-      auto const exported = exportMetadataText(ml);
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("name: Keith"));
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("role: Guitar"));
+      auto const exported = exportTree(ml, ExportMode::Metadata);
+      auto const credit = exported.rootref()["library"]["tracks"][0]["credits"][0];
+      CHECK(yaml::scalarView(credit["name"]) == "Keith");
+      CHECK(yaml::scalarView(credit["role"]) == "Guitar");
     }
 
     SECTION("repeated names and roles are emitted as stored")
@@ -125,14 +216,14 @@ namespace ao::rt::test
                           RecordingDate{},
                           {{.name = "Keith", .role = "Guitar"}, {.name = "Anne"}, {.name = "Keith", .role = "Violin"}});
 
-      auto const exported = exportMetadataText(ml);
-      auto const firstName = exported.find("name: Keith");
-      REQUIRE(firstName != std::string::npos);
-      auto const secondName = exported.find("name: Keith", firstName + 1);
-      REQUIRE(secondName != std::string::npos);
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("name: Anne"));
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("role: Guitar"));
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("role: Violin"));
+      auto const exported = exportTree(ml, ExportMode::Metadata);
+      auto const credits = exported.rootref()["library"]["tracks"][0]["credits"];
+      REQUIRE(credits.num_children() == 3);
+      CHECK(yaml::scalarView(credits[0]["name"]) == "Keith");
+      CHECK(yaml::scalarView(credits[0]["role"]) == "Guitar");
+      CHECK(yaml::scalarView(credits[1]["name"]) == "Anne");
+      CHECK(yaml::scalarView(credits[2]["name"]) == "Keith");
+      CHECK(yaml::scalarView(credits[2]["role"]) == "Violin");
     }
 
     SECTION("an empty list is explicit")
@@ -141,8 +232,11 @@ namespace ao::rt::test
       auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
       addPerformanceTrack(ml, RecordingDate{.year = 1981}, {});
 
-      auto const exported = exportMetadataText(ml);
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("credits: []"));
+      auto const exported = exportTree(ml, ExportMode::Metadata);
+      auto const track = exported.rootref()["library"]["tracks"][0];
+      checkText(track["recording-date"], "1981");
+      CHECK(track["credits"].is_seq());
+      CHECK(track["credits"].num_children() == 0);
     }
   }
 
@@ -160,9 +254,10 @@ namespace ao::rt::test
       addPerformanceTrack(
         ml, RecordingDate{.year = 1981, .month = 5, .day = 12}, {{.name = "Keith", .role = "Guitar"}});
 
-      auto const exported = exportDeltaText(ml);
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("recording-date:"));
-      CHECK_THAT(exported, Catch::Matchers::ContainsSubstring("name: Keith"));
+      auto const exported = exportTree(ml, ExportMode::Delta);
+      auto const track = exported.rootref()["library"]["tracks"][0];
+      checkText(track["recording-date"], "1981-05-12");
+      CHECK(yaml::scalarView(track["credits"][0]["name"]) == "Keith");
     }
 
     SECTION("an absent date emits no recording-date key")
@@ -171,8 +266,8 @@ namespace ao::rt::test
       auto ml = makeFileBackedLibrary(temp.path(), temp.path() / "db");
       addPerformanceTrack(ml, RecordingDate{}, {});
 
-      auto const exported = exportDeltaText(ml);
-      CHECK_THAT(exported, !Catch::Matchers::ContainsSubstring("recording-date"));
+      auto const exported = exportTree(ml, ExportMode::Delta);
+      CHECK_FALSE(exported.rootref()["library"]["tracks"][0].has_child("recording-date"));
     }
   }
 
@@ -181,13 +276,27 @@ namespace ao::rt::test
     auto const temp = ao::test::TempDir{};
     auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto const trackId = addPerformanceTrack(ml, RecordingDate{}, {});
-    auto const yamlPath = temp.path() / "export.yaml";
 
     for (auto const mode : {ExportMode::Full, ExportMode::Metadata, ExportMode::Delta, ExportMode::ListOnly})
     {
-      REQUIRE(LibraryYamlExporter{ml}.exportToYaml(yamlPath, mode));
-      auto const emptyExport = ao::test::readFile(yamlPath);
-      CHECK(emptyExport.contains("credits: []") == (mode == ExportMode::Full || mode == ExportMode::Metadata));
+      auto const tree = exportTree(ml, mode);
+      CAPTURE(mode);
+      auto const library = tree.rootref()["library"];
+
+      if (mode == ExportMode::ListOnly)
+      {
+        CHECK_FALSE(library.has_child("tracks"));
+        continue;
+      }
+
+      auto const track = library["tracks"][0];
+      REQUIRE(track.has_child("credits") == (mode != ExportMode::Delta));
+
+      if (mode != ExportMode::Delta)
+      {
+        CHECK(track["credits"].is_seq());
+        CHECK(track["credits"].num_children() == 0);
+      }
     }
 
     auto const credits = std::vector<Credit>{
@@ -200,16 +309,22 @@ namespace ao::rt::test
 
     for (auto const mode : {ExportMode::Full, ExportMode::Metadata, ExportMode::Delta, ExportMode::ListOnly})
     {
-      REQUIRE(LibraryYamlExporter{ml}.exportToYaml(yamlPath, mode));
-      auto const exported = ao::test::readFile(yamlPath);
-      CHECK(exported.contains("credits:") == (mode != ExportMode::ListOnly));
+      auto const tree = exportTree(ml, mode);
+      CAPTURE(mode);
+      auto const library = tree.rootref()["library"];
 
-      if (mode != ExportMode::ListOnly)
+      if (mode == ExportMode::ListOnly)
       {
-        CHECK(exported.find("kind: conductor") < exported.find("kind: ensemble"));
-        CHECK(exported.find("kind: ensemble") < exported.find("kind: soloist"));
-        CHECK(exported.find("kind: soloist") < exported.find("kind: performer"));
+        CHECK_FALSE(library.has_child("tracks"));
+        continue;
       }
+
+      auto const entries = library["tracks"][0]["credits"];
+      REQUIRE(entries.num_children() == 4);
+      CHECK(yaml::scalarView(entries[0]["kind"]) == "conductor");
+      CHECK(yaml::scalarView(entries[1]["kind"]) == "ensemble");
+      CHECK(yaml::scalarView(entries[2]["kind"]) == "soloist");
+      CHECK(yaml::scalarView(entries[3]["kind"]) == "performer");
     }
   }
 
@@ -228,7 +343,8 @@ namespace ao::rt::test
     };
     auto const trackId =
       library::test::addTrack(ml, library::test::TrackSpec{.credits = canonical, .uri = "song.flac"});
-    CHECK_FALSE(exportDeltaText(ml).contains("credits:"));
+    auto const unchanged = exportTree(ml, ExportMode::Delta);
+    CHECK_FALSE(unchanged.rootref()["library"]["tracks"][0].has_child("credits"));
 
     auto changed = canonical;
 
@@ -258,12 +374,26 @@ namespace ao::rt::test
     }
 
     library::test::mutateTrack(ml, trackId, [&](TrackBuilder& builder) { builder.metadata().credits(changed); });
-    auto const exported = exportDeltaText(ml);
-    CHECK(exported.contains("credits:"));
+    auto const exported = exportTree(ml, ExportMode::Delta);
+    auto const track = exported.rootref()["library"]["tracks"][0];
+    REQUIRE(track.has_child("credits"));
+    auto const entries = track["credits"];
+    REQUIRE(entries.is_seq());
+    REQUIRE(entries.num_children() == changed.size());
 
-    if (changed.empty())
+    for (std::size_t i = 0; i < changed.size(); ++i)
     {
-      CHECK(exported.contains("credits: []"));
+      CAPTURE(i);
+      auto const entry = entries[i];
+      auto const& expected = changed[i];
+      CHECK(yaml::scalarView(entry["name"]) == expected.name);
+      CHECK(yaml::scalarView(entry["kind"]) == creditKindToken(expected.kind));
+      REQUIRE(entry.has_child("role") == !expected.role.empty());
+
+      if (!expected.role.empty())
+      {
+        CHECK(yaml::scalarView(entry["role"]) == expected.role);
+      }
     }
   }
 } // namespace ao::rt::test

@@ -88,6 +88,7 @@ test_suite(
     tests = [
         ":tui_help_smoke",
         "//core/utility:yaml_emission_test",
+        "//frontend/cli:output_process_test",
         "//frontend/macos-appkit:appkit_cli_test",
         "//frontend/macos-appkit:appkit_editor_test",
         "//frontend/tui:library_startup_test",

@@ -80,6 +80,20 @@ namespace ao::utility::test
     }
   }
 
+  TEST_CASE("UnicodeText - validation only quotes bounded diagnostic context on request")
+  {
+    auto const text = std::string{"private a\n"} + bytes({0xff}) + "bc private";
+    auto const plainRes = validateUtf8(text);
+    REQUIRE_FALSE(plainRes);
+    CHECK(plainRes.error().message == "Invalid UTF-8 sequence at byte 10");
+    auto const contextualRes = validateUtf8(text, 2);
+    REQUIRE_FALSE(contextualRes);
+    CHECK(contextualRes.error().message == R"(Invalid UTF-8 sequence at byte 10 near "a\n\x{ff}bc")");
+    auto const singleRes = validateUtf8(bytes({0xff}), 24);
+    REQUIRE_FALSE(singleRes);
+    CHECK(singleRes.error().message == R"(Invalid UTF-8 sequence at byte 0 near "\x{ff}")");
+  }
+
   TEST_CASE("UnicodeText - normalizes valid text to NFC")
   {
     auto const nullBackedEmpty = std::string_view{};

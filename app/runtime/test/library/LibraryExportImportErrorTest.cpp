@@ -15,6 +15,7 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/library/LibraryTransfer.h>
+#include <ao/yaml/RymlAdapter.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -79,7 +80,10 @@ namespace ao::rt::test
       // No record checkpoint runs; the final pre-write check must observe stop.
       checkCancelledExport();
       REQUIRE(exporter.exportToYaml(yamlPath, ExportMode::Full));
-      CHECK(readAll(yamlPath).contains("export-mode: full"));
+      auto state = yaml::ErrorCallbackState{};
+      auto tree = ryml::Tree{yaml::callbacks()};
+      REQUIRE(yaml::parseInArena(tree, readAll(yamlPath), state));
+      CHECK(yaml::scalarView(tree.rootref()["export-mode"]) == "full");
     }
   }
 

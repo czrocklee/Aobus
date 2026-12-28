@@ -13,6 +13,7 @@
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryDurability.h>
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/PlatformDirectories.h>
@@ -36,6 +37,7 @@ namespace ao::cli
   struct CliRuntime::Storage final
   {
     std::optional<rt::CoreRuntime> optRuntime;
+    std::uint64_t openingRevision = 0;
     async::LoopExecutor* loopExecutor = nullptr;
   };
 
@@ -217,6 +219,7 @@ namespace ao::cli
       }
 
       _storagePtr->optRuntime.emplace(std::move(*runtimeRes));
+      _storagePtr->openingRevision = _storagePtr->optRuntime->library().changes().appliedRevision();
       _storagePtr->loopExecutor = loopExecutor;
     }
 
@@ -236,6 +239,17 @@ namespace ao::cli
   rt::LibraryJobs& CliRuntime::existingLibraryJobs()
   {
     return openCore(library::LibrarySchemaPolicy::RequireExisting).libraryJobs();
+  }
+
+  std::optional<std::uint64_t> CliRuntime::committedRevision() const noexcept
+  {
+    if (!_storagePtr->optRuntime)
+    {
+      return std::nullopt;
+    }
+
+    auto const revision = _storagePtr->optRuntime->library().changes().appliedRevision();
+    return revision == _storagePtr->openingRevision ? std::nullopt : std::optional<std::uint64_t>{revision};
   }
 
   void CliRuntime::runTask(async::Task<void> task)

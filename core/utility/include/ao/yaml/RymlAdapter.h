@@ -56,6 +56,7 @@ namespace ao::yaml
   ryml::ConstNodeRef findChild(ryml::ConstNodeRef node, std::string_view key) noexcept;
   ryml::NodeRef findChild(ryml::NodeRef node, std::string_view key) noexcept;
   void setKey(ryml::NodeRef node, std::string_view key);
+  void setQuotedKey(ryml::NodeRef node, std::string_view key);
   void setValue(ryml::NodeRef node, std::string_view value);
   std::string boundedErrorContext(std::string_view context);
 

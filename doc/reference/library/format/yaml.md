@@ -37,13 +37,15 @@ No mode embeds raw image bytes. Unknown root or `library` keys and missing requi
 
 A `uri` names one file beneath the music root. Parsing replaces backslashes with forward slashes and applies lexical normalization; the normalized string must be non-empty, at most `1,976` bytes (`LibraryUri::kMaxLength`), relative, free of root names, leading or trailing separators, surviving `..` segments, and C0/DEL control characters. Percent signs are literal characters (`%2e%2e` is never decoded).
 
-Canonical URIs use forward slashes without Unicode normalization so path bytes retain filesystem identity. File-access boundaries resolve URIs against the weakly canonical music root, permitting absent non-symlink destination suffixes (for offline metadata restore) while rejecting symlinks that escape the root or dangle.
+Canonical URIs use forward slashes without Unicode normalization so path bytes retain filesystem identity. If a URI to be written is not valid UTF-8, export reports the Track ID and escaped URI and leaves the destination unchanged. Ordinary POSIX scans can also admit such filenames; see [recovery before exporting](../../../user/backup-and-restore.md#non-utf-8-filenames). This also applies to URI references in `list-only` order entries. File-access boundaries resolve URIs against the weakly canonical music root, permitting absent non-symlink destination suffixes (for offline metadata restore) while rejecting symlinks that escape the root or dangle.
+
+Older backups can contain non-UTF-8 filename bytes in a URI. On systems that accept those paths, import preserves the bytes under the same URI rules. This compatibility exception does not apply to text metadata. Such paths cannot be exported again.
 
 ## Library text scalars
 
 Track text metadata, tag names, custom-metadata keys and values, and List `name`, `description`, and `filter` scalars must be scalar-valid UTF-8 (malformed sequences reject the document and are never replaced with U+FFFD). Import normalizes display text to UTF-8 NFC and checks core byte ceilings after normalization; List `filter` text remains byte-exact because its URI literals carry filesystem identity.
 
-Schema text scalars disable YAML implicit typing: unquoted `null`, `~`, `true`, `yes`, `007`, `0x1F`, and `1e3` are read as literal text unless a specific field defines an empty or null sentinel (`recording-date`, credit `role`, `mtime`). Custom-metadata keys within one Track must be unique both raw and after NFC normalization; canonically equivalent tag spellings collapse into one tag set member.
+The exporter quotes string values and custom-metadata keys so other YAML readers preserve their types. On import, schema text scalars disable YAML implicit typing: unquoted `null`, `~`, `true`, `yes`, `007`, `0x1F`, and `1e3` are read as literal text unless a specific field defines an empty or null sentinel (`recording-date`, credit `role`, `mtime`). Custom-metadata keys within one Track must be unique both raw and after NFC normalization; canonically equivalent tag spellings collapse into one tag set member.
 
 ## Track records
 
@@ -171,7 +173,7 @@ Scalar integers and `{id: N}` maps reference Track payload `id` values (`ordinal
 
 ## Validation rules
 
-Import validates the complete document before mutating storage and returns `FormatRejected` on malformed YAML, unsupported or `0` `version`, forbidden or missing mode collections, unknown or duplicate keys in closed maps, malformed URIs or unsupported audio extensions, invalid UTF-8 or exceeded storage byte limits, invalid `mtime` or `recording-date` or `credits`, reserved `custom` keys, invalid or overlapping `segment` definitions, parent cycles, ambiguous `order` maps, or unclosed `resources`/`covers` graphs.
+Import validates the complete document before mutating storage and returns `FormatRejected` on malformed YAML, unsupported or `0` `version`, forbidden or missing mode collections, unknown or duplicate keys in closed maps, malformed URIs or unsupported audio extensions, invalid UTF-8 in text fields or exceeded storage byte limits, invalid `mtime` or `recording-date` or `credits`, reserved `custom` keys, invalid or overlapping `segment` definitions, parent cycles, ambiguous `order` maps, or unclosed `resources`/`covers` graphs.
 
 ## Compatibility and versioning
 

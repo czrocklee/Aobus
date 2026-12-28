@@ -102,12 +102,19 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   v2.18+ with the edge-region fix, and verify with macOS ASan/UBSan cover-art
   tests and full macOS/Windows gates.
 - **`config/vcpkg/ports/ryml`:** Applies `escape-scalar-nul.patch` and
-  `limit-alias-expansion.patch` (matching `shell.nix`). Retire each patch only
-  when official providers satisfy the [managed YAML contracts](../system/persistence/managed-files.md)
-  across all three hosts: verify scalar NUL/key escaping with
+  `limit-alias-expansion.patch` (matching `shell.nix`). The emitter patch adapts
+  the JSON and YAML escapes from [#732](https://github.com/biojppm/rapidyaml/pull/732)
+  and [#737](https://github.com/biojppm/rapidyaml/pull/737), and explicit key
+  placement from [#752](https://github.com/biojppm/rapidyaml/pull/752), to the
+  0.16.0 Tree emitter. It also preserves JSON key spelling, handles long quoted
+  keys and forces escapes even for preselected scalar styles, tabs and Unicode
+  line breaks. Retire each patch only when official providers satisfy the
+  [managed YAML contracts](../system/persistence/managed-files.md) across all
+  three hosts: verify key spelling and control-character escaping with
   `//core/utility:yaml_emission_test` (using independent JSON/PyYAML parsing) and
   bounded alias budgets in `core/utility/src/RymlAdapter.cpp` with
-  `//core/utility:utility_test` and `//app/runtime:runtime_test`.
+  `//core/utility:utility_test` and `//app/runtime:runtime_test`. Remove the SDK
+  revision check with the last patch.
 - **`config/vcpkg/ports/ftxui`:** Applies two patches, matching `shell.nix`.
   `idle-timeout.patch` reports each idle millisecond to the terminal input
   parser once. FTXUI 7.0.3 passes the whole idle time on every poll and the
@@ -122,9 +129,10 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   `script/ao/portal/bazel_dependencies.py` with the overlay.
 
 Version contracts ignore the vcpkg port revision. On Windows and macOS, SDK
-admission therefore checks `cli11` and `ftxui` against their overlay versions
-and port revisions, and `stb` against its overlay version string. Other overlay
-changes, such as a new `ryml` patch, can still pass these checks with an old SDK.
+admission therefore checks `cli11`, `ftxui` and `ryml` against their overlay
+versions and port revisions, and `stb` against its overlay version string.
+When changing a patch without changing the upstream version, bump the port
+revision so the check rejects SDKs built with the previous patch.
 
 After an overlay change, rerun `./ao setup deps` (`ao.bat setup deps` on
 Windows) for each [build tree](build.md#managed-build-trees) that uses the SDK.

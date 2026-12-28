@@ -10,11 +10,22 @@
 #include <mimalloc-new-delete.h> // NOLINT(misc-include-cleaner) -- installs global allocation operators
 #endif
 
+#ifndef _WIN32
+#include "frontend/cli/src/OutputInitPosix.h"
+#endif
+
 #include <iostream>
 
 using namespace ao;
 
 int main(int argc, char const* argv[])
 {
+#ifndef _WIN32
+  if (!cli::tryInitializeOutput())
+  {
+    return 1;
+  }
+#endif
+
   return cli::run(argc, argv, std::cout, std::cerr);
 }
