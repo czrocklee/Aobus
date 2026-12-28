@@ -5,11 +5,12 @@
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace ao::winui::test
 {
@@ -49,21 +50,16 @@ namespace ao::winui::test
 
   TEST_CASE("quickFilterSuggestionRows preserves semantic item identity and localized detail")
   {
-    auto const result = rt::CompletionResult{
-      .replaceBegin = 0,
-      .replaceEnd = 5,
-      .items =
-        {
-          {
-            .displayText = "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89",
-            .insertText = "\"\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89\"",
-            .detail = rt::CompletionDetail::makeUsageFrequency(42),
-            .rank = 7,
-          },
-        },
+    auto items = std::vector<rt::CompletionItem>{
+      {
+        .displayText = "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89",
+        .insertText = "\"\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89\"",
+        .detail = rt::CompletionDetail::makeUsageFrequency(42),
+        .rank = 7,
+      },
     };
 
-    auto const rows = quickFilterSuggestionRows(result, ao::test::englishMessageCatalog());
+    auto const rows = quickFilterSuggestionRows(std::move(items), ao::test::englishMessageCatalog());
 
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].displayText == "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89");

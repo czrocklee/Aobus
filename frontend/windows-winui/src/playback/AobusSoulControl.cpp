@@ -128,7 +128,6 @@ namespace winrt::Aobus::implementation
   AobusSoulControl::~AobusSoulControl()
   {
     unbind();
-    stopAnimation();
   }
 
   void AobusSoulControl::bind(ao::rt::PlaybackService& playback)
@@ -205,24 +204,16 @@ namespace winrt::Aobus::implementation
     updateAnimationRegistration();
   }
 
-  void AobusSoulControl::setPresentationActive(bool const active)
-  {
-    _presentationActive = active;
-    updateAnimationRegistration();
-  }
-
   void AobusSoulControl::updateAnimationRegistration()
   {
-    auto const animate =
-      _animation.needsFrames() && _loaded && _windowVisible && _presentationActive && !_windowMinimized;
+    auto const animate = _animation.needsFrames() && _loaded && _windowVisible && !_windowMinimized;
 
-    if (animate && !_rendering)
+    if (animate && !_renderingRevoker)
     {
       _optPreviousFrameTime.reset();
       _renderingRevoker = Microsoft::UI::Xaml::Media::CompositionTarget::Rendering(
         winrt::auto_revoke,
         [this](Windows::Foundation::IInspectable const&, Windows::Foundation::IInspectable const&) { renderFrame(); });
-      _rendering = true;
     }
     else if (!animate)
     {
@@ -242,8 +233,6 @@ namespace winrt::Aobus::implementation
   void AobusSoulControl::stopAnimation() noexcept
   {
     _renderingRevoker.revoke();
-    _rendering = false;
-
     _optPreviousFrameTime.reset();
   }
 
@@ -273,7 +262,7 @@ namespace winrt::Aobus::implementation
 
   void AobusSoulControl::renderFrame()
   {
-    if (_rendering)
+    if (_renderingRevoker)
     {
       auto const frameTime = std::chrono::steady_clock::now();
 
@@ -307,7 +296,7 @@ namespace winrt::Aobus::implementation
     }
 
     // A pause coast or aura cross-fade that just settled retires the frame callback.
-    if (_rendering && !_animation.needsFrames())
+    if (_renderingRevoker && !_animation.needsFrames())
     {
       updateAnimationRegistration();
     }

@@ -78,9 +78,7 @@ namespace ao::winui
     _request.reset();
     _streamTask.reset();
     auto const generation = ++_statePtr->generation;
-    _statePtr->image.Source(nullptr);
-    _statePtr->image.Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
-    _statePtr->placeholder.Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+    resetPresentation();
 
     if (!_statePtr->active || !hasEntity)
     {
@@ -102,7 +100,7 @@ namespace ao::winui
       {
         auto const statePtr = weakStatePtr.lock();
 
-        if (!statePtr || !statePtr->active || statePtr->generation != generation)
+        if (!statePtr || !statePtr->active || statePtr->generation != generation || bytes.empty())
         {
           return;
         }
@@ -121,19 +119,11 @@ namespace ao::winui
                                                               rt::ResourceBytes bytes,
                                                               std::stop_token const stopToken)
   {
-    auto prepared = PreparedMemoryRandomAccessStream{};
-
     co_await runtime->resumeOnWorkerAsync(stopToken);
-
-    if (!bytes.empty())
-    {
-      prepared = prepareMemoryRandomAccessStream(bytes.view());
-    }
-
+    auto prepared = prepareMemoryRandomAccessStream(bytes.view());
     co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
 
-    if (auto const lockedStatePtr = statePtr.lock();
-        lockedStatePtr && lockedStatePtr->active && lockedStatePtr->generation == generation)
+    if (auto const lockedStatePtr = statePtr.lock(); lockedStatePtr)
     {
       display(*lockedStatePtr, generation, std::move(prepared));
     }

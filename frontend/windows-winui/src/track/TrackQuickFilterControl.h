@@ -4,7 +4,6 @@
 #pragma once
 
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/completion/CompletionResult.h>
 #include <ao/winui/track/QuickFilterCompletionAdapter.h>
 #include <ao/winui/track/QuickFilterEditState.h>
 
@@ -105,9 +104,10 @@ namespace ao::winui
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer::Tick_revoker _debounceTickRevoker{};
     std::unique_ptr<uimodel::TrackFilterViewModel> _viewModelPtr;
     std::unique_ptr<uimodel::TrackFilterCompleter> _completerPtr;
-    std::optional<rt::CompletionResult> _optCompletionResult;
     std::vector<QuickFilterSuggestionRow> _suggestionRows;
     std::string _completionDraft;
+    std::size_t _replaceBegin = 0;
+    std::size_t _replaceEnd = 0;
     std::optional<std::size_t> _optPendingSuggestionIndex;
     std::chrono::steady_clock::time_point _commitDeadline{};
     bool _applyingState = false;

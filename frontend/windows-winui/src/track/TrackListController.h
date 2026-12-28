@@ -88,7 +88,7 @@ namespace ao::winui
     async::Signal<>& signalChanged() noexcept { return _changed; }
     void reload();
     void setViewportWidth(double width, double trailingChromeWidth);
-    void publishSelection(std::span<TrackId const> trackIds);
+    void publishSelection(std::vector<TrackId> trackIds);
     std::vector<TrackId> selection() const;
     std::optional<std::size_t> displayIndexOfTrack(TrackId trackId) const noexcept;
     TrackId trackIdAtDisplayIndex(std::size_t index) const noexcept;
@@ -120,9 +120,6 @@ namespace ao::winui
     double contentWidth() const noexcept { return _contentWidth; }
 
   private:
-    /// Establish empty native vectors before adopting the constructor-bound workspace's active view.
-    void resetPresentation();
-
     static constexpr std::int32_t kDefaultViewportWidth = 1200;
     static constexpr double kDefaultContentWidth = 1200.0;
 

@@ -24,39 +24,17 @@ LAYOUT_RUNTIME_SOURCES = [
 
 LAYOUT_RUNTIME_HEADERS = [src.removesuffix(".cpp") + ".h" for src in LAYOUT_RUNTIME_SOURCES] + ["src/layout/runtime/LayoutComponent.h"]
 
-# Sources partitioned among the model, layout, track and XAML archives below.
-# Independent native libraries declare their own sources at their rules.
-WINUI_SOURCES = [
+XAML_SOURCES = [
     "src/App.xaml.cpp",
-    "src/app/DestructiveLibraryRestart.cpp",
-    "src/app/DesktopOutputSelection.cpp",
-    "src/app/DesktopSettingsYamlSchema.cpp",
-    "src/app/DispatcherQueueAdmission.cpp",
     "src/app/DispatcherQueueExecutor.cpp",
     "src/app/LibraryWindowSession.cpp",
     "src/app/LibrarySession.cpp",
-    "src/app/SelectedRootCommit.cpp",
-    "src/app/SettingsPersistence.cpp",
-    "src/app/StartupWarnings.cpp",
     "src/image/CoverArtPresenter.cpp",
     "src/image/CoverArtPlaceholderRenderer.cpp",
     "src/image/GroupCoverPresenters.cpp",
-    "src/input/KeyChordAccelerator.cpp",
-    "src/input/KeymapAcceleratorPlan.cpp",
     "src/input/KeymapAccelerators.cpp",
-    "src/library/LibraryTransferAdapter.cpp",
     "src/library/LibraryTransferCoordinator.cpp",
-    "src/list/ListAuthoringAdapter.cpp",
     "src/list/ListAuthoringCoordinator.cpp",
-    "src/layout/ElementKind.cpp",
-    "src/layout/LayoutSchema.cpp",
-    "src/layout/LayoutDialect.cpp",
-    "src/layout/PlacementPlan.cpp",
-    "src/layout/ShellCommands.cpp",
-    "src/layout/ShellDocument.cpp",
-    "src/layout/ShellState.cpp",
-    "src/layout/StyleLookup.cpp",
-    "src/layout/ThemeSurface.cpp",
     "src/layout/component/container/ContainerComponents.cpp",
     "src/layout/component/generic/GenericComponents.cpp",
     "src/layout/component/playback/NowPlayingInfo.cpp",
@@ -85,7 +63,6 @@ WINUI_SOURCES = [
     "src/playback/TransportButton.cpp",
     "src/playback/VolumeControl.cpp",
     "src/status/ActivityStatusControl.cpp",
-    "src/theme/Theme.cpp",
     "src/theme/SurfaceBrushes.cpp",
     "src/track/MainWindowTrack.cpp",
     "src/track/TrackCellItem.cpp",
@@ -93,19 +70,14 @@ WINUI_SOURCES = [
     "src/track/TrackPropertiesCredits.cpp",
     "src/track/TrackDetailControl.cpp",
     "src/track/TrackItemView.cpp",
-    "src/track/QuickFilterCompletionAdapter.cpp",
-    "src/track/QuickFilterEditState.cpp",
     "src/track/TrackListController.cpp",
     "src/track/TrackListSelection.cpp",
-    "src/track/TrackSelectionNotifications.cpp",
-    "src/track/TrackPropertiesAdapter.cpp",
     "src/track/TrackPropertiesCoordinator.cpp",
     "src/track/TrackPropertiesPresenter.cpp",
     "src/track/TrackQuickFilterControl.cpp",
-    "src/track/TrackRevealAdapter.cpp",
     "src/track/TrackRowItem.cpp",
     "src/MainWindow.xaml.cpp",
-] + STRING_RESOURCE_SOURCES + LAYOUT_RUNTIME_SOURCES
+]
 
 WINUI_HEADERS = glob(["src/**/*.h"])
 
@@ -437,13 +409,6 @@ cc_library(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [":model"],
 )
-
-# Remaining native sources are partitioned into the layout, track and XAML archives.
-XAML_SOURCES = [
-    source
-    for source in WINUI_SOURCES
-    if source not in MODEL_SOURCES + STRING_RESOURCE_SOURCES + LAYOUT_RUNTIME_SOURCES
-]
 
 # Values shared by the shell and its components, without the factory's full
 # per-build context. Neither the shell interface nor the theme needs that context.

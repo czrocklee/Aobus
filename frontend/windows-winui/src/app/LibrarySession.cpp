@@ -68,7 +68,6 @@
 #include <ranges>
 #include <stop_token>
 #include <string>
-#include <string_view>
 #include <system_error>
 #include <tuple>
 #include <utility>
@@ -164,8 +163,11 @@ namespace ao::winui
 
   struct RuntimeGraph final
   {
-    RuntimeGraph(rt::AppRuntimeOwner&& runtimeOwnerValue, DispatcherQueueExecutor& dispatcherExecutorValue)
-      : runtimeOwner{std::move(runtimeOwnerValue)}
+    RuntimeGraph(rt::AppRuntimeOwner&& runtimeOwnerValue,
+                 DispatcherQueueExecutor& dispatcherExecutorValue,
+                 rt::LibraryPaths const& paths)
+      : layoutStore{paths.managedDataPath() / "winui_layout.yaml"}
+      , runtimeOwner{std::move(runtimeOwnerValue)}
       , dispatcherExecutor{dispatcherExecutorValue}
       , workspaceSortCheckpoint{dispatcherExecutor,
                                 runtimeOwner.runtime().workspace(),
@@ -192,6 +194,7 @@ namespace ao::winui
       stopped = true;
     }
 
+    rt::ConfigStore layoutStore;
     rt::AppRuntimeOwner runtimeOwner;
     DispatcherQueueExecutor& dispatcherExecutor;
     WorkspaceSortCheckpoint workspaceSortCheckpoint;
@@ -211,8 +214,8 @@ namespace ao::winui
       , textCatalog{std::move(textCatalogValue)}
       , textOrderingPolicy{textOrderingPolicyValue}
       , completionAliasPolicy{completionAliasPolicyValue}
-      , settingsStorePtr{std::make_unique<rt::ConfigStore>(stateRoot / "windows-settings.yaml")}
-      , playbackStorePtr{std::make_unique<rt::ConfigStore>(stateRoot / "windows-playback.yaml")}
+      , settingsStore{stateRoot / "windows-settings.yaml"}
+      , playbackStore{stateRoot / "windows-playback.yaml"}
     {
     }
 
@@ -227,13 +230,8 @@ namespace ao::winui
     i18n::MessageCatalog textCatalog;
     rt::TextOrderingPolicy const& textOrderingPolicy;
     rt::CompletionAliasPolicy const& completionAliasPolicy;
-    std::unique_ptr<rt::ConfigStore> settingsStorePtr;
-    std::unique_ptr<rt::ConfigStore> playbackStorePtr;
-
-    // Per-library, so a ListId keyed here can only ever be read back against
-    // the library that produced it. Declared before optRuntimeGraph: the
-    // persist ports reach it from inside the borrowers' subscriptions.
-    std::unique_ptr<rt::ConfigStore> layoutStorePtr;
+    rt::ConfigStore settingsStore;
+    rt::ConfigStore playbackStore;
     DesktopSettings settings{};
     uimodel::KeymapModel keymap{};
     std::optional<std::filesystem::path> optSelectedRootCommit;
@@ -241,7 +239,6 @@ namespace ao::winui
     LibrarySessionCallbacks callbacks{};
     async::TaskHandle libraryTask;
     CallbackAdmissionGate ownerCallbackGate;
-    std::string_view operationStatusKey;
     bool operationActive = false;
     async::Signal<> rescanAvailabilityChanged;
     bool scanAfterOpen = false;
@@ -303,7 +300,7 @@ namespace ao::winui
     }
 
     if (auto loadedRes =
-          storage.settingsStorePtr->load(kDesktopSettingsConfigGroup, storage.settings, DesktopSettingsYamlSchema{});
+          storage.settingsStore.load(kDesktopSettingsConfigGroup, storage.settings, DesktopSettingsYamlSchema{});
         !loadedRes && loadedRes.error().code != Error::Code::NotFound)
     {
       APP_LOG_WARN("LibrarySession: failed to load Windows settings: {}", loadedRes.error().message);
@@ -311,7 +308,7 @@ namespace ao::winui
 
     // Shortcuts share the settings file: one store, one process, so the whole
     // document is still written as a unit.
-    storage.keymap = uimodel::loadKeymap(*storage.settingsStorePtr, uimodel::defaultKeymap());
+    storage.keymap = uimodel::loadKeymap(storage.settingsStore, uimodel::defaultKeymap());
 
     auto optPersistedRoot = std::optional<std::filesystem::path>{};
 
@@ -367,7 +364,7 @@ namespace ao::winui
     auto& runtime = this->runtime();
 
     // Both groups were read above; the notices wait for the runtime that owns the feed.
-    if (storage.settingsStorePtr->hasNewerGroup(kDesktopSettingsConfigGroup))
+    if (storage.settingsStore.hasNewerGroup(kDesktopSettingsConfigGroup))
     {
       uimodel::reportNewerConfig(runtime.notifications(),
                                  storage.textCatalog,
@@ -377,7 +374,7 @@ namespace ao::winui
         std::string{i18n::requiredText(storage.textCatalog, i18n::WinUiMessageId::ConfigNewerSettings)});
     }
 
-    if (storage.settingsStorePtr->hasNewerGroup(uimodel::kKeymapConfigGroup))
+    if (storage.settingsStore.hasNewerGroup(uimodel::kKeymapConfigGroup))
     {
       uimodel::reportNewerConfig(runtime.notifications(),
                                  storage.textCatalog,
@@ -454,7 +451,6 @@ namespace ao::winui
     storage.callbacks = {};
     // Shutdown keeps canRescan() false; clearing the scan does not announce a retry.
     storage.operationActive = false;
-    storage.operationStatusKey = {};
     storage.libraryTask.reset();
 
     if (storage.optRuntimeGraph)
@@ -555,12 +551,12 @@ namespace ao::winui
 
   Result<> LibrarySession::saveSettingsCandidate(DesktopSettings const& settings)
   {
-    auto const& storage = *_storagePtr;
+    auto& storage = *_storagePtr;
     auto& runtime = this->runtime();
 
     // The two presentation groups are written only by the stores' own persist ports.
     return persistDesktopSettingsCandidate(
-      runtime.workspace(), runtime.workspaceConfigStore(), *storage.settingsStorePtr, settings);
+      runtime.workspace(), runtime.workspaceConfigStore(), storage.settingsStore, settings);
   }
 
   Result<> LibrarySession::commitSelectedRoot()
@@ -651,7 +647,7 @@ namespace ao::winui
       .databasePath = paths.databasePath(),
       .cacheDirectory = cacheDirRes ? *cacheDirRes : std::filesystem::path{},
       .workspaceConfigStorePtr = std::move(workspaceStorePtr),
-      .playbackSessionConfigStore = storage.playbackStorePtr.get(),
+      .playbackSessionConfigStore = &storage.playbackStore,
       .textOrderingPolicy = &storage.textOrderingPolicy,
       .completionAliasPolicy = &storage.completionAliasPolicy,
     });
@@ -661,13 +657,9 @@ namespace ao::winui
       return std::unexpected{runtimeRes.error()};
     }
 
-    // Opening the library created the managed-data directory, so the layout
-    // document can be placed beside it now that the root is known and valid.
-    storage.layoutStorePtr = std::make_unique<rt::ConfigStore>(paths.managedDataPath() / "winui_layout.yaml");
-
     // This is the sole post-factory move. Nothing may publish a callback or a
     // provider borrow until the runtime has reached this final storage address.
-    storage.optRuntimeGraph.emplace(std::move(*runtimeRes), dispatcherExecutor);
+    storage.optRuntimeGraph.emplace(std::move(*runtimeRes), dispatcherExecutor, paths);
     return {};
   }
 
@@ -689,9 +681,9 @@ namespace ao::winui
     auto const libraryId = runtime.library().snapshot().libraryId();
     auto restoredColumnLayouts = uimodel::TrackColumnLayouts::Snapshot{};
 
-    if (auto const loadedRes = storage.layoutStorePtr->load(uimodel::kTrackColumnLayoutsConfigGroup,
-                                                            restoredColumnLayouts,
-                                                            uimodel::TrackColumnLayoutYamlSchema{libraryId});
+    if (auto const loadedRes = graph.layoutStore.load(uimodel::kTrackColumnLayoutsConfigGroup,
+                                                      restoredColumnLayouts,
+                                                      uimodel::TrackColumnLayoutYamlSchema{libraryId});
         !loadedRes && loadedRes.error().code != Error::Code::NotFound)
     {
       APP_LOG_WARN("LibrarySession: failed to load Windows column layouts: {}", loadedRes.error().message);
@@ -699,9 +691,9 @@ namespace ao::winui
 
     auto restoredListPresentations = uimodel::ListPresentations::Snapshot{};
 
-    if (auto const loadedRes = storage.layoutStorePtr->load(uimodel::kListPresentationsConfigGroup,
-                                                            restoredListPresentations,
-                                                            uimodel::ListPresentationPreferenceYamlSchema{libraryId});
+    if (auto const loadedRes = graph.layoutStore.load(uimodel::kListPresentationsConfigGroup,
+                                                      restoredListPresentations,
+                                                      uimodel::ListPresentationPreferenceYamlSchema{libraryId});
         !loadedRes && loadedRes.error().code != Error::Code::NotFound)
     {
       APP_LOG_WARN("LibrarySession: failed to load Windows presentation preferences: {}", loadedRes.error().message);
@@ -719,13 +711,12 @@ namespace ao::winui
         .persistListPresentations =
           [this, libraryId](ListId const)
         {
-          auto& callbackStorage = *_storagePtr;
-          auto const listPresentations =
-            callbackStorage.requireRuntimeGraph().requireInteractiveBorrowers().listPresentations.snapshot();
+          auto& callbackGraph = _storagePtr->requireRuntimeGraph();
+          auto const listPresentations = callbackGraph.requireInteractiveBorrowers().listPresentations.snapshot();
           auto const savedRes =
-            callbackStorage.layoutStorePtr->save(uimodel::kListPresentationsConfigGroup,
-                                                 listPresentations,
-                                                 uimodel::ListPresentationPreferenceYamlSchema{libraryId});
+            callbackGraph.layoutStore.save(uimodel::kListPresentationsConfigGroup,
+                                           listPresentations,
+                                           uimodel::ListPresentationPreferenceYamlSchema{libraryId});
 
           if (!savedRes)
           {
@@ -735,10 +726,9 @@ namespace ao::winui
         .persistColumnLayouts =
           [this, libraryId](ListId const)
         {
-          auto& callbackStorage = *_storagePtr;
-          auto const columnLayouts =
-            callbackStorage.requireRuntimeGraph().requireInteractiveBorrowers().columnLayouts.snapshot();
-          auto const savedRes = callbackStorage.layoutStorePtr->save(
+          auto& callbackGraph = _storagePtr->requireRuntimeGraph();
+          auto const columnLayouts = callbackGraph.requireInteractiveBorrowers().columnLayouts.snapshot();
+          auto const savedRes = callbackGraph.layoutStore.save(
             uimodel::kTrackColumnLayoutsConfigGroup, columnLayouts, uimodel::TrackColumnLayoutYamlSchema{libraryId});
 
           if (!savedRes)
@@ -778,7 +768,6 @@ namespace ao::winui
       }
 
       storage.operationActive = true;
-      storage.operationStatusKey = "winui_library_rescanning";
       storage.rescanAvailabilityChanged.emit();
       reportBusy();
 
@@ -787,7 +776,6 @@ namespace ao::winui
     catch (...)
     {
       auto const exceptionPtr = std::current_exception();
-      storage.operationStatusKey = {};
       storage.operationActive = false;
       AO_FATAL_EXCEPTION(exceptionPtr, "WinUI library scan start");
     }
@@ -860,7 +848,6 @@ namespace ao::winui
 
     // Even onFailure runs while the scan is active. Retry from the availability
     // signal, not the result callback, so the old result cannot overwrite a new scan.
-    storage.operationStatusKey = {};
     storage.operationActive = false;
     storage.rescanAvailabilityChanged.emit();
   }
@@ -899,7 +886,7 @@ namespace ao::winui
     // A newer version saved the settings that hold the startup root. Their
     // startup warning already says this version keeps no startup library,
     // while the shared report would promise the previous one.
-    if (storage.settingsStorePtr->hasNewerGroup(kDesktopSettingsConfigGroup))
+    if (storage.settingsStore.hasNewerGroup(kDesktopSettingsConfigGroup))
     {
       return;
     }
@@ -928,7 +915,7 @@ namespace ao::winui
 
   void LibrarySession::reportBusy()
   {
-    reportStatus(resourceString(_storagePtr->operationStatusKey));
+    reportStatus(resourceString("winui_library_rescanning"));
   }
 
   void LibrarySession::reportReady(std::filesystem::path const& root)

@@ -11,31 +11,27 @@ namespace ao::winui
 {
   std::string StartupWarnings::add(std::string warning)
   {
-    _warnings.push_back(std::move(warning));
+    if (_line.empty())
+    {
+      _line = std::move(warning);
+    }
+    else
+    {
+      _line.push_back(' ');
+      _line.append(warning);
+    }
+
     return statusLine();
   }
 
   std::string StartupWarnings::statusLine() const
   {
-    auto line = std::string{};
-
-    for (auto const& warning : _warnings)
-    {
-      if (!line.empty())
-      {
-        line.push_back(' ');
-      }
-
-      line.append(warning);
-    }
-
-    return line;
+    return _line;
   }
 
   std::optional<std::string> StartupWarnings::settle(bool const scansAtOpen, bool const scanFailed)
   {
-    auto line = statusLine();
-    _warnings.clear();
+    auto line = std::exchange(_line, {});
 
     if (!scansAtOpen || scanFailed || line.empty())
     {

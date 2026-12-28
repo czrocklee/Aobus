@@ -294,7 +294,7 @@ namespace ao::winui
         });
     }
 
-    resetPresentation();
+    resetFieldScroll();
     _subscription =
       _projectionPtr->subscribe([this](rt::TrackDetailSnapshot const& snapshot) { handleSnapshot(snapshot); });
   }
@@ -329,12 +329,6 @@ namespace ao::winui
 
     _projectionPtr.reset();
     _snapshot = {};
-  }
-
-  void TrackDetailControl::resetPresentation()
-  {
-    renderSnapshot();
-    resetFieldScroll();
   }
 
   void TrackDetailControl::handleSnapshot(rt::TrackDetailSnapshot const& snapshot)

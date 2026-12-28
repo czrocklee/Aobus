@@ -181,6 +181,11 @@ namespace ao::winui
     return {};
   }
 
+  void TrackPropertiesCoordinator::retire() noexcept
+  {
+    releaseDialog(/*hideDialog=*/true);
+  }
+
   Result<> TrackPropertiesCoordinator::prepareSession()
   {
     _sessionInvalidatedSub.reset();
@@ -288,8 +293,9 @@ namespace ao::winui
                                           requestDiscard(false);
                                         }
                                       });
-    _closedRevoker = _dialog.Closed(
-      winrt::auto_revoke, [this](ContentDialog const&, ContentDialogClosedEventArgs const&) { handleClosed(); });
+    _closedRevoker = _dialog.Closed(winrt::auto_revoke,
+                                    [this](ContentDialog const&, ContentDialogClosedEventArgs const&)
+                                    { releaseDialog(/*hideDialog=*/false); });
   }
 
   void TrackPropertiesCoordinator::buildDialogContent()
@@ -1517,7 +1523,7 @@ namespace ao::winui
     }
   }
 
-  void TrackPropertiesCoordinator::handleClosed()
+  void TrackPropertiesCoordinator::releaseDialog(bool const hideDialog) noexcept
   {
     _active = false;
     _interactionState = InteractionState::Closing;
@@ -1542,47 +1548,8 @@ namespace ao::winui
     _customKeyChangedRevoker.revoke();
     _customAddClickRevoker.revoke();
     _customValueChangedRevoker.revoke();
-    _showOperation = nullptr;
-    _dialog = nullptr;
-    _errorText = nullptr;
-    _tagRows = nullptr;
-    _customRows = nullptr;
-    _customKeyInput = nullptr;
-    _customValueInput = nullptr;
-    _customAddButton = nullptr;
-    _unstagedInputHint = nullptr;
-    _fieldEditors.clear();
-    _customEditors.clear();
-  }
 
-  void TrackPropertiesCoordinator::retire() noexcept
-  {
-    _active = false;
-    _interactionState = InteractionState::Closing;
-    _ownerCallbackGate.retire();
-    _tasks.cancelAll();
-    _sessionInvalidatedSub.reset();
-    _optSession.reset();
-    _creditsControlPtr.reset();
-    _creditsHost = nullptr;
-    _creditsPreview = nullptr;
-    _discardPrompt = nullptr;
-    _reloadButton = nullptr;
-    _formModel.cancelCreditsEdit();
-    _creditClickRevokers.clear();
-    _discardClickRevokers.clear();
-    _closingRevoker.revoke();
-
-    _primaryClickRevoker.revoke();
-    _closedRevoker.revoke();
-    detachTagInput();
-    _tagRemoveButtons.clear();
-    _tagRemoveClickRevokers.clear();
-    _customKeyChangedRevoker.revoke();
-    _customAddClickRevoker.revoke();
-    _customValueChangedRevoker.revoke();
-
-    if (_dialog)
+    if (hideDialog && _dialog)
     {
       // Callback admission is already closed, so native dismissal is
       // presentation-only cleanup rather than an operation invariant.

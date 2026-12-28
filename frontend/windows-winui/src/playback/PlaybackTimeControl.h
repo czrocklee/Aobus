@@ -29,7 +29,6 @@ namespace ao::winui
   {
     winrt::Microsoft::UI::Xaml::Controls::TextBlock text{nullptr};
     uimodel::PlaybackTimeMode mode = uimodel::PlaybackTimeMode::Combined;
-    bool presentationActive = true;
   };
 
   class PlaybackTimeControl final
@@ -43,15 +42,12 @@ namespace ao::winui
     PlaybackTimeControl(PlaybackTimeControl&&) = delete;
     PlaybackTimeControl& operator=(PlaybackTimeControl&&) = delete;
 
-    void setPresentationActive(bool active);
-
   private:
     void resetPresentation();
     void stop() noexcept;
 
     void applyState(uimodel::PlaybackPositionViewState const& state);
     void updateRenderingRegistration();
-    void stopRendering() noexcept;
     void renderFrame();
     void renderCurrentState();
     void updateText(std::chrono::milliseconds elapsed, std::chrono::milliseconds duration);
@@ -67,9 +63,6 @@ namespace ao::winui
     std::chrono::seconds _lastElapsed{0};
     std::optional<std::chrono::seconds> _optLastDuration;
     bool _loaded = false;
-    bool _presentationActive = true;
-    bool _hasState = false;
     bool _dirty = true;
-    bool _rendering = false;
   };
 } // namespace ao::winui

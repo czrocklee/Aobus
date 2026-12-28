@@ -5,7 +5,6 @@
 
 #include <optional>
 #include <string>
-#include <vector>
 
 namespace ao::winui
 {
@@ -32,6 +31,6 @@ namespace ao::winui
     std::optional<std::string> settle(bool scansAtOpen, bool scanFailed);
 
   private:
-    std::vector<std::string> _warnings;
+    std::string _line;
   };
 } // namespace ao::winui

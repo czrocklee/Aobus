@@ -369,12 +369,12 @@ class NativePowerShellTest(unittest.TestCase):
 
     def test_scenario_vc_exit_codes_are_gated_before_postconditions(self):
         cases = [
-            ("exit-0-post-false", 0, False, 1),
-            ("exit-1603-even-ready", 1603, True, 1),
-            ("exit-1638-ready", 1638, True, 0),
-            ("exit-1638-post-false", 1638, False, 1),
+            ("exit-0-post-false", 0, False, 1, 2),
+            ("exit-1603-even-ready", 1603, True, 1, 1),
+            ("exit-1638-ready", 1638, True, 0, 2),
+            ("exit-1638-post-false", 1638, False, 1, 2),
         ]
-        for name, exit_code, post_ready, expected in cases:
+        for name, exit_code, post_ready, expected, vc_queries in cases:
             with self.subTest(case=name):
                 result = self.run_scenario(
                     switches=["-Install"],
@@ -389,6 +389,7 @@ class NativePowerShellTest(unittest.TestCase):
                 )
                 self.assertEqual(result["exitCode"], expected)
                 self.assertEqual(len(self.process_calls(result)), 1)
+                self.assertEqual(sum(call["kind"] == "vc-query" for call in result["calls"]), vc_queries)
 
     def test_scenario_vc_3010_reports_reboot_and_stops_before_runtime(self):
         result = self.run_scenario(
@@ -479,10 +480,10 @@ class NativePowerShellTest(unittest.TestCase):
         self.assertEqual(self.process_calls(result), [])
 
     def test_scenario_machine_mode_exit_codes_require_the_postcondition(self):
-        for name, code, ready, expected in (
-            ("1638-ready", 1638, True, 0),
-            ("1638-not-ready", 1638, False, 1),
-            ("unexpected-even-ready", 1603, True, 1),
+        for name, code, ready, expected, vc_queries in (
+            ("1638-ready", 1638, True, 0, 2),
+            ("1638-not-ready", 1638, False, 1, 2),
+            ("unexpected-even-ready", 1603, True, 1, 1),
         ):
             with self.subTest(case=name):
                 result = self.run_scenario(
@@ -497,6 +498,7 @@ class NativePowerShellTest(unittest.TestCase):
                 )
                 self.assertEqual(result["exitCode"], expected)
                 self.assertEqual(len(self.process_calls(result)), 1)
+                self.assertEqual(sum(call["kind"] == "vc-query" for call in result["calls"]), vc_queries)
                 self.assertIsNone(result["report"]["windowsAppRuntime"])
 
     def test_pure_crt_detector_requires_every_dll_at_the_floor(self):

@@ -45,7 +45,6 @@ namespace winrt::Aobus::implementation
     void setInnerGlyphScale(double scale);
     void setTransportIcon(ao::uimodel::TransportIcon icon);
     void setWindowActivity(bool visible, bool minimized);
-    void setPresentationActive(bool active);
 
   private:
     /// Reset cached playback state before a new binding adopts its first snapshot.
@@ -73,11 +72,9 @@ namespace winrt::Aobus::implementation
     std::unique_ptr<ao::uimodel::AobusSoulViewModel> _viewModelPtr;
     std::optional<std::chrono::steady_clock::time_point> _optPreviousFrameTime;
     Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker _renderingRevoker{};
-    bool _rendering = false;
     bool _loaded = false;
     bool _windowVisible = true;
     bool _windowMinimized = false;
-    bool _presentationActive = true;
   };
 } // namespace winrt::Aobus::implementation
 
