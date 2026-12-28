@@ -208,6 +208,12 @@ namespace ao::yaml
     node.set_key(node.tree()->to_arena(toCsubstr(key)));
   }
 
+  void setQuotedKey(ryml::NodeRef node, std::string_view key)
+  {
+    setKey(node, key);
+    node.set_key_style(ryml::KEY_DQUO);
+  }
+
   void setValue(ryml::NodeRef node, std::string_view value)
   {
     node.set_val(node.tree()->to_arena(toCsubstr(value)));

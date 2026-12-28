@@ -1215,7 +1215,7 @@ def _lexy_interface(roots: list[Path], host: str, version: str, evidence: Path) 
     return {"header_dirs": [str(include)]}
 
 
-def _verify_overlay_revision(identity: dict[str, Any], name: str) -> None:
+def _verify_overlay_revision(identity: dict[str, Any], name: str) -> Path:
     """Reject an SDK port built before its patch-carrying overlay revision.
 
     Contract checks compare versions without the vcpkg port revision, so an
@@ -1232,6 +1232,7 @@ def _verify_overlay_revision(identity: dict[str, Any], name: str) -> None:
         raise native.BazelWorkspaceError(
             f"{name} {installed} does not match its {expected} overlay; run `ao setup deps` for this SDK"
         )
+    return overlay_path
 
 
 def _stb_interface(roots: list[Path], host: str, version: str) -> dict[str, Any]:
@@ -1294,12 +1295,14 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
             )
     # Admission compares these native SDK ports with their overlays; watch
     # the overlays so a changed one reruns it.
-    revision_overlays = {"cli11", "ftxui"}
-    overlay_manifests = [
-        native.PROJECT_ROOT / providers.VCPKG_DIRECTORY / f"ports/{package['name']}/vcpkg.json"
-        for package in groups[group]
-        if host != "linux" and (package["name"] in revision_overlays or package["name"] == "stb")
-    ]
+    overlay_manifests = []
+    if host != "linux":
+        for package in groups[group]:
+            port = package["vcpkg"][0]
+            if port in {"cli11", "ftxui", "ryml"}:
+                overlay_manifests.append(_verify_overlay_revision(identity, port))
+            elif port == "stb":
+                overlay_manifests.append(native.PROJECT_ROOT / providers.VCPKG_DIRECTORY / "ports/stb/vcpkg.json")
     common_evidence = native.evidence([providers.POLICY, contract_path, *overlay_manifests])
     base["provider"]["evidence"].extend(common_evidence)
     base["allowed_roots"].extend(item["path"] for item in common_evidence)
@@ -1398,8 +1401,6 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
                 continue
             if name == "ftxui" or (name == "cli11" and host != "linux"):
                 selected["linkage"] = "static"
-            if host != "linux" and name in revision_overlays:
-                _verify_overlay_revision(identity, name)
             metadata = _has_metadata(spec, selected["modules"])
             if name == "stb":
                 patches.append(_manual_patch(spec, name, _stb_interface(roots, host, versions[name])))

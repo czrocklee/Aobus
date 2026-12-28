@@ -130,7 +130,7 @@ namespace ao::yaml
       for (auto const& [key, item] : value)
       {
         auto const child = node.append_child();
-        setKey(child, key);
+        setQuotedKey(child, key);
         writeValue(child, item);
       }
     }

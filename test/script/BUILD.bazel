@@ -419,6 +419,7 @@ _REPO_DATA = {
         "//:config/dependency-contract.json",
         "//:config/vcpkg/ports/cli11/vcpkg.json",
         "//:config/vcpkg/ports/ftxui/vcpkg.json",
+        "//:config/vcpkg/ports/ryml/vcpkg.json",
         "//:config/vcpkg/ports/stb/vcpkg.json",
         "//:config/nixpkgs.json",
     ],
