@@ -161,7 +161,7 @@ namespace ao::winui::test
       }
     }
 
-    ResourceReferences frontendReferences()
+    ResourceReferences scanFrontendReferences()
     {
       constexpr auto kLookups =
         std::array<std::string_view, 4>{"resourceString(", "resourceHstring(", "resourceStringOr(", "formatResource("};
@@ -204,6 +204,12 @@ namespace ao::winui::test
       }
 
       return references;
+    }
+
+    ResourceReferences const& frontendReferences()
+    {
+      static auto const kReferences = scanFrontendReferences();
+      return kReferences;
     }
 
     std::set<std::string> englishOnlyResourceNames()
@@ -258,7 +264,7 @@ namespace ao::winui::test
      * property, and the resource loader an ordinary C++ lookup goes through does not. Such a name
      * silently resolves to nothing from C++ and the shell shows the id itself.
      */
-    auto const references = frontendReferences();
+    auto const& references = frontendReferences();
     CHECK(references.ids.size() > 30);
     auto const declared = resolvableResourceNames();
 
@@ -276,7 +282,7 @@ namespace ao::winui::test
      * A resource whose only reader was deleted keeps shipping in every language the app is translated
      * into, so removing a reader is only finished once its strings are gone with it.
      */
-    auto const references = frontendReferences();
+    auto const& references = frontendReferences();
 
     for (auto const& name : englishOnlyResourceNames())
     {
@@ -287,7 +293,7 @@ namespace ao::winui::test
 
   TEST_CASE("StringResource - generated native aliases connect canonical messages to reachable WinUI ids")
   {
-    auto const references = frontendReferences();
+    auto const& references = frontendReferences();
 
     for (auto const& alias : i18n::detail::kWinUiResourceAliases)
     {
@@ -299,7 +305,7 @@ namespace ao::winui::test
 
   TEST_CASE("StringResource - generated positional projections retain canonical reachable ids")
   {
-    auto const references = frontendReferences();
+    auto const& references = frontendReferences();
 
     for (auto const& positional : i18n::detail::kWinUiPositionalResources)
     {
@@ -311,7 +317,7 @@ namespace ao::winui::test
 
   TEST_CASE("StringResource - native formatting uses only governed positional resources")
   {
-    auto const references = frontendReferences();
+    auto const& references = frontendReferences();
     auto governed = std::set<std::string_view>{"StartupHresultDetailFormat"};
 
     for (auto const& positional : i18n::detail::kWinUiPositionalResources)
@@ -319,10 +325,9 @@ namespace ao::winui::test
       governed.emplace(positional.messageId);
     }
 
-    for (auto const& id : references.formattedIds)
-    {
-      INFO("formatted resource " << id);
-      CHECK(governed.contains(id));
-    }
+    auto ungoverned = std::vector<std::string_view>{};
+    std::ranges::set_difference(references.formattedIds, governed, std::back_inserter(ungoverned));
+    CAPTURE(ungoverned);
+    CHECK(ungoverned.empty());
   }
 } // namespace ao::winui::test
