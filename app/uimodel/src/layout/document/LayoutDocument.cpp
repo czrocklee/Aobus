@@ -72,6 +72,17 @@ namespace ao::uimodel
         else
         {
           yaml::writeScalar(node, nodeValue);
+
+          if constexpr (std::is_same_v<T, double>)
+          {
+            auto const scalar = yaml::scalarView(node);
+
+            if (std::int64_t integer = 0; yaml::tryParseScalar(scalar, integer))
+            {
+              yaml::setValue(node, std::format("{}.0", scalar));
+            }
+          }
+
           return {};
         }
       },
