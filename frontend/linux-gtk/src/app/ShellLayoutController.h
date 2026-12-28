@@ -17,7 +17,6 @@
 #include <ao/Error.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Subscription.h>
-#include <ao/async/Task.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppState.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
@@ -31,10 +30,10 @@
 #include <gtkmm/window.h>
 #include <sigc++/scoped_connection.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
-#include <stop_token>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,11 +41,6 @@
 namespace ao::rt
 {
   class AppRuntime;
-}
-
-namespace ao::async
-{
-  class Runtime;
 }
 
 namespace ao::uimodel
@@ -110,7 +104,7 @@ namespace ao::gtk
     void attachToWindow();
     void refreshExportedActions();
     void loadLayout();
-    void openEditor(AppConfigStore& configStore);
+    void openEditor();
     void resetRuntimeLayoutState();
     void saveCurrentPanelSizesAsLayoutDefaults();
 
@@ -127,6 +121,13 @@ namespace ao::gtk
     bool canProvideSafeAnchor(uimodel::ActionSchema const& actionSchema) const override;
 
   private:
+    enum class LoadState : std::uint8_t
+    {
+      Idle,
+      Loading,
+      EditorRequested,
+    };
+
     void registerPlaybackActions(RegisterActionFn const& registerAction);
     void registerShellActions(RegisterActionFn const& registerAction);
     void registerWorkspaceActions(RegisterActionFn const& registerAction,
@@ -141,24 +142,11 @@ namespace ao::gtk
     /// Tells the user that a custom layout this build cannot read was saved by a newer version.
     /// Every preset shares one notice, which each such load replaces or, once dismissed, posts again.
     void reportNewerLayout();
-    void applyLoadedLayout(std::string presetId,
-                           uimodel::LayoutDocument document,
-                           uimodel::PreparedLayout preparedLayout,
-                           uimodel::LayoutComponentStateDocument componentState,
-                           bool usingCustomLayout);
-    static async::Task<void> loadLayoutWorkflowAsync(
-      async::Runtime* asyncRuntime,
-      std::shared_ptr<ShellLayoutStore> layoutStorePtr,
-      std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
-      std::string lastLayoutPreset,
-      uimodel::LayoutSchema schema,
-      std::function<void(std::string,
-                         uimodel::LayoutDocument,
-                         uimodel::PreparedLayout,
-                         uimodel::LayoutComponentStateDocument,
-                         bool,
-                         bool)> present,
-      std::stop_token stopToken);
+    bool tryApplyLoadedLayout(std::string presetId,
+                              uimodel::LayoutDocument document,
+                              uimodel::PreparedLayout preparedLayout,
+                              uimodel::LayoutComponentStateDocument componentState,
+                              bool usingCustomLayout);
     Result<> handleEditorSaveRequested(layout::editor::LayoutSaveResult const& result);
     Result<rt::AppPrefsState> persistEditorLayouts(ShellLayoutStore::PresetEdits const& edits,
                                                    std::string_view activePresetId);
@@ -171,7 +159,8 @@ namespace ao::gtk
     uimodel::LayoutDocumentLimits const& layoutLimits() const noexcept;
 
     /// Retains the current tree if the replacement cannot be prepared.
-    void rebuildHost(uimodel::LayoutDocument const& doc, std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot);
+    Result<> rebuildHost(uimodel::LayoutDocument const& doc,
+                         std::optional<uimodel::LayoutBuildSnapshot> optBuildSnapshot);
 
     rt::AppRuntime& _runtime;
     Gtk::Window& _parentWindow;
@@ -190,6 +179,8 @@ namespace ao::gtk
     std::optional<layout::GioActionBridgeSession> _optGioBridgeSession;
     std::vector<async::Subscription> _actionStateSubscriptions;
     uimodel::LayoutSession _session;
+    std::uint64_t _loadRequestId = 0;
+    LoadState _loadState = LoadState::Idle;
     std::shared_ptr<AppConfigStore> _configStorePtr;
     std::shared_ptr<ShellLayoutStore> _layoutStorePtr;
     std::shared_ptr<ShellLayoutComponentStateStore> _componentStateStorePtr;

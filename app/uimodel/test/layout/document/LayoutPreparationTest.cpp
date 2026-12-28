@@ -79,6 +79,37 @@ namespace ao::uimodel::test
     }
   } // namespace
 
+  TEST_CASE("LayoutPreparation - instance edits reach the contributing layer and only the winning tooltip")
+  {
+    auto document = LayoutDocument{};
+    document.root = templateReference("alias");
+    auto& alias = document.templates["alias"];
+    alias = templateReference("base");
+    auto& base = document.templates["base"];
+    base.type = "box";
+    base.children.push_back(LayoutNode{.type = "spacer"});
+    alias.children.push_back(templateReference("leaf"));
+    document.templates["leaf"] = LayoutNode{.type = "separator"};
+    document.root.children.push_back(LayoutNode{.type = "button"});
+    base.optTooltip = BoxedLayoutNode{LayoutNode{.type = "hidden"}};
+    alias.optTooltip = BoxedLayoutNode{LayoutNode{.type = "label"}};
+    auto const preparedRes = prepareLayout(document);
+    REQUIRE(preparedRes);
+    visitLayoutInstances(document,
+                         *preparedRes,
+                         [](LayoutNode& source, LayoutNode const& effective)
+                         { source.props["seen"] = LayoutValue{effective.type}; });
+    CHECK(document.root.props.at("seen").asString() == "box");
+    CHECK_FALSE(base.props.contains("seen"));
+    CHECK_FALSE(alias.props.contains("seen"));
+    CHECK(base.children.at(0).props.at("seen").asString() == "spacer");
+    CHECK(alias.children.at(0).props.at("seen").asString() == "separator");
+    CHECK(document.templates.at("leaf").props.empty());
+    CHECK(document.root.children.at(0).props.at("seen").asString() == "button");
+    CHECK(alias.optTooltip->nodePtr->props.at("seen").asString() == "label");
+    CHECK(base.optTooltip->nodePtr->props.empty());
+  }
+
   TEST_CASE("LayoutPreparation - enforces authored entry limits at the exact boundary")
   {
     auto limits = generousLimits();

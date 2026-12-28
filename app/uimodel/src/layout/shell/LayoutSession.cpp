@@ -4,6 +4,7 @@
 #include <ao/uimodel/layout/shell/LayoutSession.h>
 
 #include <ao/Contract.h>
+#include <ao/Error.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutComponentStateStore.h>
 #include <ao/uimodel/layout/component/LayoutStatePromoter.h>
@@ -13,9 +14,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <functional>
 #include <limits>
-#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -49,11 +48,11 @@ namespace ao::uimodel
 
   bool ComponentStateBinding::canWrite() const noexcept
   {
-    return _persistable && _session != nullptr && _session->_componentStateStore != nullptr &&
-           _session->_generation == _generation && _session->presetId() == _presetId;
+    return _persistable && !_session->isEditMode() && _session->_generation == _generation &&
+           _session->presetId() == _presetId;
   }
 
-  void ComponentStateBinding::write(std::map<std::string, LayoutValue, std::less<>> state)
+  void ComponentStateBinding::stage(LayoutValueMap state)
   {
     if (!canWrite())
     {
@@ -66,7 +65,21 @@ namespace ao::uimodel
       .baselineHash = _baselineHash,
       .state = std::move(state),
     };
-    _session->_componentStateStore->save(_presetId, _session->_componentState);
+    ++_session->_interactionRevision;
+  }
+
+  void ComponentStateBinding::flush()
+  {
+    if (canWrite())
+    {
+      _session->flushComponentState();
+    }
+  }
+
+  void ComponentStateBinding::write(LayoutValueMap state)
+  {
+    stage(std::move(state));
+    flush();
   }
 
   LayoutSession::LayoutSession(LayoutComponentStateStore* const componentStateStore)
@@ -122,6 +135,14 @@ namespace ao::uimodel
     return ComponentStateBinding{*this, snapshot, surface, node};
   }
 
+  void LayoutSession::flushComponentState()
+  {
+    if (_checkpointRevision != _interactionRevision && _componentStateStore->trySave(presetId(), _componentState))
+    {
+      _checkpointRevision = _interactionRevision;
+    }
+  }
+
   void LayoutSession::advanceGeneration(std::uint64_t const generation)
   {
     AO_EXPECTS(generation == _generation + 1, "A layout generation must commit exactly once and in order");
@@ -130,23 +151,32 @@ namespace ao::uimodel
 
   void LayoutSession::apply(LayoutDocument layout,
                             LayoutComponentStateDocument componentState,
-                            std::uint64_t const generation)
+                            std::uint64_t const generation,
+                            bool const retainPendingWrites)
   {
     advanceGeneration(generation);
+
+    if (!retainPendingWrites || componentState.preset != presetId() || componentState.components.empty())
+    {
+      _checkpointRevision = _interactionRevision;
+    }
+
     _layout = std::move(layout);
     _componentState = std::move(componentState);
   }
 
-  std::optional<PanelSizePromotion> LayoutSession::preparePanelSizePromotion() const
+  Result<std::optional<PanelSizePromotion>> LayoutSession::preparePanelSizePromotion() const
   {
-    auto promotion = PanelSizePromotion{.layout = _layout, .componentState = _componentState};
-    promotion.componentState.preset = activeOrDefaultPresetId(presetId());
+    auto promotionRes = promotePanelSizeDefaults(_layout, _componentState);
 
-    if (!tryPromotePanelSizeDefaults(promotion.layout, promotion.componentState))
+    if (promotionRes && presetId().empty())
     {
-      return std::nullopt;
+      if (auto& optPromotion = *promotionRes; optPromotion)
+      {
+        optPromotion->componentState.preset = kDefaultPresetId;
+      }
     }
 
-    return promotion;
+    return promotionRes;
   }
 } // namespace ao::uimodel

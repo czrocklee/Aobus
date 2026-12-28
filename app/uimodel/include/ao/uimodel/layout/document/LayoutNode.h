@@ -43,6 +43,14 @@ namespace ao::uimodel
         return *ptr;
       }
 
+      if constexpr (std::is_same_v<T, double>)
+      {
+        if (auto const* integer = getIf<std::int64_t>(); integer != nullptr)
+        {
+          return static_cast<double>(*integer);
+        }
+      }
+
       return defaultValue;
     }
 

@@ -15,8 +15,10 @@
 #include <ao/yaml/RymlAdapter.h>
 #include <ao/yaml/Serialization.h>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <expected>
 #include <format>
@@ -180,7 +182,12 @@ namespace ao::uimodel
       if (node.type == kSplitComponentType)
       {
         appendField(canonical, "orientation", stringPropertyOr(node, "orientation", "vertical"));
-        appendDoubleField(canonical, "initialPositionPercent", doublePropertyOr(node, "initialPositionPercent", 0.0));
+
+        if (auto const* percent = findProp(node, "initialPositionPercent"); percent != nullptr)
+        {
+          appendDoubleField(canonical, "initialPositionPercent", percent->asDouble());
+        }
+
         appendIntField(canonical, "position", integerPropertyOr(node, "position", -1));
         appendBoolField(canonical, "resizeStart", isBooleanPropertyTruthy(node, "resizeStart", true));
         appendBoolField(canonical, "resizeEnd", isBooleanPropertyTruthy(node, "resizeEnd", true));
@@ -220,6 +227,38 @@ namespace ao::uimodel
       return result;
     }
   } // namespace
+
+  std::optional<double> restoredSplitPercent(LayoutComponentStateEntry const& entry)
+  {
+    auto const it = entry.state.find("positionPercent");
+
+    if (it == entry.state.end() || !it->second.isNumber())
+    {
+      return std::nullopt;
+    }
+
+    auto const percent = it->second.asDouble();
+
+    if (!std::isfinite(percent))
+    {
+      return std::nullopt;
+    }
+
+    return std::clamp(percent, 0.0, 1.0);
+  }
+
+  std::optional<std::int32_t> restoredPanelSize(LayoutComponentStateEntry const& entry)
+  {
+    auto const it = entry.state.find("size");
+    auto const* size = it == entry.state.end() ? nullptr : it->second.getIf<std::int64_t>();
+
+    if (size == nullptr || *size <= 0 || !std::in_range<std::int32_t>(*size))
+    {
+      return std::nullopt;
+    }
+
+    return static_cast<std::int32_t>(*size);
+  }
 
   std::string componentBaselineHash(LayoutNode const& node)
   {

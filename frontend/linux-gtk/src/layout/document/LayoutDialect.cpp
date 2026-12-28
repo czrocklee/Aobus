@@ -50,4 +50,9 @@ namespace ao::gtk::layout
 
     return kDialect;
   }
+
+  std::string defaultTabTitle(std::string_view const nodeId)
+  {
+    return nodeId.empty() ? "[Untitled]" : std::string{nodeId};
+  }
 } // namespace ao::gtk::layout

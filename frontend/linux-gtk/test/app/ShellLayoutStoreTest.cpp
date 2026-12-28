@@ -3,12 +3,14 @@
 
 #include "linux-gtk/app/ShellLayoutStore.h"
 
+#include "linux-gtk/layout/document/LayoutPresets.h"
 #include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
 #include "testing/ProbeProcess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
+#include <ao/uimodel/layout/document/LayoutNodeId.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 
 #include <catch2/catch_message.hpp>
@@ -89,6 +91,31 @@ namespace ao::gtk::test
       CHECK_FALSE((*loadedRes)->root.optTooltip);
       CHECK((*loadedRes)->templates.empty());
     }
+  }
+
+  TEST_CASE("ShellLayoutStore - an unrelated Modern edit preserves playback button numbers on reload")
+  {
+    auto const directory = ao::test::TempDir{};
+    auto store = ShellLayoutStore{directory.path()};
+    auto doc = layout::makeBuiltInLayout(layout::LayoutPresetId::Modern);
+    doc.root.children.push_back(uimodel::LayoutNode{.type = "spacer"});
+    REQUIRE(store.save(doc, "modern"));
+    auto const optLoaded = ao::test::requireValue(store.load("modern"));
+    REQUIRE(optLoaded);
+    auto const prepared = ao::test::requireValue(uimodel::prepareLayout(*optLoaded));
+
+    bool found = false;
+    uimodel::visitExpandedLayoutNodes(prepared,
+                                      [&](uimodel::LayoutNode const& node)
+                                      {
+                                        if (node.type == "playback.soulPlayPauseButton")
+                                        {
+                                          found = true;
+                                          CHECK(node.propertyOr<double>("strokeWidth", 0.0) == 5.0);
+                                          CHECK(node.propertyOr<double>("glyphScale", 0.0) == 0.85);
+                                        }
+                                      });
+    CHECK(found);
   }
 
   TEST_CASE("ShellLayoutStore - a preset at the depth limit saves and loads")

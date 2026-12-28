@@ -588,7 +588,7 @@ namespace ao::gtk
 
   void MainWindow::openLayoutEditor()
   {
-    _shellLayout.openEditor(*_configStorePtr);
+    _shellLayout.openEditor();
   }
 
   void MainWindow::resetRuntimeLayoutState()

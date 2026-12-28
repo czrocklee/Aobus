@@ -3,6 +3,7 @@
 
 #include <ao/uimodel/layout/shell/LayoutSession.h>
 
+#include <ao/Error.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
 #include <ao/uimodel/layout/component/LayoutComponentStateStore.h>
 #include <ao/uimodel/layout/component/LayoutSchema.h>
@@ -37,9 +38,10 @@ namespace ao::uimodel::test
     public:
       std::optional<LayoutComponentStateDocument> load(std::string_view /*presetId*/) const override { return {}; }
 
-      void save(std::string_view const presetId, LayoutComponentStateDocument const& document) override
+      bool trySave(std::string_view const presetId, LayoutComponentStateDocument const& document) override
       {
         _saved.emplace_back(std::string{presetId}, document);
+        return true;
       }
 
       bool tryPrune(std::string_view /*presetId*/,
@@ -303,6 +305,56 @@ namespace ao::uimodel::test
     CHECK(store.saved().front().first == successorPreset);
   }
 
+  TEST_CASE("ComponentStateBinding - deferred saves only flush changes from the current generation")
+  {
+    auto store = RecordingStateStore{};
+    auto session = LayoutSession{&store};
+    auto const node = splitNode();
+    auto const state = LayoutComponentStateDocument{.preset = "classic"};
+    auto const optInitial = session.buildSnapshot(state, false);
+    REQUIRE(optInitial);
+    session.apply({}, state, optInitial->generation());
+    auto retired = session.stateFor(*optInitial, LayoutSurface::Main, node);
+    retired.stage(positionState(0.4));
+    CHECK(store.saved().empty());
+    auto const optNext = session.buildSnapshot();
+    REQUIRE(optNext);
+    auto current = session.stateFor(*optNext, LayoutSurface::Main, node);
+    REQUIRE(current.restored());
+    CHECK(current.restored()->state.at("positionPercent").asDouble() == 0.4);
+
+    session.apply({}, optNext->componentState(), optNext->generation());
+    session.flushComponentState();
+    CHECK(store.saved().empty());
+    current.stage(positionState(0.6));
+    retired.stage(positionState(0.8));
+    retired.flush();
+    CHECK(store.saved().empty());
+    current.flush();
+    session.flushComponentState();
+    REQUIRE(store.saved().size() == 1);
+    CHECK(store.saved().front().second.components.at(node.id).state.at("positionPercent").asDouble() == 0.6);
+  }
+
+  TEST_CASE("ComponentStateBinding - edit mode silences the live tree even before a preview commits")
+  {
+    auto store = RecordingStateStore{};
+    auto session = LayoutSession{&store};
+    auto const state = LayoutComponentStateDocument{.preset = "classic"};
+    auto const optSnapshot = session.buildSnapshot(state, false);
+    REQUIRE(optSnapshot);
+    session.apply({}, state, optSnapshot->generation());
+    auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, splitNode());
+    REQUIRE(binding.canWrite());
+    session.setEditMode(true);
+    CHECK_FALSE(binding.canWrite());
+    binding.write(positionState(0.5));
+    CHECK(store.saved().empty());
+    CHECK(session.componentState().components.empty());
+    session.setEditMode(false);
+    CHECK(binding.canWrite());
+  }
+
   TEST_CASE("ComponentStateBinding - static eligibility prerequisites independently suppress writes")
   {
     auto const node = splitNode();
@@ -388,7 +440,9 @@ namespace ao::uimodel::test
     CHECK_FALSE(detailBinding.restored()->state.at("revealed").asBool(true));
     session.apply(document, saved, optRebuild->generation());
 
-    auto const optPromotion = session.preparePanelSizePromotion();
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    auto const& optPromotion = *promotionRes;
     REQUIRE(optPromotion);
     CHECK(optPromotion->componentState.preset == "modern");
     REQUIRE(optPromotion->layout.root.children.size() == 2);
@@ -410,7 +464,26 @@ namespace ao::uimodel::test
     auto const document = panelLayout();
     applyCandidate(session, "modern", document, LayoutComponentStateDocument{.preset = "modern"});
 
-    CHECK_FALSE(session.preparePanelSizePromotion());
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    CHECK_FALSE(*promotionRes);
+  }
+
+  TEST_CASE("LayoutSession - panel-size promotion distinguishes an over-budget candidate from no matching state")
+  {
+    auto session = LayoutSession{};
+    auto document = panelLayout();
+    document.root.children.front().props.clear();
+    auto const state = panelState(document);
+    document.root.children.resize(LayoutDocumentLimits::kDefaultMaxEffectiveEntries - 3, LayoutNode{.type = "spacer"});
+    REQUIRE(prepareLayout(document));
+    applyCandidate(session, "modern", document, state);
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE_FALSE(promotionRes);
+    CHECK(promotionRes.error().code == Error::Code::ValueTooLarge);
+    CHECK(promotionRes.error().message.contains("effective entries"));
+    CHECK_FALSE(session.layout().root.children.front().props.contains("initialPositionPercent"));
+    CHECK(session.componentState().components.at("library-panel").state.at("positionPercent").asDouble() == 0.68);
   }
 
   TEST_CASE("LayoutSession - panel-size promotion stamps the classic fallback when no preset is active")
@@ -423,8 +496,9 @@ namespace ao::uimodel::test
     REQUIRE(optSnapshot);
     session.apply(document, state, optSnapshot->generation());
 
-    auto const optPromotion = session.preparePanelSizePromotion();
-    REQUIRE(optPromotion);
-    CHECK(optPromotion->componentState.preset == "classic");
+    auto const promotionRes = session.preparePanelSizePromotion();
+    REQUIRE(promotionRes);
+    REQUIRE(*promotionRes);
+    CHECK((*promotionRes)->componentState.preset == "classic");
   }
 } // namespace ao::uimodel::test

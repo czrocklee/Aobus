@@ -14,7 +14,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <bit>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,6 +94,45 @@ namespace ao::uimodel::test
     CHECK(decodedEntry.state.at("positionPercent").asDouble() == 0.42);
   }
 
+  TEST_CASE("LayoutComponentState - saving another panel cannot turn a floating size into a restorable integer")
+  {
+    auto const size = GENERATE(200.0,
+                               0.0,
+                               -0.0,
+                               200.5,
+                               0x1p53,
+                               -0x1p63,
+                               0x1p63,
+                               std::numeric_limits<double>::denorm_min(),
+                               std::numeric_limits<double>::max());
+    CAPTURE(size);
+    auto state = LayoutComponentStateDocument{.preset = "classic"};
+    auto& detail = state.components["detail"];
+    detail.type = "collapsibleSplit";
+    detail.baselineHash = componentBaselineHash(collapsibleSplitNode("detail"));
+    detail.state["size"] = LayoutValue{size};
+    REQUIRE_FALSE(restoredPanelSize(detail));
+    state.components["other"] = detail;
+    state.components.at("other").state["size"] = LayoutValue{std::int64_t{200}};
+
+    auto tree = ryml::Tree{yaml::callbacks()};
+    REQUIRE(LayoutComponentStateYamlSchema{}.serialize(tree.rootref(), state));
+    auto const emitted = ryml::emitrs_yaml<std::string>(tree);
+    auto parsed = ryml::Tree{yaml::callbacks()};
+    ryml::parse_in_arena(ryml::to_csubstr(emitted), &parsed);
+    auto const decodedRes =
+      LayoutComponentStateYamlSchema{}.deserialize(parsed.rootref(), LayoutComponentStateDocument{});
+    REQUIRE(decodedRes);
+    auto const& other = decodedRes->components.at("other");
+    CHECK(other.state.at("size").getIf<std::int64_t>() != nullptr);
+    CHECK(restoredPanelSize(other) == 200);
+    auto const& reloaded = decodedRes->components.at("detail");
+    CHECK_FALSE(restoredPanelSize(reloaded));
+    auto const* real = reloaded.state.at("size").getIf<double>();
+    REQUIRE(real != nullptr);
+    CHECK(std::bit_cast<std::uint64_t>(*real) == std::bit_cast<std::uint64_t>(size));
+  }
+
   TEST_CASE("LayoutComponentState - resolver validates versions type and baseline")
   {
     auto node = splitNode();
@@ -154,7 +195,6 @@ namespace ao::uimodel::test
       auto explicitSplit = implicitSplit;
       explicitSplit.props = {
         {"orientation", LayoutValue{std::string{"vertical"}}},
-        {"initialPositionPercent", LayoutValue{0.0}},
         {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
         {"resizeStart", LayoutValue{true}},
         {"resizeEnd", LayoutValue{true}},
@@ -173,6 +213,17 @@ namespace ao::uimodel::test
         {"revealed", LayoutValue{true}},
       };
       CHECK(componentBaselineHash(implicitCollapsible) == componentBaselineHash(explicitCollapsible));
+    }
+
+    SECTION("changing automatic split sizing to zero percent invalidates the saved divider")
+    {
+      auto node = splitNode();
+      node.props.erase("initialPositionPercent");
+      auto const state = stateDocFor(node);
+      node.props["position"] = LayoutValue{std::int64_t{-1}};
+      REQUIRE(resolveComponentState(state, node));
+      node.props["initialPositionPercent"] = LayoutValue{0.0};
+      CHECK_FALSE(resolveComponentState(state, node));
     }
 
     SECTION("irrelevant children do not change parent hash")

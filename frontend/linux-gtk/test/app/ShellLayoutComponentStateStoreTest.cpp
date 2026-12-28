@@ -100,7 +100,7 @@ namespace ao::gtk::test
       auto const node = splitNode();
       {
         auto store = ShellLayoutComponentStateStore{stateDir};
-        store.save("classic", stateDocFor(node));
+        REQUIRE(store.trySave("classic", stateDocFor(node)));
       }
 
       auto const freshStore = ShellLayoutComponentStateStore{stateDir};
@@ -154,7 +154,7 @@ namespace ao::gtk::test
         .baselineHash = "stale",
         .state = {{"positionPercent", uimodel::LayoutValue{0.30}}},
       };
-      store.save("classic", doc);
+      REQUIRE(store.trySave("classic", doc));
 
       auto layoutDoc = uimodel::LayoutDocument{};
       layoutDoc.root.type = "box";
@@ -175,7 +175,7 @@ namespace ao::gtk::test
     {
       auto store = ShellLayoutComponentStateStore{stateDir};
       auto const node = splitNode("live-split");
-      store.save("classic", stateDocFor(node));
+      REQUIRE(store.trySave("classic", stateDocFor(node)));
 
       auto layoutDoc = uimodel::LayoutDocument{};
       layoutDoc.root.type = "box";
@@ -213,6 +213,7 @@ namespace ao::gtk::test
     layout.root.type = "box";
     auto const preparedRes = uimodel::prepareLayout(layout);
     REQUIRE(preparedRes);
+    CHECK_FALSE(store.trySave("classic", stateDocFor(splitNode())));
     CHECK_FALSE(store.tryRemovePreset("classic"));
     CHECK_FALSE(store.tryPrune("classic", *preparedRes, persistentStateSchema()));
   }
@@ -222,7 +223,7 @@ namespace ao::gtk::test
     auto const tempDir = ao::test::TempDir{};
     auto const stateDir = std::filesystem::path{tempDir.path()} / "layout-state";
     auto store = ShellLayoutComponentStateStore{stateDir};
-    store.save("classic", stateDocFor(splitNode()));
+    REQUIRE(store.trySave("classic", stateDocFor(splitNode())));
 
     CHECK(std::filesystem::exists(stateDir / "classic.yaml"));
 
@@ -236,7 +237,7 @@ namespace ao::gtk::test
     auto const tempDir = ao::test::TempDir{};
     auto const stateDir = std::filesystem::path{tempDir.path()} / "layout-state";
     auto store = ShellLayoutComponentStateStore{stateDir};
-    store.save("classic", stateDocFor(splitNode()));
+    REQUIRE(store.trySave("classic", stateDocFor(splitNode())));
 
     CHECK(ao::test::hasPrivateManagedFileAccess(stateDir / "classic.yaml"));
   }

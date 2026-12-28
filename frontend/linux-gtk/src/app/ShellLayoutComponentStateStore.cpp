@@ -109,10 +109,11 @@ namespace ao::gtk
     return std::move(*docRes);
   }
 
-  void ShellLayoutComponentStateStore::save(std::string_view presetId, uimodel::LayoutComponentStateDocument const& doc)
+  bool ShellLayoutComponentStateStore::trySave(std::string_view presetId,
+                                               uimodel::LayoutComponentStateDocument const& doc)
   {
     auto const lock = std::scoped_lock{_mutex};
-    trySaveUnlocked(presetId, doc);
+    return trySaveUnlocked(presetId, doc);
   }
 
   bool ShellLayoutComponentStateStore::trySaveUnlocked(std::string_view presetId,

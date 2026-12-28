@@ -168,13 +168,15 @@ namespace ao::gtk::layout::test
       auto* const paned = ao::gtk::test::findWidget<Gtk::Paned>(host);
       REQUIRE(paned != nullptr);
       paned->set_position(400);
+      REQUIRE(session.componentState().components.at("main-paned").state.at("positionPercent").asDouble() == 0.4);
 
       auto replacement = LayoutDocument{};
       replacement.root.type = "spacer";
       install(replacement);
 
+      session.flushComponentState();
       CHECK(stateStore.saveCount() == 0);
-      CHECK(session.componentState().components.empty());
+      CHECK(session.componentState().components.at("main-paned").state.at("positionPercent").asDouble() == 0.4);
     }
 
     SECTION("unexpected component exception preserves the active tree and generation")

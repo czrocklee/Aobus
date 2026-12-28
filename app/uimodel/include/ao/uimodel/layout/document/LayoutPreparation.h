@@ -7,6 +7,7 @@
 #include <ao/uimodel/layout/document/LayoutNode.h>
 
 #include <cstddef>
+#include <functional>
 #include <utility>
 
 namespace ao::uimodel
@@ -67,4 +68,10 @@ namespace ao::uimodel
 
   Result<PreparedLayout> prepareLayout(LayoutDocument const& document,
                                        LayoutDocumentLimits const& limits = LayoutDocumentLimits{});
+
+  /// Pairs each node in the prepared snapshot with its outermost authored use in the source document.
+  /// A template child may have multiple instances. Visitors may edit properties, not the tree or template links.
+  void visitLayoutInstances(LayoutDocument& document,
+                            PreparedLayout const& prepared,
+                            std::function<void(LayoutNode&, LayoutNode const&)> const& visitor);
 } // namespace ao::uimodel

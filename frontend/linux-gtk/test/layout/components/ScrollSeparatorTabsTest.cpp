@@ -3,18 +3,22 @@
 
 #include "linux-gtk/layout/runtime/LayoutComponent.h"
 #include "linux-gtk/layout/runtime/LayoutRuntime.h"
+#include "linux-gtk/test/GtkWidgetTestSupport.h"
 #include "linux-gtk/test/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <gtk/gtk.h>
 #include <gtkmm/box.h>
 #include <gtkmm/enums.h>
+#include <gtkmm/label.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/separator.h>
 #include <gtkmm/stack.h>
 #include <gtkmm/stackpage.h>
+#include <gtkmm/stackswitcher.h>
 
 #include <cstdint>
 #include <string>
@@ -150,6 +154,41 @@ namespace ao::gtk::layout::test
       REQUIRE(secondPagePtr);
       CHECK(secondPagePtr->get_name() == "tab2");
       CHECK(secondPagePtr->get_title() == "Second Tab");
+    }
+
+    SECTION("clearing an inherited icon shows the title instead of an empty image")
+    {
+      auto doc = LayoutDocument{.root = LayoutNode{.type = "tabs"}};
+      auto& page = doc.templates["page"];
+      page.type = "spacer";
+      page.layout["icon"] = LayoutValue{"view-list-symbolic"};
+      auto& cleared = doc.root.children.emplace_back(LayoutNode{.id = "Albums", .type = "template"});
+      cleared.props["templateId"] = LayoutValue{"page"};
+      cleared.layout["icon"] = LayoutValue{""};
+      auto& retained = doc.root.children.emplace_back(LayoutNode{.id = "Artists", .type = "template"});
+      retained.props["templateId"] = LayoutValue{"page"};
+      retained.layout["title"] = LayoutValue{""};
+
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
+      auto* const stack = ao::gtk::test::findWidget<Gtk::Stack>(compPtr->widget());
+      REQUIRE(stack != nullptr);
+      auto* const albums = stack->get_child_by_name("Albums");
+      REQUIRE(albums != nullptr);
+      auto const albumsPagePtr = stack->get_page(*albums);
+      REQUIRE(albumsPagePtr);
+      CHECK(::gtk_stack_page_get_icon_name(albumsPagePtr->gobj()) == nullptr);
+      auto* const switcher = ao::gtk::test::findWidget<Gtk::StackSwitcher>(compPtr->widget());
+      REQUIRE(switcher != nullptr);
+      auto* const title = ao::gtk::test::findLabelByText(*switcher, "Albums");
+      REQUIRE(title != nullptr);
+      CHECK(title->get_visible());
+
+      auto* const artists = stack->get_child_by_name("Artists");
+      REQUIRE(artists != nullptr);
+      auto const artistsPagePtr = stack->get_page(*artists);
+      REQUIRE(artistsPagePtr);
+      CHECK(artistsPagePtr->get_icon_name() == "view-list-symbolic");
+      CHECK(artistsPagePtr->get_title().empty());
     }
 
     SECTION("tabs child without id uses type as tab name")

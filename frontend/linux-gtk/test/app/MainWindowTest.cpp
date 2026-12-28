@@ -248,7 +248,9 @@ namespace ao::gtk::test
     auto actionRemovedConnection = sigc::connection{};
 
     {
-      auto window = makeWindow(fixture.owner(), configStorePtr);
+      auto window =
+        makeWindow(fixture.owner(), configStorePtr, std::make_shared<ShellLayoutStore>(rt::ConfigStore::NoLocation{}));
+      REQUIRE(window.prepareSession());
       auto* const actionGroup = dynamic_cast<Gio::ActionGroup*>(&window);
       REQUIRE(actionGroup != nullptr);
       actionRemovedConnection = actionGroup->signal_action_removed().connect(
@@ -258,7 +260,7 @@ namespace ao::gtk::test
 
       auto const existingWindows = Gtk::Window::list_toplevels();
       retainedActionPtr->activate();
-      drainGtkEvents();
+      REQUIRE(tryPumpGtkEventsUntil([&] { return Gtk::Window::list_toplevels().size() > existingWindows.size(); }));
       auto const editorWindows = Gtk::Window::list_toplevels();
       REQUIRE(editorWindows.size() == existingWindows.size() + 1);
       auto const editor = std::ranges::find_if(editorWindows,
@@ -770,7 +772,7 @@ namespace ao::gtk::test
                                         }
                                       });
     REQUIRE(state.components.size() == 1);
-    componentStateStorePtr->save("modern", state);
+    REQUIRE(componentStateStorePtr->trySave("modern", state));
 
     // Backdate each file to distinguish no write from a rewrite with identical bytes.
     auto const paths = std::array{layoutsDir / "modern.yaml", stateDir / "modern.yaml", configPath};

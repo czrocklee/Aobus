@@ -18,7 +18,9 @@
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
+#include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
+#include <gtkmm/label.h>
 #include <gtkmm/menubutton.h>
 #include <gtkmm/paned.h>
 #include <gtkmm/popovermenu.h>
@@ -84,6 +86,7 @@ namespace ao::gtk::layout::editor
     uimodel::LayoutDocument const& document() const { return _document; }
     std::string selectedPresetId() const { return _currentPresetId; }
     bool isResetPending() const { return _session.at(_currentPresetId).resetPending; }
+    void showPreviewResult(Result<> const& previewRes);
     std::string selectedThemeId() const { return _comboThemePresets.get_active_id(); }
     void setSelectedThemeId(std::string_view themeId) { _comboThemePresets.set_active_id(std::string{themeId}); }
 
@@ -141,15 +144,20 @@ namespace ao::gtk::layout::editor
                                   bool isLayoutProp);
     void populateActionComboBox(Gtk::ComboBoxText* combo);
     Gtk::Widget* renderStringEditor(uimodel::LayoutNode* node,
+                                    uimodel::LayoutNode const& effective,
                                     uimodel::PropertySchema const& prop,
                                     uimodel::LayoutValue const& currentVal,
                                     bool isLayoutProp);
     Gtk::Widget* renderPropertyEditor(uimodel::LayoutNode* node,
+                                      uimodel::LayoutNode const& effective,
                                       uimodel::PropertySchema const& prop,
                                       bool isLayoutProp);
 
     void addComponent(std::string type);
     void wrapNode(std::string containerType);
+    void replaceNode(uimodel::LayoutNode& node,
+                     uimodel::LayoutNode replacement,
+                     std::optional<std::vector<std::size_t>> optSelectedNodePath);
 
     void handleRemoveNodeClicked();
     void handleMoveUpClicked();
@@ -189,6 +197,7 @@ namespace ao::gtk::layout::editor
     Gtk::ScrolledWindow _treeScroll;
 
     Gtk::Box _treeBox{Gtk::Orientation::VERTICAL};
+    Gtk::Label _previewError;
     Gtk::Box _toolbar{Gtk::Orientation::HORIZONTAL};
     Gtk::MenuButton _btnAdd;
     Gtk::MenuButton _btnWrap;
@@ -206,6 +215,7 @@ namespace ao::gtk::layout::editor
     ActionMapRegistration _actionRegistration;
 
     Gtk::Box _propertiesBox{Gtk::Orientation::VERTICAL};
+    Gtk::Entry* _tabTitleWithFallback = nullptr;
     Gtk::ScrolledWindow _propertiesScroll;
 
     Gtk::Paned _paned{Gtk::Orientation::HORIZONTAL};

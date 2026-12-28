@@ -420,4 +420,56 @@ namespace ao::uimodel
 
     return PreparedLayout{std::move(effectiveRootRes->node)};
   }
+
+  void visitLayoutInstances(LayoutDocument& document,
+                            PreparedLayout const& prepared,
+                            std::function<void(LayoutNode&, LayoutNode const&)> const& visitor)
+  {
+    auto const visit = [&](this auto const& self, LayoutNode& source, LayoutNode const& effective) -> void
+    {
+      visitor(source, effective);
+
+      // Each overlay appends its children after the definition's and can replace the tooltip.
+      auto remaining = effective.children.size();
+      auto const* tooltip = effective.optTooltip ? effective.optTooltip->nodePtr.get() : nullptr;
+      auto* layer = &source;
+
+      for (std::size_t depth = 0; depth <= document.templates.size(); ++depth)
+      {
+        if (layer->children.size() > remaining)
+        {
+          return;
+        }
+
+        remaining -= layer->children.size();
+
+        for (std::size_t i = 0; i < layer->children.size(); ++i)
+        {
+          self(layer->children[i], effective.children[remaining + i]);
+        }
+
+        if (tooltip != nullptr && layer->optTooltip && layer->optTooltip->nodePtr)
+        {
+          self(*layer->optTooltip->nodePtr, *tooltip);
+          tooltip = nullptr;
+        }
+
+        if ((remaining == 0 && tooltip == nullptr) || layer->type != "template")
+        {
+          return;
+        }
+
+        auto const it = document.templates.find(layer->propertyOr<std::string>("templateId", ""));
+
+        if (it == document.templates.end())
+        {
+          return;
+        }
+
+        layer = &it->second;
+      }
+    };
+
+    visit(document.root, prepared.effectiveRoot());
+  }
 } // namespace ao::uimodel

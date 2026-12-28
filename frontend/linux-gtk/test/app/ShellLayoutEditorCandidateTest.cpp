@@ -55,7 +55,6 @@ namespace ao::gtk::test
       rt::AppRuntime& runtime = runtimeFixture.runtime();
       Gtk::ApplicationWindow window{appPtr};
       std::filesystem::path dir = runtimeFixture.tempDir().path();
-      std::shared_ptr<AppConfigStore> configPtr = std::make_shared<AppConfigStore>(dir / "shell-config.yaml");
       i18n::MessageCatalog const& catalog = ao::test::englishMessageCatalog();
       ThemeCoordinator theme;
       ListNavigationController navigation{window, runtime, runtimeFixture.editing(), catalog, {}, theme};
@@ -85,7 +84,7 @@ namespace ao::gtk::test
       ShellLayoutController controller{runtime,
                                        runtimeFixture.editing(),
                                        window,
-                                       configPtr,
+                                       std::make_shared<AppConfigStore>(dir / "shell-config.yaml"),
                                        std::make_shared<ShellLayoutStore>(dir / "layouts"),
                                        std::make_shared<ShellLayoutComponentStateStore>(dir / "layout-state"),
                                        ShellLayoutCollaborators{
@@ -101,7 +100,7 @@ namespace ao::gtk::test
       {
         controller.loadLayout();
         REQUIRE(tryPumpGtkEventsUntil([this] { return controller.layoutSession().presetId() == "classic"; }));
-        controller.openEditor(*configPtr);
+        controller.openEditor();
         auto* const dialog = controller.editorDialog();
         REQUIRE(dialog);
         auto const combos = collectAll<Gtk::ComboBoxText>(dialog->headerBar());
