@@ -586,9 +586,8 @@ namespace ao::winui
   {
     _deleteListId = listId;
     _deleteDescendants = includeDescendants;
-    _deleteContainsActive = std::ranges::any_of(preview.deletedLists,
-                                                [this](rt::DeleteListReply const& entry)
-                                                { return entry.listId == _trackList.activeListId(); });
+    _deleteContainsActive =
+      std::ranges::contains(preview.deletedLists, _trackList.activeListId(), &rt::DeleteListReply::listId);
     _submitting = false;
     auto const description = uimodel::describeListDeletion(_textCatalog, preview, includeDescendants);
 
@@ -710,14 +709,14 @@ namespace ao::winui
       return;
     }
 
-    auto stateRes = _views.findTrackListState(_trackList.viewId());
+    auto const selected = _views.selectedTrackIds(_trackList.viewId());
 
-    if (!stateRes || stateRes->selection.empty())
+    if (selected.empty())
     {
       return;
     }
 
-    auto sessionRes = uimodel::ListMembershipAuthoringSession::begin(_editing, stateRes->selection);
+    auto sessionRes = uimodel::ListMembershipAuthoringSession::begin(_editing, selected);
 
     if (!sessionRes)
     {
@@ -813,8 +812,6 @@ namespace ao::winui
       return;
     }
 
-    auto stateRes = _views.findTrackListState(_trackList.viewId());
-    auto selected = stateRes ? std::move(stateRes->selection) : std::vector<TrackId>{};
     auto session = std::move(*sessionRes);
     auto const token = _ownerCallbackGate.token();
 
@@ -841,7 +838,7 @@ namespace ao::winui
 
     auto submission = [&]
     {
-      switch (command)
+      switch (auto selected = _trackList.selection(); command)
       {
         case ListOrderCommand::MoveUp: return session.moveUpAsync(std::move(selected));
         case ListOrderCommand::MoveDown: return session.moveDownAsync(std::move(selected));

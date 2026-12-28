@@ -325,7 +325,7 @@ namespace ao::winui
       return;
     }
 
-    auto const draft = winrt::to_string(_input.Text());
+    auto draft = winrt::to_string(_input.Text());
     auto const optCursor = quickFilterUtf8Cursor(draft, static_cast<std::size_t>(_editor.SelectionStart()));
 
     if (!optCursor)
@@ -334,18 +334,20 @@ namespace ao::winui
       return;
     }
 
-    auto optResult = _completerPtr->complete(draft, *optCursor);
-
-    if (!optResult || optResult->items.empty())
+    if (auto optResult = _completerPtr->complete(draft, *optCursor); optResult && !optResult->items.empty())
+    {
+      _suggestionRows = quickFilterSuggestionRows(std::move(optResult->items), _textCatalog);
+      _completionDraft = std::move(draft);
+      _replaceBegin = optResult->replaceBegin;
+      _replaceEnd = optResult->replaceEnd;
+      _optPendingSuggestionIndex.reset();
+    }
+    else
     {
       clearSuggestions();
       return;
     }
 
-    _completionDraft = draft;
-    _suggestionRows = quickFilterSuggestionRows(*optResult, _textCatalog);
-    _optCompletionResult = std::move(optResult);
-    _optPendingSuggestionIndex.reset();
     _suggestionItems.Clear();
 
     for (std::size_t index = 0; index < _suggestionRows.size(); ++index)
@@ -366,8 +368,9 @@ namespace ao::winui
   void TrackQuickFilterControl::forgetSuggestions() noexcept
   {
     _suggestionRows.clear();
-    _optCompletionResult.reset();
     _completionDraft.clear();
+    _replaceBegin = 0;
+    _replaceEnd = 0;
     _optPendingSuggestionIndex.reset();
   }
 
@@ -394,12 +397,13 @@ namespace ao::winui
 
   bool TrackQuickFilterControl::tryAcceptSuggestion(std::size_t const index)
   {
-    if (!_optCompletionResult || index >= _suggestionRows.size())
+    if (index >= _suggestionRows.size())
     {
       return false;
     }
 
-    auto const draft = winrt::to_string(_input.Text());
+    auto const current = _input.Text();
+    auto const draft = winrt::to_string(current);
 
     if (draft != _completionDraft)
     {
@@ -407,8 +411,7 @@ namespace ao::winui
       return false;
     }
 
-    auto const optRange =
-      quickFilterUtf16Range(draft, _optCompletionResult->replaceBegin, _optCompletionResult->replaceEnd);
+    auto const optRange = quickFilterUtf16Range(draft, _replaceBegin, _replaceEnd);
 
     if (!optRange)
     {
@@ -416,7 +419,6 @@ namespace ao::winui
       return false;
     }
 
-    auto const current = _input.Text();
     auto nativeText = std::wstring{current.c_str(), current.size()};
     auto const replacement = winrt::to_hstring(_suggestionRows[index].insertText);
     nativeText.replace(optRange->begin, optRange->end - optRange->begin, replacement.c_str(), replacement.size());

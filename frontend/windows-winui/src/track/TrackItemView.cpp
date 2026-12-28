@@ -51,7 +51,7 @@ namespace ao::winui
       TrackItemView(std::uint32_t const size, TrackItemProvider provider, std::size_t const maximumEntries)
         : _size{size}, _provider{std::move(provider)}, _maximumEntries{std::max<std::size_t>(1, maximumEntries)}
       {
-        _entries.reserve(_maximumEntries);
+        _entries.reserve(std::min<std::size_t>(_size, _maximumEntries));
       }
 
       Item GetAt(std::uint32_t index);

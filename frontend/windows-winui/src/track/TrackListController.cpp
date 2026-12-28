@@ -225,7 +225,6 @@ namespace ao::winui
     , _items{makeTrackItemView(0, {}, uimodel::IndexedTrackRowCache::kDefaultMaximumEntries)}
     , _headers{winrt::single_threaded_observable_vector<winrt::Windows::Foundation::IInspectable>()}
   {
-    resetPresentation();
     _viewProjectionSub = _views.onProjectionChanged(
       [this](rt::TrackListProjectionChanged const& changed)
       {
@@ -260,12 +259,6 @@ namespace ao::winui
     _columns.clear();
     _items = nullptr;
     _headers = nullptr;
-  }
-
-  void TrackListController::resetPresentation()
-  {
-    _items = makeTrackItemView(0, {}, uimodel::IndexedTrackRowCache::kDefaultMaximumEntries);
-    _headers = winrt::single_threaded_observable_vector<winrt::Windows::Foundation::IInspectable>();
   }
 
   void TrackListController::reload()
@@ -663,15 +656,14 @@ namespace ao::winui
     return {};
   }
 
-  void TrackListController::publishSelection(std::span<TrackId const> const trackIds)
+  void TrackListController::publishSelection(std::vector<TrackId> trackIds)
   {
     if (_viewId == rt::kInvalidViewId)
     {
       return;
     }
 
-    auto selection = std::vector<TrackId>{trackIds.begin(), trackIds.end()};
-    std::ignore = _views.setSelection(_viewId, std::move(selection));
+    std::ignore = _views.setSelection(_viewId, std::move(trackIds));
     std::ignore = _workspace.focusView(_viewId);
   }
 
@@ -682,8 +674,8 @@ namespace ao::winui
       return {};
     }
 
-    auto stateRes = _views.findTrackListState(_viewId);
-    return stateRes ? std::move(stateRes->selection) : std::vector<TrackId>{};
+    auto const selected = _views.selectedTrackIds(_viewId);
+    return {selected.begin(), selected.end()};
   }
 
   std::optional<std::size_t> TrackListController::displayIndexOfTrack(TrackId const trackId) const noexcept

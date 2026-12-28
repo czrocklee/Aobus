@@ -4,13 +4,13 @@
 #include <ao/winui/track/QuickFilterCompletionAdapter.h>
 
 #include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 #include <ao/utility/UnicodeText.h>
 
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace ao::winui
@@ -129,18 +129,18 @@ namespace ao::winui
     return QuickFilterUtf16Range{.begin = *optBegin, .end = *optEnd};
   }
 
-  std::vector<QuickFilterSuggestionRow> quickFilterSuggestionRows(rt::CompletionResult const& result,
+  std::vector<QuickFilterSuggestionRow> quickFilterSuggestionRows(std::vector<rt::CompletionItem> items,
                                                                   i18n::MessageCatalog const& textCatalog)
   {
     auto rows = std::vector<QuickFilterSuggestionRow>{};
-    rows.reserve(result.items.size());
+    rows.reserve(items.size());
 
-    for (auto const& item : result.items)
+    for (auto& item : items)
     {
       rows.push_back(QuickFilterSuggestionRow{
-        .displayText = item.displayText,
+        .displayText = std::move(item.displayText),
         .detailText = uimodel::completionDetail(textCatalog, item.detail),
-        .insertText = item.insertText,
+        .insertText = std::move(item.insertText),
         .detailKind = item.detail.kind,
         .rank = item.rank,
       });

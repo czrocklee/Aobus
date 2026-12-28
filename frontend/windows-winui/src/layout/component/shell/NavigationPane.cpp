@@ -98,11 +98,6 @@ namespace ao::winui::layout
       return row.id == rt::kAllTracksListId ? Symbol::MusicInfo : Symbol::Find;
     }
 
-    winrt::hstring navigationLabel(uimodel::ListTreeProjectionRow const& row)
-    {
-      return winrt::to_hstring(row.name);
-    }
-
     /**
      * @brief The row a navigation entry shows, tagged with the list it selects.
      *
@@ -110,7 +105,9 @@ namespace ao::winui::layout
      * shell modes recover the same list id from a selection, whatever their
      * own item type is.
      */
-    FrameworkElement navigationContent(uimodel::ListTreeProjectionRow const& row, bool const includeIcon)
+    FrameworkElement navigationContent(uimodel::ListTreeProjectionRow const& row,
+                                       winrt::hstring const& name,
+                                       bool const includeIcon)
     {
       auto content = StackPanel{};
       content.Orientation(Orientation::Horizontal);
@@ -123,7 +120,7 @@ namespace ao::winui::layout
       }
 
       auto label = TextBlock{};
-      label.Text(navigationLabel(row));
+      label.Text(name);
       label.TextTrimming(TextTrimming::CharacterEllipsis);
       content.Children().Append(label);
 
@@ -524,7 +521,7 @@ namespace ao::winui::layout
       void rebuild()
       {
         [[maybe_unused]] auto const applying = ScopedBooleanFlag{_applying};
-        auto const projection = _binding.projection();
+        auto projection = _binding.projection();
         auto const activeListId = _binding.activeListId();
         auto previousExpansion = std::map<ListId, bool>{};
 
@@ -539,18 +536,19 @@ namespace ao::winui::layout
         _parentIdsById.clear();
         _itemsById.clear();
 
-        for (auto const& [id, row] : projection.rowsById)
+        for (auto& [id, row] : projection.rowsById)
         {
           auto item = NavigationViewItem{};
-          auto content = navigationContent(row, false);
+          auto const name = winrt::to_hstring(row.name);
+          auto content = navigationContent(row, name, false);
           content.ContextFlyout(_binding.contextFlyout(row));
           item.Content(content);
           item.Icon(SymbolIcon{navigationSymbol(row)});
           item.Tag(winrt::box_value(id.raw()));
           // The item's content is a panel, from which UI Automation derives no name.
-          AutomationProperties::SetName(item, navigationLabel(row));
+          AutomationProperties::SetName(item, name);
           _itemsById.emplace(id, item);
-          _labelsById.emplace(id, winrt::to_string(navigationLabel(row)));
+          _labelsById.emplace(id, std::move(row.name));
           _parentIdsById.emplace(id, row.parentId);
         }
 
@@ -714,7 +712,7 @@ namespace ao::winui::layout
       void rebuild()
       {
         [[maybe_unused]] auto const applying = ScopedBooleanFlag{_applying};
-        auto const projection = _binding.projection();
+        auto projection = _binding.projection();
         auto const activeListId = _binding.activeListId();
         auto previousExpansion = std::map<ListId, bool>{};
 
@@ -729,15 +727,16 @@ namespace ao::winui::layout
         _parentIdsById.clear();
         _nodesById.clear();
 
-        for (auto const& [id, row] : projection.rowsById)
+        for (auto& [id, row] : projection.rowsById)
         {
           auto node = TreeViewNode{};
-          auto content = navigationContent(row, true);
+          auto name = winrt::to_hstring(row.name);
+          auto content = navigationContent(row, name, true);
           content.ContextFlyout(_binding.contextFlyout(row));
-          nameHostingTreeItem(content, navigationLabel(row));
+          nameHostingTreeItem(content, std::move(name));
           node.Content(content);
           _nodesById.emplace(id, node);
-          _labelsById.emplace(id, winrt::to_string(navigationLabel(row)));
+          _labelsById.emplace(id, std::move(row.name));
           _parentIdsById.emplace(id, row.parentId);
         }
 

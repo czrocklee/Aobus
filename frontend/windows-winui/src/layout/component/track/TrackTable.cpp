@@ -540,7 +540,7 @@ namespace ao::winui::layout
             return;
           }
 
-          _trackList.publishSelection(selected);
+          _trackList.publishSelection(std::move(selected));
         }
 
         // Publishing to Runtime can synchronously rebind the table. Do not announce the old choice.

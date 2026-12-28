@@ -17,11 +17,6 @@ namespace ao::i18n
   class MessageCatalog;
 }
 
-namespace ao::rt
-{
-  struct CompletionResult;
-}
-
 namespace ao::winui
 {
   struct QuickFilterUtf16Range final
@@ -52,7 +47,7 @@ namespace ao::winui
                                                              std::size_t replaceEnd);
 
   /** Projects semantic completion items without making localized text an identity. */
-  std::vector<QuickFilterSuggestionRow> quickFilterSuggestionRows(rt::CompletionResult const& result,
+  std::vector<QuickFilterSuggestionRow> quickFilterSuggestionRows(std::vector<rt::CompletionItem> items,
                                                                   i18n::MessageCatalog const& textCatalog);
 
   /** Whether accepting this row still needs another expression token before submission. */
