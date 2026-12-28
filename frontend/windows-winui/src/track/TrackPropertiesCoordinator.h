@@ -192,7 +192,7 @@ namespace ao::winui
     void handleSessionInvalidated();
     void handleSaveClicked(winrt::Microsoft::UI::Xaml::Controls::ContentDialogButtonClickEventArgs const& args);
     void finishSave(Result<uimodel::TrackPropertiesSubmitResult> res);
-    void handleClosed();
+    void releaseDialog(bool hideDialog) noexcept;
 
     static async::Task<void> runSaveWorkflowAsync(async::Runtime* runtime,
                                                   TrackPropertiesCoordinator* owner,

@@ -3,22 +3,17 @@
 
 #include "platform/ScopedBooleanFlag.h"
 
+#include <utility>
+
 namespace ao::winui
 {
-  ScopedBooleanFlag::ScopedBooleanFlag(bool& value, bool const enabled) noexcept
-    : _value{enabled ? &value : nullptr}, _previous{value}
+  ScopedBooleanFlag::ScopedBooleanFlag(bool& value) noexcept
+    : _value{value}, _previous{std::exchange(value, true)}
   {
-    if (_value != nullptr)
-    {
-      *_value = true;
-    }
   }
 
   ScopedBooleanFlag::~ScopedBooleanFlag()
   {
-    if (_value != nullptr)
-    {
-      *_value = _previous;
-    }
+    _value = _previous;
   }
 } // namespace ao::winui

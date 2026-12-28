@@ -5,10 +5,10 @@
 
 namespace ao::winui
 {
-  class ScopedBooleanFlag final
+  class [[nodiscard]] ScopedBooleanFlag final
   {
   public:
-    explicit ScopedBooleanFlag(bool& value, bool enabled = true) noexcept;
+    explicit ScopedBooleanFlag(bool& value) noexcept;
     ~ScopedBooleanFlag();
 
     ScopedBooleanFlag(ScopedBooleanFlag const&) = delete;
@@ -17,7 +17,7 @@ namespace ao::winui
     ScopedBooleanFlag& operator=(ScopedBooleanFlag&&) = delete;
 
   private:
-    bool* _value = nullptr;
-    bool _previous = false;
+    bool& _value;
+    bool _previous;
   };
 } // namespace ao::winui

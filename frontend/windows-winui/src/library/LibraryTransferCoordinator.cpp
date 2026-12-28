@@ -214,9 +214,7 @@ namespace ao::winui
 
       try
       {
-        auto const operation = dialog.ShowAsync();
-        dialogOperation = operation;
-        auto const result = co_await operation;
+        auto const result = co_await dialog.ShowAsync();
 
         if (!token.accepts())
         {
@@ -265,9 +263,7 @@ namespace ao::winui
 
       try
       {
-        auto const operation = dialog.ShowAsync();
-        dialogOperation = operation;
-        auto const result = co_await operation;
+        auto const result = co_await dialog.ShowAsync();
 
         if (!token.accepts())
         {
@@ -495,9 +491,7 @@ namespace ao::winui
 
       try
       {
-        auto const operation = dialog.ShowAsync();
-        dialogOperation = operation;
-        auto const result = co_await operation;
+        auto const result = co_await dialog.ShowAsync();
 
         if (!token.accepts())
         {
@@ -627,7 +621,6 @@ namespace ao::winui
 
     void clearDialog() noexcept
     {
-      dialogOperation = nullptr;
       modeInput = nullptr;
       dialog = nullptr;
     }
@@ -677,7 +670,6 @@ namespace ao::winui
     CallbackAdmissionGate ownerCallbackGate;
     ContentDialog dialog{nullptr};
     ComboBox modeInput{nullptr};
-    winrt::Windows::Foundation::IAsyncOperation<ContentDialogResult> dialogOperation{nullptr};
     winrt::Windows::Foundation::IAsyncOperation<PickFileResult> pickerOperation{nullptr};
     std::optional<rt::LibraryImportPlan> optPendingImportPlan{};
     bool workflowActive = false;
