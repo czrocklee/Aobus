@@ -67,8 +67,9 @@ namespace ao::rt::test
     }
 
     auto reloaded = ConfigStore{configPath};
-    loadAppPrefs(reloaded, read);
-
+    auto const loadedRes = loadAppPrefsChecked(reloaded, read);
+    REQUIRE(loadedRes);
+    CHECK(*loadedRes);
     CHECK(read.preferredOutputSelection == written.preferredOutputSelection);
     CHECK(read.lastLayoutPreset == "compact");
     CHECK(read.lastThemePreset == "midnight");
@@ -168,7 +169,9 @@ namespace ao::rt::test
       .lastLayoutPreset = "seeded-layout",
       .lastThemePreset = "seeded-theme",
     };
-    loadAppPrefs(store, prefs);
+    auto const loadedRes = loadAppPrefsChecked(store, prefs);
+    REQUIRE(loadedRes);
+    CHECK_FALSE(*loadedRes);
     CHECK(prefs.preferredOutputSelection == makeSelection("node:seeded-preference-device"));
     CHECK(prefs.lastLayoutPreset == "seeded-layout");
     CHECK(prefs.lastThemePreset == "seeded-theme");
@@ -306,7 +309,9 @@ session:
       .lastLayoutPreset = "seeded-layout",
       .lastThemePreset = "seeded-theme",
     };
-    loadAppPrefs(store, prefs);
+    auto const loadedRes = loadAppPrefsChecked(store, prefs);
+    REQUIRE_FALSE(loadedRes);
+    CHECK(loadedRes.error().code == Error::Code::FormatRejected);
     CHECK(prefs.preferredOutputSelection == makeSelection("node:seeded-preference-device"));
     CHECK(prefs.lastLayoutPreset == "seeded-layout");
     CHECK(prefs.lastThemePreset == "seeded-theme");

@@ -845,6 +845,9 @@ ja:table {
     gtk_startup_launch_library_failed { "Aobus は選択したライブラリを起動できませんでした: {detail}" }
     gtk_layout_editor_title { "レイアウトエディター" }
     gtk_layout_unable_to_save { "レイアウトを保存できません" }
+    gtk_layout_preferences_newer { "設定は、より新しいバージョンの Aobus で保存されています。レイアウトの保存には、そのバージョンを使用してください。" }
+    gtk_layout_preferences_unreadable { "レイアウトを保存するには、まず Aobus がレイアウトプリセットの設定を読み込む必要があります。\n\n{detail}" }
+    gtk_layout_preferences_save_failed { "選択したレイアウトプリセットを Aobus の設定に保存できませんでした。\n\n{detail}" }
     gtk_config_newer_layout { "カスタムレイアウトは新しいバージョンの Aobus で保存されています。このバージョンでは代わりに組み込みのレイアウトを表示し、カスタムレイアウトへの変更は保存しません。" }
     gtk_layout_tree_node { "ノード" }
     gtk_layout_tree_type { "タイプ" }

@@ -103,9 +103,19 @@ namespace ao::gtk
     rt::loadAppPrefs(*_storePtr, state);
   }
 
+  Result<bool> AppConfigStore::loadAppPrefsChecked(rt::AppPrefsState& state) const
+  {
+    return rt::loadAppPrefsChecked(*_storePtr, state);
+  }
+
+  Result<> AppConfigStore::saveAppPrefsChecked(rt::AppPrefsState const& state)
+  {
+    return rt::saveAppPrefs(*_storePtr, state);
+  }
+
   void AppConfigStore::saveAppPrefs(rt::AppPrefsState const& state)
   {
-    if (auto const res = rt::saveAppPrefs(*_storePtr, state); !res)
+    if (auto const res = saveAppPrefsChecked(state); !res)
     {
       APP_LOG_ERROR("AppConfigStore: Failed to save app prefs: {}", res.error().message);
     }

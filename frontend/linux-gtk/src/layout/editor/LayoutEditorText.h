@@ -13,6 +13,9 @@ namespace ao::i18n
 
 namespace ao::gtk::layout::editor
 {
+  /// Preserve line breaks and quote lines with malformed UTF-8 or a NUL that would truncate GTK text.
+  std::string diagnosticText(std::string_view text);
+
   /** Resolves built-in schema entry vocabulary while preserving unknown extension text. */
   std::string layoutEditorVocabularyText(i18n::MessageCatalog const& textCatalog, std::string_view sourceText);
 } // namespace ao::gtk::layout::editor

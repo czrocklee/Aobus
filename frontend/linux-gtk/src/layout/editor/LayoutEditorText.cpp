@@ -8,8 +8,10 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/MessageRef.h>
 #include <ao/i18n/SharedMessageId.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <array>
+#include <ranges>
 #include <string>
 #include <string_view>
 
@@ -172,6 +174,31 @@ namespace ao::gtk::layout::editor
       {.source = "center", .messageId = SharedMessageId::LayoutValueCenter},
     });
   } // namespace
+
+  std::string diagnosticText(std::string_view const text)
+  {
+    auto result = std::string{};
+    result.reserve(text.size());
+
+    for (auto const [index, part] : text | std::views::split('\n') | std::views::enumerate)
+    {
+      if (index != 0)
+      {
+        result += '\n';
+      }
+
+      if (auto const line = std::string_view{part}; !line.contains('\0') && utility::validateUtf8(line))
+      {
+        result += line;
+      }
+      else
+      {
+        result += utility::quoteDiagnosticText(line);
+      }
+    }
+
+    return result;
+  }
 
   std::string layoutEditorVocabularyText(i18n::MessageCatalog const& textCatalog, std::string_view const sourceText)
   {

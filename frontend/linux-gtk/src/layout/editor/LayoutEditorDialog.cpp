@@ -188,7 +188,8 @@ namespace ao::gtk::layout::editor
 
             if (auto savedRes = _signalSaveRequest.emit(result); !savedRes)
             {
-              presentErrorDialog(gtkText(_textCatalog, SharedMessageId::LayoutUnableToSave), savedRes.error().message);
+              presentErrorDialog(
+                gtkText(_textCatalog, SharedMessageId::LayoutUnableToSave), diagnosticText(savedRes.error().message));
               return;
             }
 
@@ -831,7 +832,10 @@ namespace ao::gtk::layout::editor
           presentErrorDialog(gtkText(_textCatalog, SharedMessageId::LayoutInvalidDocument),
                              i18n::requiredFormat(_textCatalog,
                                                   SharedMessageId::LayoutValidationPreset,
-                                                  {{"preset", presetId}, {"detail", preparedRes.error().message}}));
+                                                  {
+                                                    {"preset", diagnosticText(presetId)},
+                                                    {"detail", diagnosticText(preparedRes.error().message)},
+                                                  }));
           return false;
         }
 
@@ -848,10 +852,10 @@ namespace ao::gtk::layout::editor
                              i18n::requiredFormat(_textCatalog,
                                                   SharedMessageId::LayoutValidationComponent,
                                                   {
-                                                    {"preset", presetId},
-                                                    {"component", firstError.componentId},
-                                                    {"type", firstError.componentType},
-                                                    {"detail", firstError.message},
+                                                    {"preset", diagnosticText(presetId)},
+                                                    {"component", diagnosticText(firstError.componentId)},
+                                                    {"type", diagnosticText(firstError.componentType)},
+                                                    {"detail", diagnosticText(firstError.message)},
                                                   }));
           return false;
         }
@@ -864,7 +868,10 @@ namespace ao::gtk::layout::editor
             i18n::requiredFormat(
               _textCatalog,
               SharedMessageId::LayoutValidationPreset,
-              {{"preset", presetId}, {"detail", uimodel::describeLayoutRejection(layoutDialect(), *optRejection)}}));
+              {
+                {"preset", diagnosticText(presetId)},
+                {"detail", diagnosticText(uimodel::describeLayoutRejection(layoutDialect(), *optRejection))},
+              }));
           return false;
         }
       }
@@ -1125,9 +1132,10 @@ namespace ao::gtk::layout::editor
       auto* const warning = Gtk::make_managed<Gtk::Label>();
       warning->add_css_class("error");
 
-      warning->set_markup(std::format("<span color='red' weight='bold'>{}</span>",
-                                      Glib::Markup::escape_text(i18n::requiredFormat(
-                                        _textCatalog, GtkMessageId::LayoutUnknownId, {{"id", currentStr}}))));
+      auto const message =
+        i18n::requiredFormat(_textCatalog, GtkMessageId::LayoutUnknownId, {{"id", diagnosticText(currentStr)}});
+      warning->set_markup(
+        std::format("<span color='red' weight='bold'>{}</span>", Glib::Markup::escape_text(message).raw()));
       rowBox->append(*warning);
     }
 

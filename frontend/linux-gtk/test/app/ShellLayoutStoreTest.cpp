@@ -3,13 +3,19 @@
 
 #include "linux-gtk/app/ShellLayoutStore.h"
 
+#include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
+#include "testing/ProbeProcess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
+#include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -35,6 +41,14 @@ namespace ao::gtk::test
 
     CHECK(store.save(doc, "classic"));
     CHECK(store.remove("classic"));
+    bool selected = false;
+    REQUIRE(store.saveEdits({{"classic", &doc}, {"modern", nullptr}},
+                            [&] -> Result<>
+                            {
+                              selected = true;
+                              return {};
+                            }));
+    CHECK(selected);
     CHECK_FALSE(std::filesystem::exists("classic.yaml"));
   }
 
@@ -188,6 +202,7 @@ namespace ao::gtk::test
 
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::ValueTooLarge);
+      CHECK(res.error().message.contains("classic"));
       CHECK(ao::test::readFile(filePath) == original);
     }
 
@@ -206,6 +221,179 @@ namespace ao::gtk::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::NotSupported);
       CHECK(ao::test::readFile(filePath) == original);
+    }
+  }
+
+  TEST_CASE("ShellLayoutStore - a single write or removal replaces a dangling link without following it")
+  {
+    auto const dir = ao::test::TempDir{};
+    auto const target = dir.path() / "missing.yaml";
+    auto const link = dir.path() / "classic.yaml";
+    std::filesystem::create_symlink(target.filename(), link);
+    auto store = ShellLayoutStore{dir.path()};
+
+    SECTION("save")
+    {
+      auto doc = uimodel::LayoutDocument{};
+      doc.root.type = "box";
+      REQUIRE(store.save(doc, "classic"));
+      CHECK(std::filesystem::is_regular_file(link));
+    }
+
+    SECTION("remove")
+    {
+      REQUIRE(store.remove("classic"));
+      CHECK_FALSE(std::filesystem::exists(link));
+    }
+
+    CHECK_FALSE(std::filesystem::is_symlink(link));
+    CHECK_FALSE(std::filesystem::exists(target));
+  }
+
+  TEST_CASE("ShellLayoutStore - a dangling override cannot become another preset during Save")
+  {
+    auto const dir = ao::test::TempDir{};
+    auto const classic = dir.path() / "classic.yaml";
+    auto const modern = dir.path() / "modern.yaml";
+    std::filesystem::create_symlink(classic.filename(), modern);
+    auto store = ShellLayoutStore{dir.path()};
+    auto const loadedRes = store.load("modern");
+    REQUIRE(loadedRes);
+    REQUIRE_FALSE(*loadedRes);
+
+    auto doc = uimodel::LayoutDocument{};
+    doc.root.type = "box";
+    auto const reset = GENERATE(true, false);
+    CAPTURE(reset);
+    auto const savedRes = store.saveEdits({{"classic", &doc}, {"modern", reset ? nullptr : &doc}}, {});
+    REQUIRE_FALSE(savedRes);
+    CHECK(savedRes.error().code == Error::Code::IoError);
+    CHECK(savedRes.error().message.contains("modern.yaml"));
+    CHECK_FALSE(std::filesystem::exists(classic));
+    CHECK(std::filesystem::read_symlink(modern) == classic.filename());
+  }
+
+  TEST_CASE("ShellLayoutStore - all preset writes serialize before publishing the first override")
+  {
+    auto const dir = ao::test::TempDir{};
+    auto const classic = dir.path() / "classic.yaml";
+    auto const modern = dir.path() / "modern.yaml";
+    auto const original = std::string{"# keep formatting\nlayout: {version: 1, root: {type: box}}\n"};
+    std::ofstream{classic} << original;
+    auto const originalTime = backdateWriteTime(classic);
+    auto limits = uimodel::LayoutDocumentLimits{};
+    limits.maxFileBytes = 256;
+    auto store = ShellLayoutStore{dir.path(), limits};
+    auto small = uimodel::LayoutDocument{};
+    small.root.type = "spacer";
+    auto rejected = small;
+    auto expectedCode = Error::Code::ValueTooLarge;
+
+    SECTION("the serialized file exceeds the byte limit")
+    {
+      rejected.root.id = std::string(limits.maxFileBytes, 'x');
+    }
+
+    SECTION("the serializer rejects a property without knowing the file path")
+    {
+      rejected.root.props[""] = uimodel::LayoutValue{true};
+      expectedCode = Error::Code::InvalidState;
+    }
+
+    REQUIRE(uimodel::prepareLayout(rejected, limits));
+    bool selected = false;
+    auto const savedRes = store.saveEdits({{"classic", &small}, {"modern", &rejected}},
+                                          [&] -> Result<>
+                                          {
+                                            selected = true;
+                                            return {};
+                                          });
+    REQUIRE_FALSE(savedRes);
+    CHECK(savedRes.error().code == expectedCode);
+    CHECK(savedRes.error().message.contains("modern.yaml"));
+    CHECK_FALSE(selected);
+    CHECK(std::filesystem::last_write_time(classic) == originalTime);
+    CHECK(ao::test::readFile(classic) == original);
+    CHECK_FALSE(std::filesystem::exists(modern));
+  }
+
+  TEST_CASE("ShellLayoutStore - a failed second publication restores the first override before saving preferences")
+  {
+    auto const result =
+      ao::test::runProbeProcess(ao::test::currentProbeExecutablePath(), "layout-publication", std::chrono::seconds{10});
+    INFO(result.launchError);
+    INFO(result.standardError);
+    INFO(result.standardOutput);
+    REQUIRE(result.hasSuccessfulExit());
+    CHECK(result.standardOutput.contains("modern.yaml"));
+    CHECK(result.standardOutput.contains("EFBIG=true"));
+    CHECK(result.standardOutput.contains("classic rewritten=true"));
+    CHECK(result.standardOutput.contains("classic restored=true"));
+    CHECK(result.standardOutput.contains("modern rewritten=false"));
+    CHECK(result.standardOutput.contains("modern unchanged=true"));
+    CHECK(result.standardOutput.contains("selection called=false"));
+  }
+
+  TEST_CASE("ShellLayoutStore - a failed selection restores the bytes of a replaced override")
+  {
+    auto const dir = ao::test::TempDir{};
+    auto const classic = dir.path() / "classic.yaml";
+    auto const original = std::string{"# keep formatting\nlayout: {version: 1, root: {type: box}}\n"};
+    std::ofstream{classic} << original;
+    auto store = ShellLayoutStore{dir.path()};
+    auto replacement = uimodel::LayoutDocument{};
+    replacement.root.type = "spacer";
+    auto const savedRes = store.saveEdits({{"classic", &replacement}},
+                                          [&] -> Result<>
+                                          {
+                                            auto const publishedRes = store.load("classic");
+                                            REQUIRE(publishedRes);
+                                            REQUIRE(*publishedRes);
+                                            CHECK((*publishedRes)->root.type == "spacer");
+                                            return makeError(Error::Code::IoError, "selection failed");
+                                          });
+    REQUIRE_FALSE(savedRes);
+    CHECK(savedRes.error().message.contains("selection failed"));
+    CHECK(ao::test::readFile(classic) == original);
+  }
+
+  TEST_CASE("ShellLayoutStore - a failed selection restores resets and reports any incomplete recovery")
+  {
+    auto const dir = ao::test::TempDir{};
+    auto const classic = dir.path() / "classic.yaml";
+    auto const modern = dir.path() / "modern.yaml";
+    auto const original = std::string{"layout: [unterminated\n"};
+    std::ofstream{classic} << original;
+    std::ofstream{modern} << "";
+    auto store = ShellLayoutStore{dir.path()};
+    auto const blockRestore = GENERATE(false, true);
+    CAPTURE(blockRestore);
+    auto const savedRes = store.saveEdits({{"classic", nullptr}, {"modern", nullptr}},
+                                          [&] -> Result<>
+                                          {
+                                            REQUIRE_FALSE(std::filesystem::exists(classic));
+                                            REQUIRE_FALSE(std::filesystem::exists(modern));
+
+                                            if (blockRestore)
+                                            {
+                                              std::filesystem::create_directory(modern);
+                                            }
+
+                                            return makeError(Error::Code::IoError, "selection failed");
+                                          });
+    REQUIRE_FALSE(savedRes);
+    CHECK(savedRes.error().message.contains("selection failed"));
+    CHECK(ao::test::readFile(classic) == original);
+
+    if (blockRestore)
+    {
+      CHECK(savedRes.error().message.contains("modern.yaml"));
+      CHECK(std::filesystem::is_directory(modern));
+    }
+    else
+    {
+      REQUIRE(std::filesystem::is_regular_file(modern));
+      CHECK(std::filesystem::file_size(modern) == 0);
     }
   }
 

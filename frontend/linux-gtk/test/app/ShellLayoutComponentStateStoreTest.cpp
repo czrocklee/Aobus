@@ -203,6 +203,20 @@ namespace ao::gtk::test
     }
   }
 
+  TEST_CASE("ShellLayoutComponentStateStore - inaccessible state cannot interrupt best-effort cleanup")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const stateDir = tempDir.path() / "layout-state";
+    std::filesystem::create_directory_symlink(stateDir, stateDir);
+    auto store = ShellLayoutComponentStateStore{stateDir};
+    auto layout = uimodel::LayoutDocument{};
+    layout.root.type = "box";
+    auto const preparedRes = uimodel::prepareLayout(layout);
+    REQUIRE(preparedRes);
+    CHECK_FALSE(store.tryRemovePreset("classic"));
+    CHECK_FALSE(store.tryPrune("classic", *preparedRes, persistentStateSchema()));
+  }
+
   TEST_CASE("ShellLayoutComponentStateStore - removePreset deletes state idempotently")
   {
     auto const tempDir = ao::test::TempDir{};

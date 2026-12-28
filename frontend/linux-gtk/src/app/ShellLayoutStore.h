@@ -8,6 +8,8 @@
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
 
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <optional>
 #include <string_view>
 
@@ -56,8 +58,18 @@ namespace ao::gtk
     bool isNewer(std::string_view presetId) const;
     /// Save and remove fail as `NotSupported`, changing nothing, for a preset a newer version saved.
     /// Remove also keeps a preset whose bytes it cannot read, and returns that failure.
+    /// A single save or removal replaces or unlinks a dangling symbolic link without following it.
     Result<> save(uimodel::LayoutDocument const& doc, std::string_view presetId);
     Result<> remove(std::string_view presetId);
+
+    /// A null document removes the override. Keys and documents are borrowed until saveEdits returns.
+    using PresetEdits = std::map<std::string_view, uimodel::LayoutDocument const*>;
+
+    /// Requires a single writer. Calls saveSelection synchronously after publishing all overrides
+    /// unless the callback is empty. Multiple edits or a callback require recoverable destinations
+    /// and reject dangling links. On a returned error, restore prior bytes or absence and report
+    /// failed restorations. Recovery does not preserve links or metadata or cover process crashes.
+    Result<> saveEdits(PresetEdits const& edits, std::function<Result<>()> const& saveSelection);
 
     uimodel::LayoutDocumentLimits const& limits() const noexcept { return _limits; }
 
@@ -65,6 +77,7 @@ namespace ao::gtk
     std::filesystem::path filePath(std::string_view presetId) const;
     /// Fails when the file's bytes cannot be read.
     Result<bool> isNewerFile(std::filesystem::path const& path) const;
+    Result<> checkRemoval(std::filesystem::path const& path) const;
 
     std::filesystem::path _layoutsDir;
     uimodel::LayoutDocumentLimits _limits;

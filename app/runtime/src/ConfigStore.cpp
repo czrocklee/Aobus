@@ -268,6 +268,32 @@ namespace ao::rt
     return _root;
   }
 
+  Result<std::string> ConfigStore::serializeCandidate(ryml::Tree const& candidate) const
+  {
+    // The candidate includes retained groups outside the writer's schema. Reject an
+    // over-depth tree before RapidYAML would invoke its fatal tree-error callback.
+    if (!isWithinEmissionDepth(candidate.rootref(), 0))
+    {
+      return makeError(
+        Error::Code::ValueTooLarge,
+        std::format(
+          "Config file '{}' exceeds the YAML depth limit of {}", utility::pathToUtf8(_filePath), kMaxConfigYamlDepth));
+    }
+
+    auto yaml = ryml::emitrs_yaml<std::string>(candidate, ryml::EmitOptions{}.max_depth(kMaxConfigYamlDepth));
+
+    if (_optMaxFileBytes && yaml.size() > *_optMaxFileBytes)
+    {
+      return makeError(Error::Code::ValueTooLarge,
+                       std::format("Serialized config file '{}' is {} bytes; maximum allowed is {}",
+                                   utility::pathToUtf8(_filePath),
+                                   yaml.size(),
+                                   *_optMaxFileBytes));
+    }
+
+    return yaml;
+  }
+
   Result<> ConfigStore::commitCandidate(ryml::Tree&& candidate)
   {
     static_assert(std::is_nothrow_move_assignable_v<ryml::Tree>);
@@ -282,29 +308,14 @@ namespace ao::rt
     }
 
     APP_LOG_INFO("Saving config to: {}", utility::pathToUtf8(_filePath));
+    auto const bytesRes = serializeCandidate(candidate);
 
-    // The candidate includes retained groups outside the writer's schema. Reject an
-    // over-depth tree before RapidYAML would invoke its fatal tree-error callback.
-    if (!isWithinEmissionDepth(candidate.rootref(), 0))
+    if (!bytesRes)
     {
-      return makeError(
-        Error::Code::ValueTooLarge,
-        std::format(
-          "Config file '{}' exceeds the YAML depth limit of {}", utility::pathToUtf8(_filePath), kMaxConfigYamlDepth));
+      return std::unexpected{bytesRes.error()};
     }
 
-    auto const yaml = ryml::emitrs_yaml<std::string>(candidate, ryml::EmitOptions{}.max_depth(kMaxConfigYamlDepth));
-
-    if (_optMaxFileBytes && yaml.size() > *_optMaxFileBytes)
-    {
-      return makeError(Error::Code::ValueTooLarge,
-                       std::format("Serialized config file '{}' is {} bytes; maximum allowed is {}",
-                                   utility::pathToUtf8(_filePath),
-                                   yaml.size(),
-                                   *_optMaxFileBytes));
-    }
-
-    if (auto const writtenRes = utility::writeAtomically(_filePath, yaml); !writtenRes)
+    if (auto const writtenRes = utility::writeAtomically(_filePath, *bytesRes); !writtenRes)
     {
       return writtenRes;
     }

@@ -186,6 +186,27 @@ unprotected:
     CHECK(restored.enabled == original.enabled);
   }
 
+  TEST_CASE("ConfigStore - serializing an update does not publish it to the cache or file")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const path = tempDir.path() / "config.yaml";
+    auto const original = std::string{"sibling: {count: 9}\nowned: {count: 3}\n"};
+    writeFile(path, original);
+    auto store = ConfigStore{path};
+    auto const replacement = State{.count = 5, .name = "replacement"};
+    auto const bytesRes = store.serializeUpdate("owned", replacement, StateYamlSchema{});
+    REQUIRE(bytesRes);
+    CHECK(ao::test::readFile(path) == original);
+    auto cached = State{};
+    auto const loadedRes = store.load("owned", cached, SeededStateYamlSchema{});
+    REQUIRE(loadedRes);
+    REQUIRE(*loadedRes);
+    CHECK(cached.count == 3);
+    CHECK(bytesRes->contains("sibling"));
+    REQUIRE(store.save("owned", replacement, StateYamlSchema{}));
+    CHECK(ao::test::readFile(path) == *bytesRes);
+  }
+
   TEST_CASE("ConfigStore - reports absence without changing the target")
   {
     auto const tempDir = ao::test::TempDir{};
@@ -621,6 +642,14 @@ unprotected:
       auto const removedRes = store.removeGroup("protected");
       REQUIRE_FALSE(removedRes);
       CHECK(removedRes.error().code == Error::Code::NotSupported);
+    }
+
+    SECTION("serializing a replacement refuses without an earlier load")
+    {
+      auto const bytesRes = store.serializeUpdate("protected", replacement, ProtectedStateYamlSchema{});
+      REQUIRE_FALSE(bytesRes);
+      CHECK(bytesRes.error().code == Error::Code::NotSupported);
+      CHECK(store.hasNewerGroup("protected"));
     }
 
     SECTION("save refuses without an earlier load")

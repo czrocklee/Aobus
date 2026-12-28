@@ -7,15 +7,18 @@
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "linux-gtk/app/AppConfigStore.h"
+#include "linux-gtk/app/AppDialog.h"
 #include "linux-gtk/app/ShellLayoutCollaborators.h"
 #include "linux-gtk/app/ShellLayoutComponentStateStore.h"
 #include "linux-gtk/app/ShellLayoutStore.h"
 #include "linux-gtk/app/ThemeCoordinator.h"
+#include "linux-gtk/app/WindowState.h"
 #include "linux-gtk/playback/OutputDevicePopover.h"
 #include "linux-gtk/test/GtkApplicationTestSupport.h"
 #include "linux-gtk/test/GtkLayoutTestSupport.h"
 #include "linux-gtk/test/GtkRuntimeTestSupport.h"
 #include "linux-gtk/test/GtkWidgetTestSupport.h"
+#include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/audio/BackendIds.h>
@@ -26,6 +29,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppState.h>
+#include <ao/rt/ConfigStore.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/VirtualListIds.h>
@@ -40,6 +44,7 @@
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/preference/ThemePreset.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -60,6 +65,7 @@
 #include <sigc++/scoped_connection.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -87,9 +93,9 @@ namespace ao::gtk::test
       std::shared_ptr<ShellLayoutStore> storePtr = std::make_shared<ShellLayoutStore>(tempDir / "layouts");
       std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr =
         std::make_shared<ShellLayoutComponentStateStore>(tempDir / "layout-state");
-      ThemeCoordinator themeCoordinator;
+      ThemeCoordinator themeCoordinator{};
       uimodel::PlaybackActions playbackActions{runtimeFixture.runtime().playback(), {}};
-      std::optional<audio::OutputDeviceSelection> optOutputSelectionRequested;
+      std::optional<audio::OutputDeviceSelection> optOutputSelectionRequested{};
       ShellLayoutController controller{
         runtimeFixture.runtime(),
         runtimeFixture.editing(),
@@ -105,6 +111,12 @@ namespace ao::gtk::test
             [this](audio::OutputDeviceSelection const& selection) { optOutputSelectionRequested = selection; }),
         }};
     };
+
+    AppDialog* findSaveErrorDialog()
+    {
+      return findAppDialogByTitle(
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::LayoutUnableToSave));
+    }
 
     Gtk::ComboBoxText& presetCombo(layout::editor::LayoutEditorDialog& dialog)
     {
@@ -126,6 +138,17 @@ namespace ao::gtk::test
       REQUIRE_FALSE(treeModelPtr->children().empty());
       treeView->get_selection()->select(treeModelPtr->children().begin());
       REQUIRE(dialog.activate_action("editor.add_spacer"));
+    }
+
+    void resetPreset(layout::editor::LayoutEditorDialog& dialog)
+    {
+      auto const buttons = collectAll<Gtk::Button>(dialog.headerBar());
+      auto const resetLabel =
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutResetPreset);
+      auto const reset =
+        std::ranges::find_if(buttons, [&](auto* button) { return button->get_tooltip_text().raw() == resetLabel; });
+      REQUIRE(reset != buttons.end());
+      emitClicked(**reset);
     }
 
     uimodel::LayoutNode splitNode(std::string_view id)
@@ -162,6 +185,20 @@ namespace ao::gtk::test
       doc.root.children.push_back(splitNode("main-paned"));
       doc.root.children.push_back(collapsibleSplitNode("detail-split"));
       return doc;
+    }
+
+    void savePosition(ShellLayoutComponentStateStore& store,
+                      std::string const& preset,
+                      LayoutNode const& split,
+                      double percent)
+    {
+      auto state = LayoutComponentStateDocument{.preset = preset};
+      state.components[split.id] = LayoutComponentStateEntry{
+        .type = split.type,
+        .baselineHash = componentBaselineHash(split),
+        .state = {{"positionPercent", LayoutValue{percent}}},
+      };
+      store.save(preset, state);
     }
 
     uimodel::LayoutNode const* findNodeById(uimodel::LayoutNode const& node, std::string_view id)
@@ -305,17 +342,7 @@ namespace ao::gtk::test
     REQUIRE(fixture.storePtr->save(doc, "classic"));
     REQUIRE(fixture.storePtr->save(doc, "modern"));
 
-    auto const savePosition = [&](std::string const& preset, double percent)
-    {
-      auto state = LayoutComponentStateDocument{.preset = preset};
-      state.components[doc.root.id] = LayoutComponentStateEntry{
-        .type = doc.root.type,
-        .baselineHash = componentBaselineHash(doc.root),
-        .state = {{"positionPercent", LayoutValue{percent}}},
-      };
-      fixture.componentStateStorePtr->save(preset, state);
-    };
-    savePosition("classic", 0.4);
+    savePosition(*fixture.componentStateStorePtr, "classic", doc.root, 0.4);
 
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == doc.root.id; }));
@@ -334,13 +361,7 @@ namespace ao::gtk::test
     auto& combo = presetCombo(*dialog);
     auto const checkReset = [&](std::string_view presetId)
     {
-      auto const buttons = collectAll<Gtk::Button>(dialog->headerBar());
-      auto const resetLabel =
-        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutResetPreset);
-      auto const reset =
-        std::ranges::find_if(buttons, [&](auto* button) { return button->get_tooltip_text().raw() == resetLabel; });
-      REQUIRE(reset != buttons.end());
-      emitClicked(**reset);
+      resetPreset(*dialog);
 
       auto const preparedRes = prepareLayout(dialog->document());
       REQUIRE(preparedRes);
@@ -397,7 +418,7 @@ namespace ao::gtk::test
 
     SECTION("saving Modern installs its saved panel position without a reset")
     {
-      savePosition("modern", 0.6);
+      savePosition(*fixture.componentStateStorePtr, "modern", doc.root, 0.6);
       combo.set_active_id("modern");
       currentPaned().set_position(500);
       dialog->response(Gtk::ResponseType::OK);
@@ -415,7 +436,7 @@ namespace ao::gtk::test
 
       if (hasModernState)
       {
-        savePosition("modern", 0.6);
+        savePosition(*fixture.componentStateStorePtr, "modern", doc.root, 0.6);
       }
 
       combo.set_active_id("modern");
@@ -497,6 +518,15 @@ namespace ao::gtk::test
 
     SECTION("Save installs the edited preset and writes its override")
     {
+      auto const inaccessibleState = GENERATE(true, false);
+      CAPTURE(inaccessibleState);
+
+      if (inaccessibleState)
+      {
+        auto const stateDir = fixture.tempDir / "layout-state";
+        std::filesystem::create_directory_symlink(stateDir, stateDir);
+      }
+
       dialog->response(Gtk::ResponseType::OK);
       drainGtkEvents();
       CHECK(savedPreset() == "modern");
@@ -762,6 +792,323 @@ namespace ao::gtk::test
     drainGtkEvents();
   }
 
+  TEST_CASE("ShellLayoutController - saving an edited Classic override leaves matching preferences untouched")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const config = fixture.tempDir / "config.yaml";
+    auto const original = std::string{"# Keep this comment\nruntime:\n  version: 1\n  lastLayoutPreset: classic\n"};
+    std::ofstream{config} << original;
+    auto const originalTime = backdateWriteTime(config);
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    auto const childCount = dialog->document().root.children.size();
+    addRootSpacer(*dialog);
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == nullptr);
+    CHECK(ao::test::readFile(config) == original);
+    CHECK(std::filesystem::last_write_time(config) == originalTime);
+    auto const savedRes = fixture.storePtr->load("classic");
+    REQUIRE(savedRes);
+    REQUIRE(*savedRes);
+    REQUIRE((**savedRes).root.children.size() == childCount + 1);
+    CHECK((**savedRes).root.children.back().type == "spacer");
+  }
+
+  TEST_CASE("ShellLayoutController - editor save leaves Classic untouched if Modern is protected")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    auto const layouts = fixture.tempDir / "layouts";
+    auto const classic = layouts / "classic.yaml";
+    auto const modern = layouts / "modern.yaml";
+    auto const original = std::string{"layout:\n  version: 1\n  root: {type: box, id: custom}\n"};
+    auto const protectedLayout = std::string{"layout:\n  version: 99\n  root: future-layout\n"};
+    std::filesystem::create_directories(layouts);
+    std::ofstream{classic} << original;
+    std::ofstream{modern} << protectedLayout;
+    auto const classicTime = backdateWriteTime(classic);
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "custom"; }));
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    addRootSpacer(*dialog);
+    REQUIRE(dialog->document().root.children.size() == 1);
+    presetCombo(*dialog).set_active_id("modern");
+
+    SECTION("writing the fallback draft")
+    {
+      addRootSpacer(*dialog);
+    }
+
+    SECTION("removing the override")
+    {
+      resetPreset(*dialog);
+    }
+
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    CHECK(ao::test::readFile(classic) == original);
+    CHECK(std::filesystem::last_write_time(classic) == classicTime);
+    CHECK(ao::test::readFile(modern) == protectedLayout);
+    REQUIRE(controller.editorDialog() == dialog);
+    auto* const error = findSaveErrorDialog();
+    REQUIRE(error != nullptr);
+    CHECK(std::ranges::any_of(collectAll<Gtk::Label>(*error),
+                              [](Gtk::Label* label) { return label->get_text().casefold().raw().contains("modern"); }));
+    error->close();
+    drainGtkEvents();
+    dialog->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    CHECK(controller.activeLayout().root.children.empty());
+    CHECK(ao::test::readFile(classic) == original);
+    CHECK(ao::test::readFile(modern) == protectedLayout);
+    auto const loadedRes = ShellLayoutStore{layouts}.load("classic");
+    REQUIRE(loadedRes);
+    REQUIRE(*loadedRes);
+    CHECK((**loadedRes).root.children.empty());
+  }
+
+  TEST_CASE("ShellLayoutController - editor save installs the edited preset without a configuration location")
+  {
+    auto fixture = ShellLayoutControllerFixture{
+      .configStorePtr = std::make_shared<AppConfigStore>(rt::ConfigStore::NoLocation{}),
+      .storePtr = std::make_shared<ShellLayoutStore>(rt::ConfigStore::NoLocation{}),
+      .componentStateStorePtr = nullptr,
+    };
+    auto& controller = fixture.controller;
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    presetCombo(*dialog).set_active_id("modern");
+    auto const childCount = dialog->document().root.children.size();
+    addRootSpacer(*dialog);
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+
+    REQUIRE(controller.editorDialog() == nullptr);
+    auto prefs = rt::AppPrefsState{};
+    fixture.configStorePtr->loadAppPrefs(prefs);
+    CHECK(prefs.lastLayoutPreset == "modern");
+    CHECK(controller.layoutSession().presetId() == "modern");
+    auto const& root = controller.activeLayout().root;
+    CHECK(findNodeById(root, "modern-bar") != nullptr);
+    REQUIRE(root.children.size() == childCount + 1);
+    CHECK(root.children.back().type == "spacer");
+    CHECK_FALSE(std::filesystem::exists("config.yaml"));
+    CHECK_FALSE(std::filesystem::exists("modern.yaml"));
+  }
+
+  TEST_CASE("ShellLayoutController - editor save rejects edits and preset switches if stored preferences are rejected")
+  {
+    auto const switchPreset = GENERATE(true, false);
+    CAPTURE(switchPreset);
+    auto const configDir = ao::test::TempDir{};
+    auto config = configDir.path() / "config.yaml";
+    auto original = std::string{};
+    bool newer = false;
+    auto expectedEscape = std::string_view{};
+
+    SECTION("a newer version wrote the preferences")
+    {
+      newer = true;
+      original = "runtime:\n  version: 99\n  future: kept\nwindow:\n  width: 1234\n";
+    }
+
+    SECTION("the preset is not a scalar")
+    {
+      original = "runtime:\n  version: 1\n  lastLayoutPreset: []\n  lastThemePreset: modern\n";
+    }
+
+    SECTION("a duplicate key contains a non-UTF-8 byte")
+    {
+      expectedEscape = R"(\x{ff})";
+      original = "\xff: first\n\xff: second\n";
+    }
+
+    SECTION("a duplicate key contains an embedded NUL before the rejection reason")
+    {
+      expectedEscape = R"(pre\u{0}post appears more than once)";
+      original = "\"pre\\0post\": first\n\"pre\\0post\": second\n";
+    }
+
+    SECTION("the rejected file has a non-UTF-8 path")
+    {
+      expectedEscape = R"(\x{ff})";
+      config = configDir.path() / "config-\xff.yaml";
+      original = "[]\n";
+    }
+
+    std::ofstream{config, std::ios::binary} << original;
+    auto fixture = ShellLayoutControllerFixture{.configStorePtr = std::make_shared<AppConfigStore>(config)};
+    auto& controller = fixture.controller;
+    auto const layouts = fixture.tempDir / "layouts";
+    auto const classic = layouts / "classic.yaml";
+    REQUIRE(fixture.storePtr->save(panelLayoutDocument(), "classic"));
+    auto const originalLayout = ao::test::readFile(classic);
+    auto const classicTime = backdateWriteTime(classic);
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().presetId() == "classic"; }));
+    REQUIRE(fixture.configStorePtr->hasNewerGroup(rt::kAppPrefsConfigGroup) == newer);
+    auto const childCount = controller.activeLayout().root.children.size();
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+
+    if (switchPreset)
+    {
+      presetCombo(*dialog).set_active_id("modern");
+    }
+    else
+    {
+      addRootSpacer(*dialog);
+      REQUIRE(dialog->document().root.children.size() == childCount + 1);
+    }
+
+    auto const generation = controller.layoutSession().generation();
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    CHECK(ao::test::readFile(config) == original);
+    CHECK(ao::test::readFile(classic) == originalLayout);
+    CHECK(std::filesystem::last_write_time(classic) == classicTime);
+    CHECK_FALSE(std::filesystem::exists(layouts / "modern.yaml"));
+    CHECK(controller.activeLayout().root.children.size() == childCount);
+    CHECK(controller.layoutSession().presetId() == "classic");
+    CHECK(controller.layoutSession().generation() == generation);
+    REQUIRE(controller.editorDialog() == dialog);
+    CHECK(dialog->get_visible());
+    CHECK(dialog->selectedPresetId() == (switchPreset ? "modern" : "classic"));
+
+    if (!switchPreset)
+    {
+      CHECK(dialog->document().root.children.size() == childCount + 1);
+    }
+
+    auto* const error = findSaveErrorDialog();
+    REQUIRE(error != nullptr);
+
+    if (auto const& catalog = ao::test::englishMessageCatalog(); newer)
+    {
+      CHECK(findLabelByText(
+              *error, std::string{i18n::requiredText(catalog, i18n::GtkMessageId::LayoutPreferencesNewer)}) != nullptr);
+    }
+    else
+    {
+      auto prefs = rt::AppPrefsState{};
+      auto const loadedRes = fixture.configStorePtr->loadAppPrefsChecked(prefs);
+      REQUIRE_FALSE(loadedRes);
+      auto expectedDetail = loadedRes.error().message;
+
+      if (!expectedEscape.empty())
+      {
+        expectedDetail = utility::quoteDiagnosticText(expectedDetail);
+        REQUIRE(expectedDetail.contains(expectedEscape));
+      }
+
+      auto const expected =
+        i18n::requiredFormat(catalog, i18n::GtkMessageId::LayoutPreferencesUnreadable, {{"detail", expectedDetail}});
+      CHECK(findLabelByText(*error, expected) != nullptr);
+    }
+
+    error->close();
+    drainGtkEvents();
+    dialog->response(Gtk::ResponseType::CANCEL);
+    drainGtkEvents();
+    auto const beforeLoad = controller.layoutSession().generation();
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.layoutSession().generation() > beforeLoad; }));
+    CHECK(controller.layoutSession().presetId() == "classic");
+  }
+
+  TEST_CASE("ShellLayoutController - editor save restores overrides and allows retry after a preference write error")
+  {
+    auto const malformedPath = GENERATE(false, true);
+    CAPTURE(malformedPath);
+    auto const configDir = ao::test::TempDir{};
+    auto const config = configDir.path() / (malformedPath ? "config-\xff.yaml" : "config.yaml");
+    auto fixture = ShellLayoutControllerFixture{.configStorePtr = std::make_shared<AppConfigStore>(config)};
+    auto& controller = fixture.controller;
+    auto const layouts = fixture.tempDir / "layouts";
+    auto const classic = layouts / "classic.yaml";
+    auto const modern = layouts / "modern.yaml";
+    auto const state = fixture.tempDir / "layout-state" / "classic.yaml";
+    auto doc = panelLayoutDocument();
+    doc.root.id = "custom";
+    REQUIRE(fixture.storePtr->save(doc, "classic"));
+    std::ofstream{classic, std::ios::app} << "\n# Preserve on rollback\n";
+    savePosition(*fixture.componentStateStorePtr, "classic", doc.root.children.front(), 0.42);
+    auto const original = ao::test::readFile(classic);
+    auto const originalState = ao::test::readFile(state);
+    REQUIRE_FALSE(originalState.empty());
+    std::ofstream{config}
+      << "runtime:\n  version: 1\n  lastLayoutPreset: classic\n  lastThemePreset: classic\nwindow:\n  width: 1234\n";
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return controller.activeLayout().root.id == "custom"; }));
+    controller.openEditor(*fixture.configStorePtr);
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+    resetPreset(*dialog);
+    presetCombo(*dialog).set_active_id("modern");
+    addRootSpacer(*dialog);
+    auto const generation = controller.layoutSession().generation();
+    auto const configBackup = configDir.path() / "saved-config.yaml";
+    std::filesystem::rename(config, configBackup);
+    std::filesystem::create_directory(config);
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    CHECK(std::filesystem::exists(classic));
+    CHECK_FALSE(std::filesystem::exists(modern));
+    CHECK(controller.layoutSession().generation() == generation);
+    CHECK(controller.layoutSession().presetId() == "classic");
+    auto prefs = rt::AppPrefsState{};
+    fixture.configStorePtr->loadAppPrefs(prefs);
+    CHECK(prefs.lastLayoutPreset == "classic");
+    REQUIRE(controller.editorDialog() == dialog);
+    CHECK(ao::test::readFile(classic) == original);
+    CHECK(ao::test::readFile(state) == originalState);
+    auto* const error = findSaveErrorDialog();
+    REQUIRE(error != nullptr);
+    auto const context = i18n::requiredFormat(
+      ao::test::englishMessageCatalog(), i18n::GtkMessageId::LayoutPreferencesSaveFailed, {{"detail", ""}});
+    auto const expectedPath = malformedPath ? R"(config-\x{ff}.yaml)" : config.native();
+    CHECK(std::ranges::any_of(collectAll<Gtk::Label>(*error),
+                              [&](Gtk::Label* label)
+                              {
+                                auto const message = label->get_text();
+                                return message.raw().starts_with(context) && message.raw().contains(expectedPath);
+                              }));
+    error->close();
+    drainGtkEvents();
+    std::filesystem::remove(config);
+    std::filesystem::rename(configBackup, config);
+    dialog->response(Gtk::ResponseType::OK);
+    drainGtkEvents();
+    REQUIRE(controller.editorDialog() == nullptr);
+    CHECK(controller.layoutSession().presetId() == "modern");
+    CHECK_FALSE(std::filesystem::exists(classic));
+    CHECK_FALSE(std::filesystem::exists(state));
+    auto const savedRes = ShellLayoutStore{layouts}.load("modern");
+    REQUIRE(savedRes);
+    REQUIRE(*savedRes);
+    REQUIRE_FALSE((**savedRes).root.children.empty());
+    CHECK((**savedRes).root.children.back().type == "spacer");
+    auto const freshConfig = AppConfigStore{config};
+    auto freshPrefs = rt::AppPrefsState{};
+    freshConfig.loadAppPrefs(freshPrefs);
+    CHECK(freshPrefs.lastLayoutPreset == "modern");
+    CHECK(freshPrefs.lastThemePreset == "classic");
+    auto window = WindowState{};
+    freshConfig.loadWindow(window);
+    CHECK(window.width == 1234);
+  }
+
   TEST_CASE("ShellLayoutController - editor save failure keeps the draft open and reports the error")
   {
     auto fixture = ShellLayoutControllerFixture{};
@@ -799,7 +1146,7 @@ namespace ao::gtk::test
     CHECK(controller.activeLayout().root.children.size() == activeRootChildCount);
     CHECK(ao::test::readFile(layoutPath) == original);
 
-    auto* const errorDialog = findAppDialogByTitle("Unable to Save Layout");
+    auto* const errorDialog = findSaveErrorDialog();
     REQUIRE(errorDialog != nullptr);
     CHECK(errorDialog->get_visible());
     CHECK(errorDialog->get_transient_for() == dialog);
