@@ -134,6 +134,8 @@ namespace ao::rt
     // Reveal emits an application-navigation request without mutating transport
     // or succession state.
     virtual void revealPlayingTrack() = 0;
+    /// Reveal only if the published occurrence, track and source still match at execution.
+    virtual void revealPublishedTrack() = 0;
     virtual void revealTrack(TrackId trackId,
                              ViewId preferredViewId = kInvalidViewId,
                              ListId preferredListId = kInvalidListId) = 0;
