@@ -13,6 +13,7 @@
 #include "tui/test/support/KeymapTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include "tui/track/TrackSection.h"
+#include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackPresentation.h>
@@ -221,6 +222,45 @@ namespace ao::tui::test
     REQUIRE(library.selectedTrack() > 0);
     REQUIRE(changes.size() == 1);
     CHECK(changes.front() == std::vector{target});
+  }
+
+  TEST_CASE("Recording navigation - jumping to the playing work in the same view keeps the marked selection")
+  {
+    auto fixture = EventControllerFixture{};
+    auto const marked = fixture.addTrack({.title = "Marked", .composer = "Bach", .work = "Concerto"});
+    auto const playing = fixture.addTrack({
+      .title = "Playing",
+      .composer = "Mozart",
+      .work = "Requiem",
+      .uri = audio::test::requireAudioFixture("basic_metadata.flac").string(),
+    });
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    REQUIRE(library.setPresentation(rt::BuiltinPreset::Songs));
+    startPlaying(fixture, library, playing);
+    focus(library, marked);
+    library.toggleFocusedMark();
+    auto const view = library.activeViewId();
+    auto cursorAtPublication = kInvalidTrackId;
+    auto changes = std::vector<std::vector<TrackId>>{};
+    auto const sub = fixture.runtime.views().onSelectionChanged(
+      [&](rt::ViewService::SelectionChanged const& change)
+      {
+        cursorAtPublication = library.focusedTrackId();
+        changes.push_back(change.selection);
+      });
+
+    press(events, 'g');
+    press(events, 'w');
+    CHECK(library.activeViewId() == view);
+    CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::ClassicalWorks));
+    CHECK(library.focusedTrackId() == playing);
+    CHECK(library.markedIds() == std::unordered_set{marked});
+    auto const selection = library.trackSelection();
+    CHECK(selection.ids == std::vector{marked});
+    CHECK(selection.scope == TrackSelectionScope::MarkedWithoutFocus);
+    CHECK(cursorAtPublication == playing);
+    CHECK(changes == std::vector<std::vector<TrackId>>{{marked}});
   }
 
   TEST_CASE("Recording navigation - an oversized artist filter preserves the view and marks")
