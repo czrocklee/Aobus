@@ -129,6 +129,11 @@ namespace ao::cli::test
                                std::filesystem::copy_options::overwrite_existing);
   }
 
+  void CliFixture::initialize() const
+  {
+    REQUIRE(run({"init"}).status == 0);
+  }
+
   TrackId CliFixture::addTrack(library::test::TrackSpec const& spec) const
   {
     auto musicLibrary = library::test::makeTestMusicLibrary(root(), rt::LibraryPaths{root()}.databasePath());

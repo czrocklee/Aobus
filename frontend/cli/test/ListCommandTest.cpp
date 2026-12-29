@@ -159,6 +159,16 @@ namespace ao::cli::test
     CHECK(contains(result.out, "My List"));
     CHECK(contains(result.out, "Tracks: 0"));
 
+    result = fixture.run({"list", "dump"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "Name: My List"));
+    CHECK_FALSE(contains(result.out, "0000  "));
+
+    result = fixture.run({"list", "dump", "--raw"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "0000  "));
+    CHECK_FALSE(contains(result.out, "Name: My List"));
+
     result = fixture.run({"-O", "json", "list", "show"});
     REQUIRE(result.status == 0);
     requireJsonLineParses(result.out);

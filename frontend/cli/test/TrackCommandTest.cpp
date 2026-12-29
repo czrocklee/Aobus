@@ -6,10 +6,12 @@
 #include <ao/CoreIds.h>
 #include <ao/yaml/RymlAdapter.h>
 
+#include <CLI/Error.hpp>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <initializer_list>
@@ -56,6 +58,46 @@ namespace ao::cli::test
       return count;
     }
   } // namespace
+
+  TEST_CASE("CLI - invalid track numbers fail conversion before library access")
+  {
+    auto const fixture = CliFixture{};
+    auto const check = [&](std::initializer_list<std::string_view> args)
+    {
+      CAPTURE(args);
+      auto const result = fixture.run(args);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ConversionError));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "bad"));
+    };
+
+    auto const checkNumbers = [&]
+    {
+      check({"track", "show", "bad"});
+      check({"track", "show", "--limit", "bad"});
+      check({"track", "show", "--offset", "bad"});
+      check({"track", "dump", "--id", "bad"});
+    };
+
+    checkNumbers();
+    REQUIRE(std::filesystem::is_empty(fixture.root()));
+    fixture.initialize();
+    checkNumbers();
+  }
+
+  TEST_CASE("CLI - invalid track selectors and formats fail before library access")
+  {
+    auto const fixture = CliFixture{};
+    checkDomainFailure(fixture.run({"track", "show", "1", "--filter", "$year = 2000"}),
+                       "track show accepts either explicit ids or --filter");
+    checkDomainFailure(
+      fixture.run({"track", "show", "--filter", ""}), "track show requires a non-empty --filter expression");
+    checkDomainFailure(fixture.run({"track", "show", "--filter", "("}), "filter error:");
+    checkDomainFailure(
+      fixture.run({"track", "update", "--filter", R"($year = "x")", "--title", "Changed"}), "filter error:");
+    checkDomainFailure(fixture.run({"track", "show", "--format", "#fav"}), "format error:");
+    CHECK(std::filesystem::is_empty(fixture.root()));
+  }
 
   TEST_CASE("CLI - track show format expression streams formatted rows")
   {

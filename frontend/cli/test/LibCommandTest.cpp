@@ -15,6 +15,7 @@
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/ByteView.h>
 #include <ao/utility/FileAllocation.h>
+#include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
 #include <ao/yaml/RymlAdapter.h>
 
@@ -598,7 +599,14 @@ library:
     CHECK(contains(result.out, "new moved-first.flac"));
     CHECK(contains(result.out, "candidate first.flac -> moved-first.flac"));
 
-    result = fixture.run({"lib", "relink", "--dry-run", "--from", "first.flac", "--to", "moved-first.flac"});
+    auto const from = utility::pathToUtf8(firstPath);
+    auto const to = utility::pathToUtf8(movedFirstPath);
+    auto const outside = ao::test::TempDir{};
+    auto const outsidePath = utility::pathToUtf8(outside.path() / movedFirstPath.filename());
+    checkDomainFailure(
+      fixture.run({"lib", "relink", "--dry-run", "--from", from, "--to", outsidePath}), "outside music root");
+
+    result = fixture.run({"lib", "relink", "--dry-run", "--from", from, "--to", to});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "relinked first.flac -> moved-first.flac (dry-run)"));
@@ -722,14 +730,27 @@ library:
     CHECK_FALSE(contains(result.err, "fingerprint --pending"));
   }
 
-  TEST_CASE("CLI - lib relink rejects incomplete and invalid bindings")
+  TEST_CASE("CLI - lib relink rejects incomplete pairs and invalid relative URIs before library access")
   {
+    auto const fixture = CliFixture{};
+
+    for (auto const* option : {"--from", "--to"})
     {
-      auto const fixture = CliFixture{};
-      auto const result = fixture.run({"lib", "relink", "--from", "missing.flac"});
+      CAPTURE(option);
+      auto const result = fixture.run({"lib", "relink", option, "missing.flac"});
       checkDomainFailure(result, "lib relink requires both --from and --to");
     }
 
+    auto const absolute = utility::pathToUtf8(fixture.root() / "track.flac");
+    checkDomainFailure(
+      fixture.run({"lib", "relink", "--from", "../old.flac", "--to", "new.flac"}), "invalid library URI '../old.flac'");
+    checkDomainFailure(fixture.run({"lib", "relink", "--from", absolute, "--to", "../new.flac", "--dry-run"}),
+                       "invalid library URI '../new.flac'");
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - lib relink rejects invalid bindings")
+  {
     {
       auto const fixture = CliFixture{};
       fixture.copyAudio("basic_metadata.flac", "track.flac");

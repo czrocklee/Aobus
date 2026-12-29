@@ -442,6 +442,24 @@ namespace ao::cli::test
     }
   }
 
+  TEST_CASE("CLI - plain-only output conflicts fail before library access")
+  {
+    auto const fixture = CliFixture{};
+    auto const checkConflicts = [&]
+    {
+      checkDomainFailure(fixture.run({"-Ojson", "track", "show", "--format", "$title"}),
+                         "track show --format supports only plain output");
+      checkDomainFailure(
+        fixture.run({"-Oyaml", "list", "dump", "--raw"}), "list dump --raw supports only plain output");
+      checkDomainFailure(fixture.run({"-Ojson", "lib", "dump", "--raw"}), "lib dump --raw supports only plain output");
+    };
+
+    checkConflicts();
+    REQUIRE(fs::is_empty(fixture.root()));
+    fixture.initialize();
+    checkConflicts();
+  }
+
   TEST_CASE("CLI - dotted options cannot stand in for an explicit command")
   {
     auto const fixture = CliFixture{};

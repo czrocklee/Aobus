@@ -61,9 +61,9 @@ General option rules:
 - Presence flags (`--dry-run`, `--descendants`, `--clear-credits`, `--confirm-destructive-restore`, `--verbose`, `--defer-fingerprint`, `--pending`, `--raw`, `--dict`, `--manifest`, `--meta`, `--resources`) take no value. Attached `=true` (`:true` for Windows slash options) matches the bare flag. Any other attached value (`=`, `={}`, `=false`) fails with CLI11 argument-mismatch status `114` before execution.
 - `--output` is reserved by the global format option; file destinations use `-o, --output-file`.
 - `track dump` (with or without `--raw`), `list dump --raw`, and `lib dump --raw` support only `plain` output. `track dump` without `--id` dumps all tracks; an explicit `--id` must identify an existing track, including with `--raw`.
-- `--from` and `--to` on `lib relink` must be supplied together.
+- `--from` and `--to` on `lib relink` must be supplied together. The CLI checks relative manifest URIs before opening the library and resolves absolute file paths against the selected music root before scanning. Neither operand may escape the root.
 - `lib fingerprint` requires `--pending` or `--verify <uri>`, not both. `--verbose` applies only to `--pending`; `--confirm <token>` applies only to `--verify`. `<uri>` must be a nonempty music-root-relative manifest path (not an absolute path or Track id), and `<token>` must not be empty.
-- On track/tag selection commands, an explicitly empty `--filter ""` is rejected rather than selecting every track. A valid mutating `--filter` that matches no tracks is a successful no-op reporting zero counts; `track update` still validates patch fields, NFC custom-key uniqueness, and tag conflicts before returning.
+- The CLI compiles track and tag selection filters and `track show` format expressions before opening the library. An explicitly empty `--filter ""` on these commands is rejected rather than selecting every track. A valid mutating `--filter` that matches no tracks is a successful no-op reporting zero counts; `track update` still validates patch fields, NFC custom-key uniqueness, and tag conflicts before returning.
 - On `list update`, an explicitly empty `--filter ""` installs the identity predicate so the List inherits all parent members.
 
 ### `track update` options

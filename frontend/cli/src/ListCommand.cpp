@@ -940,43 +940,27 @@ namespace ao::cli
                              });
     }
 
-    void dumpLists(library::MusicLibrary const& library, bool const raw, CliIo& io)
+    void dumpListsPlain(library::MusicLibrary const& library, bool const raw, std::ostream& os)
     {
-      if (raw && io.format != OutputFormat::Plain)
-      {
-        throwCommandError(Error::Code::InvalidInput, "list dump --raw supports only plain output");
-      }
-
       auto const transaction = library.readTransaction();
       auto const reader = library.lists().reader(transaction);
-      auto dto = ListCollectionDto{};
 
       for (auto const& [id, view] : reader)
       {
-        if (io.format != OutputFormat::Plain && !raw)
-        {
-          dto.lists.push_back(toListRecordDto(id, view));
-        }
-        else if (raw)
-        {
-          std::println(io.out, "List ID: {}", id);
-          hexDump(view.rawData(), io.out);
-        }
-        else
-        {
-          std::println(io.out, "List ID: {}", id);
-          std::println(io.out, "  Name: {}", view.name());
-          std::println(io.out, "  Description: {}", view.description());
-          std::print(io.out, "  Parent: ");
-          printParent(io.out, view.parentId());
-          std::println(io.out, "  Filter: {}", view.filter());
-          std::println(io.out, "  Saved positions: {}", view.orderTrackIds().size());
-        }
-      }
+        std::println(os, "List ID: {}", id);
 
-      if (io.format != OutputFormat::Plain && !raw)
-      {
-        io.emitDocument(dto);
+        if (raw)
+        {
+          hexDump(view.rawData(), os);
+          continue;
+        }
+
+        std::println(os, "  Name: {}", view.name());
+        std::println(os, "  Description: {}", view.description());
+        std::print(os, "  Parent: ");
+        printParent(os, view.parentId());
+        std::println(os, "  Filter: {}", view.filter());
+        std::println(os, "  Saved positions: {}", view.orderTrackIds().size());
       }
     }
   } // namespace
@@ -1139,6 +1123,23 @@ namespace ao::cli
 
     auto* dump = list->add_subcommand("dump", "Dump lists from database");
     auto const* dumpRaw = addBooleanFlag(*dump, "--raw", "hex dump raw bytes");
-    dump->callback([&cli, dumpRaw] { dumpLists(cli.musicLibrary(), dumpRaw->count() > 0, cli.io()); });
+    dump->callback(
+      [&cli, dumpRaw]
+      {
+        bool const raw = dumpRaw->count() > 0;
+
+        if (cli.io().format == OutputFormat::Plain)
+        {
+          dumpListsPlain(cli.musicLibrary(), raw, cli.io().out);
+          return;
+        }
+
+        if (raw)
+        {
+          throwCommandError(Error::Code::InvalidInput, "list dump --raw supports only plain output");
+        }
+
+        emitListCollectionDocument(cli.musicLibrary(), cli.io());
+      });
   }
 } // namespace ao::cli

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <initializer_list>
 #include <map>
 #include <ranges>
@@ -336,24 +337,26 @@ namespace ao::cli::test
     CHECK(contains(result.out, "no tags"));
   }
 
-  TEST_CASE("CLI - tag domain failures use stderr and exit non-zero")
+  TEST_CASE("CLI - invalid tag selectors fail before library access")
   {
     auto const fixture = CliFixture{};
-    fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto const result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    checkDomainFailure(fixture.run({"tag", "add", "fav", "999"}), "track not found: 999");
     checkDomainFailure(fixture.run({"tag", "add", "fav"}), "tag command requires track ids");
     checkDomainFailure(fixture.run({"tag", "add", "fav", "--filter", "("}), "filter error:");
     checkDomainFailure(fixture.run({"tag", "show", "--filter", "("}), "filter error:");
-    checkDomainFailure(fixture.run({"tag", "show", "999"}), "track not found: 999");
     checkDomainFailure(
       fixture.run({"tag", "show", "--filter", ""}), "tag command requires a non-empty --filter expression");
     checkDomainFailure(
       fixture.run({"tag", "add", "fav", "--filter", ""}), "tag command requires a non-empty --filter expression");
     checkDomainFailure(fixture.run({"tag", "show", "1", "--filter", ""}),
                        "tag command accepts either explicit ids or --filter, not both");
+    CHECK(std::filesystem::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - tag commands reject a missing track")
+  {
+    auto const fixture = CliFixture{};
+    fixture.addTrack(library::test::TrackSpec{.uri = "track.flac"});
+    checkDomainFailure(fixture.run({"tag", "add", "fav", "999"}), "track not found: 999");
+    checkDomainFailure(fixture.run({"tag", "show", "999"}), "track not found: 999");
   }
 } // namespace ao::cli::test

@@ -16,17 +16,11 @@ namespace ao::library
   class MusicLibrary;
 }
 
-namespace ao::rt
-{
-  class LibrarySnapshot;
-}
-
 namespace ao::cli
 {
   class CliRuntime;
 
-  std::vector<TrackId> queryMatchingTrackIds(library::MusicLibrary const& library, std::string const& filter);
-  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot const& snapshot, std::vector<std::uint32_t> const& rawIds);
+  std::vector<TrackId> allTrackIds(library::MusicLibrary const& library);
 
   /// A selector is required, but a filter that matches no tracks returns an empty vector.
   std::vector<TrackId> resolveRequiredTrackIds(CliRuntime& cli,

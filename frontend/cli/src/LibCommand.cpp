@@ -716,20 +716,39 @@ namespace ao::cli
       return *optIdentity;
     }
 
-    std::string normalizeRelinkUri(library::MusicLibrary const& ml, std::string const& input)
+    struct RelinkPaths final
     {
-      auto const path = utility::pathFromUtf8(input);
-      // Relative operands name manifest URIs (the old file may be absent).
-      // Absolute operands are disk paths and must pass full path admission.
-      auto uriRes =
-        path.is_absolute() ? library::LibraryUri::fromFilePath(ml.rootPath(), path) : library::LibraryUri::parse(input);
+      std::string from;
+      std::string to;
+    };
 
-      if (!uriRes)
+    RelinkPaths normalizeRelinkPaths(CliRuntime& cli, std::string const& from, std::string const& to)
+    {
+      auto const normalize = [&cli](std::string const& input, std::filesystem::path const& path)
       {
-        throwCommandError(uriRes.error(), "invalid library URI '{}': {}", input, uriRes.error().message);
+        // Relative operands name manifest URIs (the old file may be absent).
+        // Absolute operands are disk paths and must pass full path admission.
+        auto const uriRes = path.is_absolute() ? library::LibraryUri::fromFilePath(cli.musicLibrary().rootPath(), path)
+                                               : library::LibraryUri::parse(input);
+
+        if (!uriRes)
+        {
+          throwCommandError(uriRes.error(), "invalid library URI '{}': {}", input, uriRes.error().message);
+        }
+
+        return std::string{uriRes->value()};
+      };
+
+      auto const fromPath = utility::pathFromUtf8(from);
+      auto const toPath = utility::pathFromUtf8(to);
+
+      if (fromPath.is_absolute() && !toPath.is_absolute())
+      {
+        auto newUri = normalize(to, toPath);
+        return {.from = normalize(from, fromPath), .to = std::move(newUri)};
       }
 
-      return std::string{uriRes->value()};
+      return {.from = normalize(from, fromPath), .to = normalize(to, toPath)};
     }
 
     // Track zero is the stored physical binding of a carrier, not a logical Track.
@@ -1040,13 +1059,9 @@ namespace ao::cli
       printRelinkApply(candidate, false, cli.io());
     }
 
-    void relinkLibrary(CliRuntime& cli,
-                       std::optional<std::string> const& optOldUri,
-                       std::optional<std::string> const& optNewUri,
-                       bool dryRun)
+    void relinkLibrary(CliRuntime& cli, std::optional<RelinkPaths> const& optPaths, bool dryRun)
     {
-      auto const& ml = cli.musicLibrary();
-      auto scanService = rt::LibraryScan{ml};
+      auto scanService = rt::LibraryScan{cli.musicLibrary()};
       auto planRes = scanService.buildPlan();
 
       if (!planRes)
@@ -1057,20 +1072,13 @@ namespace ao::cli
 
       auto plan = std::move(*planRes);
 
-      if (!optOldUri && !optNewUri)
+      if (!optPaths)
       {
         printRelinkCandidates(plan, cli.io());
         return;
       }
 
-      if (!optOldUri || !optNewUri)
-      {
-        throwCommandError(Error::Code::InvalidInput, "lib relink requires both --from and --to");
-      }
-
-      auto const oldUri = normalizeRelinkUri(ml, *optOldUri);
-      auto const newUri = normalizeRelinkUri(ml, *optNewUri);
-      auto const candidate = validateRelink(plan, oldUri, newUri);
+      auto const candidate = validateRelink(plan, optPaths->from, optPaths->to);
       auto relinkPlanRes = std::move(plan).makeRelinkPlan(candidate.oldUri, candidate.newUri);
 
       if (!relinkPlanRes)
@@ -1618,11 +1626,6 @@ namespace ao::cli
                  bool raw,
                  CliIo& io)
     {
-      if (raw && io.format != OutputFormat::Plain)
-      {
-        throwCommandError(Error::Code::InvalidInput, "lib dump --raw supports only plain output");
-      }
-
       bool const all = !(dictionaryFlag || manifestFlag || metadataFlag || resourcesFlag);
 
       if (io.format != OutputFormat::Plain)
@@ -1656,20 +1659,21 @@ namespace ao::cli
     relinkCmd->callback(
       [&cli, relinkFrom, relinkTo, relinkDryRun]
       {
-        auto optFrom = std::optional<std::string>{};
-        auto optTo = std::optional<std::string>{};
+        bool const hasFrom = relinkFrom->count() != 0;
 
-        if (relinkFrom->count() != 0)
+        if (bool const hasTo = relinkTo->count() != 0; hasFrom != hasTo)
         {
-          optFrom = relinkFrom->as<std::string>();
+          throwCommandError(Error::Code::InvalidInput, "lib relink requires both --from and --to");
         }
 
-        if (relinkTo->count() != 0)
+        auto optPaths = std::optional<RelinkPaths>{};
+
+        if (hasFrom)
         {
-          optTo = relinkTo->as<std::string>();
+          optPaths = normalizeRelinkPaths(cli, relinkFrom->as<std::string>(), relinkTo->as<std::string>());
         }
 
-        relinkLibrary(cli, optFrom, optTo, isDryRun(relinkDryRun));
+        relinkLibrary(cli, optPaths, isDryRun(relinkDryRun));
       });
 
     auto* fingerprintCmd = lib->add_subcommand("fingerprint", "Backfill or verify manifest audio identity");
@@ -1752,12 +1756,19 @@ namespace ao::cli
     dumpCmd->callback(
       [&cli, dumpDictionary, dumpManifest, dumpMetadataFlag, dumpResources, dumpRaw]
       {
+        bool const raw = dumpRaw->count() > 0;
+
+        if (raw && cli.io().format != OutputFormat::Plain)
+        {
+          throwCommandError(Error::Code::InvalidInput, "lib dump --raw supports only plain output");
+        }
+
         dumpLib(cli.musicLibrary(),
                 dumpDictionary->count() > 0,
                 dumpManifest->count() > 0,
                 dumpMetadataFlag->count() > 0,
                 dumpResources->count() > 0,
-                dumpRaw->count() > 0,
+                raw,
                 cli.io());
       });
 
