@@ -239,9 +239,13 @@ class LibraryStartupTest(unittest.TestCase):
             fixture = runfile(next(label for label in sys.argv if label.endswith(name)))
             shutil.copyfile(fixture, self.root / "song.flac")
 
-        def cli_scan(self, music: Path) -> None:
+        def cli_init(self, music: Path) -> None:
             if music != self.root and (self.root / "tsan.supp").exists():
                 shutil.copyfile(self.root / "tsan.supp", music / "tsan.supp")
+            subprocess.run([runfile(sys.argv[2]), "-C", ".", "init"], cwd=music, env=self.env, timeout=15, check=True)
+
+        def cli_scan(self, music: Path) -> None:
+            self.cli_init(music)
             subprocess.run([runfile(sys.argv[2]), "-C", ".", "scan"], cwd=music, env=self.env, timeout=15, check=True)
 
         def open_cover(self, mode: str, **terminal: str) -> bytes:
@@ -430,10 +434,22 @@ class LibraryStartupTest(unittest.TestCase):
             self.launch("-l", str(music))
             recovery = self.finish(1)
             self.assertIn(os.fsencode(f'"{music}"'), recovery)
-            self.assertIn(b"aobus -C . scan", recovery)
-            self.cli_scan(music)
+            self.assertIn(b"aobus -C . init", recovery.splitlines())
+            self.add_song()
+            (self.root / "song.flac").rename(music / "song.flac")
+            self.cli_init(music)
             self.launch("-l", str(music))
             self.quit_empty_library_without_prompts()
+
+            tracks = subprocess.run(
+                [runfile(sys.argv[2]), "-C", ".", "-Ojson", "track", "show"],
+                cwd=music,
+                env=self.env,
+                capture_output=True,
+                timeout=15,
+            )
+            self.assertEqual(tracks.returncode, 0, tracks.stderr)
+            self.assertEqual(tracks.stdout, b"")
 
 
 if __name__ == "__main__":

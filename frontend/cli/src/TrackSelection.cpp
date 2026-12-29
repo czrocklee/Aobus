@@ -29,82 +29,89 @@
 
 namespace ao::cli
 {
-  std::vector<TrackId> queryMatchingTrackIds(library::MusicLibrary const& library, std::string const& filter)
+  std::vector<TrackId> allTrackIds(library::MusicLibrary const& library)
   {
     auto const transaction = library.readTransaction();
     auto const reader = library.tracks().reader(transaction);
     auto ids = std::vector<TrackId>{};
 
-    if (filter.empty())
+    for (auto const& [id, view] : reader.hot())
     {
-      for (auto const& [id, view] : reader.hot())
+      std::ignore = view;
+      ids.push_back(id);
+    }
+
+    return ids;
+  }
+
+  namespace
+  {
+    std::vector<TrackId> queryMatchingTrackIds(CliRuntime& cli, std::string_view filter)
+    {
+      auto const exprRes = query::parse(filter);
+
+      if (!exprRes)
       {
-        std::ignore = view;
-        ids.push_back(id);
+        auto const& error = exprRes.error();
+        throwCommandError(error, "filter error: {}{}", error.message, queryFilterUsageHint());
+      }
+
+      auto const planRes = query::compileQuery(*exprRes);
+
+      if (!planRes)
+      {
+        auto const& error = planRes.error();
+        throwCommandError(error, "filter error: {}{}", error.message, queryFilterUsageHint());
+      }
+
+      auto const& library = cli.musicLibrary();
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
+      auto ids = std::vector<TrackId>{};
+      auto const evaluator = query::PlanEvaluator{};
+      auto const dictionaryContext = library::DictionaryReadContext{library.dictionary()};
+      auto const binding = query::PlanBinding{*planRes, dictionaryContext};
+      auto const profile = query::accessProfile(*planRes);
+
+      for (auto const& [id, view] : reader)
+      {
+        if (!query::hasRequiredTrackData(profile, view))
+        {
+          throwCommandError(Error::Code::CorruptData, "track {} contains invalid data required by the filter", id);
+        }
+
+        if (evaluator.matches(binding, view))
+        {
+          ids.push_back(id);
+        }
       }
 
       return ids;
     }
 
-    auto const exprRes = query::parse(filter);
-
-    if (!exprRes)
+    std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot const& snapshot, std::vector<std::uint32_t> const& rawIds)
     {
-      auto const& error = exprRes.error();
-      throwCommandError(error, "filter error: {}{}", error.message, queryFilterUsageHint());
-    }
+      auto ids = std::vector<TrackId>{};
+      ids.reserve(rawIds.size());
 
-    auto const planRes = query::compileQuery(*exprRes);
-
-    if (!planRes)
-    {
-      auto const& error = planRes.error();
-      throwCommandError(error, "filter error: {}{}", error.message, queryFilterUsageHint());
-    }
-
-    auto const evaluator = query::PlanEvaluator{};
-    auto const dictionaryContext = library::DictionaryReadContext{library.dictionary()};
-    auto const binding = query::PlanBinding{*planRes, dictionaryContext};
-    auto const profile = query::accessProfile(*planRes);
-
-    for (auto const& [id, view] : reader)
-    {
-      if (!query::hasRequiredTrackData(profile, view))
+      for (auto const rawId : rawIds)
       {
-        throwCommandError(Error::Code::CorruptData, "track {} contains invalid data required by the filter", id);
+        auto const id = TrackId{rawId};
+
+        if (!snapshot.containsTrack(id))
+        {
+          throwCommandError(Error::Code::NotFound, "track not found: {}", id);
+        }
+
+        if (!std::ranges::contains(ids, id))
+        {
+          ids.push_back(id);
+        }
       }
 
-      if (evaluator.matches(binding, view))
-      {
-        ids.push_back(id);
-      }
+      return ids;
     }
-
-    return ids;
-  }
-
-  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot const& snapshot, std::vector<std::uint32_t> const& rawIds)
-  {
-    auto ids = std::vector<TrackId>{};
-    ids.reserve(rawIds.size());
-
-    for (auto const rawId : rawIds)
-    {
-      auto const id = TrackId{rawId};
-
-      if (!snapshot.containsTrack(id))
-      {
-        throwCommandError(Error::Code::NotFound, "track not found: {}", id);
-      }
-
-      if (!std::ranges::contains(ids, id))
-      {
-        ids.push_back(id);
-      }
-    }
-
-    return ids;
-  }
+  } // namespace
 
   std::vector<TrackId> resolveRequiredTrackIds(CliRuntime& cli,
                                                std::string_view command,
@@ -131,6 +138,6 @@ namespace ao::cli
       throwCommandError(Error::Code::InvalidInput, "{} requires a non-empty --filter expression", command);
     }
 
-    return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
+    return queryMatchingTrackIds(cli, *optFilter);
   }
 } // namespace ao::cli

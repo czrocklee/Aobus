@@ -10,12 +10,14 @@
 #include <ao/async/LoopExecutor.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryDurability.h>
 #include <ao/rt/library/LibraryPaths.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/PlatformDirectories.h>
 
 #include <cstdint>
@@ -24,12 +26,11 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <system_error>
 #include <utility>
 
 #ifdef _WIN32
 #include <ao/utility/FileAccessPath.h>
-
-#include <system_error>
 #endif
 
 namespace ao::cli
@@ -57,14 +58,13 @@ namespace ao::cli
       if (hasWindowsNamespacePrefix(root))
       {
         throwCommandError(Error::Code::InvalidInput,
-                          "failed to open library: Windows namespace paths are not supported for the library root; "
+                          "Windows namespace paths are not supported for the library root; "
                           "use an ordinary path on a local drive without a namespace prefix");
       }
 
       if (auto const spellingRes = utility::checkedFileSpelling(root); !spellingRes)
       {
-        throwCommandError(
-          spellingRes.error(), "failed to open library: invalid library root: {}", spellingRes.error().message);
+        throwCommandError(spellingRes.error(), "invalid library root: {}", spellingRes.error().message);
       }
     }
 
@@ -79,8 +79,7 @@ namespace ao::cli
 
         if (ec)
         {
-          throwCommandError(
-            Error::Code::IoError, "failed to open library: cannot determine the current directory: {}", ec.message());
+          throwCommandError(Error::Code::IoError, "cannot determine the current directory: {}", ec.message());
         }
 
         validateWindowsRootSpelling(cwd / root);
@@ -167,25 +166,25 @@ namespace ao::cli
     _storagePtr->loopExecutor = nullptr;
   }
 
-  rt::CoreRuntime& CliRuntime::core()
+  library::InitializationStatus CliRuntime::initializeLibrary(library::InitializationMode const mode)
   {
-    return openCore(library::LibrarySchemaPolicy::InitializeIfEmpty);
+    AO_EXPECTS(!_storagePtr->optRuntime, "Cannot initialize a library with an open CLI session");
+    auto const res =
+      rt::CoreRuntime::initializeLibrary(databasePath(), mode, _musicLibraryPinnedMapBytes, _musicLibraryDurability);
+
+    if (!res)
+    {
+      throwCommandError(res.error(), "failed to initialize library: {}", res.error().message);
+    }
+
+    return *res;
   }
 
-  rt::CoreRuntime& CliRuntime::openCore(library::LibrarySchemaPolicy const schemaPolicy)
+  rt::CoreRuntime& CliRuntime::core()
   {
     if (!_storagePtr->optRuntime)
     {
-      if (_options.root.empty())
-      {
-        throwCommandError(Error::Code::InvalidInput, "failed to open library: the library root must not be empty");
-      }
-
-#ifdef _WIN32
-      // The root also names the database. Check it before opening storage,
-      // without rewriting the spelling that the storage layer receives.
-      validateWindowsLibraryRoot(_options.root);
-#endif
+      auto database = databasePath();
       // CliRuntime is invocation-thread confined; lazy construction binds the
       // loop executor to the thread that enters the first command callback.
       auto executorPtr = std::make_unique<async::LoopExecutor>();
@@ -204,18 +203,30 @@ namespace ao::cli
       }();
       auto runtimeRes = rt::CoreRuntime::create(std::move(executorPtr),
                                                 _options.root,
-                                                rt::LibraryPaths{_options.root}.databasePath(),
+                                                std::move(database),
                                                 cacheDirectory,
                                                 _musicLibraryPinnedMapBytes,
                                                 _musicLibraryDurability,
                                                 nullptr,
                                                 nullptr,
                                                 nullptr,
-                                                schemaPolicy);
+                                                library::LibrarySchemaPolicy::RequireExisting);
 
       if (!runtimeRes)
       {
-        throwCommandError(runtimeRes.error(), "failed to open library: {}", runtimeRes.error().message);
+        auto const& error = runtimeRes.error();
+
+        if (error.code == Error::Code::NotFound)
+        {
+          auto ec = std::error_code{};
+          auto const absoluteRoot = std::filesystem::absolute(_options.root, ec);
+          throwCommandError(error,
+                            "failed to open library: no existing library at {}. Check -C or AOBUS_ROOT. "
+                            "To create an empty library, run `aobus -C . init` from the intended music folder.",
+                            utility::quoteDiagnosticPath(ec ? _options.root : absoluteRoot));
+        }
+
+        throwCommandError(error, "failed to open library: {}", error.message);
       }
 
       _storagePtr->optRuntime.emplace(std::move(*runtimeRes));
@@ -234,11 +245,6 @@ namespace ao::cli
   rt::Library const& CliRuntime::library()
   {
     return core().library();
-  }
-
-  rt::LibraryJobs& CliRuntime::existingLibraryJobs()
-  {
-    return openCore(library::LibrarySchemaPolicy::RequireExisting).libraryJobs();
   }
 
   std::optional<std::uint64_t> CliRuntime::committedRevision() const noexcept
@@ -266,5 +272,20 @@ namespace ao::cli
     }
 
     completionFuture.get();
+  }
+
+  std::filesystem::path CliRuntime::databasePath() const
+  {
+    if (_options.root.empty())
+    {
+      throwCommandError(Error::Code::InvalidInput, "the library root must not be empty");
+    }
+
+#ifdef _WIN32
+    // The root also names the database. Check it before opening storage,
+    // without rewriting the spelling that the storage layer receives.
+    validateWindowsLibraryRoot(_options.root);
+#endif
+    return rt::LibraryPaths{_options.root}.databasePath();
   }
 } // namespace ao::cli

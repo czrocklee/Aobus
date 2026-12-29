@@ -71,6 +71,8 @@ namespace ao::cli::test
     std::filesystem::path cacheDirectory() const;
 
     void copyAudio(std::string_view sourceName, std::string_view targetName) const;
+    void initialize() const;
+    void initializeAndScan() const;
     TrackId addTrack(library::test::TrackSpec const& spec) const;
     ResourceId addResource(std::span<std::byte const> bytes) const;
     CliResult run(std::initializer_list<std::string_view> args, std::stringbuf* output = nullptr) const;

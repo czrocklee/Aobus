@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "cli/ScanCommand.h"
-
 #include "cli/BooleanFlag.h"
 #include "cli/CliRuntime.h"
 #include "cli/CommandError.h"
@@ -275,96 +273,98 @@ namespace ao::cli
 
       return "apply";
     }
-  } // namespace
 
-  void runScan(CliRuntime& cli, bool dryRun, bool verbose, bool deferFingerprint)
-  {
-    auto const& ml = cli.musicLibrary();
-    auto scanService = rt::LibraryScan{ml};
-    auto buildProgress = rt::LibraryScan::BuildProgressCallback{};
-
-    if (verbose)
+    void runScan(CliRuntime& cli, bool dryRun, bool verbose, bool deferFingerprint)
     {
-      buildProgress = [&cli](std::filesystem::path const& path)
-      { std::println(cli.io().err, "scan: {}", utility::pathToGenericUtf8(path)); };
-    }
+      auto const& ml = cli.musicLibrary();
+      auto scanService = rt::LibraryScan{ml};
+      auto buildProgress = rt::LibraryScan::BuildProgressCallback{};
 
-    auto planRes = scanService.buildPlan(std::move(buildProgress));
-
-    if (!planRes)
-    {
-      auto const& error = planRes.error();
-      throwCommandError(error, "scan failed: {}", error.message);
-    }
-
-    auto plan = std::move(*planRes);
-    printScanResult(plan, dryRun, cli.io());
-
-    if (dryRun)
-    {
-      return;
-    }
-
-    printNotices(plan, cli.io().err);
-
-    auto options = rt::ScanApplyOptions{};
-
-    if (deferFingerprint)
-    {
-      options.audioIdentityPolicy = rt::AudioIdentityPolicy::DeferNew;
-    }
-
-    auto applyProgress = rt::LibraryJobs::ScanProgressCallback{};
-
-    if (verbose)
-    {
-      applyProgress = [&cli](rt::ScanApplyProgress const& progress)
+      if (verbose)
       {
-        if (!progress.path.empty())
-        {
-          std::println(
-            cli.io().err, "{}: {}", scanApplyProgressLabel(progress.stage), utility::pathToGenericUtf8(progress.path));
-        }
-      };
-    }
+        buildProgress = [&cli](std::filesystem::path const& path)
+        { std::println(cli.io().err, "scan: {}", utility::pathToGenericUtf8(path)); };
+      }
 
-    auto const applyRes = cli.runTask(cli.core().libraryJobs().applyScanPlanAsync(
-      std::move(plan),
-      options,
-      {},
-      std::move(applyProgress),
-      [&cli](rt::ScanFailure const& failure) { printFailure(failure, cli.io().err); }));
+      auto planRes = scanService.buildPlan(std::move(buildProgress));
 
-    if (!applyRes)
-    {
-      auto const& error = applyRes.error();
-      throwCommandError(error, "scan apply failed: {}", error.message);
-    }
+      if (!planRes)
+      {
+        auto const& error = planRes.error();
+        throwCommandError(error, "scan failed: {}", error.message);
+      }
 
-    if (cli.io().format == OutputFormat::Plain)
-    {
-      printApplySummary(*applyRes, cli.io().out);
+      auto plan = std::move(*planRes);
+      printScanResult(plan, dryRun, cli.io());
+
+      if (dryRun)
+      {
+        return;
+      }
+
+      printNotices(plan, cli.io().err);
+
+      auto options = rt::ScanApplyOptions{};
 
       if (deferFingerprint)
       {
-        std::println(
-          cli.io().out,
-          "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` to finish indexing.");
+        options.audioIdentityPolicy = rt::AudioIdentityPolicy::DeferNew;
+      }
+
+      auto applyProgress = rt::LibraryJobs::ScanProgressCallback{};
+
+      if (verbose)
+      {
+        applyProgress = [&cli](rt::ScanApplyProgress const& progress)
+        {
+          if (!progress.path.empty())
+          {
+            std::println(cli.io().err,
+                         "{}: {}",
+                         scanApplyProgressLabel(progress.stage),
+                         utility::pathToGenericUtf8(progress.path));
+          }
+        };
+      }
+
+      auto const applyRes = cli.runTask(cli.core().libraryJobs().applyScanPlanAsync(
+        std::move(plan),
+        options,
+        {},
+        std::move(applyProgress),
+        [&cli](rt::ScanFailure const& failure) { printFailure(failure, cli.io().err); }));
+
+      if (!applyRes)
+      {
+        auto const& error = applyRes.error();
+        throwCommandError(error, "scan apply failed: {}", error.message);
+      }
+
+      if (cli.io().format == OutputFormat::Plain)
+      {
+        printApplySummary(*applyRes, cli.io().out);
+
+        if (deferFingerprint)
+        {
+          std::println(
+            cli.io().out,
+            "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` to finish indexing.");
+        }
+      }
+
+      // Per-item failures are already diagnostic rows on stderr; the command
+      // still fails so automation does not read a partial apply as success.
+      // Structured reports are emitted before apply, so the failure reaches
+      // callers through this error and the exit status, not the document.
+      if (applyRes->failureCount != 0)
+      {
+        throwCommandError(Error::Code::IoError,
+                          "scan apply failed: {} item{} could not be applied",
+                          applyRes->failureCount,
+                          applyRes->failureCount == 1 ? "" : "s");
       }
     }
-
-    // Per-item failures are already diagnostic rows on stderr; the command
-    // still fails so automation does not read a partial apply as success.
-    // Structured reports are emitted before apply, so the failure reaches
-    // callers through this error and the exit status, not the document.
-    if (applyRes->failureCount != 0)
-    {
-      throwCommandError(Error::Code::IoError,
-                        "scan apply failed: {} item{} could not be applied",
-                        applyRes->failureCount,
-                        applyRes->failureCount == 1 ? "" : "s");
-    }
-  }
+  } // namespace
 
   void configureScanCommand(CLI::App& app, CliRuntime& cli)
   {

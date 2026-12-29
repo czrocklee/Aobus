@@ -23,7 +23,13 @@ Keep these compatibility and boundary rules in mind:
 
 - **GTK desktop:** Choose **File → Export Library Data…**, pick an export mode (**Delta**, **Metadata**, **Full**, or **Lists only**), choose **Next**, and save a `.yaml` file. Wait for **Library exported successfully**.
 - **Windows desktop:** Choose **More → Export Library Data…** in Modern mode or **File → Export Library Data…** in Classic mode, pick an export mode, choose **Next**, and save a `.yaml` file.
-- **CLI:**
+- **CLI:** Check the library ID with `lib show` before replacing your only backup. Export refuses a missing library, but a different initialized library, even an empty one, can replace the file.
+
+  ```bash
+  aobus -C /music lib show
+  ```
+
+  If the ID matches the library you want to back up, export it:
 
   ```bash
   aobus -C /music lib export /backup/library.yaml --mode full
@@ -44,7 +50,16 @@ Follow the [pre-rename checks](manage-library.md#before-renaming-files) to backf
 
 ### Preview and apply from the CLI
 
-1. Run a dry run in the exact mode you intend to apply:
+Both preview and import require an existing library. For a **new** destination, run `aobus -C /target init` first. This creates an empty library without scanning the music folder. If you expected existing edits, check the target path instead of creating a replacement.
+
+Before previewing an import into an empty library, check the backup's export mode. Skip the initial scan for **Full**, **Metadata**, and **Delta**: the backup supplies Tracks.
+
+- **Full:** You can restore Tracks while the audio files are offline.
+- **Metadata:** Put the audio files at their original relative paths so Aobus can read technical properties and embedded covers.
+- **Delta:** Put the original audio files at the same relative paths under `/target` and make sure they're readable. Aobus uses them to fill in metadata omitted from the backup. If a file is missing, unreadable, or different, import can silently leave fields such as title and artist blank or use the wrong values. Scanning later won't recover those fields.
+- **Lists only:** [Scan](manage-library.md#scan-for-file-changes) or restore the matching Tracks first. Manual Order positions match by relative path and, for CUE segments, CUE track number.
+
+1. Preview the mode you intend to apply. For **Merge**, substitute `--mode merge` for `--mode restore`:
 
    ```bash
    aobus -C /target -O json lib import --dry-run /backup/library.yaml --mode restore
@@ -52,15 +67,21 @@ Follow the [pre-rename checks](manage-library.md#before-renaming-files) to backf
 
    Inspect `payloadVersion`, `payloadMode`, `targetScope`, the track and List create/update/delete counts, `danglingReferencesIgnored`, and `invalidFiltersKept`. Lists counted under `invalidFiltersKept` restore with their filter text preserved and show zero members until you fix the filter.
 
+   If `danglingReferencesIgnored` is nonzero for **Lists only**, check for missing Tracks or mismatched paths and CUE track numbers. Add missing Tracks, correct any mismatches, and preview again. Import drops unresolved positions; scanning later won't recover them.
+
    If the CLI warns about [non-UTF-8 filenames](#non-utf-8-filenames), **keep the original backup**. Import preserves legacy path bytes on filesystems that accept them. The warning also applies when a **Lists only** import resolves a Manual Order entry to such a path.
 
-2. Keep the backup file, target library, and audio files unchanged, then apply:
+2. Keep the backup file, target library, and audio files unchanged, then apply. The command builds a new plan; it does not check against the earlier `--dry-run`.
+
+   **Restore** replaces the backup's scope:
 
    ```bash
-   # Replace the backup's scope (requires explicit confirmation):
    aobus -C /target lib import /backup/library.yaml --mode restore --confirm-destructive-restore
+   ```
 
-   # Or merge non-destructively (default mode):
+   Or, for **Merge** (the default):
+
+   ```bash
    aobus -C /target lib import /backup/library.yaml --mode merge
    ```
 

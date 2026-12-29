@@ -34,15 +34,17 @@
 
 // Each directory under test/data/library holds the data.mdb of one platform's
 // version-1 library. Every fixture was made on its platform with that
-// platform's CLI, from an empty directory <root>:
+// platform's CLI, starting from an empty directory <root>. To reproduce the
+// setup with the current CLI:
 //
+//   aobus -C <root> init
 //   aobus -C <root> lib import v1.yaml --mode restore --confirm-destructive-restore
 //   aobus -C <root> track create <root>/identity-history.flac   (a copy of test/data/audio/basic_metadata.flac)
 //   aobus -C <root> track delete 264
 //   aobus -C <root> list create --name "Identity history"
 //   aobus -C <root> list delete 6
 //
-// and copying <root>/.aobus/library/data.mdb. The created and deleted Track
+// The fixture is a copy of <root>/.aobus/library/data.mdb. The deleted Track
 // and List give the library an identity history: its highest ids are gone, and
 // a later write must not reuse them. v1.yaml is the full export of the result,
 // so exporting any of the fixtures holds its content: the test compares the

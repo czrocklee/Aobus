@@ -9,16 +9,21 @@ A scan imports new supported audio files, refreshes technical audio properties f
 - **GTK desktop:** Open the library with **File → Open Library…**, then choose **File → Scan Library**. While background status shows **Indexing audio identity**, **Scan Library** stays unavailable and cannot be canceled; if you add files during a scan, run **Scan Library** again once it finishes (a second request is not queued).
 - **Windows desktop:** Choose **More → Scan Library** in Modern mode, or **File → Scan** (or the toolbar **Scan** button) in Classic mode. A failed scan leaves the folder open so you can resolve the issue and scan again.
 - **TUI:** Run `:scan` to start an eager scan, or `:scan cancel` to request cancellation.
-- **CLI:** Preview planned changes before applying them:
+- **CLI:** For a new library, [initialize it](use-cli.md#run-common-cli-workflows) first. Preview planned changes before applying them:
 
   ```bash
   aobus -C /music scan --dry-run --verbose
-  aobus -C /music scan
   ```
 
   In verbose dry-run output, `moved` and `spelling-changed` items show `old -> new` and reconnect existing tracks without creating duplicates; `missing-segments` indicates a split disc image will regain a deleted CUE track.
 
-If a preview shows `new` and `missing` for a rename, **do not apply the scan yet**. A case-only rename involving a cloud placeholder or link can prevent safe file-ID matching. [Diagnose the move](#recover-a-move-without-a-stored-fingerprint) before scanning to avoid importing a duplicate.
+  If a preview shows `new` and `missing` for a rename, **do not apply the scan yet**. A case-only rename involving a cloud placeholder or link can prevent safe file-ID matching. [Diagnose the move](#recover-a-move-without-a-stored-fingerprint) before scanning to avoid importing a duplicate.
+
+  If the preview matches the changes you expected, apply the scan:
+
+  ```bash
+  aobus -C /music scan
+  ```
 
 On POSIX systems, even an ordinary scan can import a filename that is not valid UTF-8 without warning. A single such path can [block a backup](backup-and-restore.md#non-utf-8-filenames).
 

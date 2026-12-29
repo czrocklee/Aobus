@@ -9,6 +9,7 @@
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/ListMutation.h>
@@ -27,6 +28,12 @@ namespace ao::cli::test
 {
   namespace
   {
+    void initialize(CliRuntime& cli, ao::test::TempDir const& temp)
+    {
+      cli.options().root = temp.path();
+      REQUIRE(cli.initializeLibrary(library::InitializationMode::Apply) == library::InitializationStatus::Initialized);
+    }
+
     struct ThreadHopResult final
     {
       std::thread::id workerThread;
@@ -61,7 +68,10 @@ namespace ao::cli::test
     auto err = std::ostringstream{};
     auto cli = CliRuntime{
       out, err, library::test::kTestMusicLibraryMapBytes, rt::LibraryDurability::Durable, temp.path() / "cache"};
-    cli.options().root = temp.path();
+    initialize(cli, temp);
+    CHECK_FALSE(cli.committedRevision());
+    REQUIRE(cli.initializeLibrary(library::InitializationMode::Preview) ==
+            library::InitializationStatus::AlreadyInitialized);
     auto const& ml = cli.musicLibrary();
     auto const opening = ml.libraryRevision(ml.readTransaction());
     CHECK_FALSE(cli.committedRevision());
@@ -81,7 +91,7 @@ namespace ao::cli::test
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
     auto cli = CliRuntime{out, err, library::test::kTestMusicLibraryMapBytes};
-    cli.options().root = temp.path();
+    initialize(cli, temp);
     auto const ownerThread = std::this_thread::get_id();
     auto& asyncRuntime = cli.core().async();
 
@@ -97,7 +107,7 @@ namespace ao::cli::test
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
     auto cli = CliRuntime{out, err, library::test::kTestMusicLibraryMapBytes};
-    cli.options().root = temp.path();
+    initialize(cli, temp);
     auto& asyncRuntime = cli.core().async();
 
     CHECK_THROWS_AS(cli.runTask(failOnWorkerAsync(&asyncRuntime)), std::runtime_error);
@@ -111,7 +121,7 @@ namespace ao::cli::test
     auto const startedPtr = std::make_shared<std::atomic_bool>(false);
     auto cli = CliRuntime{
       out, err, library::test::kTestMusicLibraryMapBytes, rt::LibraryDurability::Durable, temp.path() / "cache"};
-    cli.options().root = temp.path();
+    initialize(cli, temp);
     cli.core().async().requestStop();
 
     CHECK_THROWS_AS(cli.runTask(markTaskStartedAsync(startedPtr)), async::OperationCancelled);
@@ -127,7 +137,7 @@ namespace ao::cli::test
 
     {
       auto cli = CliRuntime{out, err, library::test::kTestMusicLibraryMapBytes};
-      cli.options().root = temp.path();
+      initialize(cli, temp);
       auto& callbackExecutor = cli.core().async().callbackExecutor();
       auto producer = std::jthread{[&] { callbackExecutor.dispatch([&] { callbackRan = true; }); }};
       producer.join();

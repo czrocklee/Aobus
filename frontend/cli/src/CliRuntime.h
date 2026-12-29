@@ -6,7 +6,7 @@
 #include "cli/Output.h"
 #include <ao/Contract.h>
 #include <ao/async/Task.h>
-#include <ao/library/LibrarySchemaPolicy.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/rt/library/LibraryDurability.h>
 
 #include <cstdint>
@@ -26,7 +26,6 @@ namespace ao::rt
 {
   class CoreRuntime;
   class Library;
-  class LibraryJobs;
 }
 
 namespace ao::cli
@@ -58,11 +57,11 @@ namespace ao::cli
     CliRuntime(CliRuntime&&) = delete;
     CliRuntime& operator=(CliRuntime&&) = delete;
 
+    // Only before the first session access. No storage remains open on return.
+    library::InitializationStatus initializeLibrary(library::InitializationMode mode);
     rt::CoreRuntime& core();
     library::MusicLibrary const& musicLibrary();
     rt::Library const& library();
-    // On first open, require an initialized library database rather than creating one.
-    rt::LibraryJobs& existingLibraryJobs();
 
     // The latest revision committed by this invocation, without opening storage.
     std::optional<std::uint64_t> committedRevision() const noexcept;
@@ -89,7 +88,7 @@ namespace ao::cli
     CliIo const& io() const noexcept { return _io; }
 
   private:
-    rt::CoreRuntime& openCore(library::LibrarySchemaPolicy schemaPolicy);
+    std::filesystem::path databasePath() const;
 
     template<typename T>
     static async::Task<void> storeTaskResultAsync(async::Task<T> task, std::shared_ptr<std::optional<T>> optResultPtr)

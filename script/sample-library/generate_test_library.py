@@ -14,6 +14,7 @@ def main() -> None:
         raise SystemExit("ffmpeg is required but was not found on PATH.")
 
     os.makedirs(output_dir, exist_ok=True)
+    output_dir = os.path.realpath(output_dir, strict=True)
     codecs = {".flac": "flac", ".m4a": "aac", ".mp3": "libmp3lame"}
 
     tracks = [
@@ -25,7 +26,7 @@ def main() -> None:
     ]
 
     for filename, title, artist, album, year, track, work in tracks:
-        path = os.path.abspath(os.path.join(output_dir, filename))
+        path = os.path.join(output_dir, filename)
         codec = codecs[os.path.splitext(filename)[1]]
         command = [
             ffmpeg,
@@ -62,8 +63,11 @@ def main() -> None:
             raise SystemExit(f"Could not run ffmpeg to encode {path}: {exc}") from exc
         print(f"Created: {filename}")
 
-    print(f"\nTest library created at: {output_dir}")
+    print(f"\nTest audio files created in: {output_dir}")
     print(f"Total files: {len(tracks)}")
+    print("To index these files, run the following commands from that folder:")
+    print("  aobus -C . init")
+    print("  aobus -C . scan")
 
 
 if __name__ == "__main__":

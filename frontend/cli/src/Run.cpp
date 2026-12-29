@@ -136,7 +136,7 @@ namespace ao::cli
     auto optError = std::optional<std::string>{};
     auto optOutputError = std::optional<std::string>{};
 
-    // Capture the outcome under the writer lease, then release it before a potentially blocking flush.
+    // A live session must report its revision under the writer lease and release it before a blocking flush.
     {
       auto cli = CliRuntime{
         out, err, options.musicLibraryPinnedMapBytes, options.musicLibraryDurability, options.optCacheDirectory};

@@ -33,7 +33,6 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryCommands.h>
-#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/field/TagText.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/String.h>
@@ -104,29 +103,6 @@ namespace ao::cli
       }
 
       patch.customUpdates[std::string{key}] = std::nullopt;
-    }
-
-    std::vector<TrackId> resolveShowTargets(library::MusicLibrary const& ml,
-                                            rt::LibrarySnapshot const& snapshot,
-                                            std::vector<std::uint32_t> const& rawIds,
-                                            std::optional<std::string> const& optFilter)
-    {
-      if (!rawIds.empty() && optFilter)
-      {
-        throwCommandError(Error::Code::InvalidInput, "track show accepts either explicit ids or --filter, not both");
-      }
-
-      if (!rawIds.empty())
-      {
-        return requireTrackIds(snapshot, rawIds);
-      }
-
-      if (optFilter && optFilter->empty())
-      {
-        throwCommandError(Error::Code::InvalidInput, "track show requires a non-empty --filter expression");
-      }
-
-      return queryMatchingTrackIds(ml, optFilter.value_or(std::string{}));
     }
   } // namespace
 
@@ -914,9 +890,32 @@ namespace ao::cli
       }
     }
 
+    std::optional<query::FormatPlan> compileTrackFormat(std::string_view expression, OutputFormat output)
+    {
+      if (expression.empty())
+      {
+        return std::nullopt;
+      }
+
+      if (output != OutputFormat::Plain)
+      {
+        throwCommandError(Error::Code::InvalidInput, "track show --format supports only plain output");
+      }
+
+      auto planRes = query::compileFormatText(expression);
+
+      if (!planRes)
+      {
+        auto const& error = planRes.error();
+        throwCommandError(error, "format error: {}{}", error.message, formatExpressionUsageHint());
+      }
+
+      return std::move(*planRes);
+    }
+
     void show(library::MusicLibrary const& ml,
               std::span<TrackId const> trackIds,
-              std::string const& formatExpression,
+              std::optional<query::FormatPlan> const& optFormat,
               std::size_t limit,
               std::size_t offset,
               CliIo& io)
@@ -924,21 +923,8 @@ namespace ao::cli
       auto const tail = trackIds.subspan(std::min(offset, trackIds.size()));
       auto const page = limit == 0 ? tail : tail.first(std::min(limit, tail.size()));
 
-      if (!formatExpression.empty())
+      if (optFormat)
       {
-        if (io.format != OutputFormat::Plain)
-        {
-          throwCommandError(Error::Code::InvalidInput, "track show --format supports only plain output");
-        }
-
-        auto const planRes = query::compileFormatText(formatExpression);
-
-        if (!planRes)
-        {
-          auto const& error = planRes.error();
-          throwCommandError(error, "format error: {}{}", error.message, formatExpressionUsageHint());
-        }
-
         if (page.empty())
         {
           return;
@@ -949,7 +935,7 @@ namespace ao::cli
         auto const transaction = ml.readTransaction();
         auto const reader = ml.tracks().reader(transaction);
         auto const dictionaryContext = library::DictionaryReadContext{ml.dictionary()};
-        auto const binding = query::FormatBinding{*planRes, dictionaryContext};
+        auto const binding = query::FormatBinding{*optFormat, dictionaryContext};
 
         for (auto const id : page)
         {
@@ -962,7 +948,7 @@ namespace ao::cli
 
           if (optView)
           {
-            if (!query::hasRequiredTrackData(planRes->accessProfile, *optView))
+            if (!query::hasRequiredTrackData(optFormat->accessProfile, *optView))
             {
               throwCommandError(Error::Code::CorruptData, "track {} contains invalid data required by the format", id);
             }
@@ -1187,16 +1173,16 @@ namespace ao::cli
       showCmd->callback(
         [&cli, ids, filter, limit, offset, formatExpression]
         {
-          auto const snapshot = cli.library().snapshot();
           auto const rawIds = ids->count() > 0 ? ids->as<std::vector<std::uint32_t>>() : std::vector<std::uint32_t>{};
           auto const optFilter = filter->count() > 0 ? std::optional{filter->as<std::string>()} : std::nullopt;
-          auto const targetIds = resolveShowTargets(cli.musicLibrary(), snapshot, rawIds, optFilter);
-          show(cli.musicLibrary(),
-               targetIds,
-               formatExpression->count() > 0 ? formatExpression->as<std::string>() : std::string{},
-               limit->as<std::size_t>(),
-               offset->as<std::size_t>(),
-               cli.io());
+          auto const maxRows = limit->as<std::size_t>();
+          auto const skipRows = offset->as<std::size_t>();
+          auto const format = formatExpression->count() > 0 ? formatExpression->as<std::string>() : std::string{};
+          auto const optFormat = compileTrackFormat(format, cli.io().format);
+          auto const targetIds = rawIds.empty() && !optFilter
+                                   ? allTrackIds(cli.musicLibrary())
+                                   : resolveRequiredTrackIds(cli, "track show", rawIds, optFilter);
+          show(cli.musicLibrary(), targetIds, optFormat, maxRows, skipRows, cli.io());
         });
     }
 
@@ -1704,10 +1690,8 @@ namespace ao::cli
                               "track dump supports only plain output; use track show -O yaml/json for structured data");
           }
 
-          dumpTracks(cli.musicLibrary(),
-                     dumpId->count() > 0 ? std::optional{TrackId{dumpId->as<std::uint32_t>()}} : std::nullopt,
-                     dumpRaw->count() > 0,
-                     cli.io().out);
+          auto const optId = dumpId->count() > 0 ? std::optional{TrackId{dumpId->as<std::uint32_t>()}} : std::nullopt;
+          dumpTracks(cli.musicLibrary(), optId, dumpRaw->count() > 0, cli.io().out);
         });
     }
   } // namespace

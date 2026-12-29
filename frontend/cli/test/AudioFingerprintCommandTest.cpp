@@ -126,7 +126,7 @@ namespace ao::cli::test
     writeWav(path, 1);
     auto const modificationTime = fs::last_write_time(path);
     auto const size = fs::file_size(path);
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
     auto const id = std::to_string(readSnapshot(fixture, uri).trackId.raw());
     REQUIRE(fixture.run({"track", "update", id, "--title", "Curated", "--add-tag", "favorite"}).status == 0);
     auto const original = readSnapshot(fixture, uri);
@@ -207,7 +207,7 @@ namespace ao::cli::test
     auto const original = CliFixture{};
     auto const fork = CliFixture{};
     auto const* const uri = "song.wav";
-    REQUIRE(original.run({"init"}).status == 0);
+    original.initialize();
 
     // Fork the closed, empty database, not its locks or leases. A single scan
     // on each side will allocate the same track ID at the same revision.
@@ -257,6 +257,7 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const* const uri = "deferred.flac";
     fixture.copyAudio("basic_metadata.flac", uri);
+    fixture.initialize();
     REQUIRE(fixture.run({"scan", "--defer-fingerprint"}).status == 0);
     auto const pending = readSnapshot(fixture, uri);
     REQUIRE(pending.payloadLength == 0);
@@ -296,7 +297,7 @@ namespace ao::cli::test
     REQUIRE(title != std::string::npos);
     REQUIRE((std::ofstream{path, std::ios::binary} << bytes).good());
     auto const modificationTime = fs::last_write_time(path);
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
     auto const original = readSnapshot(fixture, uri);
 
     bytes[title] = 'B'; // Same-width edit to the Vorbis comment, not the encoded frames.

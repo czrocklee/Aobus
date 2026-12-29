@@ -249,6 +249,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - ordinary list delete refuses a parent until its children are removed")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
 
     auto result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);
@@ -286,6 +287,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - negated presence flags reject instead of enabling the flag")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
 
     auto result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);

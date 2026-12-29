@@ -114,6 +114,13 @@ echo "Running aobus init..."
     exit "$status"
 }
 
+echo "Running aobus scan..."
+"$AOBUS" scan --root "$OUTPUT_ROOT" || {
+    status=$?
+    printf 'Aobus scan failed for %s (exit status %s).\n' "$OUTPUT_ROOT" "$status" >&2
+    exit "$status"
+}
+
 echo ""
 echo "Done! Test library created at $OUTPUT_DIR"
 echo "Generated audio files: ${#TRACKS[@]}"

@@ -4,7 +4,7 @@ Open an Aobus library from a terminal (`aobus-tui`), browse Lists and presentati
 
 ## Open, scan, and play a library
 
-If you omit `--library`, the TUI uses the current directory, even if you set `AOBUS_ROOT` for the CLI. For scripts, [create and index the default database](manage-library.md#scan-for-file-changes) with `aobus -C /music scan` instead of piping answers to the TUI.
+If you omit `--library`, the TUI uses the current directory, even if you set `AOBUS_ROOT` for the CLI. For scripts, run `aobus -C /music init` to create an empty library in the default location instead of piping answers to the TUI. Then run `aobus -C /music scan` to [index the music](manage-library.md#scan-for-file-changes).
 
 1. Launch the TUI against your music root:
 

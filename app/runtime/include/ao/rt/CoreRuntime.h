@@ -6,6 +6,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/rt/library/LibraryDurability.h>
 
@@ -43,6 +44,13 @@ namespace ao::rt
   class CoreRuntime final
   {
   public:
+    /// No session is retained. The database must not already be open in this process.
+    static Result<library::InitializationStatus> initializeLibrary(
+      std::filesystem::path databasePath,
+      library::InitializationMode mode,
+      std::uint64_t musicLibraryPinnedMapBytes = 0,
+      LibraryDurability musicLibraryDurability = LibraryDurability::Durable);
+
     /// Returns a move-only value whose implementation graph has stable internal
     /// addresses. Place the wrapper before publishing a borrow of the facade.
     /// @param cacheDirectory Resolved by the composition root. Empty is supported: a cover read then

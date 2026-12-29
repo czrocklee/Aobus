@@ -15,19 +15,20 @@
 
 namespace ao::cli::test
 {
-  TEST_CASE("CLI - init and dump commands run against fixture library")
+  TEST_CASE("CLI - init then scan and dump commands run against fixture library")
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
-    auto result = fixture.run({"init"});
+    fixture.initialize();
+    auto result = fixture.run({"scan"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(
       result.out, "new 2  changed 0  moved 0  missing 0  unchanged 0  errors 0  missing-segments 0  warnings 0"));
 
-    result = fixture.run({"init"});
+    result = fixture.run({"scan"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(
@@ -117,15 +118,16 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
-    auto result = fixture.run({"-O", "json", "init"});
+    fixture.initialize();
+    auto result = fixture.run({"-O", "json", "scan"});
     REQUIRE(result.status == 0);
     requireJsonLineParses(result.out);
-    auto const initTree = parseYaml(result.out);
-    CHECK(yaml::scalarView(initTree.rootref()["new"]) == "1");
-    CHECK(yaml::scalarView(initTree.rootref()["dryRun"]) == "false");
-    CHECK_FALSE(initTree.rootref().has_child("items"));
-    CHECK(yaml::scalarView(initTree.rootref()["missingSegments"]) == "0");
-    CHECK(yaml::scalarView(initTree.rootref()["spellingChanged"]) == "0");
+    auto const scanTree = parseYaml(result.out);
+    CHECK(yaml::scalarView(scanTree.rootref()["new"]) == "1");
+    CHECK(yaml::scalarView(scanTree.rootref()["dryRun"]) == "false");
+    CHECK_FALSE(scanTree.rootref().has_child("items"));
+    CHECK(yaml::scalarView(scanTree.rootref()["missingSegments"]) == "0");
+    CHECK(yaml::scalarView(scanTree.rootref()["spellingChanged"]) == "0");
 
     fixture.copyAudio("hires.flac", "created.flac");
     auto const createPath = (fixture.root() / "created.flac").string();
@@ -270,11 +272,9 @@ namespace ao::cli::test
   TEST_CASE("CLI - empty YAML collections are sequences")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"-O", "yaml", "list", "show"});
+    auto result = fixture.run({"-O", "yaml", "list", "show"});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     REQUIRE(tree.rootref()["lists"].is_seq());

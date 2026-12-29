@@ -277,7 +277,7 @@ namespace ao::tui
                                 {
                                   {"database", displayPath},
                                   {"root", utility::quoteDiagnosticText(utility::pathToUtf8(cliRoot))},
-                                  {"command", "aobus -C . scan"},
+                                  {"command", "aobus -C . init"},
                                 });
   }
 } // namespace ao::tui

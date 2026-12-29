@@ -40,15 +40,15 @@
 //
 // v1-delta.yaml and v1-metadata.yaml were drafted by hand, then restored with
 // the Linux CLI into an empty directory <root> and replaced by their mode's
-// export:
+// export. To reproduce each round trip with the current CLI:
 //
+//   aobus -C <root> init
 //   aobus -C <root> lib import v1-<mode>.yaml --mode restore --confirm-destructive-restore
 //   aobus -C <root> lib export <root>/out.yaml --mode <mode>
 //
-// so each document is its mode's own export. The test compares an export to
-// the document's parsed structure - node kinds, map key sets, sequence order,
-// and each scalar's exact text and explicit-null form - while quoting,
-// indentation, flow layout, and mapping key order stay the exporter's choice;
+// The test compares an export to the document's parsed structure: node kinds,
+// map key sets, sequence order, and each scalar's exact text and explicit-null
+// form. The exporter chooses quoting, indentation, flow layout and key order;
 // a separate check keeps one state's export byte-stable. v1-list-only.yaml
 // is written by hand in the shape of a list-only export; it ranks the Tracks
 // of v1-metadata.yaml by URI, segments by ordinal. v1-scalars.yaml is written by

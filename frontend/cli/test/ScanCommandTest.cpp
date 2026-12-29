@@ -50,6 +50,7 @@ namespace ao::cli::test
     auto const trackPath = fixture.root() / "track.flac";
     fixture.copyAudio("basic_metadata.flac", trackPath.filename().string());
 
+    fixture.initialize();
     auto result = fixture.run({"scan", "--dry-run"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
@@ -110,7 +111,7 @@ namespace ao::cli::test
       REQUIRE(sheet.good());
     }
 
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
     auto const initial = fixture.run({"-O", "yaml", "track", "show"});
     REQUIRE(initial.status == 0);
     auto tree = parseYaml(initial.out);
@@ -162,7 +163,7 @@ namespace ao::cli::test
       writeSheet(false);
     }
 
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
     auto const healthy = fixture.run({"-O", "json", "scan", "--dry-run"});
     REQUIRE(healthy.status == 0);
     auto healthyTree = parseYaml(healthy.out);
@@ -202,7 +203,7 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "image.flac");
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
 
     for (auto const* const name : {"image.cue", "orphan.cue"})
     {
@@ -236,6 +237,7 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
+    fixture.initialize();
     auto result = fixture.run({"scan", "--defer-fingerprint", "--verbose"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "new 1  changed 0  moved 0  missing 0  unchanged 0  errors 0"));
@@ -269,6 +271,7 @@ namespace ao::cli::test
     std::filesystem::copy_file(
       audio::test::requireAudioFixture("basic_metadata.flac"), fixture.root() / utility::pathFromUtf8(expected));
 
+    fixture.initialize();
     auto const result = fixture.run({"scan", "--defer-fingerprint", "--verbose"});
 
     REQUIRE(result.status == 0);
@@ -283,7 +286,7 @@ namespace ao::cli::test
     auto const* const oldUri = "track.flac";
     auto const oldPath = fixture.root() / oldUri;
     fixture.copyAudio("basic_metadata.flac", oldUri);
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
 
     auto const checkBinding = [&](std::string_view uri, std::string_view absentUri)
     {
@@ -404,7 +407,7 @@ namespace ao::cli::test
       REQUIRE(sheet.good());
     }
 
-    REQUIRE(fixture.run({"scan"}).status == 0);
+    fixture.initializeAndScan();
     auto const before = fixture.run({"-O", "yaml", "track", "show"});
     REQUIRE(before.status == 0);
     auto beforeTree = parseYaml(before.out);
@@ -440,7 +443,7 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(yaml::findChild(afterTracks[1], "uri")) == "renamed.flac");
   }
 
-  TEST_CASE("CLI - scan and init report apply failures and exit non-zero")
+  TEST_CASE("CLI - init leaves unreadable audio to scan and scan retries failed items")
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
@@ -453,6 +456,7 @@ namespace ao::cli::test
       out << "not an audio file";
     }
 
+    fixture.initialize();
     auto result = fixture.run({"scan"});
     CHECK(result.status == 1);
     CHECK(contains(result.out, "new 2  changed 0  moved 0  missing 0  unchanged 0  errors 0"));
@@ -465,8 +469,7 @@ namespace ao::cli::test
     REQUIRE(showResult.status == 0);
     CHECK(contains(showResult.out, "Test Title"));
 
-    // The failed item left no manifest row, and init shares the same path.
-    result = fixture.run({"init"});
+    result = fixture.run({"scan"});
     CHECK(result.status == 1);
     CHECK(contains(result.out, "new 1  changed 0  moved 0  missing 0  unchanged 1  errors 0"));
     CHECK(contains(result.out, "1 item failed to apply"));
