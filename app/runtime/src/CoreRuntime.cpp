@@ -11,6 +11,7 @@
 #include <ao/async/Executor.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/WritableMusicLibrary.h>
@@ -123,6 +124,19 @@ namespace ao::rt
       asyncRuntime.join();
     }
   };
+
+  Result<library::InitializationStatus> CoreRuntime::initializeLibrary(std::filesystem::path databasePath,
+                                                                       library::InitializationMode const mode,
+                                                                       std::uint64_t const musicLibraryPinnedMapBytes,
+                                                                       LibraryDurability const musicLibraryDurability)
+  {
+    return library::MusicLibrary::initialize(std::move(databasePath),
+                                             mode,
+                                             {
+                                               .pinnedMapBytes = musicLibraryPinnedMapBytes,
+                                               .flushCommits = musicLibraryDurability == LibraryDurability::Durable,
+                                             });
+  }
 
   Result<CoreRuntime> CoreRuntime::create(std::unique_ptr<async::Executor> executorPtr,
                                           std::filesystem::path musicRoot,

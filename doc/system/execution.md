@@ -1,6 +1,6 @@
 # Runtime execution and signals
 
-Each interactive or CLI composition root supplies an `ao::async::Executor` to `CoreRuntime`, which constructs an `ao::async::Runtime` over that callback executor and a Boost.Asio worker pool (`core/async/include/ao/async/`). Mutable service state, observer registration, and delivery stay on the callback executor unless a subsystem contract names a dedicated synchronized domain.
+For each live library session, the interactive or CLI composition root supplies an `ao::async::Executor` to `CoreRuntime`, which constructs an `ao::async::Runtime` over that callback executor and a Boost.Asio worker pool (`core/async/include/ao/async/`). Mutable service state, observer registration, and delivery stay on the callback executor unless a subsystem contract names a dedicated synchronized domain.
 
 ```text
 frontend event-loop thread (callback executor + mutable runtime state)
