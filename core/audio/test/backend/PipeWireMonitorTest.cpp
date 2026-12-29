@@ -408,40 +408,59 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireProvider - graph worker callback may destroy provider", "[concurrency]")
   {
+    struct CallbackState final
+    {
+      std::binary_semaphore subscriptionReturned{0};
+      WorkerPause afterProviderReset;
+      std::atomic<std::size_t> calls{0U};
+      std::string nodeId;
+      std::unique_ptr<PipeWireProvider> providerPtr;
+    };
+
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto const hooksPtr = makeMonitorHooks();
-    auto monitorExited = std::binary_semaphore{0};
-    auto stateDestroyed = std::binary_semaphore{0};
-    auto providerReleased = std::binary_semaphore{0};
-    auto releaseCallback = std::binary_semaphore{0};
-    hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
-    hooksPtr->onMonitorStateDestroyed = [&] { stateDestroyed.release(); };
-    auto providerPtr = std::make_unique<PipeWireProvider>(hooksPtr);
-    auto callbackCount = std::atomic<std::size_t>{0U};
-    auto callbackNodeId = std::string{};
+    auto const monitorExited = rt::test::AsyncTestState<bool>::create(false);
+    auto const stateDestroyed = rt::test::AsyncTestState<bool>::create(false);
+    hooksPtr->onMonitorExit = [monitorExited] { monitorExited.set(true); };
+    hooksPtr->onMonitorStateDestroyed = [stateDestroyed] { stateDestroyed.set(true); };
+    auto const callbackPtr = std::make_shared<CallbackState>();
+    callbackPtr->providerPtr = std::make_unique<PipeWireProvider>(hooksPtr);
+    auto graphSub = utility::ScopedRegistration{};
+    auto resumeOnExit = utility::ScopedRegistration{[&] { callbackPtr->afterProviderReset.resume.release(); }};
 
-    auto graphSub = providerPtr->subscribeGraph("42",
-                                                [&](flow::Graph const& graph)
-                                                {
-                                                  callbackCount.fetch_add(1U, std::memory_order_relaxed);
+    graphSub = callbackPtr->providerPtr->subscribeGraph(
+      "42",
+      [weakPtr = std::weak_ptr{callbackPtr}](flow::Graph const& graph)
+      {
+        auto const statePtr = weakPtr.lock();
 
-                                                  if (!graph.nodes.empty())
-                                                  {
-                                                    callbackNodeId = graph.nodes.front().id;
-                                                  }
+        if (!statePtr || statePtr->calls.fetch_add(1U, std::memory_order_relaxed) != 0U)
+        {
+          return;
+        }
 
-                                                  providerPtr.reset();
-                                                  providerReleased.release();
-                                                  releaseCallback.acquire();
-                                                });
+        if (!graph.nodes.empty())
+        {
+          statePtr->nodeId = graph.nodes.front().id;
+        }
 
-    REQUIRE(providerReleased.try_acquire_for(kWaitTimeout));
-    CHECK_FALSE(providerPtr);
-    CHECK_FALSE(stateDestroyed.try_acquire());
-    releaseCallback.release();
-    REQUIRE(monitorExited.try_acquire_for(kWaitTimeout));
-    REQUIRE(stateDestroyed.try_acquire_for(kWaitTimeout));
-    CHECK(callbackCount.load(std::memory_order_relaxed) == 1U);
-    CHECK(callbackNodeId == "42");
+        // If shutdown wins the final admission check, subscribeGraph waits for this callback to return.
+        statePtr->subscriptionReturned.acquire();
+        statePtr->providerPtr.reset();
+        statePtr->afterProviderReset.park();
+      });
+
+    callbackPtr->subscriptionReturned.release();
+    REQUIRE(graphSub);
+    REQUIRE(callbackPtr->afterProviderReset.entered.try_acquire_for(kWaitTimeout));
+    CHECK_FALSE(callbackPtr->providerPtr);
+    CHECK_FALSE(monitorExited.load());
+    CHECK_FALSE(stateDestroyed.load());
+    resumeOnExit.reset();
+    REQUIRE(monitorExited.tryWaitUntil(true, kWaitTimeout));
+    REQUIRE(stateDestroyed.tryWaitUntil(true, kWaitTimeout));
+    CHECK(callbackPtr->calls.load(std::memory_order_relaxed) == 1U);
+    CHECK(callbackPtr->nodeId == "42");
     graphSub.reset();
     CHECK_FALSE(graphSub);
   }
