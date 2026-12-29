@@ -2,14 +2,17 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "library/LockFile.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <fcntl.h>
+#include <lmdb.h>
 #include <sys/types.h>
 
 #include <cerrno>
@@ -53,6 +56,25 @@ namespace ao::library::test
       errno = savedError;
       return result;
     }
+
+    struct CloseProbe final
+    {
+      std::filesystem::path database;
+      bool openLocked = false;
+      bool writerLocked = false;
+    };
+
+    CloseProbe*& closeProbe()
+    {
+      static constinit thread_local CloseProbe* probe = nullptr;
+      return probe;
+    }
+
+    bool isLocked(std::filesystem::path const& path)
+    {
+      auto const res = LockFile::acquire(path, LockFile::Mode::Exclusive, LockFile::Creation::RequireExisting);
+      return !res && res.error().code == Error::Code::ResourceBusy;
+    }
   } // namespace
 
   extern "C"
@@ -61,6 +83,8 @@ namespace ao::library::test
     int gatedOpen(char const* path, int flags, ...) asm("__wrap_open");
     int nativeAccess(char const* path, int mode) asm("__real_access");
     int gatedAccess(char const* path, int mode) asm("__wrap_access");
+    void nativeClose(::MDB_env* environment) asm("__real_mdb_env_close");
+    void observedClose(::MDB_env* environment) asm("__wrap_mdb_env_close");
 
     int gatedOpen(char const* path, int flags, ...)
     {
@@ -84,6 +108,17 @@ namespace ao::library::test
     int gatedAccess(char const* path, int mode)
     {
       return observe(path, nativeAccess(path, mode));
+    }
+
+    void observedClose(::MDB_env* environment)
+    {
+      nativeClose(environment);
+
+      if (auto* probe = std::exchange(closeProbe(), nullptr); probe != nullptr)
+      {
+        probe->openLocked = isLocked(probe->database / ".aobus-open.lock");
+        probe->writerLocked = isLocked(probe->database / ".aobus-writer.lock");
+      }
     }
   }
 
@@ -162,5 +197,51 @@ namespace ao::library::test
     std::filesystem::rename(saved, data);
     optReplacement.reset();
     CHECK(LockFile::acquire(lock, LockFile::Mode::Exclusive));
+  }
+
+  TEST_CASE("MusicLibrary - a writer finishes initialization before the preview checks its lease", "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto const openLock = database / ".aobus-open.lock";
+    auto const writerLock = database / ".aobus-writer.lock";
+    {
+      auto sharedRes = LockFile::acquire(openLock, LockFile::Mode::Shared);
+      REQUIRE(sharedRes);
+      auto leaseRes = LockFile::acquire(writerLock, LockFile::Mode::Exclusive);
+      REQUIRE(leaseRes);
+      auto optLease = std::optional{std::move(*leaseRes)};
+      auto gate = FileGate{
+        writerLock,
+        [&](std::int32_t descriptor)
+        {
+          REQUIRE(descriptor >= 0);
+          REQUIRE(openTestMusicLibrary(database, database));
+          optLease.reset();
+        },
+      };
+      auto const clear = utility::ScopedRegistration{[] { pendingGate() = nullptr; }};
+      pendingGate() = &gate;
+      auto const res = MusicLibrary::initialize(database, InitializationMode::Preview);
+      REQUIRE(pendingGate() == nullptr);
+      CHECK(ao::test::requireValue(res) == InitializationStatus::AlreadyInitialized);
+    }
+    CHECK(LockFile::acquire(writerLock, LockFile::Mode::Exclusive));
+    CHECK(LockFile::acquire(openLock, LockFile::Mode::Exclusive));
+  }
+
+  TEST_CASE("MusicLibrary - initialization holds both locks through environment close", "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+
+    for (auto const mode : {InitializationMode::Apply, InitializationMode::Preview})
+    {
+      auto probe = CloseProbe{temp.path()};
+      auto const clear = utility::ScopedRegistration{[] { closeProbe() = nullptr; }};
+      closeProbe() = &probe;
+      REQUIRE(MusicLibrary::initialize(temp.path(), mode));
+      CHECK(probe.openLocked);
+      CHECK(probe.writerLocked);
+    }
   }
 } // namespace ao::library::test

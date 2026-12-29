@@ -9,7 +9,7 @@ Opening a write transaction with `MDB_CREATE` before inspecting the main LMDB ca
 
 ## Decision
 
-`MusicLibrary::open()` is the sole recoverable admission gate for the version-1 native LMDB database (defined for 64-bit little-endian hosts).
+All entry points share a single recoverable admission gate for the version-1 native LMDB database (defined for 64-bit little-endian hosts).
 It inspects the main LMDB catalog before creating any named database, initializes only a genuinely empty environment, rejects newer versions from the stable metadata prefix as `NotSupported`, and verifies the exact catalog, database flags, metadata records, Track-pair and Track-to-manifest bijection, dictionary and Resource references, List parent acyclicity, and nonzero unique saved-order IDs before exposing `MusicLibrary` (returning `CorruptData` on any schema violation while treating List filter text as opaque data and permitting orphan dictionary or Resource rows).
 
 Once admitted, live read snapshots and iterators trust those invariants: absence and cursor end remain normal values, whereas a later native read fault or malformed row/broken cross-store binding aborts through the Core fatal facility ([Decision 0007](0007-unify-fatal-diagnostics-and-abort.md)).

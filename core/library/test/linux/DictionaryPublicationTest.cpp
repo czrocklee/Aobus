@@ -8,6 +8,7 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/WritableMusicLibrary.h>
 #include <ao/library/WriteTransaction.h>
@@ -60,6 +61,7 @@ namespace ao::library::test
     {
       CommitGate* writer = nullptr;
       ReaderProbe* reader = nullptr;
+      bool commitNotFoundPending = false;
     };
 
     ThreadProbes& threadProbes()
@@ -109,6 +111,13 @@ namespace ao::library::test
 
     int gatedCommit(::MDB_txn* transaction)
     {
+      // LMDB consumes the transaction handle even when commit fails.
+      if (std::exchange(threadProbes().commitNotFoundPending, false))
+      {
+        ::mdb_txn_abort(transaction);
+        return MDB_NOTFOUND;
+      }
+
       auto* const gate = std::exchange(threadProbes().writer, nullptr);
 
       if (gate == nullptr)
@@ -116,7 +125,6 @@ namespace ao::library::test
         return nativeCommit(transaction);
       }
 
-      // Native commit consumes the handle, so obtain the id before calling it.
       auto const transactionId = ::mdb_txn_id(transaction);
       auto const result = nativeCommit(transaction);
 
@@ -266,5 +274,32 @@ namespace ao::library::test
     CHECK(admitted.dictionary.texts == symbols);
     CHECK(admitted.dictionary.generation == initialGeneration + 1);
     CHECK(dictionary.generation() == initialGeneration + 1);
+  }
+
+  TEST_CASE("MusicLibrary - MDB_NOTFOUND at initialization commit reports corruption and permits retry")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto const checkRetry = [&](InitializationMode mode, InitializationStatus expected)
+    {
+      auto const clear = utility::ScopedRegistration{[] { threadProbes().commitNotFoundPending = false; }};
+      threadProbes().commitNotFoundPending = true;
+      auto const res = MusicLibrary::initialize(database, mode);
+      REQUIRE_FALSE(threadProbes().commitNotFoundPending);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::CorruptData);
+      CHECK(ao::test::requireValue(MusicLibrary::initialize(database, mode)) == expected);
+    };
+
+    SECTION("applying to a fresh database")
+    {
+      checkRetry(InitializationMode::Apply, InitializationStatus::Initialized);
+    }
+
+    SECTION("previewing an existing library")
+    {
+      REQUIRE(openTestMusicLibrary(database, database));
+      checkRetry(InitializationMode::Preview, InitializationStatus::AlreadyInitialized);
+    }
   }
 } // namespace ao::library::test

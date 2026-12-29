@@ -372,6 +372,7 @@ cc_test(
     ],
     linkopts = [
         "-Wl,--wrap=access",
+        "-Wl,--wrap=mdb_env_close",
         "-Wl,--wrap=mdb_stat",
         "-Wl,--wrap=mdb_txn_commit",
         "-Wl,--wrap=open",

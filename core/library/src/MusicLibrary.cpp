@@ -20,6 +20,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/FileManifestView.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListLayout.h>
@@ -115,6 +116,12 @@ namespace ao::library
       return std::unexpected{std::move(error)};
     }
 
+    enum class AdmissionPurpose : std::uint8_t
+    {
+      Session,
+      Initialization,
+    };
+
     Result<> checkStorageFiles(std::filesystem::path const& databasePath, LibrarySchemaPolicy const policy)
     {
       constexpr auto kDataFileName = std::string_view{"data.mdb"};
@@ -194,8 +201,43 @@ namespace ao::library
       return {};
     }
 
-    Result<detail::LockFile> lockDatabaseForOpen(std::filesystem::path const& databasePath,
-                                                 LibrarySchemaPolicy const policy)
+    Result<> checkDataFile(std::filesystem::path const& databasePath,
+                           LibrarySchemaPolicy const policy,
+                           AdmissionPurpose const purpose)
+    {
+      auto res = checkStorageFiles(databasePath, policy);
+
+      if (purpose == AdmissionPurpose::Session || res || res.error().code != Error::Code::NotFound)
+      {
+        return res;
+      }
+
+      auto probeRes = detail::lockWriterFile(
+        databasePath, detail::LockFile::Mode::Shared, detail::LockFile::Creation::RequireExisting);
+
+      if (!probeRes)
+      {
+        if (probeRes.error().code != Error::Code::NotFound)
+        {
+          return std::unexpected{std::move(probeRes.error())};
+        }
+
+        return res;
+      }
+
+      // Only a preview needs a single observation of missing data and writer availability.
+      return checkStorageFiles(databasePath, policy);
+    }
+
+    struct AdmissionLocks final
+    {
+      detail::LockFile openLock;
+      std::optional<detail::LockFile> optWriterLock = std::nullopt;
+    };
+
+    Result<AdmissionLocks> acquireAdmissionLocks(std::filesystem::path const& databasePath,
+                                                 LibrarySchemaPolicy const policy,
+                                                 AdmissionPurpose const purpose)
     {
       using Creation = detail::LockFile::Creation;
 
@@ -223,7 +265,7 @@ namespace ao::library
       {
         // A replacement may have created the permanent lock while we inspected the files.
         // Even a negative result is final only if the lock is still absent.
-        auto res = checkStorageFiles(databasePath, policy);
+        auto res = checkDataFile(databasePath, policy, purpose);
         lockRes = acquireOpenLock(databasePath, res ? Creation::CreateIfMissing : Creation::RequireExisting);
 
         if (!res && !lockRes && lockRes.error().code == Error::Code::NotFound)
@@ -234,15 +276,31 @@ namespace ao::library
 
       if (!lockRes)
       {
-        return lockRes;
+        return std::unexpected{std::move(lockRes.error())};
       }
 
-      if (auto res = checkStorageFiles(databasePath, policy); !res)
+      if (auto res = checkDataFile(databasePath, policy, purpose); !res)
       {
         return std::unexpected{std::move(res.error())};
       }
 
-      return lockRes;
+      auto locks = AdmissionLocks{.openLock = std::move(*lockRes)};
+
+      if (purpose == AdmissionPurpose::Initialization)
+      {
+        auto const mode = policy == LibrarySchemaPolicy::RequireExisting ? detail::LockFile::Mode::Shared
+                                                                         : detail::LockFile::Mode::Exclusive;
+        auto writerRes = detail::lockWriterFile(databasePath, mode);
+
+        if (!writerRes)
+        {
+          return std::unexpected{std::move(writerRes.error())};
+        }
+
+        locks.optWriterLock.emplace(std::move(*writerRes));
+      }
+
+      return locks;
     }
 
     std::uint32_t environmentFlagsFor(MusicLibrary::Options const& options)
@@ -1236,7 +1294,8 @@ namespace ao::library
 
   struct MusicLibrary::Impl final
   {
-    detail::LockFile openLock;
+    // Close the environment before releasing the writer guard, then the open lock.
+    AdmissionLocks locks;
     std::filesystem::path const musicRoot;
     std::filesystem::path const databasePath;
     lmdb::Environment env;
@@ -1250,7 +1309,7 @@ namespace ao::library
     DictionaryStore dictionary;
     FileManifestStore manifest;
 
-    Impl(detail::LockFile openLock,
+    Impl(AdmissionLocks locks,
          std::filesystem::path musicRoot,
          std::filesystem::path databasePath,
          lmdb::Environment env,
@@ -1263,7 +1322,7 @@ namespace ao::library
          lmdb::IntegerKeyDatabase resourcesDb,
          lmdb::IntegerKeyDatabase dictionaryDb,
          lmdb::ByteKeyDatabase manifestDb)
-      : openLock{std::move(openLock)}
+      : locks{std::move(locks)}
       , musicRoot{std::move(musicRoot)}
       , databasePath{std::move(databasePath)}
       , env{std::move(env)}
@@ -1278,12 +1337,13 @@ namespace ao::library
     {
     }
 
-    static Result<std::unique_ptr<Impl>> admit(std::filesystem::path musicRoot,
+    static Result<std::unique_ptr<Impl>> admit(AdmissionPurpose purpose,
+                                               std::filesystem::path musicRoot,
                                                std::filesystem::path databasePath,
                                                Options const& options,
                                                InitialLibraryCatalog& initialCatalog);
 
-    static Result<std::unique_ptr<Impl>> create(detail::LockFile openLock,
+    static Result<std::unique_ptr<Impl>> create(AdmissionLocks locks,
                                                 std::filesystem::path musicRoot,
                                                 std::filesystem::path databasePath,
                                                 Options const& options,
@@ -1352,7 +1412,7 @@ namespace ao::library
       auto const admittedSchema = std::move(*admittedSchemaRes);
       auto const& schema = admittedSchema.databases;
 
-      auto implPtr = std::make_unique<Impl>(std::move(openLock),
+      auto implPtr = std::make_unique<Impl>(std::move(locks),
                                             std::move(musicRoot),
                                             std::move(databasePath),
                                             std::move(*envRes),
@@ -1421,7 +1481,7 @@ namespace ao::library
                                           InitialLibraryCatalog* initialCatalog)
   {
     auto catalog = InitialLibraryCatalog::Unchecked;
-    auto res = Impl::admit(std::move(musicRoot), std::move(databasePath), options, catalog);
+    auto res = Impl::admit(AdmissionPurpose::Session, std::move(musicRoot), std::move(databasePath), options, catalog);
 
     if (initialCatalog != nullptr)
     {
@@ -1438,7 +1498,35 @@ namespace ao::library
     return library;
   }
 
-  Result<std::unique_ptr<MusicLibrary::Impl>> MusicLibrary::Impl::admit(std::filesystem::path musicRoot,
+  Result<InitializationStatus> MusicLibrary::initialize(std::filesystem::path databasePath,
+                                                        InitializationMode const mode,
+                                                        InitializationOptions const options)
+  {
+    auto catalog = InitialLibraryCatalog::Unchecked;
+    auto const storage = Options{
+      .pinnedMapBytes = options.pinnedMapBytes,
+      .flushCommits = options.flushCommits,
+      .schemaPolicy = mode == InitializationMode::Preview ? LibrarySchemaPolicy::RequireExisting
+                                                          : LibrarySchemaPolicy::InitializeIfEmpty,
+    };
+    auto res = Impl::admit(AdmissionPurpose::Initialization, {}, std::move(databasePath), storage, catalog);
+
+    if (!res)
+    {
+      if (mode == InitializationMode::Preview && res.error().code == Error::Code::NotFound)
+      {
+        return InitializationStatus::WouldInitialize;
+      }
+
+      return std::unexpected{std::move(res.error())};
+    }
+
+    return catalog == InitialLibraryCatalog::Empty ? InitializationStatus::Initialized
+                                                   : InitializationStatus::AlreadyInitialized;
+  }
+
+  Result<std::unique_ptr<MusicLibrary::Impl>> MusicLibrary::Impl::admit(AdmissionPurpose const purpose,
+                                                                        std::filesystem::path musicRoot,
                                                                         std::filesystem::path databasePath,
                                                                         Options const& options,
                                                                         InitialLibraryCatalog& initialCatalog)
@@ -1446,15 +1534,15 @@ namespace ao::library
     try
     {
       detail::resetOpenValidationMetrics();
-      auto openLockRes = lockDatabaseForOpen(databasePath, options.schemaPolicy);
+      auto locksRes = acquireAdmissionLocks(databasePath, options.schemaPolicy, purpose);
 
-      if (!openLockRes)
+      if (!locksRes)
       {
-        return std::unexpected{std::move(openLockRes.error())};
+        return std::unexpected{std::move(locksRes.error())};
       }
 
       auto implRes =
-        create(std::move(*openLockRes), std::move(musicRoot), std::move(databasePath), options, initialCatalog);
+        create(std::move(*locksRes), std::move(musicRoot), std::move(databasePath), options, initialCatalog);
 
       if (implRes || (options.schemaPolicy == LibrarySchemaPolicy::RequireExisting &&
                       initialCatalog == InitialLibraryCatalog::Empty))
