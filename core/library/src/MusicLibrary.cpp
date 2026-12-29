@@ -36,6 +36,7 @@
 #include <ao/lmdb/Transaction.h>
 #include <ao/utility/ByteView.h>
 #include <ao/utility/FileAllocation.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
 
@@ -85,52 +86,163 @@ namespace ao::library
     // payload, and no operation moves or removes it.
     constexpr std::string_view kOpenLockFileName = ".aobus-open.lock";
 
-    Result<detail::LockFile> acquireOpenLock(std::filesystem::path const& databasePath)
+    Result<detail::LockFile> acquireOpenLock(std::filesystem::path const& databasePath,
+                                             detail::LockFile::Creation const creation)
     {
       auto lockRes = detail::LockFile::acquire(
-        databasePath / utility::pathFromUtf8(kOpenLockFileName), detail::LockFile::Mode::Shared);
+        databasePath / utility::pathFromUtf8(kOpenLockFileName), detail::LockFile::Mode::Shared, creation);
 
       if (!lockRes && lockRes.error().code == Error::Code::ResourceBusy)
       {
         return makeError(Error::Code::ResourceBusy,
-                         std::format("The library at '{}' is being upgraded or rolled back by another Aobus process; "
+                         std::format("The library at {} is being upgraded or rolled back by another Aobus process; "
                                      "open it again when that has finished",
-                                     utility::pathToUtf8(databasePath)));
+                                     utility::quoteDiagnosticPath(databasePath)));
       }
 
       return lockRes;
     }
 
-    Result<> requireNonemptyDataFile(std::filesystem::path const& databasePath)
+    std::unexpected<Error> storageFailure(Error error)
     {
-      auto const dataPath = databasePath / utility::pathFromUtf8("data.mdb");
-      auto error = std::error_code{};
-      auto const status = std::filesystem::status(dataPath, error);
-      std::uintmax_t size = 0;
-
-      if (!error && std::filesystem::exists(status))
+      // Only the data-file gate and an empty main catalog can establish absence.
+      // A native miss during validation must not authorize initialization.
+      if (error.code == Error::Code::NotFound)
       {
-        if (!std::filesystem::is_regular_file(status))
+        error.code = Error::Code::CorruptData;
+      }
+
+      return std::unexpected{std::move(error)};
+    }
+
+    Result<> checkStorageFiles(std::filesystem::path const& databasePath, LibrarySchemaPolicy const policy)
+    {
+      constexpr auto kDataFileName = std::string_view{"data.mdb"};
+      constexpr auto kFiles = std::array{
+        kDataFileName,
+        kOpenLockFileName,
+        detail::WriterSessionLease::kFileName,
+        std::string_view{"lock.mdb"},
+      };
+      auto existing = std::vector<std::filesystem::path>{};
+      existing.reserve(kFiles.size());
+      bool hasNonemptyData = false;
+
+      for (auto const name : kFiles)
+      {
+        auto path = databasePath / utility::pathFromUtf8(name);
+        auto const typeRes = utility::inspectFileType(path);
+
+        if (!typeRes)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Expected a regular database file at '{}'", utility::pathToUtf8(dataPath)));
+          return std::unexpected{typeRes.error()};
         }
 
-        size = std::filesystem::file_size(dataPath, error);
+        if (*typeRes == std::filesystem::file_type::not_found)
+        {
+          continue;
+        }
+
+        if (*typeRes != std::filesystem::file_type::regular)
+        {
+          return makeError(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(path));
+        }
+
+        // Creating or writing any one of these files must not supply another's payload.
+        for (auto const& other : existing)
+        {
+          auto ec = std::error_code{};
+
+          if (std::filesystem::equivalent(path, other, ec))
+          {
+            return makeError(Error::Code::IoError,
+                             std::format("Library files must be distinct: {} and {}",
+                                         utility::quoteDiagnosticPath(path),
+                                         utility::quoteDiagnosticPath(other)));
+          }
+
+          if (ec)
+          {
+            return makeError(Error::Code::IoError,
+                             std::format("Cannot compare {} and {}: {}",
+                                         utility::quoteDiagnosticPath(path),
+                                         utility::quoteDiagnosticPath(other),
+                                         ec.message()));
+          }
+        }
+
+        if (name == kDataFileName)
+        {
+          auto const sizeRes = utility::readableFileSize(path);
+
+          if (!sizeRes)
+          {
+            return std::unexpected{sizeRes.error()};
+          }
+
+          hasNonemptyData = *sizeRes != 0;
+        }
+
+        existing.push_back(std::move(path));
       }
 
-      if (error && error != std::errc::no_such_file_or_directory)
-      {
-        return makeError(Error::Code::IoError,
-                         std::format("Failed to inspect '{}': {}", utility::pathToUtf8(dataPath), error.message()));
-      }
-
-      if (error || size == 0)
+      if (policy == LibrarySchemaPolicy::RequireExisting && !hasNonemptyData)
       {
         return makeError(Error::Code::NotFound, "no existing library database: data.mdb is missing or empty");
       }
 
       return {};
+    }
+
+    Result<detail::LockFile> lockDatabaseForOpen(std::filesystem::path const& databasePath,
+                                                 LibrarySchemaPolicy const policy)
+    {
+      using Creation = detail::LockFile::Creation;
+
+      if (auto res = utility::validateDirectoryPath(databasePath); !res)
+      {
+        return std::unexpected{std::move(res.error())};
+      }
+
+      if (policy != LibrarySchemaPolicy::RequireExisting)
+      {
+        auto ec = std::error_code{};
+        std::filesystem::create_directories(databasePath, ec);
+
+        if (ec)
+        {
+          return makeError(
+            Error::Code::IoError,
+            std::format("Cannot create directory {}: {}", utility::quoteDiagnosticPath(databasePath), ec.message()));
+        }
+      }
+
+      auto lockRes = acquireOpenLock(databasePath, Creation::RequireExisting);
+
+      if (!lockRes && lockRes.error().code == Error::Code::NotFound)
+      {
+        // A replacement may have created the permanent lock while we inspected the files.
+        // Even a negative result is final only if the lock is still absent.
+        auto res = checkStorageFiles(databasePath, policy);
+        lockRes = acquireOpenLock(databasePath, res ? Creation::CreateIfMissing : Creation::RequireExisting);
+
+        if (!res && !lockRes && lockRes.error().code == Error::Code::NotFound)
+        {
+          return std::unexpected{std::move(res.error())};
+        }
+      }
+
+      if (!lockRes)
+      {
+        return lockRes;
+      }
+
+      if (auto res = checkStorageFiles(databasePath, policy); !res)
+      {
+        return std::unexpected{std::move(res.error())};
+      }
+
+      return lockRes;
     }
 
     std::uint32_t environmentFlagsFor(MusicLibrary::Options const& options)
@@ -1124,7 +1236,6 @@ namespace ao::library
 
   struct MusicLibrary::Impl final
   {
-    // Declared first, so it is released only after the environment closes.
     detail::LockFile openLock;
     std::filesystem::path const musicRoot;
     std::filesystem::path const databasePath;
@@ -1167,29 +1278,17 @@ namespace ao::library
     {
     }
 
-    static Result<std::unique_ptr<Impl>> create(std::filesystem::path musicRoot,
+    static Result<std::unique_ptr<Impl>> admit(std::filesystem::path musicRoot,
+                                               std::filesystem::path databasePath,
+                                               Options const& options,
+                                               InitialLibraryCatalog& initialCatalog);
+
+    static Result<std::unique_ptr<Impl>> create(detail::LockFile openLock,
+                                                std::filesystem::path musicRoot,
                                                 std::filesystem::path databasePath,
                                                 Options const& options,
-                                                InitialLibraryCatalog* initialCatalog)
+                                                InitialLibraryCatalog& initialCatalog)
     {
-      detail::resetOpenValidationMetrics();
-
-      auto openLockRes = acquireOpenLock(databasePath);
-
-      if (!openLockRes)
-      {
-        return std::unexpected{openLockRes.error()};
-      }
-
-      if (options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
-      {
-        // An exclusive holder could have replaced the data file since preflight.
-        if (auto res = requireNonemptyDataFile(databasePath); !res)
-        {
-          return std::unexpected{std::move(res.error())};
-        }
-      }
-
       auto envRes =
         lmdb::Environment::open(databasePath,
                                 lmdb::Environment::Options{
@@ -1235,10 +1334,7 @@ namespace ao::library
       auto const mainDatabase = std::move(*mainDatabaseRes);
       auto const catalogEmpty = isCatalogEmpty(mainDatabase, *initializationTransactionRes);
 
-      if (initialCatalog != nullptr)
-      {
-        *initialCatalog = catalogEmpty ? InitialLibraryCatalog::Empty : InitialLibraryCatalog::Nonempty;
-      }
+      initialCatalog = catalogEmpty ? InitialLibraryCatalog::Empty : InitialLibraryCatalog::Nonempty;
 
       if (catalogEmpty && options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
       {
@@ -1256,7 +1352,7 @@ namespace ao::library
       auto const admittedSchema = std::move(*admittedSchemaRes);
       auto const& schema = admittedSchema.databases;
 
-      auto implPtr = std::make_unique<Impl>(std::move(*openLockRes),
+      auto implPtr = std::make_unique<Impl>(std::move(openLock),
                                             std::move(musicRoot),
                                             std::move(databasePath),
                                             std::move(*envRes),
@@ -1301,6 +1397,11 @@ namespace ao::library
         return std::unexpected{validationRes.error()};
       }
 
+      if (auto res = implPtr->initializationTransaction.commit(); !res)
+      {
+        return std::unexpected{std::move(res.error())};
+      }
+
       return implPtr;
     }
   };
@@ -1319,71 +1420,63 @@ namespace ao::library
                                           Options options,
                                           InitialLibraryCatalog* initialCatalog)
   {
+    auto catalog = InitialLibraryCatalog::Unchecked;
+    auto res = Impl::admit(std::move(musicRoot), std::move(databasePath), options, catalog);
+
     if (initialCatalog != nullptr)
     {
-      *initialCatalog = InitialLibraryCatalog::Unchecked;
+      *initialCatalog = catalog;
+    }
+
+    if (!res)
+    {
+      return std::unexpected{std::move(res.error())};
     }
 
     auto library = MusicLibrary{};
-
-    if (auto res = library.initialize(std::move(musicRoot), std::move(databasePath), options, initialCatalog); !res)
-    {
-      return std::unexpected{res.error()};
-    }
-
+    library._implPtr = std::move(*res);
     return library;
   }
 
-  Result<> MusicLibrary::initialize(std::filesystem::path musicRoot,
-                                    std::filesystem::path databasePath,
-                                    Options options,
-                                    InitialLibraryCatalog* initialCatalog)
+  Result<std::unique_ptr<MusicLibrary::Impl>> MusicLibrary::Impl::admit(std::filesystem::path musicRoot,
+                                                                        std::filesystem::path databasePath,
+                                                                        Options const& options,
+                                                                        InitialLibraryCatalog& initialCatalog)
   {
     try
     {
-      if (options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
+      detail::resetOpenValidationMetrics();
+      auto openLockRes = lockDatabaseForOpen(databasePath, options.schemaPolicy);
+
+      if (!openLockRes)
       {
-        if (auto res = requireNonemptyDataFile(databasePath); !res)
-        {
-          return res;
-        }
-      }
-      else
-      {
-        std::filesystem::create_directories(databasePath);
+        return std::unexpected{std::move(openLockRes.error())};
       }
 
-      auto implRes = Impl::create(std::move(musicRoot), std::move(databasePath), options, initialCatalog);
+      auto implRes =
+        create(std::move(*openLockRes), std::move(musicRoot), std::move(databasePath), options, initialCatalog);
 
-      if (!implRes)
+      if (implRes || (options.schemaPolicy == LibrarySchemaPolicy::RequireExisting &&
+                      initialCatalog == InitialLibraryCatalog::Empty))
       {
-        return std::unexpected{implRes.error()};
+        return implRes;
       }
 
-      auto implPtr = std::move(*implRes);
-
-      if (auto res = implPtr->initializationTransaction.commit(); !res)
-      {
-        return std::unexpected{res.error()};
-      }
-
-      _implPtr = std::move(implPtr);
-      return {};
+      return storageFailure(std::move(implRes.error()));
     }
     catch (lmdb::detail::TransactionFailure const& failure)
     {
-      // open() is the sole public recoverable constructor and must not leak the
-      // lexical transaction-unwind marker to its caller. The local Impl candidate
-      // has already been destroyed, aborting its initialization transaction.
-      return std::unexpected{failure.error()};
+      return storageFailure(failure.error());
     }
     catch (detail::LibraryException const& failure)
     {
-      return std::unexpected{failure.error()};
+      return storageFailure(failure.error());
     }
     catch (std::filesystem::filesystem_error const& ex)
     {
-      return makeError(Error::Code::IoError, ex.what());
+      return makeError(
+        Error::Code::IoError,
+        std::format("Cannot access {}: {}", utility::quoteDiagnosticPath(ex.path1()), ex.code().message()));
     }
   }
 

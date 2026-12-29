@@ -85,6 +85,7 @@ namespace ao::library
     ~MusicLibrary();
 
     static Result<MusicLibrary> open(std::filesystem::path musicRoot, std::filesystem::path databasePath);
+    /// With RequireExisting, NotFound means storage is absent or the main catalog is empty.
     static Result<MusicLibrary> open(std::filesystem::path musicRoot,
                                      std::filesystem::path databasePath,
                                      Options options,
@@ -130,10 +131,6 @@ namespace ao::library
   private:
     MusicLibrary() = default;
 
-    Result<> initialize(std::filesystem::path musicRoot,
-                        std::filesystem::path databasePath,
-                        Options options,
-                        InitialLibraryCatalog* initialCatalog);
     WriteTransaction beginWriteTransaction(WriteTransaction::Options options,
                                            std::shared_ptr<void const> writerSessionAnchorPtr);
 
