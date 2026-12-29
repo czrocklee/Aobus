@@ -47,7 +47,7 @@ namespace ao::tui::test
     CHECK_FALSE(std::filesystem::exists(root));
   }
 
-  TEST_CASE("LibraryStartup - missing schema recovery only suggests CLI scan for the default database")
+  TEST_CASE("LibraryStartup - missing schema recovery only suggests CLI init for the default database")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const root = std::filesystem::path{"Music folder"};
@@ -56,7 +56,9 @@ namespace ao::tui::test
 
     auto const recovery = missingSchemaDiagnostic(root, database);
     CHECK(recovery.contains("\"Music folder\""));
-    CHECK(recovery.contains("aobus -C . scan"));
+    CHECK(recovery.contains("\naobus -C . init\n"));
+    CHECK(recovery.contains("empty library"));
+    CHECK_FALSE(recovery.contains("aobus -C . scan"));
     CHECK_FALSE(recovery.contains("aobus -C \""));
     CHECK(missingSchemaDiagnostic(root, custom) ==
           i18n::requiredFormat(catalog, i18n::TuiMessageId::StartupMissingCustomSchema, {{"database", "\"custom\""}}));
@@ -74,7 +76,7 @@ namespace ao::tui::test
     auto const link = ao::test::SymlinkFixture{database, alias, ao::test::SymlinkType::Directory};
 #endif
     REQUIRE(std::filesystem::equivalent(alias, database));
-    CHECK(missingSchemaDiagnostic(temp.path(), alias).contains("aobus -C . scan"));
+    CHECK(missingSchemaDiagnostic(temp.path(), alias).contains("aobus -C . init"));
   }
 
 #ifdef _WIN32
@@ -96,7 +98,7 @@ namespace ao::tui::test
     REQUIRE(std::filesystem::create_directories(database));
     REQUIRE(std::filesystem::equivalent(extended, root));
     auto const recovery = missingSchemaDiagnostic(extended, database);
-    CHECK(recovery.contains("aobus -C . scan"));
+    CHECK(recovery.contains("aobus -C . init"));
     CHECK(recovery == missingSchemaDiagnostic(root, database));
 
     auto const device = std::filesystem::path{LR"(\\.\)" + root.native()};

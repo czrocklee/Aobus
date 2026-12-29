@@ -250,6 +250,28 @@ namespace ao::i18n::test
     }
   }
 
+  TEST_CASE("MessageCatalog - TUI recovery separates CLI initialization from the optional TUI scan")
+  {
+    for (auto const& locale : availableCatalogLocales())
+    {
+      INFO(locale.tag);
+      auto const catalogRes = MessageCatalog::create(locale.tag);
+      REQUIRE(catalogRes);
+      auto const recoveryRes = catalogRes->format(
+        TuiMessageId::StartupMissingSchema, {{"root", "/music"}, {"database", "/db"}, {"command", "COMMAND"}});
+      REQUIRE(recoveryRes);
+      CHECK(recoveryRes->locale == locale.tag);
+      CHECK(recoveryRes->text.contains("\nCOMMAND\n"));
+      CHECK(recoveryRes->text.contains(":scan"));
+
+      auto const customRes = catalogRes->format(TuiMessageId::StartupMissingCustomSchema, {{"database", "/custom"}});
+      REQUIRE(customRes);
+      CHECK(customRes->locale == locale.tag);
+      CHECK(customRes->text.contains("--database"));
+      CHECK_FALSE(customRes->text.contains("aobus -C"));
+    }
+  }
+
   TEST_CASE("MessageCatalog - layout save errors localize the reason and preserve the preference diagnostic")
   {
     for (auto const& locale : availableCatalogLocales())

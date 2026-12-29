@@ -37,9 +37,9 @@ The TUI checks paths without writing, but the prompt does not guarantee that cre
 
 Confirmation requires terminal output and interactive input. On POSIX, redirected standard input uses `/dev/tty` instead. If the creation prompt cannot be shown or input ends before a complete answer, the TUI exits nonzero without creating the library. After creation, a separate prompt offers the first `:scan`. End of input (`Ctrl+D` on an empty line on POSIX) at this second prompt skips the scan and opens the library.
 
-For noninteractive setup use `aobus -C /music scan` (default database only). Recovery depends on the database location:
+For noninteractive setup, run `aobus -C /music init` to create an empty library at the default database path. Run `aobus -C /music scan` afterward to index the music. Recovery depends on the database location:
 
-- **Default database:** If the TUI reports a missing library schema and suggests a scan, enter the music folder it shows, run `aobus -C . scan`, then reopen the TUI. On Windows, use an [ordinary drive path](../cli/command.md#global-options) for the working directory.
+- **Default database:** If the TUI reports a missing library schema and suggests `init`, enter the music folder it shows, run `aobus -C . init`, then reopen the TUI. Run `:scan` when you want to index the music. On Windows, use an [ordinary drive path](../cli/command.md#global-options) for the working directory.
 - **Custom database:** Check `--database`. If initialization failed, fix the error and retry. Choose a fresh path only if the retry reports a missing schema. A writer conflict alone does not require a new database.
 
 Per-library List navigation visibility, column layouts, and presentation preferences always use `<root>/.aobus/tui_layout.yaml` (not relocated by `--config`). Startup exits with a diagnostic if it cannot prepare the workspace configuration directory or if `--config` aliases `tui_layout.yaml` or global `<config>/tui.yaml`.

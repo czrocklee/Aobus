@@ -8,8 +8,8 @@ ja:table {
     tui_startup_create_library { "音楽フォルダー: {root}\nデータベース: {database}\n上記のパスを使って Aobus ライブラリを作成しますか？ [y/N]" }
     tui_startup_scan_library { "今すぐライブラリをスキャンしますか？後で :scan を実行することもできます。 [y/N]" }
     tui_startup_terminal_required { "起動時の確認には、入力と出力の両方に対話型端末が必要です。" }
-    tui_startup_missing_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\n音楽フォルダー {root} で次のコマンドを実行してください。\n{command}\n実行後、TUI を開き直してください。" }
-    tui_startup_missing_custom_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\nCLI はスキャン結果を既定のデータベースにのみ書き込みます。\n--database を確認するか、新しいパスを選んでライブラリを作成してください。" }
+    tui_startup_missing_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\n空のライブラリを作成するには、音楽フォルダー {root} に移動してから、次のコマンドを実行してください。\n{command}\nTUI を開き直すと、:scan で音楽ファイルのインデックスを作成できます。" }
+    tui_startup_missing_custom_schema { "{database} に Aobus ライブラリのスキーマが見つかりませんでした。\n既存のライブラリを開くには、--database で指定したパスを確認してください。\nCLI でライブラリを作成できるのは、既定のデータベースパスのみです。\n別の場所に作成するには、未使用のディレクトリを指定して TUI を起動し、確認メッセージに従ってください。" }
     track_field_recording_date { "録音日" }
     track_sort_recording_year { "録音年" }
     track_credits_heading { "クレジット" }

@@ -8,8 +8,8 @@ root:table {
     tui_startup_create_library { "Music folder: {root}\nDatabase: {database}\nCreate an Aobus library using these paths? [y/N]" }
     tui_startup_scan_library { "Scan the library now? You can also run :scan later. [y/N]" }
     tui_startup_terminal_required { "Startup confirmation requires an interactive terminal for both input and output." }
-    tui_startup_missing_schema { "No Aobus library schema was found in {database}.\nRun the following command from the music folder {root}:\n{command}\nThen reopen the TUI." }
-    tui_startup_missing_custom_schema { "No Aobus library schema was found in {database}.\nThe CLI writes scan results only to the default database.\nCheck --database or choose a fresh path to create a library." }
+    tui_startup_missing_schema { "No Aobus library schema was found in {database}.\nTo create an empty library, switch to the music folder {root} and run this command:\n{command}\nThen reopen the TUI. You can run :scan to index your music." }
+    tui_startup_missing_custom_schema { "No Aobus library schema was found in {database}.\nTo open an existing library, check the --database path.\nThe CLI can create libraries only at the default database path.\nTo create one elsewhere, specify an unused directory and confirm creation in the TUI." }
     track_field_recording_date { "Recording Date" }
     track_sort_recording_year { "Recording Year" }
     track_credits_heading { "Credits" }
