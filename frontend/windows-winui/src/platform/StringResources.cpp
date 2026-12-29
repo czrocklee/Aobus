@@ -111,7 +111,8 @@ namespace ao::winui
     catch (winrt::hresult_error const& error)
     {
       return makeFailure(Error::Code::InitFailed,
-                         "Could not configure the WinUI resource language: " + winrt::to_string(error.message()));
+                         "Could not configure the WinUI resource language: {}",
+                         winrt::to_string(error.message()));
     }
   }
 

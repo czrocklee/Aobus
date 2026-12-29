@@ -63,7 +63,7 @@ namespace ao::utility
 
         if (isMissing(status, error))
         {
-          return makeFailure(Error::Code::IoError, "Cannot resolve " + quoteDiagnosticPath(path));
+          return makeFailure(Error::Code::IoError, "Cannot resolve {}", quoteDiagnosticPath(path));
         }
       }
     }
@@ -107,7 +107,7 @@ namespace ao::utility
         continue;
       }
 
-      return makeFailure(Error::Code::IoError, "Not a directory: " + quoteDiagnosticPath(directory));
+      return makeFailure(Error::Code::IoError, "Not a directory: {}", quoteDiagnosticPath(directory));
     }
 
     if (unresolvedParent)
@@ -128,7 +128,7 @@ namespace ao::utility
 
     if (!detail::hasReadAccess(path))
     {
-      return makeFailure(Error::Code::IoError, "Cannot read " + quoteDiagnosticPath(path));
+      return makeFailure(Error::Code::IoError, "Cannot read {}", quoteDiagnosticPath(path));
     }
 
     auto error = std::error_code{};

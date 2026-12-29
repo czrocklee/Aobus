@@ -422,13 +422,13 @@ namespace ao::audio
       if (mh == nullptr)
       {
         detail::throwDecoderError(
-          Error::Code::InitFailed, std::string{"Failed to create MP3 handle: "} + ::mpg123_plain_strerror(initErr));
+          Error::Code::InitFailed, "Failed to create MP3 handle: {}", ::mpg123_plain_strerror(initErr));
       }
 
       if (int const err = ::mpg123_format_none(mh); err != MPG123_OK)
       {
         detail::throwDecoderError(
-          Error::Code::InitFailed, "Failed to reset MP3 output formats: " + mpg123ErrorMessage(mh, err));
+          Error::Code::InitFailed, "Failed to reset MP3 output formats: {}", mpg123ErrorMessage(mh, err));
       }
 
       // Decode one stable native format. The shared output adapter performs all
@@ -438,7 +438,7 @@ namespace ao::audio
       if (int const err = ::mpg123_format2(mh, 0, MPG123_MONO | MPG123_STEREO, kEncoding); err != MPG123_OK)
       {
         detail::throwDecoderError(
-          Error::Code::NotSupported, "Unsupported MP3 output format: " + mpg123ErrorMessage(mh, err));
+          Error::Code::NotSupported, "Unsupported MP3 output format: {}", mpg123ErrorMessage(mh, err));
       }
     }
 
@@ -452,20 +452,22 @@ namespace ao::audio
 
       if (int const err = ::mpg123_open_handle(mh, this); err != MPG123_OK)
       {
-        detail::throwDecoderError(Error::Code::InitFailed, "Failed to open MP3 handle: " + mpg123ErrorMessage(mh, err));
+        detail::throwDecoderError(
+          Error::Code::InitFailed, "Failed to open MP3 handle: {}", mpg123ErrorMessage(mh, err));
       }
 
       if (int const err = ::mpg123_scan(mh); err != MPG123_OK)
       {
         detail::throwDecoderError(
-          Error::Code::DecodeFailed, "Failed to scan MP3 stream: " + mpg123ErrorMessage(mh, err));
+          Error::Code::DecodeFailed, "Failed to scan MP3 stream: {}", mpg123ErrorMessage(mh, err));
       }
 
       if (auto const actualOffset = ::mpg123_seek(mh, 0, SEEK_SET); actualOffset != 0)
       {
         int const error = actualOffset < 0 ? static_cast<std::int32_t>(actualOffset) : MPG123_ERR;
-        detail::throwDecoderError(
-          Error::Code::DecodeFailed, "Failed to restore MP3 stream start after scan: " + mpg123ErrorMessage(mh, error));
+        detail::throwDecoderError(Error::Code::DecodeFailed,
+                                  "Failed to restore MP3 stream start after scan: {}",
+                                  mpg123ErrorMessage(mh, error));
       }
     }
 
@@ -516,7 +518,7 @@ namespace ao::audio
       if (int const err = ::mpg123_getformat2(mh, &rate, &channels, &encoding, 0); err != MPG123_OK)
       {
         detail::throwDecoderError(
-          Error::Code::DecodeFailed, "Failed to get MP3 format: " + mpg123ErrorMessage(mh, err));
+          Error::Code::DecodeFailed, "Failed to get MP3 format: {}", mpg123ErrorMessage(mh, err));
       }
 
       if (encoding != MPG123_ENC_SIGNED_16)
@@ -679,7 +681,7 @@ namespace ao::audio
       if (int const err = ::mpg123_param(mh, MPG123_PREFRAMES, indexed.seekPreframes, 0.0); err != MPG123_OK)
       {
         detail::throwDecoderError(
-          Error::Code::InitFailed, "Failed to configure MP3 seek preroll: " + mpg123ErrorMessage(mh, err));
+          Error::Code::InitFailed, "Failed to configure MP3 seek preroll: {}", mpg123ErrorMessage(mh, err));
       }
 
       mixedLayerSeekLead = indexed.mixedLayerSeekLead;
@@ -756,7 +758,7 @@ namespace ao::audio
         else if (err != MPG123_OK && err != MPG123_NEW_FORMAT)
         {
           detail::throwDecoderError(
-            Error::Code::DecodeFailed, "MP3 decode error: " + mpg123ErrorMessage(impl->mh, err));
+            Error::Code::DecodeFailed, "MP3 decode error: {}", mpg123ErrorMessage(impl->mh, err));
         }
 
         if (err == MPG123_NEW_FORMAT || done != 0)
@@ -859,8 +861,9 @@ namespace ao::audio
       if (int const err = ::mpg123_replace_reader_handle(_implPtr->mh, Impl::readCb, Impl::lseekCb, nullptr);
           err != MPG123_OK)
       {
-        detail::throwDecoderError(
-          Error::Code::InitFailed, "Failed to configure MP3 input callbacks: " + mpg123ErrorMessage(_implPtr->mh, err));
+        detail::throwDecoderError(Error::Code::InitFailed,
+                                  "Failed to configure MP3 input callbacks: {}",
+                                  mpg123ErrorMessage(_implPtr->mh, err));
       }
 
       // 128 KiB growth quanta reduce reallocations; completeness is checked before any role is published.
@@ -936,7 +939,7 @@ namespace ao::audio
         if (actualOffset < 0)
         {
           return makeFailure(
-            Error::Code::SeekFailed, "MP3 seek failed: " + mpg123ErrorMessage(_implPtr->mh, MPG123_ERR));
+            Error::Code::SeekFailed, "MP3 seek failed: {}", mpg123ErrorMessage(_implPtr->mh, MPG123_ERR));
         }
 
         auto const firstFrame = lead != 0 ? std::max(sampleOffset, actualOffset) : actualOffset;

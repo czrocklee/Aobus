@@ -219,7 +219,7 @@ namespace ao::utility
 
       if (ec)
       {
-        return makeFailure(Error::Code::IoError, "Cannot determine the current directory: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Cannot determine the current directory: {}", ec.message());
       }
 
       return fileAccessPath(cwd / *spellingRes);
@@ -273,8 +273,8 @@ namespace ao::utility
 
     if (ec)
     {
-      return makeFailure(Error::Code::IoError,
-                         "Failed to resolve disk path '" + pathToUtf8(ordinaryFilePath(path)) + "': " + ec.message());
+      return makeFailure(
+        Error::Code::IoError, "Failed to resolve disk path '{}': {}", pathToUtf8(ordinaryFilePath(path)), ec.message());
     }
 
     return ordinaryFilePath(resolved);

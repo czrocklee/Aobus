@@ -21,8 +21,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -54,11 +52,6 @@ namespace ao::i18n
         case U_INVALID_FORMAT_ERROR: return Error::Code::CorruptData;
         default: return Error::Code::InitFailed;
       }
-    }
-
-    std::unexpected<Error> makeIcuError(std::string_view const operation, UErrorCode const status)
-    {
-      return makeFailure(transliterationErrorCode(status), "{}: {}", operation, ::u_errorName(status));
     }
 
     bool isKana(UChar32 const scalar) noexcept
@@ -181,7 +174,10 @@ namespace ao::i18n
 
       if (U_FAILURE(status) != 0 || transliteratorPtr == nullptr)
       {
-        return makeIcuError(std::format("Could not construct ICU transform '{}'", identifier), status);
+        return makeFailure(transliterationErrorCode(status),
+                           "Could not construct ICU transform '{}': {}",
+                           identifier,
+                           ::u_errorName(status));
       }
 
       return transliteratorPtr;

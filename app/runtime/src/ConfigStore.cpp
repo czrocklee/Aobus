@@ -17,8 +17,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
-#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -164,13 +164,15 @@ namespace ao::rt
                        currentVersion);
   }
 
-  Error ConfigStore::withGroupContext(Error error, std::string_view operation, std::string_view group)
+  std::unexpected<Error> ConfigStore::groupFailure(Error const& error,
+                                                   std::string_view operation,
+                                                   std::string_view group)
   {
-    error.message = std::format("Failed to {} config group '{}': {}",
-                                operation,
-                                yaml::boundedErrorContext(group),
-                                yaml::boundedErrorContext(error.message));
-    return error;
+    return makeFailure(error,
+                       "Failed to {} config group '{}': {}",
+                       operation,
+                       yaml::boundedErrorContext(group),
+                       yaml::boundedErrorContext(error.message));
   }
 
   Result<> ConfigStore::ensureLoaded()

@@ -178,6 +178,16 @@ FILE "C:\old rip\disc.wav" WAVE
     CHECK(parsedRes.error().message == "CUE line 1: Unknown CUE directive 'UNKNOWN\\x1B[2J\\x7F'");
   }
 
+  TEST_CASE("CUE sheet - invalid UTF-8 retains the validator's diagnostic and location")
+  {
+    auto const parsedRes = parseSheet("REM \xFF");
+    REQUIRE_FALSE(parsedRes);
+    CHECK(parsedRes.error().code == Error::Code::InvalidInput);
+    CHECK(parsedRes.error().message == "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. "
+                                       "Invalid UTF-8 sequence at byte 4");
+    CHECK(std::string_view{parsedRes.error().location.file_name()}.ends_with("UnicodeText.cpp"));
+  }
+
   TEST_CASE("CUE sheet - invalid UTF-8 requests an explicit UTF-8 save")
   {
     for (auto const invalid : {

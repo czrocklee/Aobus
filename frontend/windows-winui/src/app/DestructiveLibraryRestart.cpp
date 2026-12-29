@@ -8,7 +8,6 @@
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <exception>
-#include <format>
 #include <string_view>
 #include <utility>
 
@@ -16,14 +15,6 @@ namespace ao::winui
 {
   namespace
   {
-    Error missingOperation(std::string_view const name)
-    {
-      return Error{
-        .code = Error::Code::InvalidState,
-        .message = std::format("Destructive restart operation '{}' is missing", name),
-      };
-    }
-
     std::string_view missingOperationName(DestructiveLibraryRestartOperations const& operations)
     {
       if (!operations.prepareActiveGraph)
@@ -84,7 +75,8 @@ namespace ao::winui
   {
     if (auto const missingName = missingOperationName(operations); !missingName.empty())
     {
-      report(operations.reportLaunchFailure, missingOperation(missingName));
+      report(operations.reportLaunchFailure,
+             makeError(Error::Code::InvalidState, "Destructive restart operation '{}' is missing", missingName));
       exitProcess(operations.exitProcess);
       return DestructiveLibraryRestartOutcome::LaunchFailed;
     }

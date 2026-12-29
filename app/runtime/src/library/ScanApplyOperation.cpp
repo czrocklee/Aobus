@@ -65,7 +65,7 @@ namespace ao::rt
       {
         if (ec)
         {
-          return makeFailure(Error::Code::IoError, "Failed to inspect file during scan revalidation: " + ec.message());
+          return makeFailure(Error::Code::IoError, "Failed to inspect file during scan revalidation: {}", ec.message());
         }
 
         return makeFailure(Error::Code::NotFound, "File is no longer a regular file during scan revalidation");
@@ -75,16 +75,16 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeFailure(Error::Code::IoError, "Failed to read file size during scan revalidation: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Failed to read file size during scan revalidation: {}", ec.message());
       }
 
       auto const timestampRes = library::lastWriteTimestamp(path);
 
       if (!timestampRes)
       {
-        auto error = timestampRes.error();
-        error.message = "Failed to read modification time during scan revalidation: " + error.message;
-        return makeFailure(std::move(error));
+        return makeFailure(timestampRes.error(),
+                           "Failed to read modification time during scan revalidation: {}",
+                           timestampRes.error().message);
       }
 
       return FileFacts{

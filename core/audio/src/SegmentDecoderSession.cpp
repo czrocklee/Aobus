@@ -145,8 +145,7 @@ namespace ao::audio
     private:
       Result<PcmBlock> failDecode() noexcept
       {
-        _optError =
-          Error{.code = Error::Code::DecodeFailed, .message = "Carrier ended early or returned invalid segment PCM"};
+        _optError = makeError(Error::Code::DecodeFailed, "Carrier ended early or returned invalid segment PCM");
         return makeFailure(*_optError);
       }
 

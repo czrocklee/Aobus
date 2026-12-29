@@ -147,10 +147,7 @@ namespace ao::uimodel
       // The workflow reports an applied plan or a failure; an actionable plan
       // with neither means the two disagree, which no message can paper over.
       outcome.verdict = LibraryScanVerdict::Failed;
-      outcome.optError = Error{
-        .code = Error::Code::InvalidState,
-        .message = "The scan found changes to apply but reported no result",
-      };
+      outcome.optError = makeError(Error::Code::InvalidState, "The scan found changes to apply but reported no result");
       return outcome;
     }
 

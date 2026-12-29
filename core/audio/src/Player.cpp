@@ -32,7 +32,6 @@
 #include <mutex>
 #include <optional>
 #include <stop_token>
-#include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -734,7 +733,7 @@ namespace ao::audio
           !profiles.empty() && !std::ranges::contains(profiles, profile, &BackendProvider::ProfileDescriptor::id))
       {
         holdOutputRequest(selection);
-        return makeFailure(Error::Code::NotSupported, "Output profile is unavailable: " + profile.raw());
+        return makeFailure(Error::Code::NotSupported, "Output profile is unavailable: {}", profile.raw());
       }
 
       provider = &candidate;
@@ -744,7 +743,7 @@ namespace ao::audio
     if (provider == nullptr)
     {
       holdOutputRequest(selection);
-      return makeFailure(Error::Code::NotFound, "No provider registered for backend " + backend.raw());
+      return makeFailure(Error::Code::NotFound, "No provider registered for backend {}", backend.raw());
     }
 
     auto optDevice = findOutputDevice(backend, deviceId);
@@ -768,7 +767,7 @@ namespace ao::audio
     if (!newBackendPtr)
     {
       holdOutputRequest(selection);
-      return makeFailure(Error::Code::NotSupported, "Output routing mode is unavailable for backend " + backend.raw());
+      return makeFailure(Error::Code::NotSupported, "Output routing mode is unavailable for backend {}", backend.raw());
     }
 
     optPendingOutputDeviceSelection.reset();

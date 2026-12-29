@@ -38,7 +38,7 @@ namespace ao::yaml
   {
     if (!node.is_map())
     {
-      return makeFailure(Error::Code::FormatRejected, boundedErrorContext(context) + " must be a mapping");
+      return makeFailure(Error::Code::FormatRejected, "{} must be a mapping", boundedErrorContext(context));
     }
 
     return {};
@@ -48,7 +48,7 @@ namespace ao::yaml
   {
     if (!node.is_seq())
     {
-      return makeFailure(Error::Code::FormatRejected, boundedErrorContext(context) + " must be a sequence");
+      return makeFailure(Error::Code::FormatRejected, "{} must be a sequence", boundedErrorContext(context));
     }
 
     return {};
@@ -72,19 +72,19 @@ namespace ao::yaml
       if (!child.has_key())
       {
         return makeFailure(
-          Error::Code::FormatRejected, boundedErrorContext(context) + " contains an entry without a key");
+          Error::Code::FormatRejected, "{} contains an entry without a key", boundedErrorContext(context));
       }
 
       auto const key = keyView(child);
 
       if (!seenKeys.insert(key).second)
       {
-        return makeFailure(Error::Code::FormatRejected, fieldContext(context, key) + " appears more than once");
+        return makeFailure(Error::Code::FormatRejected, "{} appears more than once", fieldContext(context, key));
       }
 
       if (unknownKeyPolicy == UnknownKeyPolicy::Reject && !std::ranges::contains(allowedKeys, key))
       {
-        return makeFailure(Error::Code::FormatRejected, fieldContext(context, key) + " is not supported");
+        return makeFailure(Error::Code::FormatRejected, "{} is not supported", fieldContext(context, key));
       }
     }
 
@@ -97,7 +97,7 @@ namespace ao::yaml
 
     if (!child.readable())
     {
-      return makeFailure(Error::Code::FormatRejected, fieldContext(context, key) + " is required");
+      return makeFailure(Error::Code::FormatRejected, "{} is required", fieldContext(context, key));
     }
 
     return child;
@@ -117,7 +117,7 @@ namespace ao::yaml
       return *optId;
     }
 
-    return makeFailure(Error::Code::FormatRejected, boundedErrorContext(context) + " must be a UUID");
+    return makeFailure(Error::Code::FormatRejected, "{} must be a UUID", boundedErrorContext(context));
   }
 
   ryml::NodeRef appendChild(ryml::NodeRef node, std::string_view key)

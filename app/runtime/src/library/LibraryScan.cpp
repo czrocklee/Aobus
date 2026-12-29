@@ -367,8 +367,9 @@ namespace ao::rt
       if (ec)
       {
         return makeFailure(Error::Code::IoError,
-                           "Failed to continue filesystem walk at " +
-                             utility::pathToUtf8(utility::ordinaryFilePath(entryPath)) + ": " + ec.message());
+                           "Failed to continue filesystem walk at {}: {}",
+                           utility::pathToUtf8(utility::ordinaryFilePath(entryPath)),
+                           ec.message());
       }
 
       return {};
@@ -1299,12 +1300,13 @@ namespace ao::rt
     {
       if (rootEc)
       {
-        return makeFailure(
-          Error::Code::IoError,
-          "Failed to inspect library root path " + utility::pathToUtf8(root) + ": " + rootEc.message());
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect library root path {}: {}",
+                           utility::pathToUtf8(root),
+                           rootEc.message());
       }
 
-      return makeFailure(Error::Code::NotFound, "Library root path does not exist: " + utility::pathToUtf8(root));
+      return makeFailure(Error::Code::NotFound, "Library root path does not exist: {}", utility::pathToUtf8(root));
     }
 
     auto rootEc = std::error_code{};
@@ -1313,7 +1315,9 @@ namespace ao::rt
     if (rootEc)
     {
       return makeFailure(Error::Code::IoError,
-                         "Failed to resolve library root path " + utility::pathToUtf8(root) + ": " + rootEc.message());
+                         "Failed to resolve library root path {}: {}",
+                         utility::pathToUtf8(root),
+                         rootEc.message());
     }
 
     auto const snapshot = capturePlanSnapshot(_library, stopToken);
@@ -1334,7 +1338,7 @@ namespace ao::rt
     if (ec)
     {
       return makeFailure(
-        Error::Code::IoError, "Failed to start filesystem walk of " + utility::pathToUtf8(root) + ": " + ec.message());
+        Error::Code::IoError, "Failed to start filesystem walk of {}: {}", utility::pathToUtf8(root), ec.message());
     }
 
     while (it != std::filesystem::recursive_directory_iterator{})

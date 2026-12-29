@@ -134,7 +134,7 @@ Return the value for `ao::Result<T>` success or `{}` for `ao::Result<>` success.
 When migrating failure returns, replace `return makeError(...);` with `return makeFailure(...);` even if the old call compiles. For `Result<Error>`, returning a bare `Error` signals **success**.
 
 - For a new failure, pass the message directly: `makeFailure(code, message)`. Braces are literal without format arguments. Convert a `std::string_view` to `std::string{view}` for a plain message.
-- Pass a checked format string and its arguments directly to either factory or a module's `throw*Error` helper, as in `makeFailure(code, "Invalid track {}", id)`. Do not nest `std::format` calls. Use `ao::ErrorFormat<Args...>` in variadic helpers that capture the caller's location.
+- Pass a checked format string and its arguments directly to either factory or a module's `throw*Error` helper, as in `makeFailure(code, "Invalid track {}", id)`. Do not concatenate message fragments or nest `std::format` calls. Use `ao::ErrorFormat<Args...>` in variadic helpers that capture the caller's location.
 - Propagate an error with `makeFailure(res.error())`. To add context, use `makeFailure(error, "Failed to load: {}", error.message)`. Both preserve the error code and original location.
 - When a boundary must change the code, pass the original location **after** a plain message (`makeFailure(code, error.message, error.location)`) or **before** a format string (`makeFailure(code, error.location, "Track {}: {}", id, error.message)`). The same argument order applies to `makeError`.
 

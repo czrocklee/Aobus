@@ -101,7 +101,7 @@ namespace ao::utility::test
     {
       if (state.failureStage == stage)
       {
-        return makeFailure(Error::Code::IoError, std::string{failureStageName(stage)} + " failure");
+        return makeFailure(Error::Code::IoError, "{} failure", failureStageName(stage));
       }
 
       return {};

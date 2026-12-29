@@ -131,7 +131,7 @@ namespace ao::yaml
 
     if (!tryReadScalar(node, *parsedRes))
     {
-      return makeFailure(Error::Code::FormatRejected, boundedErrorContext(context) + " must be a valid scalar");
+      return makeFailure(Error::Code::FormatRejected, "{} must be a valid scalar", boundedErrorContext(context));
     }
 
     return parsedRes;

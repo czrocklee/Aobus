@@ -1466,7 +1466,7 @@ namespace ao::audio
                                             .itemId = optFailedItem->id,
                                             .input = optFailedItem->input,
                                             .generation = event.playbackGeneration,
-                                            .error = Error{.code = Error::Code::IoError, .message = event.message},
+                                            .error = makeError(Error::Code::IoError, event.message),
                                             .recoverable = false,
                                           });
       }

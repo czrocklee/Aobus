@@ -123,7 +123,7 @@ namespace ao::rt
 
       if (fileEc)
       {
-        return makeFailure(Error::Code::IoError, "Failed to inspect track file: " + fileEc.message());
+        return makeFailure(Error::Code::IoError, "Failed to inspect track file: {}", fileEc.message());
       }
 
       if (!timestampRes)
@@ -161,7 +161,7 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeFailure(Error::Code::IoError, "Failed to revalidate track file: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Failed to revalidate track file: {}", ec.message());
       }
 
       auto const timestampRes = library::lastWriteTimestamp(targetRes->fullPath);

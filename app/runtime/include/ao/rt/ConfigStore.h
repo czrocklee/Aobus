@@ -11,6 +11,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -159,7 +160,7 @@ namespace ao::rt
 
       if (!deserializedRes)
       {
-        return makeFailure(withGroupContext(deserializedRes.error(), "deserialize", group));
+        return groupFailure(deserializedRes.error(), "deserialize", group);
       }
 
       value = std::move(*deserializedRes);
@@ -167,7 +168,7 @@ namespace ao::rt
     }
 
   private:
-    static Error withGroupContext(Error error, std::string_view operation, std::string_view group);
+    static std::unexpected<Error> groupFailure(Error const& error, std::string_view operation, std::string_view group);
     Result<> checkGroupReplacement(std::string_view group) const;
 
     /// Fails as `NotSupported`, and remembers @p group, when its stored `version` exceeds @p currentVersion.
@@ -200,7 +201,7 @@ namespace ao::rt
 
       if (auto const res = schema.serialize(output, value); !res)
       {
-        return makeFailure(withGroupContext(res.error(), "serialize", group));
+        return groupFailure(res.error(), "serialize", group);
       }
 
       if constexpr (ProtectedConfigSchema<Schema, T>)

@@ -430,9 +430,9 @@ namespace ao::i18n::detail
           continue;
         }
 
-        return makeFailure(
-          Error::Code::FormatRejected,
-          "WinUI positional resource references unknown message id '" + std::string{positional.messageId} + "'");
+        return makeFailure(Error::Code::FormatRejected,
+                           "WinUI positional resource references unknown message id '{}'",
+                           positional.messageId);
       }
 
       auto projectedRes = projectWinUiPositionalPattern(source->pattern, positional.argumentName);
@@ -464,8 +464,8 @@ namespace ao::i18n::detail
           continue;
         }
 
-        return makeFailure(Error::Code::FormatRejected,
-                           "WinUI resource alias references unknown message id '" + std::string{alias.messageId} + "'");
+        return makeFailure(
+          Error::Code::FormatRejected, "WinUI resource alias references unknown message id '{}'", alias.messageId);
       }
 
       auto signatureRes = messageArgumentSignature(source->pattern);
@@ -477,15 +477,15 @@ namespace ao::i18n::detail
 
       if (!signatureRes->empty())
       {
-        return makeFailure(
-          Error::Code::FormatRejected,
-          "WinUI resource alias has an incompatible message signature for '" + std::string{alias.messageId} + "'");
+        return makeFailure(Error::Code::FormatRejected,
+                           "WinUI resource alias has an incompatible message signature for '{}'",
+                           alias.messageId);
       }
 
       if (std::ranges::contains(result, alias.resourceId, &CatalogMessage::id))
       {
-        return makeFailure(Error::Code::FormatRejected,
-                           "WinUI resource alias collides with message id '" + std::string{alias.resourceId} + "'");
+        return makeFailure(
+          Error::Code::FormatRejected, "WinUI resource alias collides with message id '{}'", alias.resourceId);
       }
 
       result.push_back({.id = std::string{alias.resourceId}, .pattern = source->pattern});

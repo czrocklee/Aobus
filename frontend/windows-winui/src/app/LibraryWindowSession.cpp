@@ -23,21 +23,10 @@
 #include <memory>
 #include <new>
 #include <optional>
-#include <string_view>
 #include <utility>
 
 namespace ao::winui
 {
-  namespace
-  {
-    using winrt::Microsoft::UI::Xaml::Window;
-
-    Error hresultError(std::string_view const operation, winrt::hresult_error const& error)
-    {
-      return makeError(Error::Code::InitFailed, "{}: {}", operation, winrt::to_string(error.message()));
-    }
-  } // namespace
-
   LibraryWindowSession::LibraryWindowSession(std::filesystem::path stateRoot,
                                              winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
                                              i18n::MessageCatalog textCatalog,
@@ -56,7 +45,7 @@ namespace ao::winui
     retire();
   }
 
-  void LibraryWindowSession::installClosedHandler(Window const& window)
+  void LibraryWindowSession::installClosedHandler(winrt::Microsoft::UI::Xaml::Window const& window)
   {
     _windowClosedRevoker =
       window.Closed(winrt::auto_revoke,
@@ -131,7 +120,9 @@ namespace ao::winui
     catch (winrt::hresult_error const& error)
     {
       retire();
-      return makeFailure(hresultError("Failed to start the WinUI library window session", error));
+      return makeFailure(Error::Code::InitFailed,
+                         "Failed to start the WinUI library window session: {}",
+                         winrt::to_string(error.message()));
     }
   }
 

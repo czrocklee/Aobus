@@ -50,12 +50,12 @@ namespace ao::rt
 
     if (*typeRes != std::filesystem::file_type::regular)
     {
-      return makeFailure(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(dataPath));
+      return makeFailure(Error::Code::IoError, "Not a regular file: {}", utility::quoteDiagnosticPath(dataPath));
     }
 
     if (!std::ifstream{dataPath, std::ios::binary})
     {
-      return makeFailure(Error::Code::IoError, "Cannot read " + utility::quoteDiagnosticPath(dataPath));
+      return makeFailure(Error::Code::IoError, "Cannot read {}", utility::quoteDiagnosticPath(dataPath));
     }
 
     auto error = std::error_code{};

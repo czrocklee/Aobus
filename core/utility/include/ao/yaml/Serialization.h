@@ -410,7 +410,7 @@ namespace ao::yaml
 
       if (key.empty())
       {
-        return makeFailure(Error::Code::InvalidState, boundedErrorContext(context) + " contains an empty key");
+        return makeFailure(Error::Code::InvalidState, "{} contains an empty key", boundedErrorContext(context));
       }
 
       if (auto const res = valueWriter(appendChild(node, key), value); !res)
@@ -439,7 +439,7 @@ namespace ao::yaml
 
       if (key.empty())
       {
-        return makeFailure(Error::Code::FormatRejected, boundedErrorContext(context) + " contains an empty key");
+        return makeFailure(Error::Code::FormatRejected, "{} contains an empty key", boundedErrorContext(context));
       }
 
       auto valueRes = valueReader(child, fieldContext(context, key));

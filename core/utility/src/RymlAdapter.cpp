@@ -252,28 +252,28 @@ namespace ao::yaml
     if (auto const status = std::filesystem::status(path, statusEc);
         !statusEc && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
     {
-      return makeFailure(Error::Code::IoError, "Path is not a regular file: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::IoError, "Path is not a regular file: {}", utility::pathToUtf8(path));
     }
 
     auto ifs = std::ifstream{path, std::ios::binary | std::ios::ate};
 
     if (!ifs)
     {
-      return makeFailure(Error::Code::IoError, "Failed to open file: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::IoError, "Failed to open file: {}", utility::pathToUtf8(path));
     }
 
     auto const endOffset = static_cast<std::streamoff>(ifs.tellg());
 
     if (endOffset < 0)
     {
-      return makeFailure(Error::Code::IoError, "Failed to inspect file size: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::IoError, "Failed to inspect file size: {}", utility::pathToUtf8(path));
     }
 
     auto const unsignedSize = static_cast<std::uintmax_t>(endOffset);
 
     if (!std::in_range<std::size_t>(unsignedSize) || !std::in_range<std::streamsize>(unsignedSize))
     {
-      return makeFailure(Error::Code::ValueTooLarge, "File is too large to read: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::ValueTooLarge, "File is too large to read: {}", utility::pathToUtf8(path));
     }
 
     auto const size = static_cast<std::size_t>(unsignedSize);
@@ -281,21 +281,23 @@ namespace ao::yaml
 
     if (!ifs)
     {
-      return makeFailure(Error::Code::IoError, "Failed to seek file: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::IoError, "Failed to seek file: {}", utility::pathToUtf8(path));
     }
 
     if (optMaxBytes && size > *optMaxBytes)
     {
       return makeFailure(Error::Code::ValueTooLarge,
-                         "File '" + utility::pathToUtf8(path) + "' is " + std::to_string(size) +
-                           " bytes; maximum allowed is " + std::to_string(*optMaxBytes));
+                         "File '{}' is {} bytes; maximum allowed is {}",
+                         utility::pathToUtf8(path),
+                         size,
+                         *optMaxBytes);
     }
 
     auto buffer = std::vector<char>(size);
 
     if (!ifs.read(buffer.data(), static_cast<std::streamsize>(size)))
     {
-      return makeFailure(Error::Code::IoError, "Failed to read file: " + utility::pathToUtf8(path));
+      return makeFailure(Error::Code::IoError, "Failed to read file: {}", utility::pathToUtf8(path));
     }
 
     return buffer;

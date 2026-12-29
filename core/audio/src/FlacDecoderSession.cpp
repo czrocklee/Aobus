@@ -40,7 +40,6 @@
 #include <optional>
 #include <source_location>
 #include <span>
-#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -385,8 +384,7 @@ namespace ao::audio
       if (optDecodeError)
       {
         detail::throwDecoderError(
-          Error::Code::DecodeFailed,
-          std::string{"FLAC decode error: "} + ::FLAC__StreamDecoderErrorStatusString[*optDecodeError]);
+          Error::Code::DecodeFailed, "FLAC decode error: {}", ::FLAC__StreamDecoderErrorStatusString[*optDecodeError]);
       }
 
       if (optOperationError)
@@ -414,11 +412,9 @@ namespace ao::audio
         return;
       }
 
-      auto error = Error{
-        .code = Error::Code::DecodeFailed,
-        .message = missingSamples ? "FLAC stream ended before the declared sample count" : "FLAC process single failed",
-        .location = std::source_location::current(),
-      };
+      auto error =
+        makeError(Error::Code::DecodeFailed,
+                  missingSamples ? "FLAC stream ended before the declared sample count" : "FLAC process single failed");
 
       if (failedNativeRead)
       {
@@ -641,11 +637,8 @@ namespace ao::audio
           return;
         }
 
-        _implPtr->optOperationError = Error{
-          .code = Error::Code::DecodeFailed,
-          .message = "FLAC flush could not preserve the decode position",
-          .location = std::source_location::current(),
-        };
+        _implPtr->optOperationError =
+          makeError(Error::Code::DecodeFailed, "FLAC flush could not preserve the decode position");
       }
     }
 

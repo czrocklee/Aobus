@@ -151,7 +151,7 @@ namespace ao::library
 
         if (*typeRes != std::filesystem::file_type::regular)
         {
-          return makeFailure(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(path));
+          return makeFailure(Error::Code::IoError, "Not a regular file: {}", utility::quoteDiagnosticPath(path));
         }
 
         // Creating or writing any one of these files must not supply another's payload.

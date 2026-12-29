@@ -669,9 +669,10 @@ namespace ao::media::cue
   {
     if (auto const utf8Res = utility::validateUtf8(text); !utf8Res)
     {
-      return makeFailure(
-        Error::Code::InvalidInput,
-        "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. " + utf8Res.error().message);
+      return makeFailure(Error::Code::InvalidInput,
+                         utf8Res.error().location,
+                         "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. {}",
+                         utf8Res.error().message);
     }
 
     if (text.starts_with("\xEF\xBB\xBF"))

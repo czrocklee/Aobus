@@ -24,7 +24,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace ao::query::detail
@@ -152,19 +151,6 @@ namespace ao::query::detail
 
       return "variable";
     }
-
-    Error unknownFieldError(VariableType type, std::string_view name)
-    {
-      auto message = std::format("unknown {} field '{}'", variableDomainName(type), variableDisplayName(type, name));
-
-      if (auto const suggestion = closestFieldSuggestion(type, name); !suggestion.empty())
-      {
-        message += std::format("; did you mean '{}'?", suggestion);
-      }
-
-      message += std::format("; available {} fields: {}", variableDomainName(type), fieldListText(type));
-      return Error{.code = Error::Code::FormatRejected, .message = std::move(message)};
-    }
   } // namespace
 
   Result<Field> resolveVariableField(VariableType type, std::string_view name)
@@ -176,7 +162,14 @@ namespace ao::query::detail
 
     if (type == VariableType::Property || type == VariableType::Metadata)
     {
-      return makeFailure(unknownFieldError(type, name));
+      auto const suggestion = closestFieldSuggestion(type, name);
+      auto const hint = suggestion.empty() ? std::string{} : std::format("; did you mean '{}'?", suggestion);
+      return makeFailure(Error::Code::FormatRejected,
+                         "unknown {0} field '{1}'{2}; available {0} fields: {3}",
+                         variableDomainName(type),
+                         variableDisplayName(type, name),
+                         hint,
+                         fieldListText(type));
     }
 
     return makeFailure(Error::Code::FormatRejected, "unsupported variable type for '{}'", name);

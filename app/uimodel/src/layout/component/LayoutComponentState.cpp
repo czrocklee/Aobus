@@ -87,8 +87,9 @@ namespace ao::uimodel
 
       if (entry.type.empty() || entry.baselineHash.empty())
       {
-        return makeFailure(
-          Error::Code::FormatRejected, yaml::boundedErrorContext(context) + " type and baselineHash must not be empty");
+        return makeFailure(Error::Code::FormatRejected,
+                           "{} type and baselineHash must not be empty",
+                           yaml::boundedErrorContext(context));
       }
 
       return entry;

@@ -26,7 +26,6 @@
 #include <limits>
 #include <string>
 #include <string_view>
-#include <utility>
 
 namespace ao::utility
 {
@@ -109,16 +108,17 @@ namespace ao::utility
       {
         if (auto const byteOffset = index; nextScalar(text, index) < 0)
         {
-          auto message = std::format("Invalid UTF-8 sequence at byte {}", byteOffset);
-
-          if (diagnosticContextBytes != 0)
+          if (diagnosticContextBytes == 0)
           {
-            auto const before = std::min(byteOffset, diagnosticContextBytes);
-            auto const after = std::min(text.size() - byteOffset - 1, diagnosticContextBytes);
-            message += " near " + quoteDiagnosticText(text.substr(byteOffset - before, before + 1 + after));
+            return makeFailure(Error::Code::InvalidInput, "Invalid UTF-8 sequence at byte {}", byteOffset);
           }
 
-          return makeFailure(Error::Code::InvalidInput, std::move(message));
+          auto const before = std::min(byteOffset, diagnosticContextBytes);
+          auto const after = std::min(text.size() - byteOffset - 1, diagnosticContextBytes);
+          return makeFailure(Error::Code::InvalidInput,
+                             "Invalid UTF-8 sequence at byte {} near {}",
+                             byteOffset,
+                             quoteDiagnosticText(text.substr(byteOffset - before, before + 1 + after)));
         }
       }
 

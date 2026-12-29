@@ -296,7 +296,7 @@ namespace ao::rt
 
     if (ec)
     {
-      return makeFailure(Error::Code::IoError, "Cannot list CUE directory: " + ec.message());
+      return makeFailure(Error::Code::IoError, "Cannot list CUE directory: {}", ec.message());
     }
 
     std::ranges::sort(sheets, {}, [](auto const& sheet) { return sheet.evidence.name; });

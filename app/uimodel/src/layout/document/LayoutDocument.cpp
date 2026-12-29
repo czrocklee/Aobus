@@ -140,7 +140,8 @@ namespace ao::uimodel
     }
 
     return makeFailure(Error::Code::FormatRejected,
-                       yaml::boundedErrorContext(context) + " must be null, a scalar, or a scalar sequence");
+                       "{} must be null, a scalar, or a scalar sequence",
+                       yaml::boundedErrorContext(context));
   }
 
   namespace
@@ -220,7 +221,7 @@ namespace ao::uimodel
 
       if (value.type.empty())
       {
-        return makeFailure(Error::Code::FormatRejected, yaml::fieldContext(context, "type") + " must not be empty");
+        return makeFailure(Error::Code::FormatRejected, "{} must not be empty", yaml::fieldContext(context, "type"));
       }
 
       if (auto const tooltipNode = yaml::findChild(node, "tooltip"); tooltipNode.readable())

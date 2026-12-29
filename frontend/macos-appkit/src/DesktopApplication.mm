@@ -372,8 +372,7 @@ namespace ao::appkit
           // The session stays usable, so the shared retained report presents this
           // failure and its next-launch consequence instead of a modal save alert.
           _sessionPtr->runtime().notifications().post(ao::uimodel::librarySwitchNotSavedNotification(
-            *_optCatalog,
-            ao::Error{.code = ao::Error::Code::IoError, .message = utf8(saveError.localizedDescription)}));
+            *_optCatalog, ao::makeError(ao::Error::Code::IoError, utf8(saveError.localizedDescription))));
         }
       }
       else if (planRes->source != ao::desktop::LibraryStartupRootSource::EmptyLibraryFallback)

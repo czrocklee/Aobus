@@ -32,11 +32,7 @@ namespace ao::audio
     if (sourceFormat.sampleRate == 0U || sourceFormat.channels == 0U)
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          Error{
-            .code = Error::Code::InvalidInput,
-            .message = "PCM formats require a sample rate and channels",
-          },
+        .error = makeError(Error::Code::InvalidInput, "PCM formats require a sample rate and channels"),
       }};
     }
 
@@ -45,7 +41,7 @@ namespace ao::audio
     if (!optEncoding)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = Error{.code = Error::Code::NotSupported, .message = "No lossless PCM encoding is available"},
+        .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
