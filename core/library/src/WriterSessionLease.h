@@ -11,6 +11,12 @@
 
 namespace ao::library::detail
 {
+  /// Shared probes exclude writers but not each other. RequireExisting returns
+  /// NotFound without creating the writer lock file.
+  Result<LockFile> lockWriterFile(std::filesystem::path const& databasePath,
+                                  LockFile::Mode mode,
+                                  LockFile::Creation creation = LockFile::Creation::CreateIfMissing);
+
   /// The exclusive lock that admits one writer process to a database at a time.
   class WriterSessionLease final
   {

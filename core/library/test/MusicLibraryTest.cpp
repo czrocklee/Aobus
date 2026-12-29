@@ -12,6 +12,7 @@
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "lmdb/detail/ReadFaultInjection.h"
 #include "lmdb/testing/LmdbTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 #include "testing/ProbeProcess.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
@@ -19,11 +20,14 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
 #include <ao/library/ListLayout.h>
 #include <ao/library/ListStore.h>
+#include <ao/library/ListView.h>
+#include <ao/library/ListWriter.h>
 #include <ao/library/MetadataLayout.h>
 #include <ao/library/ResourceLayout.h>
 #include <ao/library/ResourceStore.h>
@@ -40,7 +44,17 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <gsl-lite/gsl-lite.hpp>
 #include <lmdb.h>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -59,9 +73,7 @@
 #include <span>
 #include <string>
 #include <string_view>
-#ifdef _WIN32
 #include <system_error>
-#endif
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -75,6 +87,11 @@ namespace ao::library::test
   {
     // The database reference names this figure, so it is asserted exactly.
     constexpr auto kManagedMapFloorBytes = std::uint64_t{2} * 1024 * 1024 * 1024;
+
+    constexpr auto kInitializationOptions = InitializationOptions{
+      .pinnedMapBytes = kTestMusicLibraryMapBytes,
+      .flushCommits = false,
+    };
 
     enum class RawKeyKind : std::uint8_t
     {
@@ -283,6 +300,23 @@ namespace ao::library::test
         ResourceDescriptor{.digest = digest, .byteLength = 1024});
     }
 
+    InitializationStatus requireInitializationStatus(std::filesystem::path const& database,
+                                                     InitializationMode const mode)
+    {
+      return ao::test::requireValue(MusicLibrary::initialize(database, mode, kInitializationOptions));
+    }
+
+    void checkInitializationRejected(std::filesystem::path const& database, Error::Code const expectedCode)
+    {
+      for (auto const mode : {InitializationMode::Preview, InitializationMode::Apply})
+      {
+        CAPTURE(mode);
+        auto const res = MusicLibrary::initialize(database, mode);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == expectedCode);
+      }
+    }
+
     void requireCorruptLibrary(std::filesystem::path const& path)
     {
       auto const res = openTestMusicLibrary(path, path);
@@ -324,12 +358,28 @@ namespace ao::library::test
     auto const dataFile = databasePath / "data.mdb";
     auto const checkRejectedOpen = [&](Error::Code expectedCode)
     {
-      auto const res =
-        MusicLibrary::open(temp.path(), databasePath, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting});
+      auto catalog = InitialLibraryCatalog::Nonempty;
+      auto const options = MusicLibrary::Options{.schemaPolicy = LibrarySchemaPolicy::RequireExisting};
+      auto const res = MusicLibrary::open(temp.path(), databasePath, options, &catalog);
       REQUIRE_FALSE(res);
       CHECK(res.error().code == expectedCode);
+      CHECK(catalog == InitialLibraryCatalog::Unchecked);
       CHECK_FALSE(res.error().message.contains("scan this root"));
+
+      auto const previewRes = MusicLibrary::initialize(databasePath, InitializationMode::Preview);
+
+      if (expectedCode == Error::Code::NotFound)
+      {
+        CHECK(ao::test::requireValue(previewRes) == InitializationStatus::WouldInitialize);
+      }
+      else
+      {
+        REQUIRE_FALSE(previewRes);
+        CHECK(previewRes.error().code == expectedCode);
+      }
+
       CHECK_FALSE(std::filesystem::exists(databasePath / ".aobus-open.lock"));
+      CHECK_FALSE(std::filesystem::exists(databasePath / ".aobus-writer.lock"));
       CHECK_FALSE(std::filesystem::exists(databasePath / "lock.mdb"));
     };
 
@@ -360,6 +410,26 @@ namespace ao::library::test
       CHECK(std::filesystem::file_size(dataFile) == 0);
     }
 
+#ifndef _WIN32
+    SECTION("unreadable data file")
+    {
+      REQUIRE(std::filesystem::create_directories(databasePath));
+
+      SECTION("zero-length")
+      {
+        REQUIRE(std::ofstream{dataFile});
+      }
+
+      SECTION("nonempty")
+      {
+        REQUIRE(std::ofstream{dataFile}.put('x'));
+      }
+
+      auto const restore = ao::test::denyFileAccess(dataFile);
+      checkRejectedOpen(Error::Code::IoError);
+    }
+#endif
+
     SECTION("directory in place of the data file")
     {
       REQUIRE(std::filesystem::create_directories(dataFile));
@@ -367,6 +437,324 @@ namespace ao::library::test
       REQUIRE(std::filesystem::is_directory(dataFile));
       CHECK(std::filesystem::is_empty(dataFile));
     }
+  }
+
+  TEST_CASE("MusicLibrary - rejects invalid database paths before creating locks")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const checkRejected = [&](std::filesystem::path const& database)
+    {
+      for (auto const policy : {LibrarySchemaPolicy::RequireExisting, LibrarySchemaPolicy::InitializeIfEmpty})
+      {
+        CAPTURE(policy);
+        auto catalog = InitialLibraryCatalog::Nonempty;
+        auto const res = MusicLibrary::open(temp.path(), database, {.schemaPolicy = policy}, &catalog);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::InvalidInput);
+        CHECK(catalog == InitialLibraryCatalog::Unchecked);
+      }
+
+      checkInitializationRejected(database, Error::Code::InvalidInput);
+    };
+
+    SECTION("empty path with an empty data file in the working directory")
+    {
+      auto const data = temp.path() / "data.mdb";
+      REQUIRE(std::ofstream{data});
+      auto const previous = std::filesystem::current_path();
+      auto restoreError = std::error_code{};
+      {
+        auto const restoreDirectory = gsl_lite::finally([&] { std::filesystem::current_path(previous, restoreError); });
+        std::filesystem::current_path(temp.path());
+        checkRejected({});
+      }
+      REQUIRE_FALSE(restoreError);
+      CHECK(std::filesystem::file_size(data) == 0);
+      CHECK_FALSE(std::filesystem::exists(temp.path() / ".aobus-open.lock"));
+      CHECK_FALSE(std::filesystem::exists(temp.path() / ".aobus-writer.lock"));
+      CHECK_FALSE(std::filesystem::exists(temp.path() / "lock.mdb"));
+    }
+
+    SECTION("an embedded NUL must not turn the writer lock path into a directory")
+    {
+      auto const database = temp.path() / "library";
+      initializeLibrary(database);
+      auto const lock = database / ".aobus-writer.lock";
+      REQUIRE_FALSE(std::filesystem::exists(lock));
+      auto invalid = lock;
+      invalid += std::filesystem::path::value_type{};
+      invalid += "ignored";
+      checkRejected(invalid);
+      CHECK_FALSE(std::filesystem::exists(lock));
+      REQUIRE(MusicLibrary::open(temp.path(), database, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting}));
+    }
+
+#ifdef _WIN32
+    SECTION("a lone UTF-16 surrogate is rejected before creating the parent directory")
+    {
+      auto const parent = temp.path() / "missing";
+      checkRejected(parent / std::wstring(1, static_cast<wchar_t>(0xD800)));
+      CHECK_FALSE(std::filesystem::exists(parent));
+    }
+#else
+    SECTION("a missing directory cannot be traversed by dot-dot")
+    {
+      auto const existing = temp.path() / "existing";
+      auto const missing = temp.path() / "missing";
+      REQUIRE(std::filesystem::create_directory(existing));
+      checkRejected(missing / ".." / "existing");
+      CHECK_FALSE(std::filesystem::exists(missing));
+      CHECK(std::filesystem::is_empty(existing));
+    }
+#endif
+  }
+
+#if defined(_WIN32) || defined(__linux__)
+  TEST_CASE("MusicLibrary - accepts valid native database names without replacing characters")
+  {
+    auto const temp = ao::test::TempDir{};
+#ifdef _WIN32
+    auto const database = temp.path() / L"music-\U0001F3B5-\uFFFD";
+#else
+    auto const database = temp.path() / "music-\xFF";
+#endif
+    CHECK(requireInitializationStatus(database, InitializationMode::Preview) == InitializationStatus::WouldInitialize);
+    REQUIRE(requireInitializationStatus(database, InitializationMode::Apply) == InitializationStatus::Initialized);
+    REQUIRE(std::filesystem::is_regular_file(database / "data.mdb"));
+
+    for (auto const policy : {LibrarySchemaPolicy::RequireExisting, LibrarySchemaPolicy::InitializeIfEmpty})
+    {
+      CAPTURE(policy);
+      REQUIRE(MusicLibrary::open(
+        temp.path(), database, {.pinnedMapBytes = kTestMusicLibraryMapBytes, .schemaPolicy = policy}));
+    }
+  }
+#endif
+
+  TEST_CASE("MusicLibrary - accepts a resolvable database path containing dot-dot")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const parent = temp.path() / "parent";
+    REQUIRE(std::filesystem::create_directory(parent));
+    auto const database = parent / ".." / "existing";
+    initializeLibrary(temp.path() / "existing");
+    REQUIRE(MusicLibrary::open(temp.path(), database, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting}));
+    CHECK(requireInitializationStatus(database, InitializationMode::Apply) == InitializationStatus::AlreadyInitialized);
+  }
+
+  TEST_CASE("MusicLibrary - an invalid database ancestor is not a missing library")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const ancestor = temp.path() / "ancestor";
+    auto const database = ancestor / ".aobus" / "library";
+    auto const checkRejected = [&]
+    {
+      auto const res =
+        MusicLibrary::open(temp.path(), database, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting});
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::IoError);
+      checkInitializationRejected(database, Error::Code::IoError);
+    };
+
+    SECTION("dangling directory link")
+    {
+      auto const target = temp.path() / "absent";
+      auto const link = ao::test::SymlinkFixture{target, ancestor, ao::test::SymlinkType::Directory};
+      checkRejected();
+      CHECK_FALSE(std::filesystem::exists(target));
+    }
+
+    SECTION("regular file")
+    {
+      REQUIRE(std::ofstream{ancestor});
+      checkRejected();
+      CHECK(std::filesystem::is_regular_file(ancestor));
+    }
+  }
+
+  TEST_CASE("MusicLibrary - opening a dangling data link never creates the missing target")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "library";
+    auto const data = database / "data.mdb";
+    REQUIRE(std::filesystem::create_directory(database));
+
+    for (auto const& target : {temp.path() / "absent.mdb", database / ".aobus-open.lock"})
+    {
+      CAPTURE(target);
+      REQUIRE_FALSE(std::filesystem::exists(target));
+      auto const link = ao::test::SymlinkFixture{target, data, ao::test::SymlinkType::File};
+
+      for (auto const policy : {LibrarySchemaPolicy::RequireExisting, LibrarySchemaPolicy::InitializeIfEmpty})
+      {
+        CAPTURE(policy);
+        auto const res = MusicLibrary::open(temp.path(), database, {.schemaPolicy = policy});
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::IoError);
+        CHECK_FALSE(std::filesystem::exists(target));
+        CHECK(std::filesystem::is_symlink(data));
+        CHECK_FALSE(std::filesystem::exists(database / "lock.mdb"));
+      }
+    }
+  }
+
+  TEST_CASE("MusicLibrary - the open lock cannot supply the data file")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "library";
+    auto const data = database / "data.mdb";
+    auto const lock = database / ".aobus-open.lock";
+    REQUIRE(std::filesystem::create_directory(database));
+    REQUIRE(std::ofstream{lock});
+    auto const link = ao::test::SymlinkFixture{lock, data, ao::test::SymlinkType::File};
+
+    for (auto const policy : {LibrarySchemaPolicy::RequireExisting, LibrarySchemaPolicy::InitializeIfEmpty})
+    {
+      CAPTURE(policy);
+      auto const res = MusicLibrary::open(temp.path(), database, {.schemaPolicy = policy});
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::IoError);
+      CHECK(std::filesystem::file_size(lock) == 0);
+    }
+
+    CHECK_FALSE(std::filesystem::exists(database / "lock.mdb"));
+  }
+
+  TEST_CASE("MusicLibrary - creating a lock must not create the data file through a dangling link")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const data = temp.path() / "data.mdb";
+
+    for (auto const* name : {".aobus-open.lock", ".aobus-writer.lock", "lock.mdb"})
+    {
+      CAPTURE(name);
+      auto const link = ao::test::SymlinkFixture{data, temp.path() / name, ao::test::SymlinkType::File};
+
+      checkInitializationRejected(temp.path(), Error::Code::IoError);
+      REQUIRE_FALSE(std::filesystem::exists(data));
+    }
+  }
+
+  TEST_CASE("MusicLibrary - initialization rejects hard links between lock files")
+  {
+    for (auto const& [first, second] : {
+           std::pair{".aobus-open.lock", ".aobus-writer.lock"},
+           std::pair{".aobus-open.lock", "lock.mdb"},
+           std::pair{".aobus-writer.lock", "lock.mdb"},
+         })
+    {
+      CAPTURE(first, second);
+      auto const temp = ao::test::TempDir{};
+      auto const& database = temp.path();
+      REQUIRE(std::ofstream{database / first});
+      auto ec = std::error_code{};
+      std::filesystem::create_hard_link(database / first, database / second, ec);
+#ifdef _WIN32
+      auto const unsupported = ec.category() == std::system_category() &&
+                               (ec.value() == ERROR_INVALID_FUNCTION || ec.value() == ERROR_NOT_SUPPORTED);
+#else
+      auto const unsupported = ec == std::errc::operation_not_supported || ec == std::errc::function_not_supported;
+#endif
+      if (unsupported)
+      {
+        SKIP("The temporary filesystem does not support hard links");
+      }
+
+      REQUIRE_FALSE(ec);
+
+      checkInitializationRejected(database, Error::Code::IoError);
+      CHECK(std::filesystem::file_size(database / first) == 0);
+      CHECK(std::filesystem::file_size(database / second) == 0);
+      CHECK_FALSE(std::filesystem::exists(database / "data.mdb"));
+    }
+  }
+
+  TEST_CASE("MusicLibrary - a writer blocks initialization but not schema inspection", "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto const data = database / "data.mdb";
+    bool initialized = false;
+
+    SECTION("missing data")
+    {
+      CHECK_FALSE(std::filesystem::exists(data));
+    }
+
+    SECTION("zero-length data")
+    {
+      REQUIRE(std::ofstream{data});
+    }
+
+    SECTION("empty catalog")
+    {
+      auto const environment =
+        openEnvironment(database, {.flags = kEnvNoTls, .pinnedMapBytes = kTestMusicLibraryMapBytes});
+      REQUIRE(std::filesystem::file_size(data) > 0);
+    }
+
+    SECTION("valid library")
+    {
+      initializeLibrary(database);
+      initialized = true;
+    }
+
+    auto const writerRes =
+      detail::LockFile::acquire(database / ".aobus-writer.lock", detail::LockFile::Mode::Exclusive);
+    REQUIRE(writerRes);
+    auto const hasData = std::filesystem::exists(data);
+    auto const bytes = hasData ? std::filesystem::file_size(data) : 0;
+
+    {
+      auto const existing = MusicLibrary::Options{.schemaPolicy = LibrarySchemaPolicy::RequireExisting};
+      auto const res = MusicLibrary::open(database, database, existing);
+      REQUIRE(res.has_value() == initialized);
+
+      if (!initialized)
+      {
+        CHECK(res.error().code == Error::Code::NotFound);
+      }
+    }
+
+    for (auto const mode : {InitializationMode::Preview, InitializationMode::Apply})
+    {
+      CAPTURE(mode);
+      auto const res = MusicLibrary::initialize(database, mode, kInitializationOptions);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::Conflict);
+      REQUIRE(std::filesystem::exists(data) == hasData);
+
+      if (hasData)
+      {
+        CHECK(std::filesystem::file_size(data) == bytes);
+      }
+    }
+  }
+
+  TEST_CASE("MusicLibrary - previews can share a writer check but apply requires exclusive access", "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto expected = InitializationStatus::WouldInitialize;
+
+    SECTION("missing data")
+    {
+      REQUIRE_FALSE(std::filesystem::exists(database / "data.mdb"));
+    }
+
+    SECTION("existing library")
+    {
+      initializeLibrary(database);
+      expected = InitializationStatus::AlreadyInitialized;
+    }
+
+    auto const sharedRes = detail::LockFile::acquire(database / ".aobus-writer.lock", detail::LockFile::Mode::Shared);
+    REQUIRE(sharedRes);
+    CHECK(requireInitializationStatus(database, InitializationMode::Preview) == expected);
+    auto const applyRes = MusicLibrary::initialize(database, InitializationMode::Apply, kInitializationOptions);
+    REQUIRE_FALSE(applyRes);
+    CHECK(applyRes.error().code == Error::Code::Conflict);
+    CHECK(std::filesystem::exists(database / "data.mdb") == (expected == InitializationStatus::AlreadyInitialized));
   }
 
   TEST_CASE("MusicLibrary - requiring a schema leaves a valid empty LMDB environment uninitialized")
@@ -386,18 +774,14 @@ namespace ao::library::test
       auto const read = beginReadTransaction(environment);
       return mainRes->reader(read).entryCount();
     };
-    auto initialCatalog = InitialLibraryCatalog::Unchecked;
-    auto const openRequiringSchema = [&databasePath, &initialCatalog]
-    {
-      return MusicLibrary::open(databasePath,
-                                databasePath,
-                                {
-                                  .pinnedMapBytes = kTestMusicLibraryMapBytes,
-                                  .flushCommits = false,
-                                  .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
-                                },
-                                &initialCatalog);
+    auto const options = MusicLibrary::Options{
+      .pinnedMapBytes = kTestMusicLibraryMapBytes,
+      .flushCommits = false,
+      .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
     };
+    auto initialCatalog = InitialLibraryCatalog::Unchecked;
+    auto const openRequiringSchema = [&]
+    { return MusicLibrary::open(databasePath, databasePath, options, &initialCatalog); };
 
     REQUIRE(countCatalogEntries() == 0);
     REQUIRE(std::filesystem::file_size(dataFile) > 0);
@@ -407,16 +791,25 @@ namespace ao::library::test
     CHECK(rejectedRes.error().code == Error::Code::NotFound);
     CHECK_FALSE(rejectedRes.error().message.contains("scan"));
     CHECK(initialCatalog == InitialLibraryCatalog::Empty);
+    CHECK(requireInitializationStatus(databasePath, InitializationMode::Preview) ==
+          InitializationStatus::WouldInitialize);
     REQUIRE(std::filesystem::file_size(dataFile) > 0);
     CHECK(countCatalogEntries() == 0);
 
+    SECTION("initialize on open")
     {
-      auto const initializedRes = openTestMusicLibrary(databasePath, databasePath);
-      REQUIRE(initializedRes);
-      CHECK(initializedRes->metadataHeader().magic == kMetadataMagic);
+      REQUIRE(openTestMusicLibrary(databasePath, databasePath));
     }
 
-    REQUIRE(openRequiringSchema());
+    SECTION("apply initialization")
+    {
+      REQUIRE(requireInitializationStatus(databasePath, InitializationMode::Apply) ==
+              InitializationStatus::Initialized);
+    }
+
+    auto const initializedRes = openRequiringSchema();
+    REQUIRE(initializedRes);
+    CHECK(initializedRes->metadataHeader().magic == kMetadataMagic);
     CHECK(initialCatalog == InitialLibraryCatalog::Nonempty);
   }
 
@@ -917,19 +1310,26 @@ namespace ao::library::test
     CHECK(atTwoN.manifestPointReads == 2U * atN.manifestPointReads);
   }
 
-  TEST_CASE("MusicLibrary - open reports a storage fault as a Result")
+  TEST_CASE("MusicLibrary - admission reports StorageFull when the pinned map cannot fit the schema")
   {
-    // open() is the sole public recoverable constructor. Storage mutations
-    // inside it raise TransactionFailure to leave the initialization
-    // transaction; that lexical unwind marker must never reach the caller.
     auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "tiny-db";
     constexpr std::size_t kUnusableMapSize = std::size_t{8} * 1024;
 
-    auto const res = MusicLibrary::open(
-      temp.path(), temp.path() / "tiny-db", MusicLibrary::Options{.pinnedMapBytes = kUnusableMapSize});
+    SECTION("opening a session")
+    {
+      auto const res = MusicLibrary::open(temp.path(), database, {.pinnedMapBytes = kUnusableMapSize});
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::StorageFull);
+    }
 
-    REQUIRE_FALSE(res);
-    CHECK(res.error().code == Error::Code::StorageFull);
+    SECTION("applying initialization")
+    {
+      auto const res =
+        MusicLibrary::initialize(database, InitializationMode::Apply, {.pinnedMapBytes = kUnusableMapSize});
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::StorageFull);
+    }
   }
 
   TEST_CASE("MusicLibrary - injected validation read fault remains a recoverable open result")
@@ -943,6 +1343,36 @@ namespace ao::library::test
     CHECK(injection.hasBeenConsumed());
     CHECK(res.error().code == Error::Code::IoError);
     CHECK(res.error().message.contains("mdb_stat"));
+  }
+
+  TEST_CASE("MusicLibrary - a native validation miss is not evidence of a missing library")
+  {
+    auto const temp = ao::test::TempDir{};
+    initializeLibrary(temp.path());
+    auto const options = MusicLibrary::Options{
+      .pinnedMapBytes = kTestMusicLibraryMapBytes,
+      .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
+    };
+    auto const injection = lmdb::detail::ReadFaultInjection{MDB_NOTFOUND};
+
+    SECTION("opening a session")
+    {
+      auto catalog = InitialLibraryCatalog::Nonempty;
+      auto const res = MusicLibrary::open(temp.path(), temp.path(), options, &catalog);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::CorruptData);
+      CHECK(res.error().message.contains("mdb_stat"));
+      CHECK(catalog == InitialLibraryCatalog::Unchecked);
+    }
+
+    SECTION("previewing initialization")
+    {
+      auto const res = MusicLibrary::initialize(temp.path(), InitializationMode::Preview, kInitializationOptions);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::CorruptData);
+    }
+
+    CHECK(injection.hasBeenConsumed());
   }
 
   TEST_CASE("MusicLibrary - rejects invalid persisted dictionary state")
@@ -1087,6 +1517,7 @@ namespace ao::library::test
       auto const invalidPayload = std::array{std::byte{0x42}};
       createRawIntegerRow(temp.path(), "lists", 1, invalidPayload);
       requireCorruptLibrary(temp.path());
+      checkInitializationRejected(temp.path(), Error::Code::CorruptData);
     }
 
     SECTION("saved-order Track ids must be nonzero")
@@ -1371,6 +1802,93 @@ namespace ao::library::test
     REQUIRE(releasedWriterRes);
   }
 
+  TEST_CASE("MusicLibrary - one-shot initialization preserves a committed List and its revision")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto const [libraryId, listId] = [&]
+    {
+      auto library = makeTestMusicLibrary(database, database);
+      auto transaction = writeTransaction(library);
+      auto const id = ao::test::requireValue(transaction.apply(
+        [](LibraryWrite& write) { return write.lists().create(ListBuilder::makeEmpty().name("Favorites")); }));
+      REQUIRE(transaction.commit());
+      REQUIRE(library.libraryRevision(library.readTransaction()) == 1);
+      return std::pair{library.metadataHeader().libraryId, id};
+    }();
+
+    for (auto const mode : {InitializationMode::Preview, InitializationMode::Apply})
+    {
+      CAPTURE(mode);
+      REQUIRE(requireInitializationStatus(database, mode) == InitializationStatus::AlreadyInitialized);
+      auto const library = ao::test::requireValue(
+        MusicLibrary::open(database, database, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting}));
+      CHECK(library.metadataHeader().libraryId == libraryId);
+      auto const read = library.readTransaction();
+      CHECK(library.libraryRevision(read) == 1);
+      auto const optList = library.lists().reader(read).get(listId);
+      REQUIRE(optList);
+      CHECK(optList->name() == "Favorites");
+    }
+  }
+
+  TEST_CASE("MusicLibrary - one-shot initialization releases both locks on success and failure", "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const& database = temp.path();
+    auto const existing = MusicLibrary::Options{
+      .pinnedMapBytes = kTestMusicLibraryMapBytes,
+      .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
+    };
+    auto const checkReleased = [&]
+    {
+      using Lock = detail::LockFile;
+
+      for (auto const* name : {".aobus-writer.lock", ".aobus-open.lock"})
+      {
+        CAPTURE(name);
+        CHECK(Lock::acquire(database / name, Lock::Mode::Exclusive, Lock::Creation::RequireExisting));
+      }
+    };
+
+    SECTION("fresh and existing libraries")
+    {
+      REQUIRE(requireInitializationStatus(database, InitializationMode::Apply) == InitializationStatus::Initialized);
+      checkReleased();
+      auto const readId = [&]
+      {
+        auto const libraryRes = MusicLibrary::open(database, database, existing);
+        REQUIRE(libraryRes);
+        auto const read = libraryRes->readTransaction();
+        CHECK(libraryRes->libraryRevision(read) == 0);
+        return libraryRes->metadataHeader().libraryId;
+      };
+      auto const originalId = readId();
+
+      for (auto const mode : {InitializationMode::Preview, InitializationMode::Apply})
+      {
+        CAPTURE(mode);
+        REQUIRE(requireInitializationStatus(database, mode) == InitializationStatus::AlreadyInitialized);
+        checkReleased();
+        CHECK(readId() == originalId);
+      }
+    }
+
+    SECTION("an incompatible version is not an existing or initializable library")
+    {
+      createLibraryMetadataHeader(database, kLibraryVersion + 1);
+
+      for (auto const mode : {InitializationMode::Apply, InitializationMode::Preview})
+      {
+        CAPTURE(mode);
+        auto const res = MusicLibrary::initialize(database, mode, kInitializationOptions);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::NotSupported);
+        checkReleased();
+      }
+    }
+  }
+
   TEST_CASE("WritableMusicLibrary - excludes a writer session in another process", "[concurrency]")
   {
     constexpr auto kTimeout = std::chrono::seconds{15};
@@ -1403,12 +1921,23 @@ namespace ao::library::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::ResourceBusy);
       CHECK(res.error().message.contains("being upgraded or rolled back by another Aobus process"));
+      auto const existingRes =
+        MusicLibrary::open(temp.path(), databasePath, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting});
+      REQUIRE_FALSE(existingRes);
+      CHECK(existingRes.error().code == Error::Code::ResourceBusy);
+
+      checkInitializationRejected(databasePath, Error::Code::ResourceBusy);
+      CHECK_FALSE(std::filesystem::exists(databasePath / ".aobus-writer.lock"));
       // The lock comes before the environment, so a refused open has not
       // touched LMDB beneath the exclusive holder.
       CHECK_FALSE(std::filesystem::exists(databasePath / "data.mdb"));
       CHECK_FALSE(std::filesystem::exists(databasePath / "lock.mdb"));
     }
 
+    auto const missingRes =
+      MusicLibrary::open(temp.path(), databasePath, {.schemaPolicy = LibrarySchemaPolicy::RequireExisting});
+    REQUIRE_FALSE(missingRes);
+    CHECK(missingRes.error().code == Error::Code::NotFound);
     CHECK(openTestMusicLibrary(temp.path(), databasePath));
   }
 

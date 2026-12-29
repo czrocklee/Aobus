@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/Error.h>
+#include <ao/library/LibraryInitialization.h>
 #include <ao/library/LibrarySchemaPolicy.h>
 #include <ao/library/ReadTransaction.h>
 #include <ao/library/WriteTransaction.h>
@@ -85,10 +86,20 @@ namespace ao::library
     ~MusicLibrary();
 
     static Result<MusicLibrary> open(std::filesystem::path musicRoot, std::filesystem::path databasePath);
+    /// With RequireExisting, NotFound means storage is absent or the main catalog is empty.
     static Result<MusicLibrary> open(std::filesystem::path musicRoot,
                                      std::filesystem::path databasePath,
                                      Options options,
                                      InitialLibraryCatalog* initialCatalog = nullptr);
+
+    /// Preview reports WouldInitialize without creating missing storage; Apply
+    /// returns Initialized after committing a new schema. Both validate an existing
+    /// library before returning AlreadyInitialized, reject an active writer with
+    /// Conflict and release all locks before returning. As with open(), no other
+    /// environment for this database may be open in the same process.
+    static Result<InitializationStatus> initialize(std::filesystem::path databasePath,
+                                                   InitializationMode mode,
+                                                   InitializationOptions options = {});
 
     MusicLibrary(MusicLibrary const&) = delete;
     MusicLibrary& operator=(MusicLibrary const&) = delete;
@@ -130,10 +141,6 @@ namespace ao::library
   private:
     MusicLibrary() = default;
 
-    Result<> initialize(std::filesystem::path musicRoot,
-                        std::filesystem::path databasePath,
-                        Options options,
-                        InitialLibraryCatalog* initialCatalog);
     WriteTransaction beginWriteTransaction(WriteTransaction::Options options,
                                            std::shared_ptr<void const> writerSessionAnchorPtr);
 

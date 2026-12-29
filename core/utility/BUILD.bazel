@@ -53,6 +53,13 @@ cc_library(
 )
 
 cc_library(
+    name = "filesystem_inspection_headers",
+    hdrs = ["src/FilesystemInspectionPlatform.h"],
+    include_prefix = "utility",
+    strip_include_prefix = "src",
+)
+
+cc_library(
     name = "shared_headers",
     hdrs = ["src/AtomicFileTransaction.h"],
     include_prefix = "utility",
@@ -77,6 +84,25 @@ cc_library(
     visibility = [
         "//frontend/windows-winui:__pkg__",
         "//tool/catalog:__pkg__",
+    ],
+    deps = [":utility_headers"],
+)
+
+cc_library(
+    name = "filesystem_inspection",
+    srcs = ["src/FilesystemInspection.cpp"] + select({
+        "@platforms//os:windows": ["src/FilesystemInspectionWindows.cpp"],
+        "//conditions:default": ["src/FilesystemInspectionPosix.cpp"],
+    }),
+    implementation_deps = [
+        ":filesystem_inspection_headers",
+        ":path",
+        ":unicode_text",
+    ],
+    linkstatic = True,
+    visibility = [
+        "//app/runtime:__pkg__",
+        "//core/library:__pkg__",
     ],
     deps = [":utility_headers"],
 )
@@ -193,6 +219,7 @@ cc_test(
         "test/CallbackStackScopeTest.cpp",
         "test/FileAccessPathTest.cpp",
         "test/FileAllocationTest.cpp",
+        "test/FilesystemInspectionTest.cpp",
         "test/FromCharsTest.cpp",
         "test/MappedFileTest.cpp",
         "test/PathTest.cpp",
@@ -225,6 +252,7 @@ cc_test(
         "//testing:probe_process",
         ":runtime_compat_headers",
         ":yaml_headers",
+        ":filesystem_inspection",
         ":utility",
         ":shared_headers",
         ":unicode_text",

@@ -5,6 +5,7 @@
 
 #include "library/LockFile.h"
 #include <ao/Error.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 
 #include <expected>
@@ -14,19 +15,30 @@
 
 namespace ao::library::detail
 {
+  Result<LockFile> lockWriterFile(std::filesystem::path const& databasePath,
+                                  LockFile::Mode const mode,
+                                  LockFile::Creation const creation)
+  {
+    auto lockRes =
+      LockFile::acquire(databasePath / utility::pathFromUtf8(WriterSessionLease::kFileName), mode, creation);
+
+    if (!lockRes && lockRes.error().code == Error::Code::ResourceBusy)
+    {
+      return makeError(Error::Code::Conflict,
+                       std::format("Library already has a writable process or an initialization in progress: {}",
+                                   utility::quoteDiagnosticPath(databasePath)));
+    }
+
+    return lockRes;
+  }
+
   Result<WriterSessionLease> WriterSessionLease::acquire(std::filesystem::path const& databasePath)
   {
-    auto lockRes = LockFile::acquire(databasePath / utility::pathFromUtf8(kFileName), LockFile::Mode::Exclusive);
+    auto lockRes = lockWriterFile(databasePath, LockFile::Mode::Exclusive);
 
     if (!lockRes)
     {
-      if (lockRes.error().code == Error::Code::ResourceBusy)
-      {
-        return makeError(Error::Code::Conflict,
-                         std::format("Library already has a writable process: {}", utility::pathToUtf8(databasePath)));
-      }
-
-      return std::unexpected{lockRes.error()};
+      return std::unexpected{std::move(lockRes.error())};
     }
 
     return WriterSessionLease{std::move(*lockRes)};

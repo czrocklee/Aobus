@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "testing/FilesystemTestSupport.h"
+#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <fcntl.h>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -187,6 +189,25 @@ namespace ao::test
       // NOLINTNEXTLINE(modernize-use-std-print): C I/O cannot throw from this noexcept cleanup path.
       std::fprintf(stderr, "Aobus test symlink cleanup failed (error %d)\n", ec.value());
     }
+  }
+
+  utility::ScopedRegistration denyFileAccess(std::filesystem::path const& path)
+  {
+    REQUIRE(std::ifstream{path});
+    auto const original = std::filesystem::status(path).permissions();
+    auto restore = utility::ScopedRegistration{[path, original]
+                                               {
+                                                 auto ec = std::error_code{};
+                                                 std::filesystem::permissions(path, original, ec);
+                                               }};
+    std::filesystem::permissions(path, std::filesystem::perms::none);
+
+    if (std::ifstream{path})
+    {
+      SKIP("The current process can bypass file access restrictions");
+    }
+
+    return restore;
   }
 
   struct ScopedDirectoryAccessGuard::Impl final

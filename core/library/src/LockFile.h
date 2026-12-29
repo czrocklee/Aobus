@@ -30,13 +30,20 @@ namespace ao::library::detail
       Exclusive,
     };
 
+    enum class Creation : std::uint8_t
+    {
+      CreateIfMissing,
+      RequireExisting,
+    };
+
     /**
-     * @brief Creates the file when it is missing and locks it without waiting.
-     *
-     * Fails as `ResourceBusy` while another holder's lock excludes `mode`,
-     * and as `IoError` when the file cannot be opened or locked.
+     * Locks without waiting. Returns `NotFound` for a missing file under
+     * `RequireExisting`, `ResourceBusy` for a conflicting lock, and `IoError`
+     * for other open or locking failures.
      */
-    static Result<LockFile> acquire(std::filesystem::path const& path, Mode mode);
+    static Result<LockFile> acquire(std::filesystem::path const& path,
+                                    Mode mode,
+                                    Creation creation = Creation::CreateIfMissing);
 
     ~LockFile();
 

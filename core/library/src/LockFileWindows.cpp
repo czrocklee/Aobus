@@ -3,7 +3,7 @@
 
 #include "library/LockFile.h"
 #include <ao/Error.h>
-#include <ao/utility/Path.h>
+#include <ao/utility/FilesystemInspection.h>
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -77,9 +77,8 @@ namespace ao::library::detail
     HANDLE handle = INVALID_HANDLE_VALUE;
   };
 
-  Result<LockFile> LockFile::acquire(std::filesystem::path const& path, Mode const mode)
+  Result<LockFile> LockFile::acquire(std::filesystem::path const& path, Mode const mode, Creation const creation)
   {
-    auto const pathText = utility::pathToUtf8(path);
     // Without delete sharing, Windows refuses to remove or rename the file
     // while any process holds it, as it does for LMDB's own files. A removed
     // file would let the next opener lock a new file that excludes nobody.
@@ -87,15 +86,23 @@ namespace ao::library::detail
                                        GENERIC_READ | GENERIC_WRITE,
                                        FILE_SHARE_READ | FILE_SHARE_WRITE,
                                        nullptr,
-                                       OPEN_ALWAYS,
+                                       creation == Creation::RequireExisting ? OPEN_EXISTING : OPEN_ALWAYS,
                                        FILE_ATTRIBUTE_NORMAL,
                                        nullptr);
 
     if (handle == INVALID_HANDLE_VALUE)
     {
       auto const errorCode = ::GetLastError();
+
+      if (creation == Creation::RequireExisting &&
+          (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND))
+      {
+        return makeError(Error::Code::NotFound, "Lock file not found");
+      }
+
       return makeError(
-        Error::Code::IoError, std::format("Failed to open lock file '{}': {}", pathText, systemMessage(errorCode)));
+        Error::Code::IoError,
+        std::format("Failed to open lock file {}: {}", utility::quoteDiagnosticPath(path), systemMessage(errorCode)));
     }
 
     auto implPtr = std::make_unique<Impl>(handle);
@@ -112,11 +119,13 @@ namespace ao::library::detail
 
       if (errorCode == ERROR_LOCK_VIOLATION || errorCode == ERROR_SHARING_VIOLATION)
       {
-        return makeError(Error::Code::ResourceBusy, std::format("Lock file '{}' is held", pathText));
+        return makeError(
+          Error::Code::ResourceBusy, std::format("Lock file {} is held", utility::quoteDiagnosticPath(path)));
       }
 
       return makeError(
-        Error::Code::IoError, std::format("Failed to lock '{}': {}", pathText, systemMessage(errorCode)));
+        Error::Code::IoError,
+        std::format("Failed to lock {}: {}", utility::quoteDiagnosticPath(path), systemMessage(errorCode)));
     }
 
     return LockFile{std::move(implPtr)};

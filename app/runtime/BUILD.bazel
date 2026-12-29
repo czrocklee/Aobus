@@ -238,6 +238,7 @@ cc_library(
         ":prepared_next_contract",
         ":private_headers",
         "//core/query",
+        "//core/utility:filesystem_inspection",
         "//core/utility:unicode_text",
         "@aobus_native_deps//:boost",
     ],

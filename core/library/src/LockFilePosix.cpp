@@ -3,7 +3,7 @@
 
 #include "library/LockFile.h"
 #include <ao/Error.h>
-#include <ao/utility/Path.h>
+#include <ao/utility/FilesystemInspection.h>
 
 #include <fcntl.h>
 #include <sys/file.h>  // NOLINT(misc-include-cleaner) -- public flock header; Darwin forwards the declaration.
@@ -27,13 +27,15 @@ namespace ao::library::detail
     // NOLINTNEXTLINE(misc-include-cleaner)
     constexpr mode_t kLockFilePermissions = S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH;
 
-    std::int32_t openLockFile(std::filesystem::path const& path)
+    std::int32_t openLockFile(std::filesystem::path const& path, LockFile::Creation const creation)
     {
+      std::int32_t const flags = O_RDWR | O_CLOEXEC | (creation == LockFile::Creation::CreateIfMissing ? O_CREAT : 0);
+
       while (true)
       {
         // open is variadic when O_CREAT supplies a permissions argument.
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
-        std::int32_t const descriptor = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, kLockFilePermissions);
+        std::int32_t const descriptor = ::open(path.c_str(), flags, kLockFilePermissions);
 
         if (descriptor >= 0 || errno != EINTR)
         {
@@ -79,16 +81,22 @@ namespace ao::library::detail
     std::int32_t descriptor = -1;
   };
 
-  Result<LockFile> LockFile::acquire(std::filesystem::path const& path, Mode const mode)
+  Result<LockFile> LockFile::acquire(std::filesystem::path const& path, Mode const mode, Creation const creation)
   {
-    auto const pathText = utility::pathToUtf8(path);
-    auto const descriptor = openLockFile(path);
+    auto const descriptor = openLockFile(path, creation);
 
     if (descriptor < 0)
     {
       auto const errorCode = errno;
+
+      if (creation == Creation::RequireExisting && errorCode == ENOENT)
+      {
+        return makeError(Error::Code::NotFound, "Lock file not found");
+      }
+
       return makeError(
-        Error::Code::IoError, std::format("Failed to open lock file '{}': {}", pathText, std::strerror(errorCode)));
+        Error::Code::IoError,
+        std::format("Failed to open lock file {}: {}", utility::quoteDiagnosticPath(path), std::strerror(errorCode)));
     }
 
     auto implPtr = std::make_unique<Impl>(descriptor);
@@ -99,11 +107,13 @@ namespace ao::library::detail
 
       if (errorCode == EWOULDBLOCK || errorCode == EAGAIN)
       {
-        return makeError(Error::Code::ResourceBusy, std::format("Lock file '{}' is held", pathText));
+        return makeError(
+          Error::Code::ResourceBusy, std::format("Lock file {} is held", utility::quoteDiagnosticPath(path)));
       }
 
       return makeError(
-        Error::Code::IoError, std::format("Failed to lock '{}': {}", pathText, std::strerror(errorCode)));
+        Error::Code::IoError,
+        std::format("Failed to lock {}: {}", utility::quoteDiagnosticPath(path), std::strerror(errorCode)));
     }
 
     return LockFile{std::move(implPtr)};
