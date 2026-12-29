@@ -9,6 +9,7 @@
 #include "check/ChronoNamingConventionCheck.h"
 #include "check/ConcreteFinalCheck.h"
 #include "check/ControlBlockSpacingCheck.h"
+#include "check/ErrorFormatCheck.h"
 #include "check/ExplicitPathConversionCheck.h"
 #include "check/ForbidRawFatalCheck.h"
 #include "check/ForbidRawThrowCheck.h"
@@ -64,6 +65,7 @@ namespace clang::tidy::readability
         checkFactories.registerCheck<BoolFunctionNamingCheck>("aobus-readability-bool-function-naming");
         checkFactories.registerCheck<ConcreteFinalCheck>("aobus-modernize-concrete-final");
         checkFactories.registerCheck<ControlBlockSpacingCheck>("aobus-readability-control-block-spacing");
+        checkFactories.registerCheck<modernize::ErrorFormatCheck>("aobus-modernize-error-format");
         checkFactories.registerCheck<ExplicitPathConversionCheck>("aobus-portability-explicit-path-conversion");
         checkFactories.registerCheck<modernize::NodiscardUsageCheck>("aobus-modernize-nodiscard-usage");
         checkFactories.registerCheck<ForbidTrailingReturnCheck>("aobus-modernize-forbid-trailing-return");

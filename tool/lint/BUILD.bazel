@@ -41,6 +41,7 @@ lint_checker(
         "check/ChronoNamingConventionCheck.cpp",
         "check/ConcreteFinalCheck.cpp",
         "check/ControlBlockSpacingCheck.cpp",
+        "check/ErrorFormatCheck.cpp",
         "check/ExplicitPathConversionCheck.cpp",
         "check/ForbidRawFatalCheck.cpp",
         "check/ForbidRawThrowCheck.cpp",
