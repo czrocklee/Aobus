@@ -23,9 +23,9 @@ namespace clang::tidy::modernize
 {
   namespace
   {
-    bool isStdType(QualType type, StringRef name)
+    bool isStdType(QualType candidateType, StringRef name)
     {
-      auto const* record = type.getNonReferenceType()->getAsCXXRecordDecl();
+      auto const* record = candidateType.getNonReferenceType()->getAsCXXRecordDecl();
       return record != nullptr && record->isInStdNamespace() && record->getName() == name;
     }
 
