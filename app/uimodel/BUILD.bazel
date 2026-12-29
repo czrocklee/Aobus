@@ -147,6 +147,7 @@ cc_library(
         "src/library/track/TrackFilterCompleter.cpp",
         "src/library/track/TrackFilterPolicy.cpp",
         "src/library/track/TrackFilterViewModel.cpp",
+        "src/library/track/TrackNavigation.cpp",
         "src/library/track/TrackSelectionSummary.cpp",
         "src/playback/command/PlaybackActions.cpp",
         "src/playback/command/PlaybackCommand.cpp",
