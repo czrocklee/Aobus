@@ -61,6 +61,7 @@ root:table {
     tui_go_to_unavailable { "Navigation target unavailable" }
     tui_go_to_track_missing { "Track not in library" }
     tui_go_to_no_artist { "No artist to open" }
+    tui_go_to_artist_filter_failed { "Artist filter failed" }
     tui_go_to_no_composer { "No composer to open" }
     tui_go_to_no_work { "No work to open" }
     tui_go_to_hint { "↑/↓ choose · Enter open · Esc cancel" }

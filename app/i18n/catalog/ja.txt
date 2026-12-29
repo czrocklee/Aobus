@@ -61,6 +61,7 @@ ja:table {
     tui_go_to_unavailable { "移動先を利用できません" }
     tui_go_to_track_missing { "この曲はライブラリにありません" }
     tui_go_to_no_artist { "アーティスト情報がありません" }
+    tui_go_to_artist_filter_failed { "アーティストで絞り込み不可" }
     tui_go_to_no_composer { "作曲者情報がありません" }
     tui_go_to_no_work { "作品情報がありません" }
     tui_go_to_hint { "↑/↓ 選択 · Enter 開く · Esc キャンセル" }

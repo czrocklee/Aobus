@@ -61,6 +61,7 @@ de:table {
     tui_go_to_unavailable { "Navigationsziel nicht verfügbar" }
     tui_go_to_track_missing { "Titel nicht in der Bibliothek" }
     tui_go_to_no_artist { "Kein Interpret zum Öffnen" }
+    tui_go_to_artist_filter_failed { "Interpretenfilter ungültig" }
     tui_go_to_no_composer { "Kein Komponist zum Öffnen" }
     tui_go_to_no_work { "Kein Werk zum Öffnen" }
     tui_go_to_hint { "↑/↓ wählen · Enter öffnen · Esc abbrechen" }

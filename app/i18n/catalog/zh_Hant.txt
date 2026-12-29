@@ -61,6 +61,7 @@ zh_Hant:table {
     tui_go_to_unavailable { "跳轉目標無法使用" }
     tui_go_to_track_missing { "曲目不在音樂庫中" }
     tui_go_to_no_artist { "缺少藝人，無法跳轉" }
+    tui_go_to_artist_filter_failed { "無法按此藝人篩選" }
     tui_go_to_no_composer { "缺少作曲家，無法跳轉" }
     tui_go_to_no_work { "缺少作品，無法跳轉" }
     tui_go_to_hint { "↑/↓ 選擇 · Enter 開啟 · Esc 取消" }

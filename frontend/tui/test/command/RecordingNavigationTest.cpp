@@ -268,13 +268,26 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto const target = fixture.addTrack({.title = "Target", .artist = std::string(65530, 'A')});
     auto library = fixture.makeLibrary();
-    auto events = fixture.makeEvents(library);
+    auto events = fixture.makeFilterEvents(library, {});
     focus(library, target);
     press(events, 'v');
     auto const before = fixture.runtime.workspace().snapshot();
-    press(events, 'g');
-    press(events, 'A');
-    CHECK(lastNotification(fixture) == "Navigation target unavailable");
+
+    SECTION("Go to menu")
+    {
+      press(events, 'g');
+      press(events, 'A');
+    }
+
+    SECTION("The palette checks the filter only on execution")
+    {
+      typeCommand(events, "focused artist");
+      REQUIRE(fixture.shell.commandCompletion());
+      CHECK(events.commandNavigationHint().empty());
+      REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
+    }
+
+    CHECK(lastNotification(fixture) == "Artist filter failed");
     CHECK(fixture.runtime.workspace().snapshot() == before);
     CHECK_FALSE(library.canNavigateBack());
     CHECK(library.isVisualSelectionActive());

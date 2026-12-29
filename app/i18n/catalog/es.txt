@@ -61,6 +61,7 @@ es:table {
     tui_go_to_unavailable { "Destino de navegación no disponible" }
     tui_go_to_track_missing { "La pista no está en la biblioteca" }
     tui_go_to_no_artist { "No hay artista al que ir" }
+    tui_go_to_artist_filter_failed { "Filtro de artista inválido" }
     tui_go_to_no_composer { "No hay compositor al que ir" }
     tui_go_to_no_work { "No hay obra a la que ir" }
     tui_go_to_hint { "↑/↓ elegir · Enter abrir · Esc cancelar" }

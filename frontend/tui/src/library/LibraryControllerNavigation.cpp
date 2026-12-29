@@ -221,7 +221,7 @@ namespace ao::tui
 
     if (expression.empty())
     {
-      return makeFailure(Error::Code::InvalidInput, "Cannot build a valid artist filter");
+      return makeFailure(Error::Code::FormatRejected, "Cannot build a valid artist filter");
     }
 
     return navigateFromActiveView({

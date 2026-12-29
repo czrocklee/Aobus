@@ -61,6 +61,7 @@ fr:table {
     tui_go_to_unavailable { "Destination de navigation indisponible" }
     tui_go_to_track_missing { "Morceau absent de la bibliothèque" }
     tui_go_to_no_artist { "Aucun artiste à ouvrir" }
+    tui_go_to_artist_filter_failed { "Filtre par artiste refusé" }
     tui_go_to_no_composer { "Aucun compositeur à ouvrir" }
     tui_go_to_no_work { "Aucune œuvre à ouvrir" }
     tui_go_to_hint { "↑/↓ choisir · Enter ouvrir · Esc annuler" }

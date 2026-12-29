@@ -61,6 +61,7 @@ zh_Hans:table {
     tui_go_to_unavailable { "跳转目标不可用" }
     tui_go_to_track_missing { "曲目不在音乐库中" }
     tui_go_to_no_artist { "缺少艺人，无法跳转" }
+    tui_go_to_artist_filter_failed { "无法按此艺人筛选" }
     tui_go_to_no_composer { "缺少作曲家，无法跳转" }
     tui_go_to_no_work { "缺少作品，无法跳转" }
     tui_go_to_hint { "↑/↓ 选择 · Enter 打开 · Esc 取消" }

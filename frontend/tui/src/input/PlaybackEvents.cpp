@@ -10,6 +10,7 @@
 #include "tui/library/LibraryController.h"
 #include "tui/playback/PlaybackPanel.h"
 #include "tui/shell/ShellInteractionModel.h"
+#include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/i18n/TuiMessageId.h>
@@ -91,15 +92,17 @@ namespace ao::tui
       return;
     }
 
-    auto const res = std::holds_alternative<uimodel::FilterByArtist>(destination)
-                       ? _library.navigateToArtist(subject.artist)
-                       : _library.revealTrackGroup(subject.trackId, std::get<rt::BuiltinPreset>(destination));
+    auto const byArtist = std::holds_alternative<uimodel::FilterByArtist>(destination);
+    auto const res = byArtist ? _library.navigateToArtist(subject.artist)
+                              : _library.revealTrackGroup(subject.trackId, std::get<rt::BuiltinPreset>(destination));
 
     if (!res)
     {
       APP_LOG_ERROR("Failed to navigate TUI track metadata: {}", res.error().message);
-      postActivityNotification(rt::NotificationSeverity::Warning,
-                               std::string{i18n::requiredText(catalog, i18n::TuiMessageId::GoToUnavailable)});
+      auto const reason = byArtist && res.error().code == Error::Code::FormatRejected
+                            ? i18n::TuiMessageId::GoToArtistFilterFailed
+                            : i18n::TuiMessageId::GoToUnavailable;
+      postActivityNotification(rt::NotificationSeverity::Warning, std::string{i18n::requiredText(catalog, reason)});
       return;
     }
 
