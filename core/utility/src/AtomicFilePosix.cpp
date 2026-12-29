@@ -200,6 +200,11 @@ namespace ao::utility
     };
   } // namespace
 
+  Result<std::filesystem::path> atomicReplacementPath(std::filesystem::path const& targetPath)
+  {
+    return detail::atomicReplacementPath(PosixAtomicFileOperations{}, targetPath);
+  }
+
   Result<> writeAtomically(std::filesystem::path const& targetPath, std::string_view data)
   {
     auto operations = PosixAtomicFileOperations{};

@@ -5,6 +5,7 @@
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"
+#include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -17,6 +18,7 @@
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/yaml/RymlAdapter.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -107,6 +109,124 @@ namespace ao::rt::test
     CHECK(readAll(yamlPath) == readAll(freshPath));
   }
 
+#ifdef _WIN32
+  TEST_CASE("LibraryYaml - replacing a named backup needs no directory listing")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "custom";
+    auto const ml = library::test::makeTestMusicLibrary(temp.path(), database);
+    auto const backup = database / "backup.yaml";
+    REQUIRE(std::ofstream{backup} << "old");
+    auto const guard = ao::test::ScopedDirectoryAccessGuard{database, ao::test::DeniedDirectoryAccess::List};
+
+    if (!guard.isEffective())
+    {
+      SKIP("The process can bypass the directory listing restriction");
+    }
+
+    REQUIRE(LibraryYamlExporter{ml}.exportToYaml(backup));
+    CHECK(readAll(backup).contains("export-mode:"));
+  }
+#endif
+
+  TEST_CASE("LibraryYaml - an output link is checked by its referent but replaced by name")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const backup = temp.path() / "backup.yaml";
+    auto const other = temp.path() / "unrelated";
+    auto exporter = LibraryYamlExporter{ml};
+
+    SECTION("an unrelated file")
+    {
+      REQUIRE(std::ofstream{other} << "original");
+      auto const link = ao::test::SymlinkFixture{other, backup, ao::test::SymlinkType::File};
+      REQUIRE(exporter.exportToYaml(backup));
+      CHECK_FALSE(std::filesystem::is_symlink(backup));
+      CHECK(readAll(backup).contains("export-mode:"));
+      CHECK(readAll(other) == "original");
+    }
+
+    SECTION("a dangling link")
+    {
+      auto const link = ao::test::SymlinkFixture{other, backup, ao::test::SymlinkType::File};
+      REQUIRE(exporter.exportToYaml(backup));
+      CHECK_FALSE(std::filesystem::is_symlink(backup));
+      CHECK_FALSE(std::filesystem::exists(other));
+      CHECK(readAll(backup).contains("export-mode:"));
+    }
+
+#ifndef _WIN32
+    SECTION("a dangling link whose referent traverses a regular file")
+    {
+      REQUIRE(std::ofstream{other} << "original");
+      auto const link = ao::test::SymlinkFixture{other / "child", backup, ao::test::SymlinkType::File};
+      REQUIRE(exporter.exportToYaml(backup));
+      CHECK_FALSE(std::filesystem::is_symlink(backup));
+      CHECK(readAll(backup).contains("export-mode:"));
+      CHECK(readAll(other) == "original");
+    }
+#endif
+
+    SECTION("an unrelated directory")
+    {
+      REQUIRE(std::filesystem::create_directory(other));
+      auto const link = ao::test::SymlinkFixture{other, backup, ao::test::SymlinkType::Directory};
+
+      for (auto const& target : {other, backup})
+      {
+        CAPTURE(target);
+        auto const res = exporter.exportToYaml(target);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::InvalidInput);
+      }
+
+      CHECK(std::filesystem::equivalent(backup, other));
+    }
+
+    SECTION("a loop is not a missing file")
+    {
+      auto const link = ao::test::SymlinkFixture{backup, backup, ao::test::SymlinkType::File};
+      auto const res = exporter.exportToYaml(backup);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::IoError);
+      CHECK(std::filesystem::is_symlink(backup));
+    }
+  }
+
+#ifdef __linux__
+  TEST_CASE("LibraryYaml - replacing a backup tolerates a lock path whose expanded spelling exceeds PATH_MAX")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const child = std::filesystem::path{std::string(200, 'd')};
+    REQUIRE(std::filesystem::create_directory(temp.path() / child));
+    auto const lock = temp.path() / ".aobus-open.lock";
+    auto const link = ao::test::SymlinkFixture{"first", lock, ao::test::SymlinkType::File};
+    auto backing = temp.path() / "first";
+
+    for (std::size_t i = 0; i < 22; ++i)
+    {
+      auto const next = "hop" + std::to_string(i);
+      std::filesystem::create_symlink(child / ".." / next, backing);
+      backing = temp.path() / next;
+    }
+
+    REQUIRE(std::ofstream{backing});
+    REQUIRE(std::filesystem::equivalent(lock, backing));
+    auto const ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const backup = temp.path() / "backup.yaml";
+    auto exporter = LibraryYamlExporter{ml};
+    REQUIRE(exporter.exportToYaml(backup));
+    REQUIRE(exporter.exportToYaml(backup));
+
+    auto const res = exporter.exportToYaml(backing);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    CHECK(std::filesystem::equivalent(lock, backing));
+    CHECK(std::filesystem::file_size(backing) == 0);
+  }
+#endif
+
   TEST_CASE("LibraryYaml - an export does not create a missing destination directory")
   {
     auto const temp = ao::test::TempDir{};
@@ -121,6 +241,10 @@ namespace ao::rt::test
     auto const res = exporter.exportToYaml(belowMissing, ExportMode::Full);
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::IoError);
+    CHECK(res.error().message.contains("missing"));
+#ifdef _WIN32
+    CHECK_FALSE(res.error().message.contains(R"(\\?)"));
+#endif
     CHECK_FALSE(std::filesystem::exists(missingDirectory));
   }
 

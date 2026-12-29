@@ -869,6 +869,17 @@ library:
     CHECK(contains(result.out, idText));
     CHECK(contains(result.out, sizeText));
 
+#ifdef _WIN32
+    auto const invalid = (fixture.root() / "bad|name").string();
+    auto const coverCache = rt::coverCacheDirectory(fixture.cacheDirectory());
+    REQUIRE_FALSE(fs::exists(coverCache));
+    checkDomainFailure(
+      fixture.run({"lib", "resource", "export", idText, "-o", invalid}), "failed to open resource output:");
+    CHECK_FALSE(fs::exists(coverCache));
+    checkDomainFailure(
+      fixture.run({"lib", "resource", "export", "999999", "-o", invalid}), "failed to open resource output:");
+#endif
+
     // The row holds no bytes, so export reads them from the file that references
     // the resource.
     auto const outputPath = fixture.root() / "cover.bin";
@@ -913,6 +924,48 @@ library:
       fixture.run({"lib", "resource", "export", idText, "--output-file", (missingDirectory / "cover.bin").string()}),
       "failed to open resource output:");
     CHECK_FALSE(fs::exists(missingDirectory));
+  }
+
+  TEST_CASE("CLI - YAML and cover exports refuse the open database without a success receipt")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("with_cover.flac", "cover.flac");
+    fixture.initializeAndScan();
+    auto const listing = fixture.run({"-Ojson", "lib", "resource", "list"});
+    REQUIRE(listing.status == 0);
+    auto const data = rt::LibraryPaths{fixture.root()}.databasePath() / "data.mdb";
+    auto const before = ao::test::readFile(data);
+    REQUIRE_FALSE(before.empty());
+
+    SECTION("YAML")
+    {
+      checkDomainFailure(fixture.run({"-Ojson", "lib", "export", data.string()}), "open library file");
+    }
+
+    SECTION("cover")
+    {
+      auto const tree = parseYaml(listing.out);
+      REQUIRE(tree.rootref()["resources"].num_children() == 1);
+      auto const resource = tree.rootref()["resources"][0];
+      auto const id = yaml::scalarView(resource["id"]);
+      auto const coverCache = rt::coverCacheDirectory(fixture.cacheDirectory());
+      REQUIRE_FALSE(fs::exists(coverCache));
+      checkDomainFailure(
+        fixture.run({"-Ojson", "lib", "resource", "export", id, "-o", data.string()}), "open library file");
+      CHECK_FALSE(fs::exists(coverCache));
+
+      auto const other = fixture.root() / "data.mdb";
+      std::ofstream{other} << "old cover";
+      REQUIRE(ao::test::readFile(other) == "old cover");
+      REQUIRE(fixture.run({"lib", "resource", "export", id, "-o", other.string()}).status == 0);
+      CHECK(std::to_string(fs::file_size(other)) == yaml::scalarView(resource["size"]));
+      CHECK(fs::is_directory(coverCache));
+    }
+
+    CHECK((ao::test::readFile(data) == before));
+    auto const reopened = fixture.run({"-Ojson", "lib", "resource", "list"});
+    REQUIRE(reopened.status == 0);
+    CHECK(reopened.out == listing.out);
   }
 
   TEST_CASE("CLI - lib resource export reports absence when no source holds the content")

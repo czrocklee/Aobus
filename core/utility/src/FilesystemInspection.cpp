@@ -36,6 +36,31 @@ namespace ao::utility
     }
   }
 
+  Result<std::filesystem::file_type> inspectReferentType(std::filesystem::path const& path)
+  {
+    if (!hasValidPathEncoding(path))
+    {
+      return makeFailure(Error::Code::InvalidInput, "Invalid filesystem path encoding");
+    }
+
+    auto error = std::error_code{};
+
+    if (auto const status = std::filesystem::status(path, error); !error || isMissing(status, error))
+    {
+      return status.type();
+    }
+
+#ifndef _WIN32
+    // A dangling link can name a child of a regular file, yielding ENOTDIR rather than ENOENT.
+    if (error == std::errc::not_a_directory)
+    {
+      return std::filesystem::file_type::not_found;
+    }
+#endif
+
+    return makeFailure(Error::Code::IoError, error.message());
+  }
+
   Result<std::filesystem::file_type> inspectFileType(std::filesystem::path const& path)
   {
     if (!hasValidPathEncoding(path))

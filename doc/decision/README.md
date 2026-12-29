@@ -29,3 +29,4 @@ File names use a four-digit sequence and a concise slug (`0001-unified-list-orde
 - [Decision 0022: use Bazel as the single native build backend](0022-single-native-build-backend.md)
 - [Decision 0023: keep full declared inputs for native lint reports](0023-full-input-native-lint-reports.md)
 - [Decision 0024: retain mapped media input and accept the risk of external truncation](0024-retain-mapped-media-input.md)
+- [Decision 0025: protect open library storage during export](0025-protect-open-library-storage-during-export.md)
