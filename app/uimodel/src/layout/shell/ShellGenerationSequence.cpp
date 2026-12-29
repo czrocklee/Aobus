@@ -8,8 +8,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <memory>
 #include <utility>
 
@@ -63,9 +61,9 @@ namespace ao::uimodel
 
     if (candidateGatePtr == nullptr)
     {
-      return makeError(
-        Error::Code::InvalidState,
-        std::format("Shell generation {} is not staged for publication", static_cast<std::uint64_t>(candidate)));
+      return makeFailure(Error::Code::InvalidState,
+                         "Shell generation {} is not staged for publication",
+                         static_cast<std::uint64_t>(candidate));
     }
 
     auto const previousId = activeId();
@@ -105,7 +103,7 @@ namespace ao::uimodel
     if (!attachedRes)
     {
       restorePrevious();
-      return std::unexpected{attachedRes.error()};
+      return makeFailure(attachedRes.error());
     }
 
     return previousId;

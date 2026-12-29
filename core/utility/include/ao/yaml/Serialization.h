@@ -15,7 +15,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <span>
 #include <string>
@@ -172,7 +171,7 @@ namespace ao::yaml
 
     if (!childRes)
     {
-      return std::unexpected{childRes.error()};
+      return makeFailure(childRes.error());
     }
 
     return scalarAs<T>(*childRes, fieldContext(context, key));
@@ -197,7 +196,7 @@ namespace ao::yaml
 
                              if (!valueRes)
                              {
-                               return std::unexpected{valueRes.error()};
+                               return makeFailure(valueRes.error());
                              }
 
                              return utility::StrongType<T, Tag>{std::move(*valueRes)};
@@ -220,7 +219,7 @@ namespace ao::yaml
       {
         if (auto childRes = requireChild(_node, key, _context); !childRes)
         {
-          _res = std::unexpected{std::move(childRes.error())};
+          _res = makeFailure(std::move(childRes.error()));
         }
         else
         {
@@ -260,7 +259,7 @@ namespace ao::yaml
 
                              if (!valueRes)
                              {
-                               return std::unexpected{valueRes.error()};
+                               return makeFailure(valueRes.error());
                              }
 
                              return utility::StrongType<T, Tag>{std::move(*valueRes)};
@@ -306,7 +305,7 @@ namespace ao::yaml
     {
       if (!_res)
       {
-        return std::unexpected{std::move(_res.error())};
+        return makeFailure(std::move(_res.error()));
       }
 
       return value;
@@ -318,7 +317,7 @@ namespace ao::yaml
     {
       if (!valueRes)
       {
-        _res = std::unexpected{std::move(valueRes.error())};
+        _res = makeFailure(std::move(valueRes.error()));
         return;
       }
 
@@ -337,7 +336,7 @@ namespace ao::yaml
   {
     if (auto const res = requireSequence(node, context); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto values = std::vector<T>{};
@@ -350,7 +349,7 @@ namespace ao::yaml
 
       if (!valueRes)
       {
-        return std::unexpected{valueRes.error()};
+        return makeFailure(valueRes.error());
       }
 
       values.push_back(std::move(*valueRes));
@@ -411,7 +410,7 @@ namespace ao::yaml
 
       if (key.empty())
       {
-        return makeError(Error::Code::InvalidState, boundedErrorContext(context) + " contains an empty key");
+        return makeFailure(Error::Code::InvalidState, "{} contains an empty key", boundedErrorContext(context));
       }
 
       if (auto const res = valueWriter(appendChild(node, key), value); !res)
@@ -429,7 +428,7 @@ namespace ao::yaml
     if (auto const res = validateMapKeys(node, std::span<std::string_view const>{}, context, UnknownKeyPolicy::Allow);
         !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto values = Map{};
@@ -440,14 +439,14 @@ namespace ao::yaml
 
       if (key.empty())
       {
-        return makeError(Error::Code::FormatRejected, boundedErrorContext(context) + " contains an empty key");
+        return makeFailure(Error::Code::FormatRejected, "{} contains an empty key", boundedErrorContext(context));
       }
 
       auto valueRes = valueReader(child, fieldContext(context, key));
 
       if (!valueRes)
       {
-        return std::unexpected{valueRes.error()};
+        return makeFailure(valueRes.error());
       }
 
       values.emplace(std::string{key}, std::move(*valueRes));

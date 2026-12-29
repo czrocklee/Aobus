@@ -147,7 +147,7 @@ namespace ao::audio::backend
     std::unexpected<BackendOpenFailure> changedEndpoint()
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::DeviceNotFound, "ALSA playback endpoint changed during open").error(),
+        .error = makeError(Error::Code::DeviceNotFound, "ALSA playback endpoint changed during open"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -612,7 +612,7 @@ namespace ao::audio::backend
     if (::snd_pcm_hw_params_any(pcm, base) < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "Failed to init ALSA hw params").error(),
+        .error = makeError(Error::Code::InitFailed, "Failed to init ALSA hw params"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -620,7 +620,7 @@ namespace ao::audio::backend
     if (::snd_pcm_hw_params_set_access(pcm, base, SND_PCM_ACCESS_MMAP_INTERLEAVED) < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "No MMAP interleaved support").error(),
+        .error = makeError(Error::Code::FormatRejected, "No MMAP interleaved support"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -635,10 +635,9 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected,
-                           std::format("ALSA device '{}' does not support {} Hz and Aobus has no resampler",
-                                       address,
-                                       sourceFormat.sampleRate))
-                   .error(),
+                           "ALSA device '{}' does not support {} Hz and Aobus has no resampler",
+                           address,
+                           sourceFormat.sampleRate),
         .cause = detail::alsaHwConstraintFailureCause(status),
       }};
     }
@@ -646,12 +645,10 @@ namespace ao::audio::backend
     if (auto const status = ::snd_pcm_hw_params_set_channels(pcm, base, sourceFormat.channels); status < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::FormatRejected,
-                    std::format("ALSA device '{}' does not support {} channels and Aobus has no channel remapper",
-                                address,
-                                static_cast<std::uint32_t>(sourceFormat.channels)))
-            .error(),
+        .error = makeError(Error::Code::FormatRejected,
+                           "ALSA device '{}' does not support {} channels and Aobus has no channel remapper",
+                           address,
+                           static_cast<std::uint32_t>(sourceFormat.channels)),
         .cause = detail::alsaHwConstraintFailureCause(status),
       }};
     }
@@ -692,11 +689,10 @@ namespace ao::audio::backend
         }
 
         return std::unexpected{BackendOpenFailure{
-          .error =
-            makeError(
-              Error::Code::InitFailed,
-              std::format("Failed to probe ALSA {} format: {}", sampleEncodingName(encoding), ::snd_strerror(status)))
-              .error(),
+          .error = makeError(Error::Code::InitFailed,
+                             "Failed to probe ALSA {} format: {}",
+                             sampleEncodingName(encoding),
+                             ::snd_strerror(status)),
           .cause = BackendOpenFailure::Cause::OutputFailure,
         }};
       }
@@ -728,10 +724,8 @@ namespace ao::audio::backend
     if (::snd_pcm_hw_params_set_format(pcm, applied, *optAlsaFormat) < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::InitFailed,
-                    std::format("ALSA rejected {} after admitting it", sampleEncodingName(selectedRes->encoding)))
-            .error(),
+        .error = makeError(
+          Error::Code::InitFailed, "ALSA rejected {} after admitting it", sampleEncodingName(selectedRes->encoding)),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -745,7 +739,7 @@ namespace ao::audio::backend
     if (::snd_pcm_hw_params(pcm, applied) < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "Failed to apply hw params").error(),
+        .error = makeError(Error::Code::InitFailed, "Failed to apply hw params"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -755,7 +749,7 @@ namespace ao::audio::backend
     if (!optCurrentFormat)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "Failed to read ALSA current hw params").error(),
+        .error = makeError(Error::Code::InitFailed, "Failed to read ALSA current hw params"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -768,7 +762,7 @@ namespace ao::audio::backend
         clientFormat.channels != optCurrentFormat->channels || clientFormat.encoding != optCurrentFormat->encoding)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "ALSA applied a different PCM mode than requested").error(),
+        .error = makeError(Error::Code::FormatRejected, "ALSA applied a different PCM mode than requested"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -781,8 +775,7 @@ namespace ao::audio::backend
     if (appliedSbits <= 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "ALSA could not confirm significant bits for the applied mode")
-                   .error(),
+        .error = makeError(Error::Code::FormatRejected, "ALSA could not confirm significant bits for the applied mode"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -797,10 +790,9 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected,
-                           std::format("ALSA endpoint resolves {} bits but the track requires {} bits",
-                                       static_cast<std::uint32_t>(endpointBits),
-                                       static_cast<std::uint32_t>(sourceFormat.precisionBits)))
-                   .error(),
+                           "ALSA endpoint resolves {} bits but the track requires {} bits",
+                           static_cast<std::uint32_t>(endpointBits),
+                           static_cast<std::uint32_t>(sourceFormat.precisionBits)),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -842,7 +834,7 @@ namespace ao::audio::backend
 
     if (::snd_pcm_sw_params_current(pcm, swParams) < 0)
     {
-      return makeError(Error::Code::InitFailed, "Failed to get sw params");
+      return makeFailure(Error::Code::InitFailed, "Failed to get sw params");
     }
 
     ::snd_pcm_sw_params_set_start_threshold(pcm, swParams, periodSize);
@@ -850,7 +842,7 @@ namespace ao::audio::backend
 
     if (::snd_pcm_sw_params(pcm, swParams) < 0)
     {
-      return makeError(Error::Code::InitFailed, "Failed to apply sw params");
+      return makeFailure(Error::Code::InitFailed, "Failed to apply sw params");
     }
 
     return {};
@@ -946,7 +938,7 @@ namespace ao::audio::backend
     if (sourceFormat.sampleRate == 0U || sourceFormat.channels == 0U)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InvalidInput, "ALSA PCM formats require a sample rate and channels").error(),
+        .error = makeError(Error::Code::InvalidInput, "ALSA PCM formats require a sample rate and channels"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -954,7 +946,7 @@ namespace ao::audio::backend
     if (!::ao::audio::detail::preferredLosslessPcmEncoding(sourceFormat))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available for ALSA").error(),
+        .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available for ALSA"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -968,7 +960,7 @@ namespace ao::audio::backend
     if (!optSelected)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::DeviceNotFound, "Selected ALSA playback endpoint is unavailable").error(),
+        .error = makeError(Error::Code::DeviceNotFound, "Selected ALSA playback endpoint is unavailable"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -981,8 +973,9 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(detail::alsaPcmOpenErrorCode(openStatus),
-                           std::format("Failed to open ALSA device '{}': {}", address, ::snd_strerror(openStatus)))
-                   .error(),
+                           "Failed to open ALSA device '{}': {}",
+                           address,
+                           ::snd_strerror(openStatus)),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -992,9 +985,8 @@ namespace ao::audio::backend
     if (::snd_pcm_type(safePcmPtr.get()) != SND_PCM_TYPE_HW)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected,
-                           std::format("ALSA exclusive output requires a direct hardware PCM: {}", address))
-                   .error(),
+        .error =
+          makeError(Error::Code::FormatRejected, "ALSA exclusive output requires a direct hardware PCM: {}", address),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -1154,7 +1146,7 @@ namespace ao::audio::backend
       return _implPtr->setMutedProperty(value);
     }
 
-    return makeError(Error::Code::NotSupported);
+    return makeFailure(Error::Code::NotSupported);
   }
 
   Result<PropertyValue> AlsaExclusiveBackend::property(PropertyId id) const
@@ -1170,7 +1162,7 @@ namespace ao::audio::backend
       return _implPtr->mixerPtr->isApplicationMuted();
     }
 
-    return makeError(Error::Code::NotSupported);
+    return makeFailure(Error::Code::NotSupported);
   }
 
   PropertyInfo AlsaExclusiveBackend::queryProperty(PropertyId id) const noexcept

@@ -26,9 +26,7 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <stop_token>
 #include <string>
 #include <system_error>
@@ -52,27 +50,26 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        return std::unexpected{uriRes.error()};
+        return makeFailure(uriRes.error());
       }
 
       auto resolvedPathRes = uriRes->resolveFileUnder(library.rootPath());
 
       if (!resolvedPathRes)
       {
-        return std::unexpected{resolvedPathRes.error()};
+        return makeFailure(resolvedPathRes.error());
       }
 
       if (auto ec = std::error_code{}; !std::filesystem::is_regular_file(*resolvedPathRes, ec))
       {
         if (ec && ec != std::errc::no_such_file_or_directory)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to inspect track file '{}': {}", utility::pathToUtf8(path), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to inspect track file '{}': {}", utility::pathToUtf8(path), ec.message());
         }
 
-        return makeError(
-          Error::Code::NotFound, std::format("track file not found under music root: {}", utility::pathToUtf8(path)));
+        return makeFailure(
+          Error::Code::NotFound, "track file not found under music root: {}", utility::pathToUtf8(path));
       }
 
       return ImportTarget{.fullPath = std::move(*resolvedPathRes), .uri = std::string{uriRes->value()}};
@@ -94,14 +91,14 @@ namespace ao::rt
 
       if (!targetRes)
       {
-        return std::unexpected{targetRes.error()};
+        return makeFailure(targetRes.error());
       }
 
       auto mediaTrackRes = readMediaTrack(targetRes->fullPath);
 
       if (!mediaTrackRes)
       {
-        return std::unexpected{mediaTrackRes.error()};
+        return makeFailure(mediaTrackRes.error());
       }
 
       auto sheetsRes =
@@ -109,7 +106,7 @@ namespace ao::rt
 
       if (!sheetsRes)
       {
-        return std::unexpected{sheetsRes.error()};
+        return makeFailure(sheetsRes.error());
       }
 
       auto binding = bindCueSheet(
@@ -117,7 +114,7 @@ namespace ao::rt
 
       if (binding.state == CueBindingState::Undetermined)
       {
-        return makeError(Error::Code::InvalidInput, binding.errorMessage);
+        return makeFailure(Error::Code::InvalidInput, binding.errorMessage);
       }
 
       auto fileEc = std::error_code{};
@@ -126,12 +123,12 @@ namespace ao::rt
 
       if (fileEc)
       {
-        return makeError(Error::Code::IoError, "Failed to inspect track file: " + fileEc.message());
+        return makeFailure(Error::Code::IoError, "Failed to inspect track file: {}", fileEc.message());
       }
 
       if (!timestampRes)
       {
-        return std::unexpected{timestampRes.error()};
+        return makeFailure(timestampRes.error());
       }
 
       return PreparedTrackImport{
@@ -151,12 +148,12 @@ namespace ao::rt
 
       if (!targetRes)
       {
-        return std::unexpected{targetRes.error()};
+        return makeFailure(targetRes.error());
       }
 
       if (targetRes->fullPath != prepared.target.fullPath || targetRes->uri != prepared.target.uri)
       {
-        return makeError(Error::Code::Conflict, "Track file path changed after preparation; retry the import");
+        return makeFailure(Error::Code::Conflict, "Track file path changed after preparation; retry the import");
       }
 
       auto ec = std::error_code{};
@@ -164,19 +161,19 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, "Failed to revalidate track file: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Failed to revalidate track file: {}", ec.message());
       }
 
       auto const timestampRes = library::lastWriteTimestamp(targetRes->fullPath);
 
       if (!timestampRes)
       {
-        return std::unexpected{timestampRes.error()};
+        return makeFailure(timestampRes.error());
       }
 
       if (fileSize != prepared.fileSize || *timestampRes != prepared.mtime)
       {
-        return makeError(Error::Code::Conflict, "Track file changed after preparation; retry the import");
+        return makeFailure(Error::Code::Conflict, "Track file changed after preparation; retry the import");
       }
 
       // Re-read both candidate sets, including absence and sheet byte digests,
@@ -186,13 +183,13 @@ namespace ao::rt
 
       if (!sheetsRes)
       {
-        return std::unexpected{sheetsRes.error()};
+        return makeFailure(sheetsRes.error());
       }
 
       if (cueEvidenceFor(utility::pathToGenericUtf8(utility::pathFromUtf8(targetRes->uri).filename()), *sheetsRes) !=
           prepared.binding.evidence)
       {
-        return makeError(Error::Code::Conflict, "CUE sheets changed after preparation; retry the import");
+        return makeFailure(Error::Code::Conflict, "CUE sheets changed after preparation; retry the import");
       }
 
       return {};
@@ -272,7 +269,7 @@ namespace ao::rt
 
       if (!optView)
       {
-        return makeError(Error::Code::NotFound, std::format("track not found: {}", trackId));
+        return makeFailure(Error::Code::NotFound, "track not found: {}", trackId);
       }
 
       auto const uri = std::string{optView->property().uri()};
@@ -281,7 +278,7 @@ namespace ao::rt
 
       if (!changedListsRes)
       {
-        return std::unexpected{changedListsRes.error()};
+        return makeFailure(changedListsRes.error());
       }
 
       auto changedLists = std::move(*changedListsRes);
@@ -299,12 +296,12 @@ namespace ao::rt
 
       if (!removeRes)
       {
-        return std::unexpected{removeRes.error()};
+        return makeFailure(removeRes.error());
       }
 
       if (!*removeRes)
       {
-        return makeError(Error::Code::NotFound, std::format("track not found: {}", trackId));
+        return makeFailure(Error::Code::NotFound, "track not found: {}", trackId);
       }
 
       work.changeSet = LibraryChangeSet{
@@ -352,7 +349,7 @@ namespace ao::rt
 
       if (auto const optExistingManifest = writer.manifest(target.uri); optExistingManifest)
       {
-        return makeError(Error::Code::Conflict, std::format("track file is already imported: {}", target.uri));
+        return makeFailure(Error::Code::Conflict, "track file is already imported: {}", target.uri);
       }
 
       auto& builder = mediaTrack.builder();
@@ -430,7 +427,7 @@ namespace ao::rt
 
     if (!preparedRes)
     {
-      co_return std::unexpected{preparedRes.error()};
+      co_return makeFailure(preparedRes.error());
     }
 
     auto& prepared = *preparedRes;
@@ -442,7 +439,7 @@ namespace ao::rt
 
     if (!mutationRes)
     {
-      co_return std::unexpected{mutationRes.error()};
+      co_return makeFailure(mutationRes.error());
     }
 
     auto mutation = std::move(*mutationRes);
@@ -453,7 +450,7 @@ namespace ao::rt
 
         if (!factsRes)
         {
-          return std::unexpected{factsRes.error()};
+          return makeFailure(factsRes.error());
         }
 
         auto facts = std::move(*factsRes);
@@ -467,7 +464,7 @@ namespace ao::rt
 
     if (!executionRes)
     {
-      co_return std::unexpected{executionRes.error()};
+      co_return makeFailure(executionRes.error());
     }
 
     AO_INVARIANT(executionRes->optCommittedRevision, "Track creation did not commit its generated identity");
@@ -482,7 +479,7 @@ namespace ao::rt
 
     if (!preparedRes)
     {
-      co_return std::unexpected{preparedRes.error()};
+      co_return makeFailure(preparedRes.error());
     }
 
     auto& prepared = *preparedRes;
@@ -494,7 +491,7 @@ namespace ao::rt
 
     if (!mutationRes)
     {
-      co_return std::unexpected{mutationRes.error()};
+      co_return makeFailure(mutationRes.error());
     }
 
     auto mutation = std::move(*mutationRes);
@@ -504,7 +501,7 @@ namespace ao::rt
 
     if (!factsRes)
     {
-      co_return std::unexpected{factsRes.error()};
+      co_return makeFailure(factsRes.error());
     }
 
     co_return previewCreateTrackReply(std::move(*factsRes));

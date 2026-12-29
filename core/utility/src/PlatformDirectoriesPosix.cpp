@@ -85,7 +85,7 @@ namespace ao::utility
         return *optHome / pathFromUtf8(fallback) / pathFromUtf8(kApplicationDirectoryName);
       }
 
-      return makeError(Error::Code::NotFound, "No environment or account entry names a home directory");
+      return makeFailure(Error::Code::NotFound, "No environment or account entry names a home directory");
     }
   } // namespace
 

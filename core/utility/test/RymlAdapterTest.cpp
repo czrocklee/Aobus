@@ -179,7 +179,7 @@ namespace ao::test
     SECTION("readFileResult applies its optional byte ceiling before reading")
     {
       auto const tempDir = TempDir{};
-      auto const path = std::filesystem::path{tempDir.path()} / "bounded.yaml";
+      auto const path = std::filesystem::path{tempDir.path()} / "bounded-{test}.yaml";
       std::ofstream{path, std::ios::binary} << "12345";
 
       auto exactRes = yaml::readFileResult(path, 5);
@@ -189,6 +189,7 @@ namespace ao::test
       auto const rejectedRes = yaml::readFileResult(path, 4);
       REQUIRE_FALSE(rejectedRes);
       CHECK(rejectedRes.error().code == Error::Code::ValueTooLarge);
+      CHECK(rejectedRes.error().message.ends_with("bounded-{test}.yaml' is 5 bytes; maximum allowed is 4"));
 
       auto const emptyPath = tempDir.path() / "empty.yaml";
       {

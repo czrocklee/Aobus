@@ -12,7 +12,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <span>
 #include <string>
 #include <variant>
@@ -99,8 +98,8 @@ namespace ao::rt
 
         if (!library::canDescribeResourceByteLength(bytes.size()))
         {
-          return makeError(Error::Code::ValueTooLarge,
-                           std::format("Resource content of {} bytes exceeds the stored length field", bytes.size()));
+          return makeFailure(
+            Error::Code::ValueTooLarge, "Resource content of {} bytes exceeds the stored length field", bytes.size());
         }
 
         result._covers.push_back(Cover{

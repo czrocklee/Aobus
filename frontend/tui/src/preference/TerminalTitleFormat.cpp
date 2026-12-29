@@ -6,7 +6,6 @@
 #include <ao/Error.h>
 #include <ao/query/FormatPlan.h>
 
-#include <expected>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -24,7 +23,7 @@ namespace ao::tui
 
     if (!planRes)
     {
-      return std::unexpected{std::move(planRes.error())};
+      return makeFailure(std::move(planRes.error()));
     }
 
     return std::move(*planRes);

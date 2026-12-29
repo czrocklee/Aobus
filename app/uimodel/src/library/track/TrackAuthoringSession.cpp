@@ -18,7 +18,6 @@
 
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <span>
@@ -102,7 +101,7 @@ namespace ao::uimodel
       {
         invalidate(tryConsumeBindingInvalidationAfterSubmission() ? rt::AuthoringStatus::Stale
                                                                   : rt::AuthoringStatus::Unavailable);
-        return std::unexpected{runtimeRes.error()};
+        return makeFailure(runtimeRes.error());
       }
 
       auto completed = std::move(*runtimeRes);
@@ -192,7 +191,7 @@ namespace ao::uimodel
 
     if (!targetsRes)
     {
-      return std::unexpected{targetsRes.error()};
+      return makeFailure(targetsRes.error());
     }
 
     return TrackAuthoringSession{std::make_shared<State>(editing, std::move(*targetsRes))};
@@ -206,7 +205,7 @@ namespace ao::uimodel
 
     if (!targetsRes)
     {
-      return std::unexpected{targetsRes.error()};
+      return makeFailure(targetsRes.error());
     }
 
     return TrackAuthoringSession{std::make_shared<State>(editing, std::move(*targetsRes))};

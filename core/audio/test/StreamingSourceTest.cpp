@@ -17,7 +17,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <memory>
 #include <semaphore>
 #include <stop_token>
@@ -108,7 +107,7 @@ namespace ao::audio::test
     auto const info = testStreamInfo();
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
-    decoderPtr->setReadScript({{{}, false, std::unexpected(Error{.message = "fail"})}});
+    decoderPtr->setReadScript({{{}, false, makeFailure(Error::Code::Generic, "fail")}});
 
     auto sourcePtr = std::make_unique<StreamingSource>(
       std::move(decoderPtr), info, std::chrono::milliseconds{100}, std::chrono::milliseconds{500});
@@ -186,7 +185,7 @@ namespace ao::audio::test
     auto block = silenceBlock(400);
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
-    decoderPtr->setSeekResult(std::unexpected(Error{.message = "seek fail"}));
+    decoderPtr->setSeekResult(makeFailure(Error::Code::Generic, "seek fail"));
     decoderPtr->setReadScript({{block, false}});
 
     auto sourcePtr = std::make_unique<StreamingSource>(
@@ -224,11 +223,11 @@ namespace ao::audio::test
 
                                 if (!finish.try_acquire_for(timeout))
                                 {
-                                  return makeError(Error::Code::InvalidState, "worker seek timed out");
+                                  return makeFailure(Error::Code::InvalidState, "worker seek timed out");
                                 }
 
                                 observedStop = token.stop_requested();
-                                return makeError(Error::Code::SeekFailed, "worker seek failed");
+                                return makeFailure(Error::Code::SeekFailed, "worker seek failed");
                               });
     auto sourcePtr = std::make_unique<StreamingSource>(
       std::move(decoderPtr), info, std::chrono::milliseconds{100}, std::chrono::milliseconds{500});
@@ -329,7 +328,7 @@ namespace ao::audio::test
                                 return {};
                               });
     decoderPtr->setSeekReadScript(
-      {{silenceBlock(20), false}, {{}, false, makeError(Error::Code::DecodeFailed, "late preroll failure")}});
+      {{silenceBlock(20), false}, {{}, false, makeFailure(Error::Code::DecodeFailed, "late preroll failure")}});
     decoderPtr->setReadObserver(
       [&](std::size_t read)
       {
@@ -373,7 +372,7 @@ namespace ao::audio::test
     auto block = silenceBlock(200); // 100ms
     decoderPtr->setReadScript({
       {block, false},                                               // first block for preroll
-      {{}, false, std::unexpected(Error{.message = "async fail"})}, // second block fails
+      {{}, false, makeFailure(Error::Code::Generic, "async fail")}, // second block fails
     });
 
     auto sourcePtr = std::make_unique<StreamingSource>(

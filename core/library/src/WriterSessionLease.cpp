@@ -8,9 +8,7 @@
 #include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <utility>
 
 namespace ao::library::detail
@@ -24,9 +22,10 @@ namespace ao::library::detail
 
     if (!lockRes && lockRes.error().code == Error::Code::ResourceBusy)
     {
-      return makeError(Error::Code::Conflict,
-                       std::format("Library already has a writable process or an initialization in progress: {}",
-                                   utility::quoteDiagnosticPath(databasePath)));
+      return makeFailure(lockRes.error(),
+                         Error::Code::Conflict,
+                         "Library already has a writable process or an initialization in progress: {}",
+                         utility::quoteDiagnosticPath(databasePath));
     }
 
     return lockRes;
@@ -38,7 +37,7 @@ namespace ao::library::detail
 
     if (!lockRes)
     {
-      return std::unexpected{std::move(lockRes.error())};
+      return makeFailure(std::move(lockRes.error()));
     }
 
     return WriterSessionLease{std::move(*lockRes)};

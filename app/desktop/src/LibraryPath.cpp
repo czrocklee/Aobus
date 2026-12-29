@@ -6,9 +6,7 @@
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <system_error>
 #include <utility>
 
@@ -18,7 +16,7 @@ namespace ao::desktop
   {
     if (root.empty())
     {
-      return makeError(Error::Code::InvalidInput, "A library root cannot be empty");
+      return makeFailure(Error::Code::InvalidInput, "A library root cannot be empty");
     }
 
     auto error = std::error_code{};
@@ -26,7 +24,7 @@ namespace ao::desktop
 
     if (error)
     {
-      return makeError(Error::Code::IoError, std::format("Failed to resolve the library root: {}", error.message()));
+      return makeFailure(Error::Code::IoError, "Failed to resolve the library root: {}", error.message());
     }
 
     return absolute.lexically_normal();
@@ -38,7 +36,7 @@ namespace ao::desktop
 
     if (!normalizedRes)
     {
-      return std::unexpected{normalizedRes.error()};
+      return makeFailure(normalizedRes.error());
     }
 
     auto error = std::error_code{};
@@ -54,14 +52,13 @@ namespace ao::desktop
     {
       if (error == std::errc::no_such_file_or_directory)
       {
-        return makeError(Error::Code::NotFound, std::format("Library root does not exist: '{}'", displayPath));
+        return makeFailure(Error::Code::NotFound, "Library root does not exist: '{}'", displayPath);
       }
 
-      return makeError(
-        Error::Code::IoError, std::format("Cannot access library root '{}': {}", displayPath, error.message()));
+      return makeFailure(Error::Code::IoError, "Cannot access library root '{}': {}", displayPath, error.message());
     }
 
-    return makeError(Error::Code::NotFound, std::format("Library root is not a directory: '{}'", displayPath));
+    return makeFailure(Error::Code::NotFound, "Library root is not a directory: '{}'", displayPath);
   }
 
   bool isSameLibraryRoot(std::filesystem::path const& left, std::filesystem::path const& right)

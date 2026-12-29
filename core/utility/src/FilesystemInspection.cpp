@@ -9,9 +9,7 @@
 #include <ao/utility/UnicodeText.h>
 
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -42,7 +40,7 @@ namespace ao::utility
   {
     if (!hasValidPathEncoding(path))
     {
-      return makeError(Error::Code::InvalidInput, "Invalid filesystem path encoding");
+      return makeFailure(Error::Code::InvalidInput, "Invalid filesystem path encoding");
     }
 
     auto error = std::error_code{};
@@ -65,15 +63,14 @@ namespace ao::utility
 
         if (isMissing(status, error))
         {
-          return makeError(Error::Code::IoError, "Cannot resolve " + quoteDiagnosticPath(path));
+          return makeFailure(Error::Code::IoError, "Cannot resolve {}", quoteDiagnosticPath(path));
         }
       }
     }
 
     if (error)
     {
-      return makeError(
-        Error::Code::IoError, std::format("Cannot inspect {}: {}", quoteDiagnosticPath(path), error.message()));
+      return makeFailure(Error::Code::IoError, "Cannot inspect {}: {}", quoteDiagnosticPath(path), error.message());
     }
 
     return status.type();
@@ -83,7 +80,7 @@ namespace ao::utility
   {
     if (directory.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Missing directory path");
+      return makeFailure(Error::Code::InvalidInput, "Missing directory path");
     }
 
     bool unresolvedParent = false;
@@ -94,7 +91,7 @@ namespace ao::utility
 
       if (!typeRes)
       {
-        return std::unexpected{typeRes.error()};
+        return makeFailure(typeRes.error());
       }
 
       if (*typeRes == std::filesystem::file_type::directory)
@@ -110,12 +107,12 @@ namespace ao::utility
         continue;
       }
 
-      return makeError(Error::Code::IoError, "Not a directory: " + quoteDiagnosticPath(directory));
+      return makeFailure(Error::Code::IoError, "Not a directory: {}", quoteDiagnosticPath(directory));
     }
 
     if (unresolvedParent)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "Invalid directory path: cannot resolve '..' before creation; use a direct path");
     }
 
@@ -126,12 +123,12 @@ namespace ao::utility
   {
     if (!hasValidPathEncoding(path))
     {
-      return makeError(Error::Code::InvalidInput, "Invalid filesystem path encoding");
+      return makeFailure(Error::Code::InvalidInput, "Invalid filesystem path encoding");
     }
 
     if (!detail::hasReadAccess(path))
     {
-      return makeError(Error::Code::IoError, "Cannot read " + quoteDiagnosticPath(path));
+      return makeFailure(Error::Code::IoError, "Cannot read {}", quoteDiagnosticPath(path));
     }
 
     auto error = std::error_code{};
@@ -139,8 +136,7 @@ namespace ao::utility
 
     if (error)
     {
-      return makeError(
-        Error::Code::IoError, std::format("Cannot inspect {}: {}", quoteDiagnosticPath(path), error.message()));
+      return makeFailure(Error::Code::IoError, "Cannot inspect {}: {}", quoteDiagnosticPath(path), error.message());
     }
 
     return size;

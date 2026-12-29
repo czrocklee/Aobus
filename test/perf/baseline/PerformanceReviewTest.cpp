@@ -63,7 +63,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -825,7 +824,7 @@ namespace ao::rt::test
 
             if (auto createRes = writer.create(builder, library::FileManifestBuilder::makeEmpty()); !createRes)
             {
-              return std::unexpected{createRes.error()};
+              return makeFailure(createRes.error());
             }
           }
 

@@ -25,7 +25,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <iterator>
 #include <memory>
@@ -337,7 +336,7 @@ namespace ao::query
   }
   catch (detail::QueryException const& ex)
   {
-    return std::unexpected{ex.error()};
+    return makeFailure(ex.error());
   }
 
   Result<FormatPlan> compileFormat(Expression const& expr)
@@ -351,7 +350,7 @@ namespace ao::query
 
     if (!parsedRes)
     {
-      return std::unexpected{std::move(parsedRes.error())};
+      return makeFailure(std::move(parsedRes.error()));
     }
 
     return compileFormat(*parsedRes);

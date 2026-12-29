@@ -179,7 +179,7 @@ namespace ao::audio
 
       if (!res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return std::get<T>(*res);

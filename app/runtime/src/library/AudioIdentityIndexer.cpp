@@ -23,7 +23,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <mutex>
 #include <optional>
@@ -75,14 +74,14 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, ec.message());
+        return makeFailure(Error::Code::IoError, ec.message());
       }
 
       auto const timestampRes = library::lastWriteTimestamp(path);
 
       if (!timestampRes)
       {
-        return std::unexpected{timestampRes.error()};
+        return makeFailure(timestampRes.error());
       }
 
       return FileStatSnapshot{.fileSize = static_cast<std::uint64_t>(fileSize), .mtime = *timestampRes};
@@ -94,7 +93,7 @@ namespace ao::rt
 
       if (!parsedRes)
       {
-        return std::unexpected{std::move(parsedRes.error())};
+        return makeFailure(std::move(parsedRes.error()));
       }
 
       return parsedRes->resolveFileUnder(root);
@@ -187,14 +186,14 @@ namespace ao::rt
 
       if (!fileRes)
       {
-        return std::unexpected{fileRes.error()};
+        return makeFailure(fileRes.error());
       }
 
       auto payloadRes = fileRes->audioPayload();
 
       if (!payloadRes)
       {
-        return std::unexpected{payloadRes.error()};
+        return makeFailure(payloadRes.error());
       }
 
       return library::readAudioIdentity(payloadRes->bytes, std::move(progress), token);
@@ -380,7 +379,7 @@ namespace ao::rt
 
       if (!pathRes)
       {
-        return std::unexpected{pathRes.error()};
+        return makeFailure(pathRes.error());
       }
 
       if (*pathRes != row.fullPath)
@@ -394,7 +393,7 @@ namespace ao::rt
       // An absent file is a stale candidate, even when status also sets ec.
       if (ec && status.type() != std::filesystem::file_type::not_found)
       {
-        return makeError(Error::Code::IoError, ec.message());
+        return makeFailure(Error::Code::IoError, ec.message());
       }
 
       if (!std::filesystem::is_regular_file(status))
@@ -467,7 +466,7 @@ namespace ao::rt
   {
     if (!commitBatchCallback)
     {
-      co_return makeError(Error::Code::InvalidInput, "Audio identity indexer requires batch commit authority");
+      co_return makeFailure(Error::Code::InvalidInput, "Audio identity indexer requires batch commit authority");
     }
 
     auto result = AudioIdentityIndexResult{};
@@ -547,7 +546,7 @@ namespace ao::rt
 
         if (!commitRes)
         {
-          co_return std::unexpected{commitRes.error()};
+          co_return makeFailure(commitRes.error());
         }
 
         result.completedCount += commitRes->completedCount;

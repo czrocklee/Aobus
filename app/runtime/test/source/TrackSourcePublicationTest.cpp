@@ -30,7 +30,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
-#include <expected>
 #include <string_view>
 #include <vector>
 
@@ -97,20 +96,20 @@ namespace ao::rt::test
 
             if (!optBuilder)
             {
-              return std::unexpected{Error{.code = Error::Code::NotFound, .message = "Missing fixture track"}};
+              return makeFailure(Error::Code::NotFound, "Missing fixture track");
             }
 
             optBuilder->property().duration(std::chrono::minutes{1});
 
             if (auto updateRes = writer.update(a, *optBuilder); !updateRes)
             {
-              return std::unexpected{updateRes.error()};
+              return makeFailure(updateRes.error());
             }
           }
 
           if (auto removeRes = writer.remove(c); !removeRes)
           {
-            return std::unexpected{removeRes.error()};
+            return makeFailure(removeRes.error());
           }
 
           auto const b = library::test::addTrackWithUniqueFixtureUri(

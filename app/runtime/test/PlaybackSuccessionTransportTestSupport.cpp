@@ -273,7 +273,7 @@ namespace ao::rt::test::playback_succession
             {.data = std::vector<std::byte>(firstBlockBytes, std::byte{0}), .endOfStream = false},
             {
               .endOfStream = failureGate == nullptr,
-              .res = failureGate != nullptr ? Result<>{makeError(Error::Code::IoError, "gated staged decode failure")}
+              .res = failureGate != nullptr ? Result<>{makeFailure(Error::Code::IoError, "gated staged decode failure")}
                                             : Result<>{},
             },
           });
@@ -287,7 +287,7 @@ namespace ao::rt::test::playback_succession
           if (config.blockedPreparationFailure == BlockedPreparationFailure::Always ||
               (config.blockedPreparationFailure == BlockedPreparationFailure::Once && previousCount == 0))
           {
-            return makeError(Error::Code::IoError, "Scripted preparation failure");
+            return makeFailure(Error::Code::IoError, "Scripted preparation failure");
           }
         }
         else if (failureGate != nullptr)
@@ -297,7 +297,7 @@ namespace ao::rt::test::playback_succession
 
         if (optOutputEncoding && std::ranges::contains(config.finalOpenFailureFileNames, path.filename()))
         {
-          return makeError(Error::Code::IoError, "Scripted final decoder setup failure");
+          return makeFailure(Error::Code::IoError, "Scripted final decoder setup failure");
         }
 
         auto const activationGatePtr = config.activationGatePtr;
@@ -451,7 +451,7 @@ namespace ao::rt::test::playback_succession
 
     if (!tryWaitForDecoderActivationAfter(successorId, previousCount))
     {
-      return makeError(Error::Code::InvalidState, "Timed out waiting for playback lookahead activation");
+      return makeFailure(Error::Code::InvalidState, "Timed out waiting for playback lookahead activation");
     }
 
     return {};

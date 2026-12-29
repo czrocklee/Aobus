@@ -22,7 +22,6 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <limits>
 #include <optional>
@@ -330,7 +329,7 @@ namespace ao::uimodel
 
     if (!patchRes)
     {
-      return std::unexpected{patchRes.error()};
+      return makeFailure(patchRes.error());
     }
 
     if (patchRes->optCredits)
@@ -469,14 +468,14 @@ namespace ao::uimodel
   {
     if (targetIds.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Track properties require at least one target");
+      return makeFailure(Error::Code::InvalidInput, "Track properties require at least one target");
     }
 
     for (auto const trackId : targetIds)
     {
       if (!snapshot.containsTrack(trackId))
       {
-        return makeError(Error::Code::NotFound, "Track properties target not found");
+        return makeFailure(Error::Code::NotFound, "Track properties target not found");
       }
     }
 
@@ -484,7 +483,7 @@ namespace ao::uimodel
 
     if (!creditsRes)
     {
-      return std::unexpected{creditsRes.error()};
+      return makeFailure(creditsRes.error());
     }
 
     auto baseline = TrackPropertiesFormModel{form._textCatalog, targetIds.size()};

@@ -14,7 +14,6 @@
 #include <winrt/base.h>
 
 #include <exception>
-#include <expected>
 #include <memory>
 #include <utility>
 
@@ -44,12 +43,13 @@ namespace ao::winui::layout
   {
     if (candidate.rootPtr == nullptr || candidate.gatePtr == nullptr)
     {
-      return makeError(Error::Code::InvalidState, "A Windows shell candidate must carry a root and a generation gate");
+      return makeFailure(
+        Error::Code::InvalidState, "A Windows shell candidate must carry a root and a generation gate");
     }
 
     if (!_host)
     {
-      return makeError(Error::Code::InvalidState, "The Windows layout host has no native surface");
+      return makeFailure(Error::Code::InvalidState, "The Windows layout host has no native surface");
     }
 
     auto const previousChild = _host.Child();
@@ -65,7 +65,7 @@ namespace ao::winui::layout
                           }
                           catch (winrt::hresult_error const& error)
                           {
-                            return makeError(Error::Code::InitFailed, winrt::to_string(error.message()));
+                            return makeFailure(Error::Code::InitFailed, winrt::to_string(error.message()));
                           }
 
                           return {};
@@ -82,7 +82,7 @@ namespace ao::winui::layout
         AO_FATAL("LayoutHost failed to restore the previous shell root: {}", winrt::to_string(error.message()));
       }
 
-      return std::unexpected{publishedRes.error()};
+      return makeFailure(publishedRes.error());
     }
 
     // The retired generation is destroyed only after the candidate is live, so

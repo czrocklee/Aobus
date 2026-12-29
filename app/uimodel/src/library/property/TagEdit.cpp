@@ -14,7 +14,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
 #include <span>
 #include <string>
 #include <string_view>
@@ -50,7 +49,7 @@ namespace ao::uimodel
 
       if (!replyRes)
       {
-        co_return std::unexpected{replyRes.error()};
+        co_return makeFailure(replyRes.error());
       }
 
       switch (replyRes->status)
@@ -94,7 +93,7 @@ namespace ao::uimodel
 
     if (!normalizedRes)
     {
-      return std::unexpected{normalizedRes.error()};
+      return makeFailure(normalizedRes.error());
     }
 
     if (std::ranges::contains(tags, *normalizedRes))

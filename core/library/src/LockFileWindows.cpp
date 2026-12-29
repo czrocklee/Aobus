@@ -97,12 +97,13 @@ namespace ao::library::detail
       if (creation == Creation::RequireExisting &&
           (errorCode == ERROR_FILE_NOT_FOUND || errorCode == ERROR_PATH_NOT_FOUND))
       {
-        return makeError(Error::Code::NotFound, "Lock file not found");
+        return makeFailure(Error::Code::NotFound, "Lock file not found");
       }
 
-      return makeError(
-        Error::Code::IoError,
-        std::format("Failed to open lock file {}: {}", utility::quoteDiagnosticPath(path), systemMessage(errorCode)));
+      return makeFailure(Error::Code::IoError,
+                         "Failed to open lock file {}: {}",
+                         utility::quoteDiagnosticPath(path),
+                         systemMessage(errorCode));
     }
 
     auto implPtr = std::make_unique<Impl>(handle);
@@ -119,13 +120,11 @@ namespace ao::library::detail
 
       if (errorCode == ERROR_LOCK_VIOLATION || errorCode == ERROR_SHARING_VIOLATION)
       {
-        return makeError(
-          Error::Code::ResourceBusy, std::format("Lock file {} is held", utility::quoteDiagnosticPath(path)));
+        return makeFailure(Error::Code::ResourceBusy, "Lock file {} is held", utility::quoteDiagnosticPath(path));
       }
 
-      return makeError(
-        Error::Code::IoError,
-        std::format("Failed to lock {}: {}", utility::quoteDiagnosticPath(path), systemMessage(errorCode)));
+      return makeFailure(
+        Error::Code::IoError, "Failed to lock {}: {}", utility::quoteDiagnosticPath(path), systemMessage(errorCode));
     }
 
     return LockFile{std::move(implPtr)};

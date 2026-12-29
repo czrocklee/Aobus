@@ -108,7 +108,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -454,7 +453,7 @@ namespace
           !std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
           std::filesystem::file_size(path) > kMaximumFixtureBytes)
       {
-        return ao::makeError(
+        return ao::makeFailure(
           ao::Error::Code::InvalidInput, "playback probes require an absolute, regular private .wav, at most 16 MiB");
       }
 
@@ -469,14 +468,14 @@ namespace
 
     if (!libraryRes)
     {
-      return std::unexpected{libraryRes.error()};
+      return ao::makeFailure(libraryRes.error());
     }
 
     auto writableRes = ao::library::WritableMusicLibrary::acquire(*libraryRes);
 
     if (!writableRes)
     {
-      return std::unexpected{writableRes.error()};
+      return ao::makeFailure(writableRes.error());
     }
 
     auto transaction = writableRes->writeTransaction();
@@ -533,7 +532,7 @@ namespace
 
           if (!createRes)
           {
-            return std::unexpected{createRes.error()};
+            return ao::makeFailure(createRes.error());
           }
 
           if (index < seed.summaryTracks.size())
@@ -549,7 +548,7 @@ namespace
 
         if (!bachRes)
         {
-          return std::unexpected{bachRes.error()};
+          return ao::makeFailure(bachRes.error());
         }
 
         auto const pinnedBachRes =
@@ -557,7 +556,7 @@ namespace
 
         if (!pinnedBachRes)
         {
-          return std::unexpected{pinnedBachRes.error()};
+          return ao::makeFailure(pinnedBachRes.error());
         }
 
         auto const parentRes =
@@ -565,7 +564,7 @@ namespace
 
         if (!parentRes)
         {
-          return std::unexpected{parentRes.error()};
+          return ao::makeFailure(parentRes.error());
         }
 
         seed.composerListId = *bachRes;
@@ -576,13 +575,13 @@ namespace
 
     if (!applyRes)
     {
-      return std::unexpected{applyRes.error()};
+      return ao::makeFailure(applyRes.error());
     }
 
     // Close the writer and storage before the real runtime opens this library.
     if (auto commitRes = transaction.commit(); !commitRes)
     {
-      return std::unexpected{commitRes.error()};
+      return ao::makeFailure(commitRes.error());
     }
 
     return *applyRes;
@@ -595,7 +594,7 @@ namespace
 
     if (error)
     {
-      return ao::makeError(ao::Error::Code::IoError, error.message());
+      return ao::makeFailure(ao::Error::Code::IoError, error.message());
     }
 
     auto const tick = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -604,7 +603,7 @@ namespace
     // An existing file or directory is never ours, even if its name matches.
     if (!std::filesystem::create_directory(scratch, error))
     {
-      return ao::makeError(
+      return ao::makeFailure(
         ao::Error::Code::IoError, error ? error.message() : "WinUI probe scratch directory already exists");
     }
 
@@ -819,9 +818,10 @@ namespace
         _sessionPtr->settings().shellMode = *_optSeekRangeMode;
       }
 
-      _sessionPtr->initializeWindow(*implementation(),
-                                    [](std::filesystem::path) -> ao::Result<>
-                                    { return ao::makeError(ao::Error::Code::NotSupported, "Audit does not restart"); });
+      _sessionPtr->initializeWindow(
+        *implementation(),
+        [](std::filesystem::path) -> ao::Result<>
+        { return ao::makeFailure(ao::Error::Code::NotSupported, "Audit does not restart"); });
       _root = _window.Content().as<Grid>();
       _timeout = _window.DispatcherQueue().CreateTimer();
       _timeout.Interval(std::chrono::seconds{90});

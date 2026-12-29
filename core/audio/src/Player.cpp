@@ -32,7 +32,6 @@
 #include <mutex>
 #include <optional>
 #include <stop_token>
-#include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -44,7 +43,7 @@ namespace ao::audio
   {
     std::unexpected<Error> preparationRejectedError()
     {
-      return makeError(Error::Code::Conflict, "Playback preparation was superseded during acceptance");
+      return makeFailure(Error::Code::Conflict, "Playback preparation was superseded during acceptance");
     }
   } // namespace
 
@@ -302,7 +301,7 @@ namespace ao::audio
       {
         if (!preparedRes)
         {
-          outcomeRes = std::unexpected{preparedRes.error()};
+          outcomeRes = makeFailure(preparedRes.error());
         }
         else
         {
@@ -734,7 +733,7 @@ namespace ao::audio
           !profiles.empty() && !std::ranges::contains(profiles, profile, &BackendProvider::ProfileDescriptor::id))
       {
         holdOutputRequest(selection);
-        return makeError(Error::Code::NotSupported, "Output profile is unavailable: " + profile.raw());
+        return makeFailure(Error::Code::NotSupported, "Output profile is unavailable: {}", profile.raw());
       }
 
       provider = &candidate;
@@ -744,7 +743,7 @@ namespace ao::audio
     if (provider == nullptr)
     {
       holdOutputRequest(selection);
-      return makeError(Error::Code::NotFound, "No provider registered for backend " + backend.raw());
+      return makeFailure(Error::Code::NotFound, "No provider registered for backend {}", backend.raw());
     }
 
     auto optDevice = findOutputDevice(backend, deviceId);
@@ -768,7 +767,7 @@ namespace ao::audio
     if (!newBackendPtr)
     {
       holdOutputRequest(selection);
-      return makeError(Error::Code::NotSupported, "Output routing mode is unavailable for backend " + backend.raw());
+      return makeFailure(Error::Code::NotSupported, "Output routing mode is unavailable for backend {}", backend.raw());
     }
 
     optPendingOutputDeviceSelection.reset();
@@ -1000,12 +999,12 @@ namespace ao::audio
 
     if (!preparedStartRes)
     {
-      return std::unexpected{preparedStartRes.error()};
+      return makeFailure(preparedStartRes.error());
     }
 
     if (auto committedRes = commitPlayback(std::move(*preparedStartRes)); !committedRes)
     {
-      return std::unexpected{committedRes.error()};
+      return makeFailure(committedRes.error());
     }
 
     return {};
@@ -1022,7 +1021,7 @@ namespace ao::audio
     {
       // Not an internal fault: device discovery simply has not finished. Hand
       // the condition back so the caller can decide whether to report or retry.
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Playback ignored: audio backend is not ready (pending device discovery)");
     }
 
@@ -1040,12 +1039,12 @@ namespace ao::audio
 
     if (_implPtr->asyncRuntime == nullptr)
     {
-      return makeError(Error::Code::InvalidState, "Asynchronous playback preparation requires an async runtime");
+      return makeFailure(Error::Code::InvalidState, "Asynchronous playback preparation requires an async runtime");
     }
 
     if (!_implPtr->isReady())
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Playback ignored: audio backend is not ready (pending device discovery)");
     }
 
@@ -1054,7 +1053,7 @@ namespace ao::audio
 
     if (!preparationRes)
     {
-      return std::unexpected{preparationRes.error()};
+      return makeFailure(preparationRes.error());
     }
 
     auto* const runtime = _implPtr->asyncRuntime;
@@ -1085,7 +1084,7 @@ namespace ao::audio
 
     if (!_implPtr->isReady())
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Playback ignored: audio backend is not ready (pending device discovery)");
     }
 
@@ -1093,7 +1092,7 @@ namespace ao::audio
 
     if (!receiptRes)
     {
-      return std::unexpected{receiptRes.error()};
+      return makeFailure(receiptRes.error());
     }
 
     _implPtr->acceptAudioBarrier(receiptRes->cancellationBarrier);
@@ -1113,7 +1112,7 @@ namespace ao::audio
 
     if (!_implPtr->isReady())
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Prepared playback ignored: audio backend is not ready (pending device discovery)");
     }
 
@@ -1129,12 +1128,12 @@ namespace ao::audio
 
     if (_implPtr->asyncRuntime == nullptr)
     {
-      return makeError(Error::Code::InvalidState, "Asynchronous lookahead preparation requires an async runtime");
+      return makeFailure(Error::Code::InvalidState, "Asynchronous lookahead preparation requires an async runtime");
     }
 
     if (!_implPtr->isReady())
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Prepared playback ignored: audio backend is not ready (pending device discovery)");
     }
 
@@ -1143,7 +1142,7 @@ namespace ao::audio
 
     if (!preparationRes)
     {
-      return std::unexpected{preparationRes.error()};
+      return makeFailure(preparationRes.error());
     }
 
     if (!preparationRes->needsWorker())

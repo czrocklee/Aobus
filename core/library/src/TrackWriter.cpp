@@ -25,8 +25,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -80,7 +78,7 @@ namespace ao::library
   {
     if (members.empty() || members.size() > kMaxTrackSegmentOrdinal || totalFrames == 0)
     {
-      return makeError(Error::Code::InvalidInput, "Carrier must have 1..99 members and a positive extent");
+      return makeFailure(Error::Code::InvalidInput, "Carrier must have 1..99 members and a positive extent");
     }
 
     std::ranges::sort(members, {}, [](CarrierMember const& member) { return member.segment.ordinal; });
@@ -97,7 +95,7 @@ namespace ao::library
           segment.frameCount > totalFrames - segment.startFrame || member.sampleRate != rate ||
           !segmentDuration(segment.frameCount, rate))
       {
-        return makeError(Error::Code::InvalidInput, "Carrier ranges, ordinals, extent, or sample rates disagree");
+        return makeFailure(Error::Code::InvalidInput, "Carrier ranges, ordinals, extent, or sample rates disagree");
       }
 
       previousOrdinal = segment.ordinal;
@@ -123,7 +121,7 @@ namespace ao::library
 
     if (track._baselineKind == TrackBuilder::BaselineKind::HotOnly)
     {
-      return makeError(Error::Code::InvalidInput, "A hot-only Track builder cannot represent a complete Track");
+      return makeFailure(Error::Code::InvalidInput, "A hot-only Track builder cannot represent a complete Track");
     }
 
     if (auto coldRes = track.validateColdSerializable(); !coldRes)
@@ -142,7 +140,7 @@ namespace ao::library
 
     if (!optCurrent)
     {
-      return makeError(Error::Code::NotFound, "Track does not exist");
+      return makeFailure(Error::Code::NotFound, "Track does not exist");
     }
 
     auto const property = optCurrent->property();
@@ -155,7 +153,7 @@ namespace ao::library
                         (consumesStructure && (property.uri() != track.property().uri() ||
                                                property.duration() != track.property().duration())))))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "Track mutation cannot change segment structure, URI, or sample rate");
     }
 
@@ -173,7 +171,7 @@ namespace ao::library
 
       if (resourceId != nullptr && !writer.get(*resourceId))
       {
-        return makeError(Error::Code::NotFound, std::format("Cover-art Resource {} does not exist", resourceId->raw()));
+        return makeFailure(Error::Code::NotFound, "Cover-art Resource {} does not exist", resourceId->raw());
       }
     }
 
@@ -220,12 +218,12 @@ namespace ao::library
 
     if (track.property().segment())
     {
-      return makeError(Error::Code::InvalidInput, "Segments must be created through createCarrier");
+      return makeFailure(Error::Code::InvalidInput, "Segments must be created through createCarrier");
     }
 
     if (auto resourceRes = validateResourceReferences(track); !resourceRes)
     {
-      return std::unexpected{resourceRes.error()};
+      return makeFailure(resourceRes.error());
     }
 
     auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
@@ -236,19 +234,19 @@ namespace ao::library
 
     if (!unboundManifestRes)
     {
-      return std::unexpected{unboundManifestRes.error()};
+      return makeFailure(unboundManifestRes.error());
     }
 
     if (manifestWriter.get(unboundManifestRes->uri()))
     {
-      return makeError(Error::Code::Conflict, std::format("Manifest '{}' already exists", unboundManifestRes->uri()));
+      return makeFailure(Error::Code::Conflict, "Manifest '{}' already exists", unboundManifestRes->uri());
     }
 
     auto preparedTrackRes = track.prepare(*_transaction, _transaction->resourceStore());
 
     if (!preparedTrackRes)
     {
-      return std::unexpected{preparedTrackRes.error()};
+      return makeFailure(preparedTrackRes.error());
     }
 
     auto const& [hot, cold] = *preparedTrackRes;
@@ -277,7 +275,7 @@ namespace ao::library
 
     if (tracks.empty())
     {
-      return makeError(Error::Code::InvalidInput, "A carrier needs members");
+      return makeFailure(Error::Code::InvalidInput, "A carrier needs members");
     }
 
     auto const uri = tracks.front().property().uri();
@@ -285,7 +283,7 @@ namespace ao::library
 
     if (!unboundRes)
     {
-      return std::unexpected{unboundRes.error()};
+      return makeFailure(unboundRes.error());
     }
 
     // validate() canonicalizes the builder URI. Manifest lookup requires that
@@ -293,14 +291,14 @@ namespace ao::library
     // is rejected here instead of being normalized or probed.
     if (uri != unboundRes->uri())
     {
-      return makeError(Error::Code::InvalidInput, "Carrier URI is not canonical");
+      return makeFailure(Error::Code::InvalidInput, "Carrier URI is not canonical");
     }
 
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     if (manifestWriter.get(uri))
     {
-      return makeError(Error::Code::Conflict, "Carrier URI already exists");
+      return makeFailure(Error::Code::Conflict, "Carrier URI already exists");
     }
 
     auto members = std::vector<CarrierMember>{};
@@ -311,14 +309,14 @@ namespace ao::library
 
       if (auto validationRes = validate(track); !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       auto const optSegment = track.property().segment();
 
       if (!optSegment || track.property().uri() != uri)
       {
-        return makeError(Error::Code::InvalidInput, "Carrier members must be segments of the same URI");
+        return makeFailure(Error::Code::InvalidInput, "Carrier members must be segments of the same URI");
       }
 
       members.push_back({.idSource = index, .segment = *optSegment, .sampleRate = track.property().sampleRate()});
@@ -326,7 +324,7 @@ namespace ao::library
 
     if (auto validationRes = validateCarrier(members, totalFrames); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return createCarrierMembers(tracks, members, std::move(*unboundRes), totalFrames);
@@ -340,19 +338,19 @@ namespace ao::library
     // Manifest lookup aborts on noncanonical text, so reject it as input first.
     if (!detail::isCanonicalLibraryUri(uri))
     {
-      return makeError(Error::Code::InvalidInput, "Carrier URI is not canonical");
+      return makeFailure(Error::Code::InvalidInput, "Carrier URI is not canonical");
     }
 
     auto const optManifest = manifest(uri);
 
     if (!optManifest)
     {
-      return makeError(Error::Code::NotFound, "Carrier does not exist");
+      return makeFailure(Error::Code::NotFound, "Carrier does not exist");
     }
 
     if (optManifest->segmentCount() == 0)
     {
-      return makeError(Error::Code::InvalidInput, "Cannot add segments to a whole-file Track");
+      return makeFailure(Error::Code::InvalidInput, "Cannot add segments to a whole-file Track");
     }
 
     auto const manifestBuilder = FileManifestBuilder::fromView(*optManifest);
@@ -374,14 +372,14 @@ namespace ao::library
 
       if (auto validationRes = validate(track); !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       auto const optSegment = track.property().segment();
 
       if (!optSegment || track.property().uri() != uri)
       {
-        return makeError(Error::Code::InvalidInput, "New carrier members must name the carrier URI");
+        return makeFailure(Error::Code::InvalidInput, "New carrier members must name the carrier URI");
       }
 
       members.push_back({.idSource = index, .segment = *optSegment, .sampleRate = track.property().sampleRate()});
@@ -389,7 +387,7 @@ namespace ao::library
 
     if (auto validationRes = validateCarrier(members, totalFrames); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     auto unboundRes = manifestBuilder.validate(uri);
@@ -462,26 +460,26 @@ namespace ao::library
 
     if (!detail::isCanonicalLibraryUri(oldUri))
     {
-      return makeError(Error::Code::InvalidInput, "Carrier URI is not canonical");
+      return makeFailure(Error::Code::InvalidInput, "Carrier URI is not canonical");
     }
 
     auto const optManifest = manifest(oldUri);
 
     if (!optManifest)
     {
-      return makeError(Error::Code::NotFound, "Carrier does not exist");
+      return makeFailure(Error::Code::NotFound, "Carrier does not exist");
     }
 
     if (optManifest->segmentCount() == 0)
     {
-      return makeError(Error::Code::InvalidInput, "Whole-file Track is not a carrier");
+      return makeFailure(Error::Code::InvalidInput, "Whole-file Track is not a carrier");
     }
 
     auto const sameUri = oldUri == newUri;
 
     if (sameUri && optFinalMembers)
     {
-      return makeError(Error::Code::InvalidInput, "Carrier move requires a distinct destination URI");
+      return makeFailure(Error::Code::InvalidInput, "Carrier move requires a distinct destination URI");
     }
 
     if (sameUri)
@@ -493,17 +491,17 @@ namespace ao::library
 
     if (!unboundRes)
     {
-      return std::unexpected{unboundRes.error()};
+      return makeFailure(unboundRes.error());
     }
 
     if (newUri != unboundRes->uri())
     {
-      return makeError(Error::Code::InvalidInput, "Relink URI is not canonical");
+      return makeFailure(Error::Code::InvalidInput, "Relink URI is not canonical");
     }
 
     if (manifest(newUri))
     {
-      return makeError(Error::Code::Conflict, "Relink destination already exists");
+      return makeFailure(Error::Code::Conflict, "Relink destination already exists");
     }
 
     auto const oldUriText = std::string{oldUri};
@@ -560,7 +558,7 @@ namespace ao::library
   {
     if (finalMembers.size() != ids.size())
     {
-      return makeError(Error::Code::InvalidInput, "Carrier move requires every member in manifest order");
+      return makeFailure(Error::Code::InvalidInput, "Carrier move requires every member in manifest order");
     }
 
     for (std::size_t index = 0; index < ids.size(); ++index)
@@ -575,8 +573,8 @@ namespace ao::library
           candidate.uri() != newUri || candidate.segment() != optSegment ||
           candidate.sampleRate() != current.sampleRate() || candidate.duration() != current.duration())
       {
-        return makeError(Error::Code::InvalidInput,
-                         "Carrier member must name the destination and preserve its segment and sample rate");
+        return makeFailure(Error::Code::InvalidInput,
+                           "Carrier member must name the destination and preserve its segment and sample rate");
       }
 
       if (auto res = validate(finalMembers[index]); !res)
@@ -609,14 +607,14 @@ namespace ao::library
 
     if (!detail::isCanonicalLibraryUri(uri))
     {
-      return makeError(Error::Code::InvalidInput, "Manifest URI is not canonical");
+      return makeFailure(Error::Code::InvalidInput, "Manifest URI is not canonical");
     }
 
     auto const optManifest = manifest(uri);
 
     if (!optManifest)
     {
-      return makeError(Error::Code::NotFound, "Manifest does not exist");
+      return makeFailure(Error::Code::NotFound, "Manifest does not exist");
     }
 
     return updateExistingManifest(uri, *optManifest, manifestBuilder);
@@ -630,7 +628,7 @@ namespace ao::library
 
     if (!unboundRes)
     {
-      return std::unexpected{unboundRes.error()};
+      return makeFailure(unboundRes.error());
     }
 
     auto const ids = current.segmentTrackIds();
@@ -646,12 +644,12 @@ namespace ao::library
 
     if (!currentRes)
     {
-      return std::unexpected{currentRes.error()};
+      return makeFailure(currentRes.error());
     }
 
     if (currentRes->uri != track.property().uri())
     {
-      return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
+      return makeFailure(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
     auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
@@ -672,7 +670,7 @@ namespace ao::library
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto const& [hot, cold] = *preparedRes;
@@ -693,7 +691,7 @@ namespace ao::library
 
     if (!currentRes)
     {
-      return std::unexpected{currentRes.error()};
+      return makeFailure(currentRes.error());
     }
 
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
@@ -704,7 +702,7 @@ namespace ao::library
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     if (auto updateRes = updatePreparedHotTrackRecord(writer, id, *preparedRes); !updateRes)
@@ -722,12 +720,12 @@ namespace ao::library
 
     if (!currentRes)
     {
-      return std::unexpected{currentRes.error()};
+      return makeFailure(currentRes.error());
     }
 
     if (currentRes->uri != track.property().uri())
     {
-      return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
+      return makeFailure(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
     auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
@@ -743,7 +741,7 @@ namespace ao::library
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     AO_INVARIANT(preparedRes->uri() == currentRes->uri, "Validated cold Track update changed its URI");
@@ -762,7 +760,7 @@ namespace ao::library
 
     if (id == kInvalidTrackId)
     {
-      return makeError(Error::Code::NotFound, "Track 0 does not exist");
+      return makeFailure(Error::Code::NotFound, "Track 0 does not exist");
     }
 
     return updateTrackRecordNumbers(detail::WriteTransactionAccess::trackStoreWriter(*_transaction), id, patch);
@@ -775,14 +773,14 @@ namespace ao::library
 
     if (!currentRes)
     {
-      return std::unexpected{currentRes.error()};
+      return makeFailure(currentRes.error());
     }
 
     if (!currentRes->isSegment)
     {
       if (currentRes->uri != track.property().uri())
       {
-        return makeError(Error::Code::InvalidInput, "A Track replacement cannot change its URI; use relink");
+        return makeFailure(Error::Code::InvalidInput, "A Track replacement cannot change its URI; use relink");
       }
 
       return replaceWhole(id, track, manifestBuilder, *currentRes);
@@ -792,7 +790,7 @@ namespace ao::library
 
     if (!unboundRes)
     {
-      return std::unexpected{unboundRes.error()};
+      return makeFailure(unboundRes.error());
     }
 
     auto const optCurrent = manifest(currentRes->uri);
@@ -832,14 +830,14 @@ namespace ao::library
 
     if (!unboundManifestRes)
     {
-      return std::unexpected{unboundManifestRes.error()};
+      return makeFailure(unboundManifestRes.error());
     }
 
     auto preparedTrackRes = track.prepare(*_transaction, _transaction->resourceStore());
 
     if (!preparedTrackRes)
     {
-      return std::unexpected{preparedTrackRes.error()};
+      return makeFailure(preparedTrackRes.error());
     }
 
     auto const& [hot, cold] = *preparedTrackRes;
@@ -867,7 +865,7 @@ namespace ao::library
 
     if (!optView)
     {
-      return makeError(Error::Code::NotFound, std::format("Track {} does not exist", id.raw()));
+      return makeFailure(Error::Code::NotFound, "Track {} does not exist", id.raw());
     }
 
     auto const uri = optView->property().uri();
@@ -883,12 +881,12 @@ namespace ao::library
 
     if (!currentRes)
     {
-      return std::unexpected{currentRes.error()};
+      return makeFailure(currentRes.error());
     }
 
     if (currentRes->isSegment)
     {
-      return makeError(Error::Code::InvalidInput, "A segment must be relinked through relinkCarrier");
+      return makeFailure(Error::Code::InvalidInput, "A segment must be relinked through relinkCarrier");
     }
 
     if (currentRes->uri == track.property().uri())
@@ -904,12 +902,12 @@ namespace ao::library
 
     if (!unboundManifestRes)
     {
-      return std::unexpected{unboundManifestRes.error()};
+      return makeFailure(unboundManifestRes.error());
     }
 
     if (manifestWriter.get(unboundManifestRes->uri()))
     {
-      return makeError(Error::Code::Conflict, std::format("Manifest '{}' already exists", unboundManifestRes->uri()));
+      return makeFailure(Error::Code::Conflict, "Manifest '{}' already exists", unboundManifestRes->uri());
     }
 
     if (auto resourceRes = validateResourceReferences(track); !resourceRes)
@@ -921,7 +919,7 @@ namespace ao::library
 
     if (!preparedTrackRes)
     {
-      return std::unexpected{preparedTrackRes.error()};
+      return makeFailure(preparedTrackRes.error());
     }
 
     auto const& [hot, cold] = *preparedTrackRes;

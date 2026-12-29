@@ -115,7 +115,7 @@ namespace ao::audio::backend::detail::test
         if (candidate.mBytesPerFrame == 6U)
         {
           return std::unexpected{BackendOpenFailure{
-            .error = makeError(Error::Code::FormatRejected).error(),
+            .error = makeError(Error::Code::FormatRejected),
             .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
           }};
         }
@@ -133,23 +133,23 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("CoreAudioFormat - selected padded storage retains canonical identity through the candidate walk")
   {
     std::size_t attempts = 0U;
-    auto const selectedRes = selectLosslessCoreAudioClientFormat(
-      {.sampleRate = 48000, .channels = 2, .precisionBits = 24, .speakerMask = 0x3},
-      [&](::AudioStreamBasicDescription const& candidate)
-        -> std::expected<::AudioStreamBasicDescription, BackendOpenFailure>
-      {
-        ++attempts;
+    auto const selectedRes =
+      selectLosslessCoreAudioClientFormat({.sampleRate = 48000, .channels = 2, .precisionBits = 24, .speakerMask = 0x3},
+                                          [&](::AudioStreamBasicDescription const& candidate)
+                                            -> std::expected<::AudioStreamBasicDescription, BackendOpenFailure>
+                                          {
+                                            ++attempts;
 
-        if (attempts == 1U)
-        {
-          return std::unexpected{BackendOpenFailure{
-            .error = makeError(Error::Code::FormatRejected, "packed refused").error(),
-            .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
-          }};
-        }
+                                            if (attempts == 1U)
+                                            {
+                                              return std::unexpected{BackendOpenFailure{
+                                                .error = makeError(Error::Code::FormatRejected, "packed refused"),
+                                                .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+                                              }};
+                                            }
 
-        return candidate;
-      });
+                                            return candidate;
+                                          });
     REQUIRE(selectedRes);
     CHECK(attempts == 2U);
     CHECK(
@@ -242,7 +242,7 @@ namespace ao::audio::backend::detail::test
       {
         ++attempts;
         return std::unexpected{BackendOpenFailure{
-          .error = makeError(Error::Code::FormatRejected).error(),
+          .error = makeError(Error::Code::FormatRejected),
           .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
         }};
       });
@@ -277,7 +277,7 @@ namespace ao::audio::backend::detail::test
       {
         ++attempts;
         return std::unexpected{BackendOpenFailure{
-          .error = makeError(Error::Code::IoError, "native read fault").error(),
+          .error = makeError(Error::Code::IoError, "native read fault"),
           .cause = BackendOpenFailure::Cause::OutputFailure,
         }};
       });
@@ -305,7 +305,7 @@ namespace ao::audio::backend::detail::test
       code = Error::Code::NotSupported;
     }
 
-    auto const original = makeError(code, "original native operation context").error();
+    auto const original = makeError(code, "original native operation context");
     std::size_t attempts = 0U;
     auto const selectedRes =
       selectLosslessCoreAudioClientFormat({.sampleRate = 48000, .channels = 2, .precisionBits = 24},
@@ -341,7 +341,7 @@ namespace ao::audio::backend::detail::test
       {
         ++attempts;
         return std::unexpected{BackendOpenFailure{
-          .error = makeError(Error::Code::FormatRejected).error(),
+          .error = makeError(Error::Code::FormatRejected),
           .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
         }};
       });

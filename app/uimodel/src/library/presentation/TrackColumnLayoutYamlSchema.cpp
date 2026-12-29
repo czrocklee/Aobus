@@ -19,8 +19,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -77,7 +75,7 @@ namespace ao::uimodel
     {
       if (auto const res = yaml::requireMap(node, context); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>({"field", "width", "weight", "visibility"});
@@ -143,20 +141,19 @@ namespace ao::uimodel
 
       if (auto const res = yaml::requireMap(node, kContext); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
       if (!versionRes)
       {
-        return std::unexpected{versionRes.error()};
+        return makeFailure(versionRes.error());
       }
 
       if (*versionRes != kTrackColumnLayoutVersion)
       {
-        return makeError(
-          Error::Code::NotSupported, std::format("Unsupported track column layout version {}", *versionRes));
+        return makeFailure(Error::Code::NotSupported, "Unsupported track column layout version {}", *versionRes);
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>({"version", "libraryId", "layouts"});
@@ -179,17 +176,17 @@ namespace ao::uimodel
     {
       if (rt::trackFieldId(column.field).empty())
       {
-        return makeError(code, "Track column contains an unknown field");
+        return makeFailure(code, "Track column contains an unknown field");
       }
 
       if (hasGeometry && !matchesColumnSizingPolicy(column))
       {
-        return makeError(code, "Track column width and weight do not match the field sizing policy");
+        return makeFailure(code, "Track column width and weight do not match the field sizing policy");
       }
 
       if (!hasGeometry && column.visibility == TrackColumnVisibility::Default)
       {
-        return makeError(code, "Track columns without geometry require an explicit visibility choice");
+        return makeFailure(code, "Track columns without geometry require an explicit visibility choice");
       }
 
       return {};
@@ -215,14 +212,14 @@ namespace ao::uimodel
 
         if (auto const validRes = validateColumn(column, hasPosition, Error::Code::InvalidState); !validRes)
         {
-          return std::unexpected{validRes.error()};
+          return makeFailure(validRes.error());
         }
 
         auto const visibility = visibilityToken(column.visibility);
 
         if (visibility.empty())
         {
-          return makeError(Error::Code::InvalidState, "Track column contains an unknown visibility choice");
+          return makeFailure(Error::Code::InvalidState, "Track column contains an unknown visibility choice");
         }
 
         auto const field = rt::trackFieldId(column.field);
@@ -248,8 +245,7 @@ namespace ao::uimodel
   {
     if (document.version != kTrackColumnLayoutVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported track column layout version {}", document.version));
+      return makeFailure(Error::Code::NotSupported, "Unsupported track column layout version {}", document.version);
     }
 
     auto state = TrackColumnLayouts::Snapshot{};
@@ -260,13 +256,12 @@ namespace ao::uimodel
 
       if (listId == kInvalidListId)
       {
-        return makeError(Error::Code::FormatRejected, "Track column layout uses the invalid list id");
+        return makeFailure(Error::Code::FormatRejected, "Track column layout uses the invalid list id");
       }
 
       if (state.contains(listId))
       {
-        return makeError(
-          Error::Code::FormatRejected, std::format("Track column layout repeats list id {}", stored.listId));
+        return makeFailure(Error::Code::FormatRejected, "Track column layout repeats list id {}", stored.listId);
       }
 
       auto columns = std::vector<TrackColumnState>{};
@@ -278,26 +273,26 @@ namespace ao::uimodel
 
         if (!optField)
         {
-          return makeError(Error::Code::FormatRejected, std::format("Unknown track column field '{}'", column.field));
+          return makeFailure(Error::Code::FormatRejected, "Unknown track column field '{}'", column.field);
         }
 
         if (std::ranges::contains(columns, *optField, &TrackColumnState::field))
         {
-          return makeError(Error::Code::FormatRejected, std::format("Duplicate track column field '{}'", column.field));
+          return makeFailure(Error::Code::FormatRejected, "Duplicate track column field '{}'", column.field);
         }
 
         auto const optVisibility = visibilityFromToken(column.visibility);
 
         if (!optVisibility)
         {
-          return makeError(
-            Error::Code::FormatRejected,
-            std::format("Unknown track column visibility '{}'", yaml::boundedErrorContext(column.visibility)));
+          return makeFailure(Error::Code::FormatRejected,
+                             "Unknown track column visibility '{}'",
+                             yaml::boundedErrorContext(column.visibility));
         }
 
         if (column.optWidth.has_value() != column.optWeight.has_value())
         {
-          return makeError(Error::Code::FormatRejected, "Track column width and weight must be supplied together");
+          return makeFailure(Error::Code::FormatRejected, "Track column width and weight must be supplied together");
         }
 
         auto const columnState = TrackColumnState{
@@ -310,7 +305,7 @@ namespace ao::uimodel
         if (auto const validRes = validateColumn(columnState, column.optWidth.has_value(), Error::Code::FormatRejected);
             !validRes)
         {
-          return std::unexpected{validRes.error()};
+          return makeFailure(validRes.error());
         }
 
         columns.push_back(columnState);
@@ -328,7 +323,7 @@ namespace ao::uimodel
 
     if (!documentRes)
     {
-      return std::unexpected{documentRes.error()};
+      return makeFailure(documentRes.error());
     }
 
     return writeDocument(node, *documentRes);
@@ -342,7 +337,7 @@ namespace ao::uimodel
 
     if (!documentRes)
     {
-      return std::unexpected{documentRes.error()};
+      return makeFailure(documentRes.error());
     }
 
     auto stateRes = trackColumnLayoutsFromDocument(*documentRes);

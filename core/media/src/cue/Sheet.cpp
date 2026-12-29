@@ -11,7 +11,6 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <iterator>
 #include <limits>
@@ -69,7 +68,7 @@ namespace ao::media::cue
 
       if (text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected a CUE token");
+        return makeFailure(Error::Code::InvalidInput, "Expected a CUE token");
       }
 
       if (text.front() == '"')
@@ -78,7 +77,7 @@ namespace ao::media::cue
 
         if (closing == std::string_view::npos || (closing + 1 < text.size() && !isSpace(text[closing + 1])))
         {
-          return makeError(Error::Code::InvalidInput, "Unterminated or incorrectly delimited quoted CUE token");
+          return makeFailure(Error::Code::InvalidInput, "Unterminated or incorrectly delimited quoted CUE token");
         }
 
         auto const token = text.substr(1, closing - 1);
@@ -91,7 +90,7 @@ namespace ao::media::cue
 
       if (token.contains('"'))
       {
-        return makeError(Error::Code::InvalidInput, "Quote inside an unquoted CUE token");
+        return makeFailure(Error::Code::InvalidInput, "Quote inside an unquoted CUE token");
       }
 
       text = end == std::string_view::npos ? std::string_view{} : trim(text.substr(end));
@@ -104,7 +103,7 @@ namespace ao::media::cue
 
       if (text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected CUE text (use quotes for an empty value)");
+        return makeFailure(Error::Code::InvalidInput, "Expected CUE text (use quotes for an empty value)");
       }
 
       if (text.front() == '"')
@@ -113,12 +112,12 @@ namespace ao::media::cue
 
         if (!tokenRes)
         {
-          return std::unexpected{tokenRes.error()};
+          return makeFailure(tokenRes.error());
         }
 
         if (!text.empty())
         {
-          return makeError(Error::Code::InvalidInput, "Unexpected text after quoted CUE value");
+          return makeFailure(Error::Code::InvalidInput, "Unexpected text after quoted CUE value");
         }
 
         return *tokenRes;
@@ -126,7 +125,7 @@ namespace ao::media::cue
 
       if (text.contains('"'))
       {
-        return makeError(Error::Code::InvalidInput, "Quote inside an unquoted CUE value");
+        return makeFailure(Error::Code::InvalidInput, "Quote inside an unquoted CUE value");
       }
 
       return text;
@@ -136,7 +135,7 @@ namespace ao::media::cue
     {
       if (token.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected an unsigned decimal CUE number");
+        return makeFailure(Error::Code::InvalidInput, "Expected an unsigned decimal CUE number");
       }
 
       std::uint64_t value = 0;
@@ -146,12 +145,12 @@ namespace ao::media::cue
 
       if (converted.ptr != end)
       {
-        return makeError(Error::Code::InvalidInput, "Expected an unsigned decimal CUE number");
+        return makeFailure(Error::Code::InvalidInput, "Expected an unsigned decimal CUE number");
       }
 
       if (converted.ec != std::errc{})
       {
-        return makeError(Error::Code::InvalidInput, "CUE number exceeds the supported integer range");
+        return makeFailure(Error::Code::InvalidInput, "CUE number exceeds the supported integer range");
       }
 
       return value;
@@ -165,7 +164,7 @@ namespace ao::media::cue
       if (firstColon == std::string_view::npos || secondColon == std::string_view::npos ||
           secondColon - firstColon != 3 || token.size() - secondColon != 3)
       {
-        return makeError(Error::Code::InvalidInput, "Expected CUE time mm:ss:ff with ss < 60 and ff < 75");
+        return makeFailure(Error::Code::InvalidInput, "Expected CUE time mm:ss:ff with ss < 60 and ff < 75");
       }
 
       auto const minutesRes = parseUnsigned(token.substr(0, firstColon));
@@ -174,14 +173,14 @@ namespace ao::media::cue
 
       if (!minutesRes || !secondsRes || !framesRes || *secondsRes >= 60 || *framesRes >= kCdFramesPerSecond)
       {
-        return makeError(Error::Code::InvalidInput, "Invalid CUE time; use mm:ss:ff with ss < 60 and ff < 75");
+        return makeFailure(Error::Code::InvalidInput, "Invalid CUE time; use mm:ss:ff with ss < 60 and ff < 75");
       }
 
       auto const tail = (*secondsRes * kCdFramesPerSecond) + *framesRes;
 
       if (*minutesRes > (std::numeric_limits<std::uint64_t>::max() - tail) / kCdFramesPerMinute)
       {
-        return makeError(Error::Code::InvalidInput, "CUE time exceeds the supported CD-frame range");
+        return makeFailure(Error::Code::InvalidInput, "CUE time exceeds the supported CD-frame range");
       }
 
       return (*minutesRes * kCdFramesPerMinute) + tail;
@@ -212,7 +211,7 @@ namespace ao::media::cue
         }
       }
 
-      return makeError(Error::Code::InvalidInput, "Unknown CUE TRACK type");
+      return makeFailure(Error::Code::InvalidInput, "Unknown CUE TRACK type");
     }
 
     bool isFileType(std::string_view const token) noexcept
@@ -285,7 +284,7 @@ namespace ao::media::cue
 
       if (!valueRes)
       {
-        return std::unexpected{valueRes.error()};
+        return makeFailure(valueRes.error());
       }
 
       // An identical copy changes nothing; choosing between different ones
@@ -294,7 +293,7 @@ namespace ao::media::cue
       {
         if (**target != *valueRes)
         {
-          return makeError(
+          return makeFailure(
             Error::Code::InvalidInput, "Metadata is repeated with a different value within one CUE scope");
         }
       }
@@ -310,13 +309,13 @@ namespace ao::media::cue
     {
       if (state.hasFile)
       {
-        return makeError(Error::Code::InvalidInput, "A CUE sheet must contain exactly one FILE before its TRACKs");
+        return makeFailure(Error::Code::InvalidInput, "A CUE sheet must contain exactly one FILE before its TRACKs");
       }
 
       if (auto const filenameRes = takeToken(text), typeRes = takeToken(text);
           !filenameRes || filenameRes->empty() || !typeRes || !isFileType(*typeRes) || !text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected FILE filename followed by a supported CUE file type");
+        return makeFailure(Error::Code::InvalidInput, "Expected FILE filename followed by a supported CUE file type");
       }
 
       state.hasFile = true;
@@ -327,7 +326,7 @@ namespace ao::media::cue
     {
       if (!state.hasFile)
       {
-        return makeError(Error::Code::InvalidInput, "FILE must precede TRACK");
+        return makeFailure(Error::Code::InvalidInput, "FILE must precede TRACK");
       }
 
       auto const ordinalTokenRes = takeToken(text);
@@ -335,7 +334,7 @@ namespace ao::media::cue
 
       if (!ordinalTokenRes || !typeTokenRes || !text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected TRACK number and type");
+        return makeFailure(Error::Code::InvalidInput, "Expected TRACK number and type");
       }
 
       auto const ordinalRes = parseUnsigned(*ordinalTokenRes);
@@ -344,12 +343,12 @@ namespace ao::media::cue
       if (!ordinalRes || *ordinalRes < 1 || *ordinalRes > kMaxCueTrackOrdinal ||
           (!state.sheet.tracks.empty() && *ordinalRes <= state.sheet.tracks.back().ordinal))
       {
-        return makeError(Error::Code::InvalidInput, "TRACK numbers must strictly increase from 1 to 99");
+        return makeFailure(Error::Code::InvalidInput, "TRACK numbers must strictly increase from 1 to 99");
       }
 
       if (!typeRes)
       {
-        return std::unexpected{typeRes.error()};
+        return makeFailure(typeRes.error());
       }
 
       state.sheet.tracks.push_back(Track{.ordinal = static_cast<std::uint16_t>(*ordinalRes), .type = *typeRes});
@@ -364,7 +363,7 @@ namespace ao::media::cue
     {
       if (state.sheet.tracks.empty())
       {
-        return makeError(Error::Code::InvalidInput, "INDEX requires a TRACK");
+        return makeFailure(Error::Code::InvalidInput, "INDEX requires a TRACK");
       }
 
       auto const indexTokenRes = takeToken(text);
@@ -372,7 +371,7 @@ namespace ao::media::cue
 
       if (!indexTokenRes || !timeTokenRes || !text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected INDEX number and mm:ss:ff");
+        return makeFailure(Error::Code::InvalidInput, "Expected INDEX number and mm:ss:ff");
       }
 
       auto const indexRes = parseUnsigned(*indexTokenRes);
@@ -380,18 +379,18 @@ namespace ao::media::cue
 
       if (!indexRes || *indexRes > kMaxCueTrackOrdinal || (state.optLastIndex && *indexRes <= *state.optLastIndex))
       {
-        return makeError(
+        return makeFailure(
           Error::Code::InvalidInput, "INDEX numbers must strictly increase from 00 to 99 within a TRACK");
       }
 
       if (!positionRes)
       {
-        return std::unexpected{positionRes.error()};
+        return makeFailure(positionRes.error());
       }
 
       if (state.optLastPosition && *positionRes < *state.optLastPosition)
       {
-        return makeError(Error::Code::InvalidInput, "INDEX positions must not decrease within a TRACK");
+        return makeFailure(Error::Code::InvalidInput, "INDEX positions must not decrease within a TRACK");
       }
 
       state.optLastIndex = *indexRes;
@@ -413,7 +412,7 @@ namespace ao::media::cue
     {
       if (state.sheet.tracks.empty())
       {
-        return makeError(Error::Code::InvalidInput, "PREGAP and POSTGAP require a TRACK");
+        return makeFailure(Error::Code::InvalidInput, "PREGAP and POSTGAP require a TRACK");
       }
 
       auto& hasGap = isEqualAscii(command, "PREGAP") ? state.hasPregap : state.hasPostgap;
@@ -421,12 +420,12 @@ namespace ao::media::cue
 
       if (hasGap || !timeTokenRes || !text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected a single gap time per TRACK");
+        return makeFailure(Error::Code::InvalidInput, "Expected a single gap time per TRACK");
       }
 
       if (auto const timeRes = parseTime(*timeTokenRes); !timeRes)
       {
-        return std::unexpected{timeRes.error()};
+        return makeFailure(timeRes.error());
       }
 
       hasGap = true;
@@ -437,7 +436,7 @@ namespace ao::media::cue
     {
       if (state.sheet.tracks.empty() || text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "FLAGS requires a TRACK and at least one flag");
+        return makeFailure(Error::Code::InvalidInput, "FLAGS requires a TRACK and at least one flag");
       }
 
       while (!text.empty())
@@ -446,7 +445,7 @@ namespace ao::media::cue
             !flagRes || !(isEqualAscii(*flagRes, "DCP") || isEqualAscii(*flagRes, "4CH") ||
                           isEqualAscii(*flagRes, "PRE") || isEqualAscii(*flagRes, "SCMS")))
         {
-          return makeError(Error::Code::InvalidInput, "Unknown CUE flag");
+          return makeFailure(Error::Code::InvalidInput, "Unknown CUE flag");
         }
       }
 
@@ -458,12 +457,12 @@ namespace ao::media::cue
       if ((isEqualAscii(command, "ISRC") && state.sheet.tracks.empty()) ||
           (!isEqualAscii(command, "ISRC") && !state.sheet.tracks.empty()))
       {
-        return makeError(Error::Code::InvalidInput, "CUE directive appears at the wrong sheet or TRACK scope");
+        return makeFailure(Error::Code::InvalidInput, "CUE directive appears at the wrong sheet or TRACK scope");
       }
 
       if (auto const valueRes = takeToken(text); !valueRes || valueRes->empty() || !text.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Expected one value for ignored CUE directive");
+        return makeFailure(Error::Code::InvalidInput, "Expected one value for ignored CUE directive");
       }
 
       return {};
@@ -541,7 +540,7 @@ namespace ao::media::cue
 
       if (!commandRes)
       {
-        return std::unexpected{commandRes.error()};
+        return makeFailure(commandRes.error());
       }
 
       auto const command = *commandRes;
@@ -582,8 +581,7 @@ namespace ao::media::cue
         return parseIgnoredDirective(state, command, text);
       }
 
-      return makeError(
-        Error::Code::InvalidInput, std::format("Unknown CUE directive {}", quoteDiagnosticExcerpt(command)));
+      return makeFailure(Error::Code::InvalidInput, "Unknown CUE directive {}", quoteDiagnosticExcerpt(command));
     }
 
     Result<> validateSheet(Sheet const& sheet)
@@ -596,12 +594,12 @@ namespace ao::media::cue
       {
         if (track.ordinal <= previousOrdinal || track.ordinal > kMaxCueTrackOrdinal)
         {
-          return makeError(Error::Code::InvalidInput, "TRACK numbers must strictly increase from 1 to 99");
+          return makeFailure(Error::Code::InvalidInput, "TRACK numbers must strictly increase from 1 to 99");
         }
 
         if (track.type != TrackType::Audio && track.type != TrackType::Data)
         {
-          return makeError(Error::Code::InvalidInput, "Invalid CUE TRACK type");
+          return makeFailure(Error::Code::InvalidInput, "Invalid CUE TRACK type");
         }
 
         if (track.type == TrackType::Audio)
@@ -610,20 +608,20 @@ namespace ao::media::cue
 
           if (!track.optIndex01)
           {
-            return makeError(Error::Code::InvalidInput, std::format("Audio TRACK {} requires INDEX 01", track.ordinal));
+            return makeFailure(Error::Code::InvalidInput, "Audio TRACK {} requires INDEX 01", track.ordinal);
           }
         }
 
         if (track.optIndex00 && track.optIndex01 && *track.optIndex00 > *track.optIndex01)
         {
-          return makeError(Error::Code::InvalidInput, "INDEX 00 must not follow INDEX 01");
+          return makeFailure(Error::Code::InvalidInput, "INDEX 00 must not follow INDEX 01");
         }
 
         if (track.optIndex01)
         {
           if (optPreviousIndex01 && *track.optIndex01 <= *optPreviousIndex01)
           {
-            return makeError(Error::Code::InvalidInput, "INDEX 01 positions must strictly increase across TRACKs");
+            return makeFailure(Error::Code::InvalidInput, "INDEX 01 positions must strictly increase across TRACKs");
           }
 
           optPreviousIndex01 = track.optIndex01;
@@ -634,7 +632,7 @@ namespace ao::media::cue
 
       if (!hasAudio)
       {
-        return makeError(Error::Code::InvalidInput, "CUE sheet contains no audio TRACKs");
+        return makeFailure(Error::Code::InvalidInput, "CUE sheet contains no audio TRACKs");
       }
 
       return {};
@@ -649,7 +647,7 @@ namespace ao::media::cue
 
       if (seconds > (std::numeric_limits<std::uint64_t>::max() - tail) / sampleRate)
       {
-        return makeError(Error::Code::InvalidInput, "CUE position exceeds the supported PCM-frame range");
+        return makeFailure(Error::Code::InvalidInput, "CUE position exceeds the supported PCM-frame range");
       }
 
       return (seconds * sampleRate) + tail;
@@ -671,9 +669,10 @@ namespace ao::media::cue
   {
     if (auto const utf8Res = utility::validateUtf8(text); !utf8Res)
     {
-      return makeError(
-        Error::Code::InvalidInput,
-        "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. " + utf8Res.error().message);
+      return makeFailure(utf8Res.error(),
+                         Error::Code::InvalidInput,
+                         "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. {}",
+                         utf8Res.error().message);
     }
 
     if (text.starts_with("\xEF\xBB\xBF"))
@@ -683,7 +682,7 @@ namespace ao::media::cue
 
     if (text.contains('\0'))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "CUE sheet contains a NUL byte; save the sheet as UTF-8 and scan again");
     }
 
@@ -713,18 +712,18 @@ namespace ao::media::cue
 
       if (auto const lineRes = parseLine(state, line); !lineRes)
       {
-        return makeError(lineRes.error().code, std::format("CUE line {}: {}", lineNumber, lineRes.error().message));
+        return makeFailure(lineRes.error(), "CUE line {}: {}", lineNumber, lineRes.error().message);
       }
     }
 
     if (!state.hasFile)
     {
-      return makeError(Error::Code::InvalidInput, "CUE sheet requires exactly one FILE");
+      return makeFailure(Error::Code::InvalidInput, "CUE sheet requires exactly one FILE");
     }
 
     if (auto const validationRes = validateSheet(state.sheet); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return std::move(state.sheet);
@@ -736,12 +735,12 @@ namespace ao::media::cue
   {
     if (sampleRate == 0 || totalFrames == 0)
     {
-      return makeError(Error::Code::InvalidInput, "CUE segments require a positive PCM rate and exact frame extent");
+      return makeFailure(Error::Code::InvalidInput, "CUE segments require a positive PCM rate and exact frame extent");
     }
 
     if (auto const validationRes = validateSheet(sheet); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     auto segments = std::vector<Segment>{};
@@ -760,7 +759,7 @@ namespace ao::media::cue
 
       if (!startRes)
       {
-        return std::unexpected{startRes.error()};
+        return makeFailure(startRes.error());
       }
 
       std::uint64_t endFrame = totalFrames;
@@ -772,7 +771,7 @@ namespace ao::media::cue
 
         if (!optEnd)
         {
-          return makeError(
+          return makeFailure(
             Error::Code::InvalidInput, "A following data TRACK requires INDEX 00 or INDEX 01 to end audio");
         }
 
@@ -780,7 +779,7 @@ namespace ao::media::cue
 
         if (!endRes)
         {
-          return std::unexpected{endRes.error()};
+          return makeFailure(endRes.error());
         }
 
         endFrame = std::min(totalFrames, *endRes);
@@ -789,8 +788,8 @@ namespace ao::media::cue
       if (*startRes >= endFrame ||
           (!segments.empty() && *startRes < segments.back().startFrame + segments.back().frameCount))
       {
-        return makeError(Error::Code::InvalidInput,
-                         std::format("CUE TRACK {} has an empty, overlapping, or out-of-extent range", track.ordinal));
+        return makeFailure(
+          Error::Code::InvalidInput, "CUE TRACK {} has an empty, overlapping, or out-of-extent range", track.ordinal);
       }
 
       segments.push_back(

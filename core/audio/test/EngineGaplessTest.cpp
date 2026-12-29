@@ -22,7 +22,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <filesystem>
 #include <future>
 #include <map>
@@ -1144,7 +1143,7 @@ namespace ao::audio::test
           {.data = std::vector<std::byte>(100000), .endOfStream = false},
           {
             .endOfStream = false,
-            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}},
+            .res = makeFailure(Error::Code::IoError, "prepared decode failed"),
           },
         });
       }
@@ -1238,7 +1237,7 @@ namespace ao::audio::test
                {
                  decoderPtr->setReadScript({
                    {.data = std::vector<std::byte>(100000)},
-                   {.res = makeError(Error::Code::IoError, "successor decode failed")},
+                   {.res = makeFailure(Error::Code::IoError, "successor decode failed")},
                  });
                  decoderPtr->setSeekReadScript({{.data = std::vector<std::byte>(4)}, {.endOfStream = true}});
                  decoderPtr->setReadObserver(

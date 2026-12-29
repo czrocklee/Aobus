@@ -59,9 +59,7 @@
 
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -261,7 +259,7 @@ namespace ao::winui
 
     if (auto initializedRes = sessionPtr->initialize(std::move(optSuccessorRequest)); !initializedRes)
     {
-      return std::unexpected{initializedRes.error()};
+      return makeFailure(initializedRes.error());
     }
 
     if (bindLibraryCommands)
@@ -295,8 +293,7 @@ namespace ao::winui
 
     if (directoryEc)
     {
-      return makeError(
-        Error::Code::IoError, std::format("Failed to create the WinUI state directory: {}", directoryEc.message()));
+      return makeFailure(Error::Code::IoError, "Failed to create the WinUI state directory: {}", directoryEc.message());
     }
 
     if (auto loadedRes =
@@ -332,8 +329,8 @@ namespace ao::winui
 
     if (!startupPlanRes)
     {
-      return makeError(startupPlanRes.error().code,
-                       std::format("Failed to select the startup library: {}", startupPlanRes.error().message));
+      return makeFailure(
+        startupPlanRes.error(), "Failed to select the startup library: {}", startupPlanRes.error().message);
     }
 
     if (startupPlanRes->source == desktop::LibraryStartupRootSource::EmptyLibraryFallback)
@@ -342,8 +339,7 @@ namespace ao::winui
 
       if (directoryEc)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Failed to create the fallback library: {}", directoryEc.message()));
+        return makeFailure(Error::Code::IoError, "Failed to create the fallback library: {}", directoryEc.message());
       }
     }
 
@@ -357,8 +353,7 @@ namespace ao::winui
 
     if (auto runtimeRes = emplaceRuntimeGraph(root); !runtimeRes)
     {
-      return makeError(
-        runtimeRes.error().code, std::format("Failed to open initial library: {}", runtimeRes.error().message));
+      return makeFailure(runtimeRes.error(), "Failed to open initial library: {}", runtimeRes.error().message);
     }
 
     auto& runtime = this->runtime();
@@ -533,7 +528,7 @@ namespace ao::winui
   {
     if (_storagePtr->shutdown)
     {
-      return makeError(Error::Code::InvalidState, "The WinUI library session is shutting down");
+      return makeFailure(Error::Code::InvalidState, "The WinUI library session is shutting down");
     }
 
     return saveSettingsCandidate(_storagePtr->settings);
@@ -578,7 +573,7 @@ namespace ao::winui
       runtime.sealPlaybackSessionPersistenceWrites();
       storage.playbackPersistenceAdmission = PlaybackPersistenceAdmission::Sealed;
       reportRootCommitFailure(candidateRes.error());
-      return std::unexpected{candidateRes.error()};
+      return makeFailure(candidateRes.error());
     }
 
     auto commitRes = saveSettingsCandidate(*candidateRes);
@@ -609,7 +604,7 @@ namespace ao::winui
 
     if (storage.shutdown || !storage.optRuntimeGraph)
     {
-      return makeError(Error::Code::InvalidState, "The WinUI library session is shutting down");
+      return makeFailure(Error::Code::InvalidState, "The WinUI library session is shutting down");
     }
 
     auto retiredRes = runtime().retirePlaybackSessionForLibrarySwitch();
@@ -654,7 +649,7 @@ namespace ao::winui
 
     if (!runtimeRes)
     {
-      return std::unexpected{runtimeRes.error()};
+      return makeFailure(runtimeRes.error());
     }
 
     // This is the sole post-factory move. Nothing may publish a callback or a
@@ -861,10 +856,8 @@ namespace ao::winui
       return;
     }
 
-    callback(Error{
-      .code = outcome.optError ? outcome.optError->code : Error::Code::FormatRejected,
-      .message = std::move(message),
-    });
+    callback(outcome.optError ? makeError(outcome.optError->code, std::move(message), outcome.optError->location)
+                              : makeError(Error::Code::FormatRejected, std::move(message)));
   }
 
   void LibrarySession::reportStatus(std::string status)
@@ -960,7 +953,7 @@ namespace ao::winui
   {
     if (_storagePtr->shutdown)
     {
-      return makeError(Error::Code::InvalidState, "The WinUI library session is shutting down");
+      return makeFailure(Error::Code::InvalidState, "The WinUI library session is shutting down");
     }
 
     auto& appRuntime = runtime();

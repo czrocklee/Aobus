@@ -530,6 +530,19 @@ namespace ao::media::mp4::test
       CHECK(res.error().message == "MP4 sample-to-chunk entry references an invalid chunk");
     }
 
+    SECTION("A chunk offset atom extending beyond the sample table is rejected at the demuxer boundary")
+    {
+      auto stco = ao::test::mp4::makeStcoAtom();
+      stco.pop_back();
+      auto const stbl = makeSampleTable(makeAlacStsd(), ao::test::mp4::makeStszAtom(4), stco);
+      auto const fileData = makeFile(ao::test::mp4::makeTrackAtom("soun", stbl));
+      auto const res = Demuxer::parse(fileData, "alac");
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::FormatRejected);
+      CHECK(res.error().message == "mp4 atom size exceeds its container boundary");
+      CHECK(std::string_view{res.error().location.file_name()}.ends_with("Atom.cpp"));
+    }
+
     SECTION("Declared sample count must fit the stsz atom")
     {
       auto stszBody = std::vector<std::uint8_t>{};
@@ -543,6 +556,7 @@ namespace ao::media::mp4::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::FormatRejected);
       CHECK(res.error().message == "Malformed stsz entry table");
+      CHECK(std::string_view{res.error().location.file_name()}.ends_with("Demuxer.cpp"));
     }
 
     SECTION("64-bit chunk offset arithmetic cannot wrap")

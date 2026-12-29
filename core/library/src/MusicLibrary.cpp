@@ -49,7 +49,6 @@
 #include <cstring>
 #include <expected>
 #include <filesystem>
-#include <format>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -95,10 +94,10 @@ namespace ao::library
 
       if (!lockRes && lockRes.error().code == Error::Code::ResourceBusy)
       {
-        return makeError(Error::Code::ResourceBusy,
-                         std::format("The library at {} is being upgraded or rolled back by another Aobus process; "
-                                     "open it again when that has finished",
-                                     utility::quoteDiagnosticPath(databasePath)));
+        return makeFailure(lockRes.error(),
+                           "The library at {} is being upgraded or rolled back by another Aobus process; "
+                           "open it again when that has finished",
+                           utility::quoteDiagnosticPath(databasePath));
       }
 
       return lockRes;
@@ -113,7 +112,7 @@ namespace ao::library
         error.code = Error::Code::CorruptData;
       }
 
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     enum class AdmissionPurpose : std::uint8_t
@@ -142,7 +141,7 @@ namespace ao::library
 
         if (!typeRes)
         {
-          return std::unexpected{typeRes.error()};
+          return makeFailure(typeRes.error());
         }
 
         if (*typeRes == std::filesystem::file_type::not_found)
@@ -152,7 +151,7 @@ namespace ao::library
 
         if (*typeRes != std::filesystem::file_type::regular)
         {
-          return makeError(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(path));
+          return makeFailure(Error::Code::IoError, "Not a regular file: {}", utility::quoteDiagnosticPath(path));
         }
 
         // Creating or writing any one of these files must not supply another's payload.
@@ -162,19 +161,19 @@ namespace ao::library
 
           if (std::filesystem::equivalent(path, other, ec))
           {
-            return makeError(Error::Code::IoError,
-                             std::format("Library files must be distinct: {} and {}",
-                                         utility::quoteDiagnosticPath(path),
-                                         utility::quoteDiagnosticPath(other)));
+            return makeFailure(Error::Code::IoError,
+                               "Library files must be distinct: {} and {}",
+                               utility::quoteDiagnosticPath(path),
+                               utility::quoteDiagnosticPath(other));
           }
 
           if (ec)
           {
-            return makeError(Error::Code::IoError,
-                             std::format("Cannot compare {} and {}: {}",
-                                         utility::quoteDiagnosticPath(path),
-                                         utility::quoteDiagnosticPath(other),
-                                         ec.message()));
+            return makeFailure(Error::Code::IoError,
+                               "Cannot compare {} and {}: {}",
+                               utility::quoteDiagnosticPath(path),
+                               utility::quoteDiagnosticPath(other),
+                               ec.message());
           }
         }
 
@@ -184,7 +183,7 @@ namespace ao::library
 
           if (!sizeRes)
           {
-            return std::unexpected{sizeRes.error()};
+            return makeFailure(sizeRes.error());
           }
 
           hasNonemptyData = *sizeRes != 0;
@@ -195,7 +194,7 @@ namespace ao::library
 
       if (policy == LibrarySchemaPolicy::RequireExisting && !hasNonemptyData)
       {
-        return makeError(Error::Code::NotFound, "no existing library database: data.mdb is missing or empty");
+        return makeFailure(Error::Code::NotFound, "no existing library database: data.mdb is missing or empty");
       }
 
       return {};
@@ -219,7 +218,7 @@ namespace ao::library
       {
         if (probeRes.error().code != Error::Code::NotFound)
         {
-          return std::unexpected{std::move(probeRes.error())};
+          return makeFailure(std::move(probeRes.error()));
         }
 
         return res;
@@ -243,7 +242,7 @@ namespace ao::library
 
       if (auto res = utility::validateDirectoryPath(databasePath); !res)
       {
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       if (policy != LibrarySchemaPolicy::RequireExisting)
@@ -253,9 +252,10 @@ namespace ao::library
 
         if (ec)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Cannot create directory {}: {}", utility::quoteDiagnosticPath(databasePath), ec.message()));
+          return makeFailure(Error::Code::IoError,
+                             "Cannot create directory {}: {}",
+                             utility::quoteDiagnosticPath(databasePath),
+                             ec.message());
         }
       }
 
@@ -270,18 +270,18 @@ namespace ao::library
 
         if (!res && !lockRes && lockRes.error().code == Error::Code::NotFound)
         {
-          return std::unexpected{std::move(res.error())};
+          return makeFailure(std::move(res.error()));
         }
       }
 
       if (!lockRes)
       {
-        return std::unexpected{std::move(lockRes.error())};
+        return makeFailure(std::move(lockRes.error()));
       }
 
       if (auto res = checkDataFile(databasePath, policy, purpose); !res)
       {
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       auto locks = AdmissionLocks{.openLock = std::move(*lockRes)};
@@ -294,7 +294,7 @@ namespace ao::library
 
         if (!writerRes)
         {
-          return std::unexpected{std::move(writerRes.error())};
+          return makeFailure(std::move(writerRes.error()));
         }
 
         locks.optWriterLock.emplace(std::move(*writerRes));
@@ -331,8 +331,7 @@ namespace ao::library
       }
       catch (std::runtime_error const& error)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Failed to obtain library identity entropy: {}", error.what()));
+        return makeFailure(Error::Code::IoError, "Failed to obtain library identity entropy: {}", error.what());
       }
     }
 
@@ -343,7 +342,7 @@ namespace ao::library
 
       if (!libraryIdRes)
       {
-        return std::unexpected{libraryIdRes.error()};
+        return makeFailure(libraryIdRes.error());
       }
 
       return MetadataHeader{
@@ -385,7 +384,7 @@ namespace ao::library
 
       if (!optBytes)
       {
-        return makeError(Error::Code::CorruptData, "Library metadata header was not found");
+        return makeFailure(Error::Code::CorruptData, "Library metadata header was not found");
       }
 
       return *optBytes;
@@ -395,9 +394,9 @@ namespace ao::library
     {
       if (bytes.size() < sizeof(MetadataPrefix))
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format("Library metadata header is shorter than the stable {}-byte prefix", sizeof(MetadataPrefix)));
+        return makeFailure(Error::Code::CorruptData,
+                           "Library metadata header is shorter than the stable {}-byte prefix",
+                           sizeof(MetadataPrefix));
       }
 
       auto prefix = MetadataPrefix{};
@@ -405,9 +404,10 @@ namespace ao::library
 
       if (prefix.magic != kMetadataMagic)
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format("Invalid library metadata magic 0x{:08x} (expected 0x{:08x})", prefix.magic, kMetadataMagic));
+        return makeFailure(Error::Code::CorruptData,
+                           "Invalid library metadata magic 0x{:08x} (expected 0x{:08x})",
+                           prefix.magic,
+                           kMetadataMagic);
       }
 
       return prefix;
@@ -417,9 +417,10 @@ namespace ao::library
     {
       if (bytes.size() != sizeof(MetadataHeader))
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format("Invalid library metadata header size {} (expected {})", bytes.size(), sizeof(MetadataHeader)));
+        return makeFailure(Error::Code::CorruptData,
+                           "Invalid library metadata header size {} (expected {})",
+                           bytes.size(),
+                           sizeof(MetadataHeader));
       }
 
       auto header = MetadataHeader{};
@@ -427,19 +428,19 @@ namespace ao::library
 
       if (header.flags != 0)
       {
-        return makeError(Error::Code::CorruptData,
-                         std::format("Library metadata header has unsupported flags 0x{:08x}", header.flags));
+        return makeFailure(
+          Error::Code::CorruptData, "Library metadata header has unsupported flags 0x{:08x}", header.flags);
       }
 
       if (header.reserved != 0)
       {
-        return makeError(Error::Code::CorruptData,
-                         std::format("Library metadata header has nonzero reserved bytes 0x{:08x}", header.reserved));
+        return makeFailure(
+          Error::Code::CorruptData, "Library metadata header has nonzero reserved bytes 0x{:08x}", header.reserved);
       }
 
       if (isNilLibraryId(header.libraryId))
       {
-        return makeError(Error::Code::CorruptData, "Library metadata header has the nil library id");
+        return makeFailure(Error::Code::CorruptData, "Library metadata header has the nil library id");
       }
 
       return header;
@@ -470,7 +471,7 @@ namespace ao::library
         }
       }
 
-      return makeError(Error::Code::CorruptData, "Nonempty library environment has no meta database");
+      return makeFailure(Error::Code::CorruptData, "Nonempty library environment has no meta database");
     }
 
     Result<> validateCurrentCatalog(lmdb::ByteKeyDatabase const& mainDatabase,
@@ -497,13 +498,13 @@ namespace ao::library
 
         if (!matched)
         {
-          return makeError(Error::Code::CorruptData, "Library main catalog contains an unknown entry");
+          return makeFailure(Error::Code::CorruptData, "Library main catalog contains an unknown entry");
         }
       }
 
       if (count != kCurrentDatabaseNames.size() || !std::ranges::all_of(seen, std::identity{}))
       {
-        return makeError(Error::Code::CorruptData, "Library main catalog does not contain the exact current schema");
+        return makeFailure(Error::Code::CorruptData, "Library main catalog does not contain the exact current schema");
       }
 
       return {};
@@ -540,32 +541,32 @@ namespace ao::library
 
       if (!tracksHotRes)
       {
-        return std::unexpected{tracksHotRes.error()};
+        return makeFailure(tracksHotRes.error());
       }
 
       if (!tracksColdRes)
       {
-        return std::unexpected{tracksColdRes.error()};
+        return makeFailure(tracksColdRes.error());
       }
 
       if (!listsRes)
       {
-        return std::unexpected{listsRes.error()};
+        return makeFailure(listsRes.error());
       }
 
       if (!resourcesRes)
       {
-        return std::unexpected{resourcesRes.error()};
+        return makeFailure(resourcesRes.error());
       }
 
       if (!dictionaryRes)
       {
-        return std::unexpected{dictionaryRes.error()};
+        return makeFailure(dictionaryRes.error());
       }
 
       if (!manifestRes)
       {
-        return std::unexpected{manifestRes.error()};
+        return makeFailure(manifestRes.error());
       }
 
       return SchemaDatabases{
@@ -585,7 +586,7 @@ namespace ao::library
 
       if (!metadataRes)
       {
-        return std::unexpected{metadataRes.error()};
+        return makeFailure(metadataRes.error());
       }
 
       return openSchemaWithMetadata(transaction, create, std::move(*metadataRes));
@@ -607,14 +608,14 @@ namespace ao::library
 
       if (!schemaRes)
       {
-        return std::unexpected{schemaRes.error()};
+        return makeFailure(schemaRes.error());
       }
 
       auto headerRes = makeMetadataHeader();
 
       if (!headerRes)
       {
-        return std::unexpected{headerRes.error()};
+        return makeFailure(headerRes.error());
       }
 
       auto const idSpace = IdSpace{};
@@ -622,12 +623,12 @@ namespace ao::library
 
       if (auto createRes = metadataWriter.create(kMetadataHeaderRecordId, utility::bytes::view(*headerRes)); !createRes)
       {
-        return std::unexpected{createRes.error()};
+        return makeFailure(createRes.error());
       }
 
       if (auto createRes = metadataWriter.create(kIdSpaceRecordId, utility::bytes::view(idSpace)); !createRes)
       {
-        return std::unexpected{createRes.error()};
+        return makeFailure(createRes.error());
       }
 
       return AdmittedSchema{.header = *headerRes, .idSpace = idSpace, .databases = std::move(*schemaRes)};
@@ -638,7 +639,7 @@ namespace ao::library
     {
       if (auto metadataEntryRes = requireMetadataCatalogEntry(mainDatabase, transaction); !metadataEntryRes)
       {
-        return std::unexpected{metadataEntryRes.error()};
+        return makeFailure(metadataEntryRes.error());
       }
 
       detail::recordOpenValidationNamedDatabaseOpen();
@@ -646,21 +647,21 @@ namespace ao::library
 
       if (!rawMetadataRes)
       {
-        return std::unexpected{rawMetadataRes.error()};
+        return makeFailure(rawMetadataRes.error());
       }
 
       auto headerBytesRes = loadMetadataHeaderBytes(*rawMetadataRes, transaction);
 
       if (!headerBytesRes)
       {
-        return std::unexpected{headerBytesRes.error()};
+        return makeFailure(headerBytesRes.error());
       }
 
       auto prefixRes = validateMetadataPrefix(*headerBytesRes);
 
       if (!prefixRes)
       {
-        return std::unexpected{prefixRes.error()};
+        return makeFailure(prefixRes.error());
       }
 
       // Version 1 is the first layout any release writes, so a stored version
@@ -670,53 +671,53 @@ namespace ao::library
 
       if (prefixRes->libraryVersion > kLibraryVersion)
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("Unsupported library version {} (current {}): a newer version of Aobus created "
-                                     "or upgraded this library. Open it with that version or a later one; this build "
-                                     "has not changed it. Rebuilding it from media files loses the tags, lists, and "
-                                     "custom fields stored only in it.",
-                                     prefixRes->libraryVersion,
-                                     kLibraryVersion));
+        return makeFailure(Error::Code::NotSupported,
+                           "Unsupported library version {} (current {}): a newer version of Aobus created "
+                           "or upgraded this library. Open it with that version or a later one; this build "
+                           "has not changed it. Rebuilding it from media files loses the tags, lists, and "
+                           "custom fields stored only in it.",
+                           prefixRes->libraryVersion,
+                           kLibraryVersion);
       }
 
       if (prefixRes->libraryVersion != kLibraryVersion)
       {
-        return makeError(Error::Code::CorruptData,
-                         std::format("Library metadata header records version {}, which no Aobus build writes",
-                                     prefixRes->libraryVersion));
+        return makeFailure(Error::Code::CorruptData,
+                           "Library metadata header records version {}, which no Aobus build writes",
+                           prefixRes->libraryVersion);
       }
 
       if (auto catalogRes = validateCurrentCatalog(mainDatabase, transaction); !catalogRes)
       {
-        return std::unexpected{catalogRes.error()};
+        return makeFailure(catalogRes.error());
       }
 
       auto headerRes = validateCurrentMetadataHeader(*headerBytesRes);
 
       if (!headerRes)
       {
-        return std::unexpected{headerRes.error()};
+        return makeFailure(headerRes.error());
       }
 
       auto metadataRes = std::move(*rawMetadataRes).intoIntegerKey("meta");
 
       if (!metadataRes)
       {
-        return std::unexpected{metadataRes.error()};
+        return makeFailure(metadataRes.error());
       }
 
       auto schemaRes = openSchemaWithMetadata(transaction, false, std::move(*metadataRes));
 
       if (!schemaRes)
       {
-        return std::unexpected{schemaRes.error()};
+        return makeFailure(schemaRes.error());
       }
 
       auto idSpaceRes = validateMetadataDatabase(schemaRes->metadata, transaction);
 
       if (!idSpaceRes)
       {
-        return std::unexpected{idSpaceRes.error()};
+        return makeFailure(idSpaceRes.error());
       }
 
       return AdmittedSchema{.header = *headerRes, .idSpace = *idSpaceRes, .databases = std::move(*schemaRes)};
@@ -727,8 +728,7 @@ namespace ao::library
     {
       if (key.size() != sizeof(std::uint32_t))
       {
-        return makeError(
-          Error::Code::CorruptData, std::format("{} contains a {}-byte integer key", database, key.size()));
+        return makeFailure(Error::Code::CorruptData, "{} contains a {}-byte integer key", database, key.size());
       }
 
       std::uint32_t value = 0;
@@ -740,9 +740,10 @@ namespace ao::library
     {
       if (payload.size() != sizeof(IdSpace))
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format("Library id space record has size {} (expected {})", payload.size(), sizeof(IdSpace)));
+        return makeFailure(Error::Code::CorruptData,
+                           "Library id space record has size {} (expected {})",
+                           payload.size(),
+                           sizeof(IdSpace));
       }
 
       auto idSpace = IdSpace{};
@@ -752,10 +753,10 @@ namespace ao::library
       // corrupt rather than an exhausted id space.
       if (idSpace.lastListId > kMaxListId)
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format(
-            "Library id space's last List id {} is above the maximum List id {}", idSpace.lastListId, kMaxListId));
+        return makeFailure(Error::Code::CorruptData,
+                           "Library id space's last List id {} is above the maximum List id {}",
+                           idSpace.lastListId,
+                           kMaxListId);
       }
 
       return idSpace;
@@ -774,7 +775,7 @@ namespace ao::library
 
         if (!idRes)
         {
-          return std::unexpected{idRes.error()};
+          return makeFailure(idRes.error());
         }
 
         if (*idRes == kMetadataHeaderRecordId)
@@ -790,7 +791,7 @@ namespace ao::library
 
           if (!idSpaceRes)
           {
-            return std::unexpected{idSpaceRes.error()};
+            return makeFailure(idSpaceRes.error());
           }
 
           optIdSpace = *idSpaceRes;
@@ -799,36 +800,35 @@ namespace ao::library
 
         if (*idRes != kLibraryRevisionRecordId)
         {
-          return makeError(
-            Error::Code::CorruptData, std::format("Metadata database contains unknown record {}", *idRes));
+          return makeFailure(Error::Code::CorruptData, "Metadata database contains unknown record {}", *idRes);
         }
 
         std::uint64_t revision = 0;
 
         if (payload.size() != sizeof(revision))
         {
-          return makeError(
-            Error::Code::CorruptData,
-            std::format("Library revision record has size {} (expected {})", payload.size(), sizeof(revision)));
+          return makeFailure(Error::Code::CorruptData,
+                             "Library revision record has size {} (expected {})",
+                             payload.size(),
+                             sizeof(revision));
         }
 
         std::memcpy(&revision, payload.data(), sizeof(revision));
 
         if (revision == 0 || revision == std::numeric_limits<std::uint64_t>::max())
         {
-          return makeError(
-            Error::Code::CorruptData, std::format("Library revision record contains reserved value {}", revision));
+          return makeFailure(Error::Code::CorruptData, "Library revision record contains reserved value {}", revision);
         }
       }
 
       if (!foundHeader)
       {
-        return makeError(Error::Code::CorruptData, "Metadata database has no header record");
+        return makeFailure(Error::Code::CorruptData, "Metadata database has no header record");
       }
 
       if (!optIdSpace)
       {
-        return makeError(Error::Code::CorruptData, "Metadata database has no id space record");
+        return makeFailure(Error::Code::CorruptData, "Metadata database has no id space record");
       }
 
       return *optIdSpace;
@@ -947,30 +947,31 @@ namespace ao::library
 
         if (!idRes)
         {
-          return std::unexpected{idRes.error()};
+          return makeFailure(idRes.error());
         }
 
         if (*idRes == 0)
         {
-          return makeError(Error::Code::CorruptData, "Resource database contains the reserved id zero");
+          return makeFailure(Error::Code::CorruptData, "Resource database contains the reserved id zero");
         }
 
         auto const optDescriptor = parseResourceDescriptor(payload);
 
         if (!optDescriptor)
         {
-          return makeError(Error::Code::CorruptData,
-                           std::format("Resource {} holds {} bytes rather than a {}-byte descriptor",
-                                       *idRes,
-                                       payload.size(),
-                                       kResourceDescriptorSize));
+          return makeFailure(Error::Code::CorruptData,
+                             "Resource {} holds {} bytes rather than a {}-byte descriptor",
+                             *idRes,
+                             payload.size(),
+                             kResourceDescriptorSize);
         }
 
         if (!digests.insert(optDescriptor->digest).second)
         {
-          return makeError(
-            Error::Code::CorruptData,
-            std::format("Resource {} repeats the digest {}", *idRes, utility::sha256Hex(optDescriptor->digest)));
+          return makeFailure(Error::Code::CorruptData,
+                             "Resource {} repeats the digest {}",
+                             *idRes,
+                             utility::sha256Hex(optDescriptor->digest));
         }
 
         placements.push_back(
@@ -984,11 +985,11 @@ namespace ao::library
       {
         if (!isReachableFromHomeKey(placement, runs, runCursor))
         {
-          return makeError(Error::Code::CorruptData,
-                           std::format("Resource {} is unreachable from its digest's initial key {}, so a later write "
-                                       "would store the same content twice",
-                                       placement.key,
-                                       placement.homeKey));
+          return makeFailure(Error::Code::CorruptData,
+                             "Resource {} is unreachable from its digest's initial key {}, so a later write "
+                             "would store the same content twice",
+                             placement.key,
+                             placement.homeKey);
         }
       }
 
@@ -1003,7 +1004,7 @@ namespace ao::library
       {
         if (auto validationRes = validateFileManifestEntry(key, payload); !validationRes)
         {
-          return std::unexpected{validationRes.error()};
+          return makeFailure(validationRes.error());
         }
       }
 
@@ -1035,7 +1036,7 @@ namespace ao::library
 
           if (!optHot || !optCold)
           {
-            return makeError(Error::Code::CorruptData, "Carrier references a missing Track");
+            return makeFailure(Error::Code::CorruptData, "Carrier references a missing Track");
           }
 
           auto const view = TrackView{*optHot, *optCold};
@@ -1047,7 +1048,7 @@ namespace ao::library
               optSegment->startFrame > manifest.totalFrames() ||
               optSegment->frameCount > manifest.totalFrames() - optSegment->startFrame)
           {
-            return makeError(Error::Code::CorruptData, "Carrier membership, order, rate, or extent is invalid");
+            return makeFailure(Error::Code::CorruptData, "Carrier membership, order, rate, or extent is invalid");
           }
 
           previousOrdinal = optSegment->ordinal;
@@ -1058,7 +1059,7 @@ namespace ao::library
 
       if (memberCount != hotReader.entryCount())
       {
-        return makeError(Error::Code::CorruptData, "Track and manifest membership counts disagree");
+        return makeFailure(Error::Code::CorruptData, "Track and manifest membership counts disagree");
       }
 
       return {};
@@ -1092,33 +1093,35 @@ namespace ao::library
 
         if (!hotIdRes)
         {
-          return std::unexpected{hotIdRes.error()};
+          return makeFailure(hotIdRes.error());
         }
 
         if (!coldIdRes)
         {
-          return std::unexpected{coldIdRes.error()};
+          return makeFailure(coldIdRes.error());
         }
 
         if (*hotIdRes == 0 || *coldIdRes == 0 || *hotIdRes != *coldIdRes)
         {
-          return makeError(
-            Error::Code::CorruptData,
-            std::format(
-              "Hot and cold Track keys do not form matching nonzero pairs: {} and {}", *hotIdRes, *coldIdRes));
+          return makeFailure(Error::Code::CorruptData,
+                             "Hot and cold Track keys do not form matching nonzero pairs: {} and {}",
+                             *hotIdRes,
+                             *coldIdRes);
         }
 
         if (*hotIdRes > lastTrackId)
         {
-          return makeError(Error::Code::CorruptData,
-                           std::format("Track {} is above the id space's last Track id {}", *hotIdRes, lastTrackId));
+          return makeFailure(
+            Error::Code::CorruptData, "Track {} is above the id space's last Track id {}", *hotIdRes, lastTrackId);
         }
 
         if (auto validationRes = validateSerializedTrackReferences(hotPayload, coldPayload, dictionary); !validationRes)
         {
-          return makeError(
-            Error::Code::CorruptData,
-            std::format("Track {} failed persisted validation: {}", *hotIdRes, validationRes.error().message));
+          return makeFailure(validationRes.error(),
+                             Error::Code::CorruptData,
+                             "Track {} failed persisted validation: {}",
+                             *hotIdRes,
+                             validationRes.error().message);
         }
 
         auto const view = TrackView{hotPayload, coldPayload};
@@ -1127,8 +1130,8 @@ namespace ao::library
         {
           if (!resourceReader.get(cover.resourceId.raw()))
           {
-            return makeError(Error::Code::CorruptData,
-                             std::format("Track {} references missing Resource {}", *hotIdRes, cover.resourceId.raw()));
+            return makeFailure(
+              Error::Code::CorruptData, "Track {} references missing Resource {}", *hotIdRes, cover.resourceId.raw());
           }
         }
 
@@ -1139,8 +1142,7 @@ namespace ao::library
 
         if (!optManifestPayload)
         {
-          return makeError(
-            Error::Code::CorruptData, std::format("Track {} has no file manifest row for '{}'", *hotIdRes, uri));
+          return makeFailure(Error::Code::CorruptData, "Track {} has no file manifest row for '{}'", *hotIdRes, uri);
         }
 
         auto const manifestView = FileManifestView{*optManifestPayload};
@@ -1150,8 +1152,8 @@ namespace ao::library
             (isSegment ? !std::ranges::contains(manifestView.segmentTrackIds(), TrackId{*hotIdRes})
                        : manifestView.segmentCount() != 0 || manifestView.trackId().raw() != *hotIdRes))
         {
-          return makeError(Error::Code::CorruptData,
-                           std::format("Track {} has a mismatched file manifest binding for '{}'", *hotIdRes, uri));
+          return makeFailure(
+            Error::Code::CorruptData, "Track {} has a mismatched file manifest binding for '{}'", *hotIdRes, uri);
         }
 
         ++hot;
@@ -1160,7 +1162,7 @@ namespace ao::library
 
       if (hot != hotEnd || cold != coldEnd)
       {
-        return makeError(Error::Code::CorruptData, "Hot and cold Track databases contain different key sets");
+        return makeFailure(Error::Code::CorruptData, "Hot and cold Track databases contain different key sets");
       }
 
       return validateCarrierMemberships(hotReader, coldReader, manifestReader);
@@ -1172,30 +1174,33 @@ namespace ao::library
     {
       if (id == 0 || id > kMaxListId)
       {
-        return makeError(Error::Code::CorruptData, std::format("List database contains the reserved id {}", id));
+        return makeFailure(Error::Code::CorruptData, "List database contains the reserved id {}", id);
       }
 
       if (id > idSpace.lastListId)
       {
-        return makeError(Error::Code::CorruptData,
-                         std::format("List {} is above the id space's last List id {}", id, idSpace.lastListId));
+        return makeFailure(
+          Error::Code::CorruptData, "List {} is above the id space's last List id {}", id, idSpace.lastListId);
       }
 
       if (auto validationRes = validateSerializedList(payload); !validationRes)
       {
-        return makeError(Error::Code::CorruptData,
-                         std::format("List {} failed persisted validation: {}", id, validationRes.error().message));
+        return makeFailure(validationRes.error(),
+                           Error::Code::CorruptData,
+                           "List {} failed persisted validation: {}",
+                           id,
+                           validationRes.error().message);
       }
 
       for (auto const trackId : ListView{payload}.orderTrackIds())
       {
         if (trackId.raw() > idSpace.lastTrackId)
         {
-          return makeError(Error::Code::CorruptData,
-                           std::format("List {} orders Track {}, above the id space's last Track id {}",
-                                       id,
-                                       trackId.raw(),
-                                       idSpace.lastTrackId));
+          return makeFailure(Error::Code::CorruptData,
+                             "List {} orders Track {}, above the id space's last Track id {}",
+                             id,
+                             trackId.raw(),
+                             idSpace.lastTrackId);
         }
       }
 
@@ -1227,7 +1232,7 @@ namespace ao::library
 
         if (!idRes)
         {
-          return std::unexpected{idRes.error()};
+          return makeFailure(idRes.error());
         }
 
         if (auto rowRes = validateListRow(*idRes, payload, idSpace); !rowRes)
@@ -1244,8 +1249,7 @@ namespace ao::library
       {
         if (node.parentId != 0 && !nodes.contains(node.parentId))
         {
-          return makeError(
-            Error::Code::CorruptData, std::format("List {} references missing parent {}", id, node.parentId));
+          return makeFailure(Error::Code::CorruptData, "List {} references missing parent {}", id, node.parentId);
         }
       }
 
@@ -1273,8 +1277,7 @@ namespace ao::library
 
           if (current.color == Color::Gray)
           {
-            return makeError(
-              Error::Code::CorruptData, std::format("List parent graph contains a cycle through {}", currentId));
+            return makeFailure(Error::Code::CorruptData, "List parent graph contains a cycle through {}", currentId);
           }
 
           current.color = Color::Gray;
@@ -1362,7 +1365,7 @@ namespace ao::library
 
       if (!envRes)
       {
-        return std::unexpected{envRes.error()};
+        return makeFailure(envRes.error());
       }
 
       // LMDB derives its key limit from the page size the environment was
@@ -1370,25 +1373,25 @@ namespace ao::library
       // a smaller fixed limit, could not store every valid manifest key.
       if (auto const maxKeySize = envRes->maxKeySize(); maxKeySize < detail::PaddedFileManifestKey::kCapacity)
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("LMDB accepts keys of at most {} bytes in this database, but a library manifest "
-                                     "key may take {} bytes",
-                                     maxKeySize,
-                                     detail::PaddedFileManifestKey::kCapacity));
+        return makeFailure(Error::Code::NotSupported,
+                           "LMDB accepts keys of at most {} bytes in this database, but a library manifest "
+                           "key may take {} bytes",
+                           maxKeySize,
+                           detail::PaddedFileManifestKey::kCapacity);
       }
 
       auto initializationTransactionRes = lmdb::WriteTransaction::begin(*envRes);
 
       if (!initializationTransactionRes)
       {
-        return std::unexpected{initializationTransactionRes.error()};
+        return makeFailure(initializationTransactionRes.error());
       }
 
       auto mainDatabaseRes = lmdb::ByteKeyDatabase::main(*initializationTransactionRes);
 
       if (!mainDatabaseRes)
       {
-        return std::unexpected{std::move(mainDatabaseRes.error())};
+        return makeFailure(std::move(mainDatabaseRes.error()));
       }
 
       auto const mainDatabase = std::move(*mainDatabaseRes);
@@ -1398,7 +1401,7 @@ namespace ao::library
 
       if (catalogEmpty && options.schemaPolicy == LibrarySchemaPolicy::RequireExisting)
       {
-        return makeError(Error::Code::NotFound, "No existing library schema");
+        return makeFailure(Error::Code::NotFound, "No existing library schema");
       }
 
       auto admittedSchemaRes = catalogEmpty ? createFreshSchema(*initializationTransactionRes)
@@ -1406,7 +1409,7 @@ namespace ao::library
 
       if (!admittedSchemaRes)
       {
-        return std::unexpected{admittedSchemaRes.error()};
+        return makeFailure(admittedSchemaRes.error());
       }
 
       auto const admittedSchema = std::move(*admittedSchemaRes);
@@ -1429,13 +1432,13 @@ namespace ao::library
       if (auto validationRes = validateResourceDatabase(schema.resources, implPtr->initializationTransaction);
           !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       if (auto validationRes = validateManifestDatabase(schema.manifest, implPtr->initializationTransaction);
           !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       if (auto validationRes = validateTrackDatabases(schema.tracksHot,
@@ -1447,19 +1450,19 @@ namespace ao::library
                                                       admittedSchema.idSpace.lastTrackId);
           !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       if (auto validationRes =
             validateListDatabase(schema.lists, implPtr->initializationTransaction, admittedSchema.idSpace);
           !validationRes)
       {
-        return std::unexpected{validationRes.error()};
+        return makeFailure(validationRes.error());
       }
 
       if (auto res = implPtr->initializationTransaction.commit(); !res)
       {
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       return implPtr;
@@ -1490,7 +1493,7 @@ namespace ao::library
 
     if (!res)
     {
-      return std::unexpected{std::move(res.error())};
+      return makeFailure(std::move(res.error()));
     }
 
     auto library = MusicLibrary{};
@@ -1518,7 +1521,7 @@ namespace ao::library
         return InitializationStatus::WouldInitialize;
       }
 
-      return std::unexpected{std::move(res.error())};
+      return makeFailure(std::move(res.error()));
     }
 
     return catalog == InitialLibraryCatalog::Empty ? InitializationStatus::Initialized
@@ -1538,7 +1541,7 @@ namespace ao::library
 
       if (!locksRes)
       {
-        return std::unexpected{std::move(locksRes.error())};
+        return makeFailure(std::move(locksRes.error()));
       }
 
       auto implRes =
@@ -1562,9 +1565,8 @@ namespace ao::library
     }
     catch (std::filesystem::filesystem_error const& ex)
     {
-      return makeError(
-        Error::Code::IoError,
-        std::format("Cannot access {}: {}", utility::quoteDiagnosticPath(ex.path1()), ex.code().message()));
+      return makeFailure(
+        Error::Code::IoError, "Cannot access {}: {}", utility::quoteDiagnosticPath(ex.path1()), ex.code().message());
     }
   }
 

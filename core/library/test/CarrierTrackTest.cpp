@@ -40,7 +40,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -397,7 +396,7 @@ namespace ao::library::test
         {
           auto createRes = writer.create(builder, FileManifestBuilder::makeEmpty());
           REQUIRE_FALSE(createRes);
-          return std::unexpected{createRes.error()};
+          return makeFailure(createRes.error());
         }
 
         return {}; // A missing scenario must not satisfy the expected rejection.
@@ -899,7 +898,7 @@ namespace ao::library::test
         REQUIRE(writer.addCarrierMembers("disc.flac", append));
         REQUIRE(writer.relinkCarrier("disc.flac", "rolled-back.flac", FileManifestBuilder::makeEmpty()));
         REQUIRE(writer.remove(ids[0]));
-        return makeError(Error::Code::InvalidInput, "Rollback aggregate operations");
+        return makeFailure(Error::Code::InvalidInput, "Rollback aggregate operations");
       });
     REQUIRE_FALSE(res);
     auto const read = library.readTransaction();

@@ -157,13 +157,13 @@ namespace ao::tui
 
     if (presentation == nullptr)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView));
     }
 
     if (_workspace.snapshot().activeViewId != viewId)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged));
     }
 
@@ -171,7 +171,7 @@ namespace ao::tui
 
     if (!optColumn || !std::ranges::contains(sortableTrackColumns(), *optColumn))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput,
         i18n::requiredFormat(_textCatalog, SharedMessageId::TrackSortColumnUnavailable, {{"column", columnId}}));
     }
@@ -180,9 +180,10 @@ namespace ao::tui
 
     if (auto const res = _views.setColumnSort(viewId, presentation->nextColumnSort(*optColumn)); !res)
     {
-      return makeError(
+      return makeFailure(
         res.error().code,
-        i18n::requiredFormat(_textCatalog, SharedMessageId::TrackSortFailed, {{"detail", res.error().message}}));
+        i18n::requiredFormat(_textCatalog, SharedMessageId::TrackSortFailed, {{"detail", res.error().message}}),
+        res.error().location);
     }
 
     if (auto const projectionRes = _views.findTrackListProjection(viewId);

@@ -157,7 +157,7 @@ namespace ao::rt
 
     if (missingItem == nullptr || !isRelinkSource(*missingItem))
     {
-      return makeError(Error::Code::InvalidInput, "Relink source is not an unresolved missing item");
+      return makeFailure(Error::Code::InvalidInput, "Relink source is not an unresolved missing item");
     }
 
     auto const* newItem = findItem(_items, ScanClassification::New, newUri);
@@ -169,17 +169,17 @@ namespace ao::rt
 
     if (newItem == nullptr || !isRelinkDestination(*newItem))
     {
-      return makeError(Error::Code::InvalidInput, "Relink destination is not an unresolved new item");
+      return makeFailure(Error::Code::InvalidInput, "Relink destination is not an unresolved new item");
     }
 
     if (!matchesRelinkAudioIdentity(*missingItem, *newItem))
     {
-      return makeError(Error::Code::InvalidInput, "Relink source and destination audio identities do not match");
+      return makeFailure(Error::Code::InvalidInput, "Relink source and destination audio identities do not match");
     }
 
     if (!matchesRelinkCarrierFacts(*missingItem, *newItem))
     {
-      return makeError(Error::Code::InvalidInput, "Relink destination carrier extent or sample rate does not match");
+      return makeFailure(Error::Code::InvalidInput, "Relink destination carrier extent or sample rate does not match");
     }
 
     auto movedItem = *newItem;

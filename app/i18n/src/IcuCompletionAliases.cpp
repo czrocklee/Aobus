@@ -21,8 +21,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -54,11 +52,6 @@ namespace ao::i18n
         case U_INVALID_FORMAT_ERROR: return Error::Code::CorruptData;
         default: return Error::Code::InitFailed;
       }
-    }
-
-    std::unexpected<Error> makeIcuError(std::string_view const operation, UErrorCode const status)
-    {
-      return makeError(transliterationErrorCode(status), std::format("{}: {}", operation, ::u_errorName(status)));
     }
 
     bool isKana(UChar32 const scalar) noexcept
@@ -181,7 +174,10 @@ namespace ao::i18n
 
       if (U_FAILURE(status) != 0 || transliteratorPtr == nullptr)
       {
-        return makeIcuError(std::format("Could not construct ICU transform '{}'", identifier), status);
+        return makeFailure(transliterationErrorCode(status),
+                           "Could not construct ICU transform '{}': {}",
+                           identifier,
+                           ::u_errorName(status));
       }
 
       return transliteratorPtr;
@@ -194,14 +190,14 @@ namespace ao::i18n
 
       if (text.isBogus() != 0)
       {
-        return makeError(Error::Code::ResourceExhausted, "Could not allocate ICU transliteration input");
+        return makeFailure(Error::Code::ResourceExhausted, "Could not allocate ICU transliteration input");
       }
 
       transform.transliterate(text);
 
       if (text.isBogus() != 0)
       {
-        return makeError(Error::Code::ResourceExhausted, "Could not allocate ICU transliteration output");
+        return makeFailure(Error::Code::ResourceExhausted, "Could not allocate ICU transliteration output");
       }
 
       auto result = std::string{};
@@ -223,7 +219,7 @@ namespace ao::i18n
 
         if (admittedUtf8Text.contains('\0'))
         {
-          return makeError(Error::Code::InvalidInput, "Completion alias text contains an embedded NUL");
+          return makeFailure(Error::Code::InvalidInput, "Completion alias text contains an embedded NUL");
         }
 
         if (utility::isAsciiText(admittedUtf8Text))
@@ -235,12 +231,12 @@ namespace ao::i18n
 
         if (!nfcRes)
         {
-          return std::unexpected{nfcRes.error()};
+          return makeFailure(nfcRes.error());
         }
 
         if (!*nfcRes)
         {
-          return makeError(Error::Code::InvalidInput, "Completion alias text must be admitted NFC text");
+          return makeFailure(Error::Code::InvalidInput, "Completion alias text must be admitted NFC text");
         }
 
         auto const shape = analyzeText(admittedUtf8Text);
@@ -251,7 +247,7 @@ namespace ao::i18n
 
           if (!transformRes)
           {
-            return std::unexpected{transformRes.error()};
+            return makeFailure(transformRes.error());
           }
 
           auto combined = std::string{};
@@ -262,7 +258,7 @@ namespace ao::i18n
 
             if (!aliasRes)
             {
-              return std::unexpected{aliasRes.error()};
+              return makeFailure(aliasRes.error());
             }
 
             auto alias = compactAlias(*aliasRes);
@@ -293,14 +289,14 @@ namespace ao::i18n
 
         if (!transformRes)
         {
-          return std::unexpected{transformRes.error()};
+          return makeFailure(transformRes.error());
         }
 
         auto aliasRes = transliterate(**transformRes, admittedUtf8Text);
 
         if (!aliasRes)
         {
-          return std::unexpected{aliasRes.error()};
+          return makeFailure(aliasRes.error());
         }
 
         appendUniqueAlias(output, compactAlias(*aliasRes));
@@ -322,7 +318,7 @@ namespace ao::i18n
 
           if (!transformRes)
           {
-            return std::unexpected{transformRes.error()};
+            return makeFailure(transformRes.error());
           }
 
           transformPtr = std::move(*transformRes);

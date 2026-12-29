@@ -124,7 +124,7 @@ namespace ao::audio::test
               return false;
             }
 
-            return makeError(Error::Code::NotSupported);
+            return makeFailure(Error::Code::NotSupported);
           });
       When(Method(mockBackend, queryProperty))
         .AlwaysDo(
@@ -152,7 +152,7 @@ namespace ao::audio::test
 
             if (controlFails)
             {
-              return makeError(Error::Code::IoError, "simulated control failure");
+              return makeFailure(Error::Code::IoError, "simulated control failure");
             }
 
             return {};

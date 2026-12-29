@@ -65,7 +65,6 @@
 #include <chrono>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -131,7 +130,7 @@ namespace
   {
     if (!inputs.stateRoot.is_absolute() || !inputs.fixture.is_absolute())
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, "STATE_ROOT and AUDIO_FIXTURE must be absolute");
+      return ao::makeFailure(ao::Error::Code::InvalidInput, "STATE_ROOT and AUDIO_FIXTURE must be absolute");
     }
 
     // Refuse ambiguous Windows leaf names before freshness checks or creation.
@@ -141,12 +140,12 @@ namespace
         name.find_first_of(L"<>:\"/\\|?*") != std::wstring::npos ||
         std::ranges::any_of(name, [](wchar_t character) { return character < L' '; }))
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, "STATE_ROOT must end in an unambiguous directory name");
+      return ao::makeFailure(ao::Error::Code::InvalidInput, "STATE_ROOT must end in an unambiguous directory name");
     }
 
     if (std::filesystem::symlink_status(inputs.stateRoot).type() != std::filesystem::file_type::not_found)
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, "STATE_ROOT must not exist, including as a symlink");
+      return ao::makeFailure(ao::Error::Code::InvalidInput, "STATE_ROOT must not exist, including as a symlink");
     }
 
     auto const checkout = std::filesystem::canonical(ao::utility::pathFromUtf8(AOBUS_QUALITY_PROBE_CHECKOUT_ROOT));
@@ -158,25 +157,25 @@ namespace
     if (!isSupportedCanonicalPath(checkout) || !isSupportedCanonicalPath(stateParent) ||
         !isSupportedCanonicalPath(inputs.fixture))
     {
-      return ao::makeError(
+      return ao::makeFailure(
         ao::Error::Code::InvalidInput, "Probe admission requires canonical DOS drive or ordinary UNC share paths");
     }
 
     if (!std::filesystem::is_directory(checkout) || !std::filesystem::is_directory(stateParent) ||
         !std::filesystem::is_regular_file(inputs.fixture) || inputs.fixture.extension() != L".flac")
     {
-      return ao::makeError(ao::Error::Code::InvalidInput,
-                           "Require an accessible checkout, existing state parent, and existing .flac fixture");
+      return ao::makeFailure(ao::Error::Code::InvalidInput,
+                             "Require an accessible checkout, existing state parent, and existing .flac fixture");
     }
 
     if (isAtOrBelow(stateParent, checkout) || isAtOrBelow(inputs.fixture, checkout))
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, "Both paths must be canonically outside the checkout");
+      return ao::makeFailure(ao::Error::Code::InvalidInput, "Both paths must be canonically outside the checkout");
     }
 
     if (isAtOrBelow(stateParent, inputs.fixture.parent_path()))
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, "STATE_ROOT must be outside the fixture directory tree");
+      return ao::makeFailure(ao::Error::Code::InvalidInput, "STATE_ROOT must be outside the fixture directory tree");
     }
 
     // Only the fresh leaf may be absent. All later writes use this resolved
@@ -389,14 +388,14 @@ namespace
 
       if (!libraryRes)
       {
-        return std::unexpected{libraryRes.error()};
+        return ao::makeFailure(libraryRes.error());
       }
 
       auto writableRes = ao::library::WritableMusicLibrary::acquire(*libraryRes);
 
       if (!writableRes)
       {
-        return std::unexpected{writableRes.error()};
+        return ao::makeFailure(writableRes.error());
       }
 
       auto transaction = writableRes->writeTransaction();
@@ -411,7 +410,7 @@ namespace
 
           if (!createRes)
           {
-            return std::unexpected{createRes.error()};
+            return ao::makeFailure(createRes.error());
           }
 
           _trackId = *createRes;
@@ -420,7 +419,7 @@ namespace
 
       if (!applyRes)
       {
-        return std::unexpected{applyRes.error()};
+        return ao::makeFailure(applyRes.error());
       }
 
       return transaction.commit();

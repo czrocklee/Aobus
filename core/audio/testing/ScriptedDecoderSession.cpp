@@ -12,7 +12,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <stop_token>
@@ -107,7 +106,7 @@ namespace ao::audio::test
 
     if (token.stop_requested())
     {
-      return makeError(Error::Code::Conflict, "Scripted seek cancelled");
+      return makeFailure(Error::Code::Conflict, "Scripted seek cancelled");
     }
 
     return seek(offset);
@@ -131,14 +130,14 @@ namespace ao::audio::test
 
     if (!entry.res)
     {
-      return std::unexpected{entry.res.error()};
+      return makeFailure(entry.res.error());
     }
 
     auto const outputFrameBytes = frameBytes(_info.outputFormat);
 
     if (outputFrameBytes == 0U)
     {
-      return makeError(Error::Code::InvalidState, "Scripted decoder output format has no complete frame");
+      return makeFailure(Error::Code::InvalidState, "Scripted decoder output format has no complete frame");
     }
 
     return PcmBlock{

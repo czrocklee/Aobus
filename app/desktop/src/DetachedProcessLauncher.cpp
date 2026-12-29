@@ -19,13 +19,11 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <string_view>
 #endif
 
 #include <filesystem>
-#include <format>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -47,10 +45,10 @@ namespace ao::desktop
 
       if (error)
       {
-        return makeError(
-          Error::Code::InitFailed,
-          std::format(
-            "Failed to launch detached process '{}': {}", utility::pathToUtf8(launch.executable), error.message()));
+        return makeFailure(Error::Code::InitFailed,
+                           "Failed to launch detached process '{}': {}",
+                           utility::pathToUtf8(launch.executable),
+                           error.message());
       }
 
       std::ignore = process.detach();
@@ -67,7 +65,7 @@ namespace ao::desktop
 
       if (argument.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
       {
-        return makeError(Error::Code::ValueTooLarge, "A detached process argument is too long");
+        return makeFailure(Error::Code::ValueTooLarge, "A detached process argument is too long");
       }
 
       std::int32_t const inputLength = static_cast<std::int32_t>(argument.size());
@@ -81,7 +79,7 @@ namespace ao::desktop
 
       if (required == 0)
       {
-        return makeError(Error::Code::InvalidInput, "A detached process argument is not valid UTF-8");
+        return makeFailure(Error::Code::InvalidInput, "A detached process argument is not valid UTF-8");
       }
 
       auto converted = std::wstring(static_cast<std::size_t>(required), L'\0');
@@ -93,7 +91,7 @@ namespace ao::desktop
                                 converted.data(),
                                 required) == 0)
       {
-        return makeError(Error::Code::InvalidInput, "A detached process argument is not valid UTF-8");
+        return makeFailure(Error::Code::InvalidInput, "A detached process argument is not valid UTF-8");
       }
 
       return converted;
@@ -140,7 +138,7 @@ namespace ao::desktop
 
         if (!convertedRes)
         {
-          return std::unexpected{convertedRes.error()};
+          return makeFailure(convertedRes.error());
         }
 
         commandLine.push_back(L' ');
@@ -156,7 +154,7 @@ namespace ao::desktop
   {
     if (launch.executable.empty())
     {
-      return makeError(Error::Code::InvalidInput, "A detached process requires an executable");
+      return makeFailure(Error::Code::InvalidInput, "A detached process requires an executable");
     }
 
     auto const inheritStreams = launch.standardStreams == DetachedProcessStandardStreams::InheritParent;
@@ -166,7 +164,7 @@ namespace ao::desktop
 
     if (!commandLineRes)
     {
-      return std::unexpected{commandLineRes.error()};
+      return makeFailure(commandLineRes.error());
     }
 
     auto const spawn = [&launch, &commandLineRes](auto&&... initializers)

@@ -34,7 +34,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <optional>
 #include <stop_token>
@@ -88,7 +87,7 @@ namespace ao::rt::test
 
               if (auto createRes = trackWriter.create(builder, manifest); !createRes)
               {
-                return std::unexpected{createRes.error()};
+                return makeFailure(createRes.error());
               }
             }
 

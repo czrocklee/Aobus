@@ -42,7 +42,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -800,12 +799,12 @@ namespace ao::winui::layout
 
         if (!headerTemplate || !rowTemplate)
         {
-          return makeError(Error::Code::NotFound,
-                           std::format("Node '{}' needs the '{}' and '{}' item templates, which the window frame "
-                                       "does not define",
-                                       node.id,
-                                       kHeaderTemplateKey,
-                                       kRowTemplateKey));
+          return makeFailure(Error::Code::NotFound,
+                             "Node '{}' needs the '{}' and '{}' item templates, which the window frame "
+                             "does not define",
+                             node.id,
+                             kHeaderTemplateKey,
+                             kRowTemplateKey);
         }
 
         auto const scrollBarSize = lookupResource(ctx.resources, kScrollBarSizeKey);

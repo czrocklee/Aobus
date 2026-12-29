@@ -20,8 +20,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
-#include <format>
 #include <optional>
 #include <span>
 #include <utility>
@@ -113,7 +111,7 @@ namespace ao::library::detail
 
         if (!hotRes)
         {
-          return std::unexpected{hotRes.error()};
+          return makeFailure(hotRes.error());
         }
 
         rawTrackId = *hotRes;
@@ -138,7 +136,7 @@ namespace ao::library::detail
     {
       if (id == kInvalidTrackId)
       {
-        return makeError(Error::Code::CorruptData, "Track zero is reserved");
+        return makeFailure(Error::Code::CorruptData, "Track zero is reserved");
       }
 
       using LoadMode = TrackStore::Reader::LoadMode;
@@ -154,7 +152,7 @@ namespace ao::library::detail
 
       if (!optView)
       {
-        return makeError(Error::Code::NotFound, std::format("Track {} does not exist", id.raw()));
+        return makeFailure(Error::Code::NotFound, "Track {} does not exist", id.raw());
       }
 
       auto previous = TrackNumberPatch{};
@@ -246,12 +244,12 @@ namespace ao::library::detail
     {
       if (trackId == kInvalidTrackId)
       {
-        return makeError(Error::Code::CorruptData, "Track zero is reserved");
+        return makeFailure(Error::Code::CorruptData, "Track zero is reserved");
       }
 
       if (!target.get(trackId.raw()))
       {
-        return makeError(Error::Code::NotFound, std::format("Track {} does not exist", trackId.raw()));
+        return makeFailure(Error::Code::NotFound, "Track {} does not exist", trackId.raw());
       }
 
       return {};

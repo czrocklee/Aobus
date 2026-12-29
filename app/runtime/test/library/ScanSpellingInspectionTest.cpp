@@ -238,7 +238,7 @@ namespace ao::rt::test
 
     SECTION("propagate the legacy error rather than dropping identity evidence")
     {
-      legacyRes = makeError(Error::Code::Conflict);
+      legacyRes = makeFailure(Error::Code::Conflict);
       auto const fileRes = detail::recoverWindowsScanFileId(kInvalidParameter, readLegacy);
       REQUIRE_FALSE(fileRes);
       CHECK(fileRes.error().code == Error::Code::Conflict);
@@ -288,7 +288,7 @@ namespace ao::rt::test
       code = Error::Code::NotSupported;
     }
 
-    auto const observationRes = samples.observe(makeError(code));
+    auto const observationRes = samples.observe(makeFailure(code));
     REQUIRE_FALSE(observationRes);
     CHECK(observationRes.error().code == code);
   }
@@ -306,7 +306,7 @@ namespace ao::rt::test
     {
       samples.first.add(samples.oldName.native());
       samples.second.add(samples.oldName.native());
-      lookupRes = makeError(Error::Code::IoError);
+      lookupRes = makeFailure(Error::Code::IoError);
     }
 
     auto const observationRes = samples.observe(lookupRes);

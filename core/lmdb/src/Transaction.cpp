@@ -14,7 +14,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <mutex>
 #include <semaphore>
@@ -134,7 +133,7 @@ namespace ao::lmdb
 
     if (auto res = resultFromCode("mdb_txn_begin", ::mdb_txn_begin(env, nullptr, flags, &handle)); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return TxnPtr{handle};
@@ -146,7 +145,7 @@ namespace ao::lmdb
 
     if (!txnPtrRes)
     {
-      return std::unexpected{txnPtrRes.error()};
+      return makeFailure(txnPtrRes.error());
     }
 
     auto transaction = ReadTransaction{std::move(*txnPtrRes), ReadFailureMode::Fatal};
@@ -166,7 +165,7 @@ namespace ao::lmdb
 
     if (!txnPtrRes)
     {
-      return std::unexpected{txnPtrRes.error()};
+      return makeFailure(txnPtrRes.error());
     }
 
     return WriteTransaction{std::move(*txnPtrRes)};

@@ -479,7 +479,7 @@ namespace ao::uimodel
   {
     if (auto const optRejection = validateLayout(layout, schema, dialect); optRejection)
     {
-      return makeError(Error::Code::FormatRejected, describeLayoutRejection(dialect, *optRejection));
+      return makeFailure(Error::Code::FormatRejected, describeLayoutRejection(dialect, *optRejection));
     }
 
     return {};

@@ -66,7 +66,7 @@ namespace ao::rt::test
 
     if (!tryWaitForPlaybackSettlement(executor, previousRevision, std::move(positionRevision), timeout))
     {
-      return makeError(Error::Code::InvalidState, "Timed out waiting for playback settlement");
+      return makeFailure(Error::Code::InvalidState, "Timed out waiting for playback settlement");
     }
 
     return {};

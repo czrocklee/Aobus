@@ -10,7 +10,6 @@
 #include <ao/yaml/RymlAdapter.h>
 
 #include <cstddef>
-#include <expected>
 #include <filesystem>
 #include <utility>
 
@@ -30,7 +29,7 @@ namespace ao::winui
   {
     if (!std::filesystem::exists(_themePath))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::NotFound, formatResource("winui_theme_file_not_found", utility::pathToUtf8(_themePath)));
     }
 
@@ -38,7 +37,7 @@ namespace ao::winui
 
     if (!bufferRes)
     {
-      return std::unexpected{bufferRes.error()};
+      return makeFailure(bufferRes.error());
     }
 
     auto errorState = yaml::ErrorCallbackState{utility::pathToUtf8(_themePath)};
@@ -47,12 +46,12 @@ namespace ao::winui
     // The parse error already names the file; each caller says what failed.
     if (auto const parsedRes = yaml::parseInPlace(tree, *bufferRes, errorState); !parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     if (auto const reloadedRes = _session.reload(tree.rootref()); !reloadedRes)
     {
-      return std::unexpected{reloadedRes.error()};
+      return makeFailure(reloadedRes.error());
     }
 
     return _session.theme();

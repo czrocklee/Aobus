@@ -15,7 +15,6 @@
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
-#include <expected>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -57,14 +56,14 @@ namespace ao::tui
       auto const message = workspace.activeViewId == rt::kInvalidViewId
                              ? i18n::SharedMessageId::LibraryNoActiveTrackView
                              : i18n::SharedMessageId::EditorOpenUnavailable;
-      return makeError(Error::Code::InvalidState, chromeText(_textCatalog, message));
+      return makeFailure(Error::Code::InvalidState, chromeText(_textCatalog, message));
     }
 
     if (_loadedProjectionPtr.lock() != *projectionRes)
     {
       if (auto const res = attachView(_activeViewId); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       publishSelection();
@@ -74,7 +73,7 @@ namespace ao::tui
           workspace.focusGeneration != focusGeneration() || !currentProjectionRes ||
           *currentProjectionRes != *projectionRes)
       {
-        return makeError(
+        return makeFailure(
           Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::EditorOpenUnavailable));
       }
     }
@@ -98,7 +97,7 @@ namespace ao::tui
   {
     if (_activeViewId == rt::kInvalidViewId)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView));
     }
 
@@ -111,7 +110,7 @@ namespace ao::tui
     {
       _filterError = i18n::requiredFormat(
         _textCatalog, i18n::SharedMessageId::TrackFilterError, {{"diagnostic", filterRes.error().message}});
-      return std::unexpected{filterRes.error()};
+      return makeFailure(filterRes.error());
     }
 
     auto const state = _views.trackListState(_activeViewId);

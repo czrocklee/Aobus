@@ -48,4 +48,27 @@ namespace ao::library::test
       CHECK(ex.error().location.line() > here.line());
     }
   }
+
+  TEST_CASE("throwLibraryError - formats the message and captures the call site")
+  {
+    auto here = std::source_location{};
+    bool caught = false;
+
+    try
+    {
+      here = std::source_location::current();
+      detail::throwLibraryError(Error::Code::CorruptData, "expected {}, found {}", 7, 9);
+    }
+    catch (detail::LibraryException const& ex)
+    {
+      caught = true;
+      CHECK(ex.error().code == Error::Code::CorruptData);
+      CHECK(std::string_view{ex.error().message} == "expected 7, found 9");
+      CHECK(std::string_view{ex.error().location.function_name()} == std::string_view{here.function_name()});
+      CHECK(std::string_view{ex.error().location.file_name()} == std::string_view{here.file_name()});
+      CHECK(ex.error().location.line() == here.line() + 1U);
+    }
+
+    REQUIRE(caught);
+  }
 } // namespace ao::library::test

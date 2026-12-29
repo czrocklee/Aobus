@@ -52,7 +52,7 @@ namespace ao::tui::test::track_edit
         if (_failUnkeyedTag && text == "Unkeyed")
         {
           output = "zzzz";
-          return makeError(Error::Code::ResourceExhausted, "Could not derive key");
+          return makeFailure(Error::Code::ResourceExhausted, "Could not derive key");
         }
 
         if (text == "ä")

@@ -69,7 +69,7 @@ namespace ao::query::test
 
   TEST_CASE("QueryException - exposes its Error through what()")
   {
-    auto const ex = detail::QueryException{Error::Code::FormatRejected, "bad query expression"};
+    auto const ex = detail::QueryException{makeError(Error::Code::FormatRejected, "bad query expression")};
 
     CHECK(ex.error().code == Error::Code::FormatRejected);
     CHECK(std::string_view{ex.what()} == "bad query expression");

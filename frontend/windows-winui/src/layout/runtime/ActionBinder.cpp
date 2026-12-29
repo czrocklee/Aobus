@@ -17,7 +17,6 @@
 #include <winrt/Windows.Foundation.h>
 
 #include <array>
-#include <format>
 #include <memory>
 #include <string>
 #include <utility>
@@ -125,8 +124,8 @@ namespace ao::winui::layout
 
       if (!actions.contains(actionId))
       {
-        return makeError(Error::Code::NotFound,
-                         std::format("Node '{}' binds the unimplemented Windows action '{}'", node.id, actionId));
+        return makeFailure(
+          Error::Code::NotFound, "Node '{}' binds the unimplemented Windows action '{}'", node.id, actionId);
       }
 
       auto bound =
@@ -140,9 +139,8 @@ namespace ao::winui::layout
         case uimodel::ActionSlot::SecondaryLongPress:
           // Windows raises one holding sequence per press regardless of button,
           // so a second long-press slot cannot be told apart from the first.
-          return makeError(
-            Error::Code::NotSupported,
-            std::format("Node '{}' binds a secondary long press, which Windows does not raise", node.id));
+          return makeFailure(
+            Error::Code::NotSupported, "Node '{}' binds a secondary long press, which Windows does not raise", node.id);
       }
     }
 

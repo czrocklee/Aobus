@@ -24,7 +24,6 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
-#include <expected>
 #include <functional>
 #include <future>
 #include <memory>
@@ -120,7 +119,7 @@ namespace ao::audio::test
           return false;
         }
 
-        return std::unexpected(Error{.code = Error::Code::NotSupported});
+        return makeFailure(Error::Code::NotSupported);
       }
 
       PropertyInfo queryProperty(PropertyId /*id*/) const noexcept override
@@ -703,8 +702,7 @@ namespace ao::audio::test
       });
     REQUIRE(workerEntered.try_acquire_for(std::chrono::seconds{5}));
 
-    backendRaw->setOpenResult(
-      std::unexpected{Error{.code = Error::Code::IoError, .message = "queued old route failure"}});
+    backendRaw->setOpenResult(makeFailure(Error::Code::IoError, "queued old route failure"));
     engine.play(makePlaybackItem(PlaybackInput{.filePath = "old-failure.flac"}));
     auto const failedGeneration = engine.playbackGeneration();
     backendRaw->setOpenResult({});

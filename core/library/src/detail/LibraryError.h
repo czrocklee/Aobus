@@ -37,12 +37,18 @@ namespace ao::library::detail
     Error _error;
   };
 
-  // Re-throws an already-constructed Error, preserving its original source
-  // location. Use when propagating an Error from an inner Result; the
-  // (code, message) overload instead captures the call site for a fresh failure.
+  // Propagated errors keep their original location. New failures capture the
+  // call site for both plain and formatted messages.
   [[noreturn]] void throwLibraryError(Error error);
 
   [[noreturn]] void throwLibraryError(Error::Code code,
                                       std::string message,
                                       std::source_location loc = std::source_location::current());
+
+  template<typename... Args>
+    requires(sizeof...(Args) > 0)
+  [[noreturn]] inline void throwLibraryError(Error::Code code, ErrorFormat<Args...> fmt, Args&&... args)
+  {
+    throwLibraryError(makeError(code, fmt, std::forward<Args>(args)...));
+  }
 } // namespace ao::library::detail

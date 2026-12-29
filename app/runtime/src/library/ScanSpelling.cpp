@@ -22,7 +22,6 @@
 #endif
 #include <windows.h>
 
-#include <format>
 #include <limits>
 #else
 #include <sys/stat.h>
@@ -67,11 +66,11 @@ namespace ao::rt
     {
       auto const unsupported =
         code == ERROR_NOT_SUPPORTED || code == ERROR_INVALID_FUNCTION || code == ERROR_INVALID_PARAMETER;
-      return makeError(unsupported ? Error::Code::NotSupported : Error::Code::IoError,
-                       std::format("Scan spelling {} failed (Win32 {}): {}",
-                                   operation,
-                                   code,
-                                   std::system_category().message(static_cast<std::int32_t>(code))));
+      return makeFailure(unsupported ? Error::Code::NotSupported : Error::Code::IoError,
+                         "Scan spelling {} failed (Win32 {}): {}",
+                         operation,
+                         code,
+                         std::system_category().message(static_cast<std::int32_t>(code)));
     }
 
     Result<detail::ScanLegacyFileIndex> readLegacyFileIndex(HANDLE handle, ScanEntryKind kind)
@@ -88,10 +87,10 @@ namespace ao::rt
       if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
           isDirectory != (kind == ScanEntryKind::Directory))
       {
-        return makeError(Error::Code::Conflict,
-                         kind == ScanEntryKind::Directory
-                           ? "Scan spelling no longer names a nonredirected directory"
-                           : "Scan spelling no longer names a regular, nonredirected file");
+        return makeFailure(Error::Code::Conflict,
+                           kind == ScanEntryKind::Directory
+                             ? "Scan spelling no longer names a nonredirected directory"
+                             : "Scan spelling no longer names a regular, nonredirected file");
       }
 
       auto sample = detail::ScanLegacyFileIndex{.volume = info.dwVolumeSerialNumber};
@@ -126,7 +125,7 @@ namespace ao::rt
 
       if (!accessRes)
       {
-        return std::unexpected{accessRes.error()};
+        return makeFailure(accessRes.error());
       }
 
       auto* const raw = ::CreateFileW(accessRes->c_str(),
@@ -162,7 +161,7 @@ namespace ao::rt
       // Even a tag not marked as a name surrogate can be provider-mediated.
       if ((attributes.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
       {
-        return makeError(Error::Code::Conflict, "Scan spelling lookup reached a reparse point");
+        return makeFailure(Error::Code::Conflict, "Scan spelling lookup reached a reparse point");
       }
 
       ::SetLastError(ERROR_SUCCESS);
@@ -195,12 +194,12 @@ namespace ao::rt
           return DirectEntry{};
         }
 
-        return makeError(Error::Code::IoError, std::generic_category().message(errno));
+        return makeFailure(Error::Code::IoError, std::generic_category().message(errno));
       }
 
       if (S_ISLNK(info.st_mode))
       {
-        return makeError(Error::Code::Conflict, "Scan spelling lookup reached a symbolic link");
+        return makeFailure(Error::Code::Conflict, "Scan spelling lookup reached a symbolic link");
       }
 
       auto kind = ScanEntryKind::Other;
@@ -220,9 +219,9 @@ namespace ao::rt
 
     std::unexpected<Error> unexpectedEntryKind(ScanEntryKind kind)
     {
-      return makeError(Error::Code::Conflict,
-                       kind == ScanEntryKind::Directory ? "Scan spelling does not name a directory"
-                                                        : "Scan spelling does not name a regular file");
+      return makeFailure(Error::Code::Conflict,
+                         kind == ScanEntryKind::Directory ? "Scan spelling does not name a directory"
+                                                          : "Scan spelling does not name a regular file");
     }
 
     Result<DirectEntry> lookupDirectEntry(Path const& path, ScanEntryKind kind)
@@ -287,7 +286,7 @@ namespace ao::rt
 
       if (!entryRes)
       {
-        return std::unexpected{entryRes.error()};
+        return makeFailure(entryRes.error());
       }
 
       if (!entryRes->isPresent())
@@ -299,7 +298,7 @@ namespace ao::rt
 
       if (!identityRes)
       {
-        return std::unexpected{identityRes.error()};
+        return makeFailure(identityRes.error());
       }
 
       return Leaf{.optRegular = *identityRes, .entry = std::move(*entryRes)};
@@ -311,7 +310,7 @@ namespace ao::rt
 
       if (!oldRes)
       {
-        return std::unexpected{oldRes.error()};
+        return makeFailure(oldRes.error());
       }
 
       if (!oldRes->optRegular)
@@ -322,13 +321,13 @@ namespace ao::rt
 
         if (!accessRes)
         {
-          return std::unexpected{accessRes.error()};
+          return makeFailure(accessRes.error());
         }
 
         if (auto ec = std::error_code{};
             !std::filesystem::exists(std::filesystem::symlink_status(*accessRes, ec)) || ec)
         {
-          return makeError(Error::Code::Conflict, "Cannot confirm scan spelling destination is present");
+          return makeFailure(Error::Code::Conflict, "Cannot confirm scan spelling destination is present");
         }
 
         return DistinctScanSpellings{};
@@ -338,12 +337,12 @@ namespace ao::rt
 
       if (!newRes)
       {
-        return std::unexpected{newRes.error()};
+        return makeFailure(newRes.error());
       }
 
       if (!newRes->optRegular)
       {
-        return makeError(Error::Code::Conflict, "Scan spelling destination disappeared");
+        return makeFailure(Error::Code::Conflict, "Scan spelling destination disappeared");
       }
 
       return detail::ScanRegularFilePair{.oldFile = *oldRes->optRegular, .newFile = *newRes->optRegular};
@@ -457,7 +456,7 @@ namespace ao::rt
 
       if (!accessRes)
       {
-        return std::unexpected{accessRes.error()};
+        return makeFailure(accessRes.error());
       }
 
       for (auto iter = std::filesystem::directory_iterator{*accessRes, ec};
@@ -471,7 +470,7 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, ec.message());
+        return makeFailure(Error::Code::IoError, ec.message());
       }
 
       return names;
@@ -488,12 +487,12 @@ namespace ao::rt
 
       if (!newFileRes)
       {
-        return std::unexpected{newFileRes.error()};
+        return makeFailure(newFileRes.error());
       }
 
       if (!newFileRes->isPresent())
       {
-        return makeError(Error::Code::Conflict, "Scan directory spelling destination disappeared");
+        return makeFailure(Error::Code::Conflict, "Scan directory spelling destination disappeared");
       }
 
       if (oldKind == ScanEntryKind::Directory)
@@ -503,7 +502,7 @@ namespace ao::rt
         if (auto const oldFileRes = lookupDirectPath(oldPath, suffix, ScanEntryKind::RegularFile, stopToken);
             !oldFileRes && !hasExactRegularAncestor(root, oldPath.lexically_relative(root), suffix, stopToken))
         {
-          return std::unexpected{oldFileRes.error()};
+          return makeFailure(oldFileRes.error());
         }
       }
 
@@ -521,13 +520,13 @@ namespace ao::rt
 
       if (!freshRes)
       {
-        return std::unexpected{freshRes.error()};
+        return makeFailure(freshRes.error());
       }
 
       if (auto const namesRes = freshRes->compareNames(oldName.native(), newName.native());
           !namesRes || *namesRes != detail::ScanSpellingDirectory::NameMatch::BothExact)
       {
-        return makeError(Error::Code::Conflict, "Scan directory spelling entries changed during type lookup");
+        return makeFailure(Error::Code::Conflict, "Scan directory spelling entries changed during type lookup");
       }
 
       async::throwIfStopRequested(stopToken);
@@ -537,12 +536,12 @@ namespace ao::rt
 
       if (!commonRes)
       {
-        return std::unexpected{commonRes.error()};
+        return makeFailure(commonRes.error());
       }
 
       if (!commonRes->isPresent())
       {
-        return makeError(Error::Code::Conflict, "Shared scan spelling parent disappeared");
+        return makeFailure(Error::Code::Conflict, "Shared scan spelling parent disappeared");
       }
 
       for (auto const& [name, kind] :
@@ -553,12 +552,12 @@ namespace ao::rt
 
         if (!entryRes)
         {
-          return std::unexpected{entryRes.error()};
+          return makeFailure(entryRes.error());
         }
 
         if (!entryRes->isPresent())
         {
-          return makeError(Error::Code::Conflict, "Scan directory spelling entries disappeared during type lookup");
+          return makeFailure(Error::Code::Conflict, "Scan directory spelling entries disappeared during type lookup");
         }
       }
 
@@ -588,7 +587,7 @@ namespace ao::rt
 
       if (!oldDirectoryRes)
       {
-        return std::unexpected{oldDirectoryRes.error()};
+        return makeFailure(oldDirectoryRes.error());
       }
 
       auto const oldIsExactRegular =
@@ -603,12 +602,12 @@ namespace ao::rt
 
       if (!newDirectoryRes)
       {
-        return std::unexpected{newDirectoryRes.error()};
+        return makeFailure(newDirectoryRes.error());
       }
 
       if (!newDirectoryRes->isPresent() || (names == NameMatch::BothExact && !oldDirectoryRes->isPresent()))
       {
-        return makeError(Error::Code::Conflict, "Listed scan spelling directory disappeared");
+        return makeFailure(Error::Code::Conflict, "Listed scan spelling directory disappeared");
       }
 
       if (oldIsExactRegular)
@@ -616,7 +615,7 @@ namespace ao::rt
         // A distinct, exact regular file cannot resolve the old descendant.
         if (auto const freshRes = validateExactRegularSibling(root, parent, oldName, newName, stopToken); !freshRes)
         {
-          return std::unexpected{freshRes.error()};
+          return makeFailure(freshRes.error());
         }
       }
 
@@ -636,7 +635,7 @@ namespace ao::rt
               validateIndependentPeerSuffixes(root, oldPath, newPath, suffix, oldDirectoryRes->kind, stopToken);
             !suffixRes)
         {
-          return std::unexpected{suffixRes.error()};
+          return makeFailure(suffixRes.error());
         }
       }
 
@@ -657,14 +656,14 @@ namespace ao::rt
 
       if (!oldIdentityRes)
       {
-        return std::unexpected{oldIdentityRes.error()};
+        return makeFailure(oldIdentityRes.error());
       }
 
       auto const newIdentityRes = readEntryIdentity(newEntry, kind);
 
       if (!newIdentityRes)
       {
-        return std::unexpected{newIdentityRes.error()};
+        return makeFailure(newIdentityRes.error());
       }
 
       return EntryIdentityPair{.oldIdentity = *oldIdentityRes, .newIdentity = *newIdentityRes};
@@ -675,14 +674,14 @@ namespace ao::rt
     {
       if (oldIdentity.index() != newIdentity.index())
       {
-        return makeError(Error::Code::Conflict, "Ambiguous scan spelling directory entries or file identity");
+        return makeFailure(Error::Code::Conflict, "Ambiguous scan spelling directory entries or file identity");
       }
 
       if (auto const* identity = std::get_if<ScanFileIdentity>(&oldIdentity); identity != nullptr)
       {
         if (*identity != std::get<ScanFileIdentity>(newIdentity))
         {
-          return makeError(Error::Code::Conflict, "Conflicting scan spelling file identities");
+          return makeFailure(Error::Code::Conflict, "Conflicting scan spelling file identities");
         }
 
         return *identity;
@@ -692,7 +691,7 @@ namespace ao::rt
       {
         if (*legacy != std::get<detail::ScanLegacyFileIndex>(newIdentity))
         {
-          return makeError(Error::Code::Conflict, "Conflicting legacy scan spelling file information");
+          return makeFailure(Error::Code::Conflict, "Conflicting legacy scan spelling file information");
         }
 
         return std::nullopt;
@@ -703,7 +702,7 @@ namespace ao::rt
 
       if (optOldVolume && optNewVolume && optOldVolume != optNewVolume)
       {
-        return makeError(Error::Code::Conflict, "Conflicting scan spelling volumes");
+        return makeFailure(Error::Code::Conflict, "Conflicting scan spelling volumes");
       }
 
       return std::nullopt;
@@ -763,7 +762,7 @@ namespace ao::rt
 
       if (!accessRes)
       {
-        return std::unexpected{accessRes.error()};
+        return makeFailure(accessRes.error());
       }
 
       auto ec = std::error_code{};
@@ -771,7 +770,7 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, ec.message());
+        return makeFailure(Error::Code::IoError, ec.message());
       }
 
       return utility::ordinaryFilePath(resolvedRoot);
@@ -792,7 +791,7 @@ namespace ao::rt
 
       if (!parsedRes)
       {
-        return std::unexpected{parsedRes.error()};
+        return makeFailure(parsedRes.error());
       }
 
 #ifdef _WIN32
@@ -802,7 +801,7 @@ namespace ao::rt
 
       if (!currentRes)
       {
-        return std::unexpected{currentRes.error()};
+        return makeFailure(currentRes.error());
       }
 
       auto& current = *currentRes;
@@ -819,7 +818,7 @@ namespace ao::rt
 
         if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
         {
-          return makeError(Error::Code::Conflict, "Scan spelling parent is a reparse point");
+          return makeFailure(Error::Code::Conflict, "Scan spelling parent is a reparse point");
         }
       }
 #endif
@@ -827,7 +826,7 @@ namespace ao::rt
 
       if (directoryRes && utility::pathToGenericUtf8(directoryRes->lexically_relative(resolvedRoot)) != parentUri)
       {
-        return makeError(Error::Code::Conflict, "Scan spelling parent is redirected");
+        return makeFailure(Error::Code::Conflict, "Scan spelling parent is redirected");
       }
 
       return directoryRes;
@@ -854,7 +853,7 @@ namespace ao::rt
 
       if (!legacyRes)
       {
-        return std::unexpected{legacyRes.error()};
+        return makeFailure(legacyRes.error());
       }
 
       return *legacyRes;
@@ -871,14 +870,14 @@ namespace ao::rt
 
     if (!directoryRes)
     {
-      return std::unexpected{directoryRes.error()};
+      return makeFailure(directoryRes.error());
     }
 
     auto const fileRes = reconcileEntryIdentities(oldFile, newFile);
 
     if (!fileRes)
     {
-      return std::unexpected{fileRes.error()};
+      return makeFailure(fileRes.error());
     }
 
     auto const& optDirectory = *directoryRes;
@@ -965,21 +964,21 @@ namespace ao::rt
                                                                      oldUri == newUri ||
                                                                      scanSpellingKey(oldUri) != scanSpellingKey(newUri))
       {
-        return makeError(
+        return makeFailure(
           Error::Code::InvalidInput, "Scan spelling requires canonical URIs differing only in basename case");
       }
 
 #ifdef _WIN32
       if (auto spellingRes = utility::checkedFileSpelling(utility::pathFromUtf8(newUri)); !spellingRes)
       {
-        return std::unexpected{spellingRes.error()};
+        return makeFailure(spellingRes.error());
       }
 #endif
       auto const directoryRes = resolveParent(_root, newUri.substr(0, nameStart == 0 ? 0 : nameStart - 1));
 
       if (!directoryRes)
       {
-        return std::unexpected{directoryRes.error()};
+        return makeFailure(directoryRes.error());
       }
 
       auto const oldName = utility::pathFromUtf8(oldUri.substr(nameStart));
@@ -988,7 +987,7 @@ namespace ao::rt
 
       if (!indexRes)
       {
-        return std::unexpected{indexRes.error()};
+        return makeFailure(indexRes.error());
       }
 
       return indexRes->observe(oldName.native(),
@@ -997,7 +996,7 @@ namespace ao::rt
     }
     catch (std::filesystem::filesystem_error const& error)
     {
-      return makeError(Error::Code::IoError, error.what());
+      return makeFailure(Error::Code::IoError, error.what());
     }
   }
 
@@ -1016,7 +1015,7 @@ namespace ao::rt
       if (auto const newUriRes = library::LibraryUri::parse(newUri);
           !optDifference || !oldUriRes || oldUriRes->value() != oldUri || !newUriRes || newUriRes->value() != newUri)
       {
-        return makeError(
+        return makeFailure(
           Error::Code::InvalidInput,
           "Scan directory spelling requires canonical URIs differing only in one parent component's case");
       }
@@ -1024,14 +1023,14 @@ namespace ao::rt
 #ifdef _WIN32
       if (auto spellingRes = utility::checkedFileSpelling(utility::pathFromUtf8(newUri)); !spellingRes)
       {
-        return std::unexpected{spellingRes.error()};
+        return makeFailure(spellingRes.error());
       }
 #endif
       auto const rootRes = canonicalScanRoot(_root);
 
       if (!rootRes)
       {
-        return std::unexpected{rootRes.error()};
+        return makeFailure(rootRes.error());
       }
 
       auto const& root = *rootRes;
@@ -1048,12 +1047,12 @@ namespace ao::rt
 
       if (!commonRes)
       {
-        return std::unexpected{commonRes.error()};
+        return makeFailure(commonRes.error());
       }
 
       if (!commonRes->isPresent())
       {
-        return makeError(Error::Code::Conflict, "Shared scan spelling parent disappeared");
+        return makeFailure(Error::Code::Conflict, "Shared scan spelling parent disappeared");
       }
 
       auto const parent = common.empty() ? root : root / common;
@@ -1061,14 +1060,14 @@ namespace ao::rt
 
       if (!indexRes)
       {
-        return std::unexpected{indexRes.error()};
+        return makeFailure(indexRes.error());
       }
 
       auto const namesRes = indexRes->compareNames(oldName.native(), newName.native());
 
       if (!namesRes)
       {
-        return std::unexpected{namesRes.error()};
+        return makeFailure(namesRes.error());
       }
 
       auto const directoriesRes =
@@ -1076,7 +1075,7 @@ namespace ao::rt
 
       if (!directoriesRes)
       {
-        return std::unexpected{directoriesRes.error()};
+        return makeFailure(directoriesRes.error());
       }
 
       if (std::holds_alternative<DistinctScanSpellings>(*directoriesRes))
@@ -1088,17 +1087,17 @@ namespace ao::rt
 
       if (!newFileRes)
       {
-        return std::unexpected{newFileRes.error()};
+        return makeFailure(newFileRes.error());
       }
 
       if (!newFileRes->isPresent())
       {
-        return makeError(Error::Code::Conflict, "Scan directory spelling destination disappeared");
+        return makeFailure(Error::Code::Conflict, "Scan directory spelling destination disappeared");
       }
 
       if (*namesRes != NameMatch::Singleton)
       {
-        return makeError(Error::Code::Conflict, "Ambiguous scan directory spelling entries");
+        return makeFailure(Error::Code::Conflict, "Ambiguous scan directory spelling entries");
       }
 
       auto const& [oldDirectory, newDirectory] = std::get<DirectDirectoryPair>(*directoriesRes);
@@ -1106,26 +1105,26 @@ namespace ao::rt
 
       if (!directoryRes)
       {
-        return std::unexpected{directoryRes.error()};
+        return makeFailure(directoryRes.error());
       }
 
       auto const oldFileRes = lookupDirectPath(parent / oldName, suffix, ScanEntryKind::RegularFile, _stopToken);
 
       if (!oldFileRes)
       {
-        return std::unexpected{oldFileRes.error()};
+        return makeFailure(oldFileRes.error());
       }
 
       if (!oldFileRes->isPresent())
       {
-        return makeError(Error::Code::Conflict, "File disappeared through the old scan directory spelling");
+        return makeFailure(Error::Code::Conflict, "File disappeared through the old scan directory spelling");
       }
 
       auto const fileRes = readIdentityPair(*oldFileRes, *newFileRes, ScanEntryKind::RegularFile);
 
       if (!fileRes)
       {
-        return std::unexpected{fileRes.error()};
+        return makeFailure(fileRes.error());
       }
 
       auto proofRes = detail::reconcileScanDirectorySpelling(
@@ -1136,7 +1135,7 @@ namespace ao::rt
         // Without complete IDs, corroborate the cached singleton after checking both raw paths.
         if (auto const freshRes = corroborateDirectorySingleton(parent, oldName, newName); !freshRes)
         {
-          return std::unexpected{freshRes.error()};
+          return makeFailure(freshRes.error());
         }
       }
 
@@ -1144,7 +1143,7 @@ namespace ao::rt
     }
     catch (std::filesystem::filesystem_error const& error)
     {
-      return makeError(Error::Code::IoError, error.what());
+      return makeFailure(Error::Code::IoError, error.what());
     }
   }
 
@@ -1161,7 +1160,7 @@ namespace ao::rt
 
     if (!secondRes)
     {
-      return std::unexpected{secondRes.error()};
+      return makeFailure(secondRes.error());
     }
 
     firstRes->retainStableGroups(*secondRes, _stopToken);
@@ -1186,13 +1185,13 @@ namespace ao::rt
 
     if (!freshRes)
     {
-      return std::unexpected{freshRes.error()};
+      return makeFailure(freshRes.error());
     }
 
     if (auto const freshMatchRes = freshRes->compareNames(oldName.native(), newName.native());
         !freshMatchRes || *freshMatchRes != detail::ScanSpellingDirectory::NameMatch::Singleton)
     {
-      return makeError(Error::Code::Conflict, "Scan directory spelling entries changed during identity lookup");
+      return makeFailure(Error::Code::Conflict, "Scan directory spelling entries changed during identity lookup");
     }
 
     return {};
@@ -1223,7 +1222,7 @@ namespace ao::rt
 
     if (group == _groups.end() || !group->second.contains(newName))
     {
-      return makeError(Error::Code::Conflict, "Expected scan spelling directory entry is missing or unstable");
+      return makeFailure(Error::Code::Conflict, "Expected scan spelling directory entry is missing or unstable");
     }
 
     if (group->second.contains(oldName))
@@ -1243,7 +1242,7 @@ namespace ao::rt
 
     if (!namesRes)
     {
-      return std::unexpected{namesRes.error()};
+      return makeFailure(namesRes.error());
     }
 
     // Two exact filenames are distinct entries, even hardlinks or pointers.
@@ -1256,7 +1255,7 @@ namespace ao::rt
 
     if (!lookupRes)
     {
-      return std::unexpected{lookupRes.error()};
+      return makeFailure(lookupRes.error());
     }
 
     if (std::holds_alternative<DistinctScanSpellings>(*lookupRes))
@@ -1266,7 +1265,7 @@ namespace ao::rt
 
     if (*namesRes == NameMatch::Ambiguous)
     {
-      return makeError(Error::Code::Conflict, "Ambiguous scan spelling directory entries or file identity");
+      return makeFailure(Error::Code::Conflict, "Ambiguous scan spelling directory entries or file identity");
     }
 
     auto const& [oldFile, newFile] = std::get<ScanRegularFilePair>(*lookupRes);
@@ -1274,7 +1273,7 @@ namespace ao::rt
 
     if (!identityRes)
     {
-      return std::unexpected{identityRes.error()};
+      return makeFailure(identityRes.error());
     }
 
     if (auto const& optIdentity = *identityRes; optIdentity)

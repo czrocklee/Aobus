@@ -26,7 +26,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -165,7 +164,7 @@ namespace ao::uimodel
 
       if (!enabled)
       {
-        return Result<rt::AuthoringResult<Reply>>{makeError(Error::Code::InvalidState, capabilities.disabledReason)};
+        return Result<rt::AuthoringResult<Reply>>{makeFailure(Error::Code::InvalidState, capabilities.disabledReason)};
       }
 
       return std::nullopt;
@@ -205,7 +204,7 @@ namespace ao::uimodel
       if (!res)
       {
         statePtr->reconcileAfterSubmission(true);
-        co_return std::unexpected{res.error()};
+        co_return makeFailure(res.error());
       }
 
       statePtr->reconcileAfterSubmission(res->status != rt::AuthoringStatus::NoOp &&
@@ -243,7 +242,7 @@ namespace ao::uimodel
       if (!anchorRes)
       {
         return async::makeReadyTaskAsync(
-          Result<rt::AuthoringResult<rt::MoveListOrderReply>>{std::unexpected{anchorRes.error()}});
+          Result<rt::AuthoringResult<rt::MoveListOrderReply>>{makeFailure(anchorRes.error())});
       }
 
       return moveAsync(std::move(statePtr), std::move(selectedTrackIds), *anchorRes);
@@ -260,7 +259,7 @@ namespace ao::uimodel
       {
         if (!effectiveMembership.contains(trackId))
         {
-          return makeError(Error::Code::InvalidInput, "Every selected track must belong to the bound List source");
+          return makeFailure(Error::Code::InvalidInput, "Every selected track must belong to the bound List source");
         }
 
         selectedMembership.insert(trackId);
@@ -337,14 +336,14 @@ namespace ao::uimodel
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     auto sourceStateRes = views.listSourceState(viewId);
 
     if (!sourceStateRes)
     {
-      return std::unexpected{sourceStateRes.error()};
+      return makeFailure(sourceStateRes.error());
     }
 
     auto const& library = editing.library();
@@ -353,14 +352,14 @@ namespace ao::uimodel
 
     if (!capabilities.canAuthorOrder)
     {
-      return makeError(Error::Code::InvalidState, capabilities.disabledReason);
+      return makeFailure(Error::Code::InvalidState, capabilities.disabledReason);
     }
 
     auto sourceTrackIdsRes = views.listSourceTrackIds(viewId);
 
     if (!sourceTrackIdsRes)
     {
-      return std::unexpected{sourceTrackIdsRes.error()};
+      return makeFailure(sourceTrackIdsRes.error());
     }
 
     auto orderRes = library.bindListOrder(stateRes->listId, std::move(*sourceTrackIdsRes));
@@ -373,19 +372,20 @@ namespace ao::uimodel
       // same state the capability check reports, so it gets the same words.
       if (orderRes.error().code == Error::Code::InvalidState)
       {
-        return makeError(
-          Error::Code::InvalidState,
-          std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable)});
+        return makeFailure(
+          orderRes.error().code,
+          std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable)},
+          orderRes.error().location);
       }
 
-      return std::unexpected{orderRes.error()};
+      return makeFailure(orderRes.error());
     }
 
     auto projectionRes = views.findTrackListProjection(viewId);
 
     if (!projectionRes)
     {
-      return std::unexpected{projectionRes.error()};
+      return makeFailure(projectionRes.error());
     }
 
     return ListOrderAuthoringSession{std::make_shared<State>(

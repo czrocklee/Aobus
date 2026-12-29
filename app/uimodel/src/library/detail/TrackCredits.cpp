@@ -21,7 +21,6 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
-#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -140,7 +139,7 @@ namespace ao::uimodel
   {
     if (targetIds.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Credits editing requires at least one target");
+      return makeFailure(Error::Code::InvalidInput, "Credits editing requires at least one target");
     }
 
     auto sections = TrackCreditSections{};
@@ -154,10 +153,10 @@ namespace ao::uimodel
       {
         if (snapshot.containsTrack(trackId))
         {
-          return makeError(Error::Code::CorruptData, "Credits editing target has unreadable credits");
+          return makeFailure(Error::Code::CorruptData, "Credits editing target has unreadable credits");
         }
 
-        return makeError(Error::Code::NotFound, "Credits editing target not found");
+        return makeFailure(Error::Code::NotFound, "Credits editing target not found");
       }
 
       // Stored snapshot credits already satisfy the canonical text and kind contract.
@@ -396,12 +395,12 @@ namespace ao::uimodel
   {
     if (_editing || (kinds.count() != 1 && !kinds.all()))
     {
-      return makeError(Error::Code::InvalidInput, "An inactive Credits editor requires one kind or all kinds");
+      return makeFailure(Error::Code::InvalidInput, "An inactive Credits editor requires one kind or all kinds");
     }
 
     if (!hasValidCommonCreditSections(baseline, kinds))
     {
-      return makeError(Error::Code::InvalidInput, "Credits baseline must contain complete canonical kind sections");
+      return makeFailure(Error::Code::InvalidInput, "Credits baseline must contain complete canonical kind sections");
     }
 
     _baseline = scopedTrackCreditsBaseline(baseline, kinds);
@@ -621,14 +620,15 @@ namespace ao::uimodel
   {
     if (!canEdit() || (_baseline.mixed && _entries.empty() && !_explicitClear))
     {
-      return makeError(Error::Code::InvalidInput, "Explicit replacement or clear intent is required for mixed Credits");
+      return makeFailure(
+        Error::Code::InvalidInput, "Explicit replacement or clear intent is required for mixed Credits");
     }
 
     auto entriesRes = library::normalizeCredits(_entries);
 
     if (!entriesRes)
     {
-      return std::unexpected{entriesRes.error()};
+      return makeFailure(entriesRes.error());
     }
 
     auto patch = rt::MetadataPatch{};

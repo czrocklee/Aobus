@@ -461,7 +461,7 @@ namespace ao::rt::test
       {
         if (_arm->failing() == id)
         {
-          return makeError(Error::Code::IoError, "property rejected");
+          return makeFailure(Error::Code::IoError, "property rejected");
         }
 
         return NullBackend::setProperty(id, value);

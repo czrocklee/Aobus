@@ -46,7 +46,6 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <memory>
@@ -522,26 +521,27 @@ namespace ao::rt::test
 
     if (!bindingRes)
     {
-      return std::unexpected{bindingRes.error()};
+      return makeFailure(bindingRes.error());
     }
 
     auto outcomeRes = runTask(commands().updateMetadataAsync(*bindingRes, patch));
 
     if (!outcomeRes)
     {
-      return std::unexpected{outcomeRes.error()};
+      return makeFailure(outcomeRes.error());
     }
 
     switch (outcomeRes->status)
     {
       case AuthoringStatus::Applied:
       case AuthoringStatus::NoOp: return std::move(outcomeRes->reply);
-      case AuthoringStatus::Busy: return makeError(Error::Code::ResourceBusy, "Track authoring is busy");
-      case AuthoringStatus::Stale: return makeError(Error::Code::Conflict, "Track authoring binding is stale");
-      case AuthoringStatus::Unavailable: return makeError(Error::Code::InvalidState, "Track authoring is unavailable");
+      case AuthoringStatus::Busy: return makeFailure(Error::Code::ResourceBusy, "Track authoring is busy");
+      case AuthoringStatus::Stale: return makeFailure(Error::Code::Conflict, "Track authoring binding is stale");
+      case AuthoringStatus::Unavailable:
+        return makeFailure(Error::Code::InvalidState, "Track authoring is unavailable");
     }
 
-    return makeError(Error::Code::InvalidState, "Unknown track authoring status");
+    return makeFailure(Error::Code::InvalidState, "Unknown track authoring status");
   }
 
   Result<EditTrackTagsReply> LibraryCommandsFixture::editTags(std::span<TrackId const> const trackIds,
@@ -552,7 +552,7 @@ namespace ao::rt::test
 
     if (!bindingRes)
     {
-      return std::unexpected{bindingRes.error()};
+      return makeFailure(bindingRes.error());
     }
 
     auto outcomeRes =
@@ -562,18 +562,19 @@ namespace ao::rt::test
 
     if (!outcomeRes)
     {
-      return std::unexpected{outcomeRes.error()};
+      return makeFailure(outcomeRes.error());
     }
 
     switch (outcomeRes->status)
     {
       case AuthoringStatus::Applied:
       case AuthoringStatus::NoOp: return std::move(outcomeRes->reply);
-      case AuthoringStatus::Busy: return makeError(Error::Code::ResourceBusy, "Track authoring is busy");
-      case AuthoringStatus::Stale: return makeError(Error::Code::Conflict, "Track authoring binding is stale");
-      case AuthoringStatus::Unavailable: return makeError(Error::Code::InvalidState, "Track authoring is unavailable");
+      case AuthoringStatus::Busy: return makeFailure(Error::Code::ResourceBusy, "Track authoring is busy");
+      case AuthoringStatus::Stale: return makeFailure(Error::Code::Conflict, "Track authoring binding is stale");
+      case AuthoringStatus::Unavailable:
+        return makeFailure(Error::Code::InvalidState, "Track authoring is unavailable");
     }
 
-    return makeError(Error::Code::InvalidState, "Unknown track authoring status");
+    return makeFailure(Error::Code::InvalidState, "Unknown track authoring status");
   }
 } // namespace ao::rt::test

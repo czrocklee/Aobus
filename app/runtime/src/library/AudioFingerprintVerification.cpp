@@ -28,7 +28,6 @@
 #include <ao/utility/Xxh3.h>
 
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -68,15 +67,15 @@ namespace ao::rt
 
       if (!optRow)
       {
-        return makeError(Error::Code::NotFound, "No manifest entry for this URI; scan first");
+        return makeFailure(Error::Code::NotFound, "No manifest entry for this URI; scan first");
       }
 
       auto const optMtime = optRow->mtime();
 
       if (optRow->status() != library::FileStatus::Available || !optMtime)
       {
-        return makeError(Error::Code::Conflict,
-                         "Fingerprint verification requires an available file with a recorded mtime; scan first");
+        return makeFailure(Error::Code::Conflict,
+                           "Fingerprint verification requires an available file with a recorded mtime; scan first");
       }
 
       auto snapshot = VerificationSnapshot{
@@ -97,7 +96,7 @@ namespace ao::rt
         if (!optMember || optMember->property().uri() != uri || !optMember->property().segment() ||
             optMember->property().sampleRate().raw() == 0 || optRow->totalFrames() == 0)
         {
-          return makeError(
+          return makeFailure(
             Error::Code::Conflict, "Cannot establish the stored carrier extent and sample rate; scan first");
         }
 
@@ -116,38 +115,38 @@ namespace ao::rt
 
       if (!pathRes)
       {
-        return std::unexpected{pathRes.error()};
+        return makeFailure(pathRes.error());
       }
 
       auto ec = std::error_code{};
 
       if (!std::filesystem::is_regular_file(*pathRes, ec))
       {
-        return makeError(Error::Code::IoError, ec ? ec.message() : "Expected a regular audio file; scan first");
+        return makeFailure(Error::Code::IoError, ec ? ec.message() : "Expected a regular audio file; scan first");
       }
 
       if (!media::file::File::isSupported(*pathRes))
       {
-        return makeError(Error::Code::NotSupported, "Unsupported audio file");
+        return makeFailure(Error::Code::NotSupported, "Unsupported audio file");
       }
 
       auto const fileSize = std::filesystem::file_size(*pathRes, ec);
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, ec.message());
+        return makeFailure(Error::Code::IoError, ec.message());
       }
 
       auto const mtimeRes = library::lastWriteTimestamp(*pathRes);
 
       if (!mtimeRes)
       {
-        return std::unexpected{mtimeRes.error()};
+        return makeFailure(mtimeRes.error());
       }
 
       if (fileSize != snapshot.fileSize || *mtimeRes != snapshot.mtime)
       {
-        return makeError(Error::Code::Conflict, "File size or mtime differs from the manifest; scan first");
+        return makeFailure(Error::Code::Conflict, "File size or mtime differs from the manifest; scan first");
       }
 
       return pathRes;
@@ -161,12 +160,12 @@ namespace ao::rt
 
       if (!payloadRes)
       {
-        return std::unexpected{payloadRes.error()};
+        return makeFailure(payloadRes.error());
       }
 
       if (payloadRes->bytes.empty())
       {
-        return makeError(Error::Code::FormatRejected, "Audio payload is empty");
+        return makeFailure(Error::Code::FormatRejected, "Audio payload is empty");
       }
 
       auto const optIdentity = library::readAudioIdentity(payloadRes->bytes, std::move(progress), stopToken);
@@ -178,7 +177,7 @@ namespace ao::rt
 
       if (!library::hasAudioIdentity(optIdentity->payloadLength, optIdentity->signature))
       {
-        return makeError(Error::Code::FormatRejected, "Audio payload has a reserved fingerprint");
+        return makeFailure(Error::Code::FormatRejected, "Audio payload has a reserved fingerprint");
       }
 
       return *optIdentity;
@@ -197,13 +196,14 @@ namespace ao::rt
 
         if (!mediaRes)
         {
-          return std::unexpected{mediaRes.error()};
+          return makeFailure(mediaRes.error());
         }
 
         if (mediaRes->optTotalFrames() != optCarrier->totalFrames ||
             mediaRes->builder().property().sampleRate() != optCarrier->sampleRate)
         {
-          return makeError(Error::Code::Conflict, "Carrier extent or sample rate differs from the library; scan first");
+          return makeFailure(
+            Error::Code::Conflict, "Carrier extent or sample rate differs from the library; scan first");
         }
 
         return hashPayload(mediaRes->file(), stopToken, std::move(progress));
@@ -213,7 +213,7 @@ namespace ao::rt
 
       if (!fileRes)
       {
-        return std::unexpected{fileRes.error()};
+        return makeFailure(fileRes.error());
       }
 
       return hashPayload(*fileRes, stopToken, std::move(progress));
@@ -251,7 +251,7 @@ namespace ao::rt
                                                                      verified.uri,
                                                                      verified.observed))
       {
-        return makeError(Error::Code::Conflict, kStaleFingerprintConfirmation);
+        return makeFailure(Error::Code::Conflict, kStaleFingerprintConfirmation);
       }
 
       auto builder = library::FileManifestBuilder::fromView(*optCurrent);
@@ -270,40 +270,40 @@ namespace ao::rt
 
     if (!uriRes)
     {
-      return std::unexpected{uriRes.error()};
+      return makeFailure(uriRes.error());
     }
 
     auto const snapshotRes = readSnapshot(source, uriRes->value());
 
     if (!snapshotRes)
     {
-      return std::unexpected{snapshotRes.error()};
+      return makeFailure(snapshotRes.error());
     }
 
     auto const pathRes = resolveVerifiedFile(source, *uriRes, *snapshotRes);
 
     if (!pathRes)
     {
-      return std::unexpected{pathRes.error()};
+      return makeFailure(pathRes.error());
     }
 
     auto const observedRes = observeIdentity(*pathRes, snapshotRes->optCarrier, stopToken, std::move(progress));
 
     if (!observedRes)
     {
-      return std::unexpected{observedRes.error()};
+      return makeFailure(observedRes.error());
     }
 
     auto const afterRes = resolveVerifiedFile(source, *uriRes, *snapshotRes);
 
     if (!afterRes)
     {
-      return std::unexpected{afterRes.error()};
+      return makeFailure(afterRes.error());
     }
 
     if (*afterRes != *pathRes)
     {
-      return makeError(Error::Code::Conflict, "File resolved to a different path during verification; scan first");
+      return makeFailure(Error::Code::Conflict, "File resolved to a different path during verification; scan first");
     }
 
     async::throwIfStopRequested(stopToken);
@@ -350,17 +350,17 @@ namespace ao::rt
 
         if (!inspectionRes)
         {
-          return std::unexpected{std::move(inspectionRes.error())};
+          return makeFailure(std::move(inspectionRes.error()));
         }
 
         if (inspectionRes->status == AudioFingerprintStatus::Match)
         {
-          return makeError(Error::Code::Conflict, "The fingerprint already matches; no update is needed");
+          return makeFailure(Error::Code::Conflict, "The fingerprint already matches; no update is needed");
         }
 
         if (inspectionRes->optConfirmation != confirmation)
         {
-          return makeError(Error::Code::Conflict, kStaleFingerprintConfirmation);
+          return makeFailure(Error::Code::Conflict, kStaleFingerprintConfirmation);
         }
 
         report = std::move(*inspectionRes);
@@ -369,7 +369,7 @@ namespace ao::rt
 
     if (!mutationRes)
     {
-      co_return std::unexpected{std::move(mutationRes.error())};
+      co_return makeFailure(std::move(mutationRes.error()));
     }
 
     auto const closingToken = mutationRes->closingStopToken();
@@ -382,7 +382,7 @@ namespace ao::rt
 
         if (auto adoptRes = adoptAudioFingerprint(*source, transaction, report); !adoptRes)
         {
-          return std::unexpected{std::move(adoptRes.error())};
+          return makeFailure(std::move(adoptRes.error()));
         }
 
         report.optConfirmation.reset();
@@ -393,7 +393,7 @@ namespace ao::rt
 
     if (!executionRes)
     {
-      co_return std::unexpected{std::move(executionRes.error())};
+      co_return makeFailure(std::move(executionRes.error()));
     }
 
     co_return std::move(executionRes->value);

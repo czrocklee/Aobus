@@ -30,7 +30,6 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -945,7 +944,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -968,7 +967,7 @@ namespace ao::audio
   {
     if (stopToken.stop_requested())
     {
-      return makeError(Error::Code::Conflict, "AAC seek cancelled");
+      return makeFailure(Error::Code::Conflict, "AAC seek cancelled");
     }
 
     auto& source = _implPtr->packetSource;
@@ -1008,7 +1007,7 @@ namespace ao::audio
       {
         auto error = ex.error();
         error.code = Error::Code::SeekFailed;
-        return std::unexpected{std::move(error)};
+        return makeFailure(std::move(error));
       }
     }
 
@@ -1030,7 +1029,7 @@ namespace ao::audio
           checkpoint = std::move(candidate);
         }
 
-        return makeError(Error::Code::Conflict, "AAC seek cancelled");
+        return makeFailure(Error::Code::Conflict, "AAC seek cancelled");
       }
 
       if (position.packetIndex != 0 || !_implPtr->optPendingFirstBlock)
@@ -1058,7 +1057,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -1079,7 +1078,7 @@ namespace ao::audio
 
     if (stopToken.stop_requested())
     {
-      return makeError(Error::Code::Conflict, "AAC seek cancelled");
+      return makeFailure(Error::Code::Conflict, "AAC seek cancelled");
     }
 
     _implPtr->optPendingFirstBlock.reset();
@@ -1096,7 +1095,7 @@ namespace ao::audio
       // Even a failed FDK call may have consumed input. A superseding seek
       // must use a validated checkpoint or a fresh handle, never this one.
       _implPtr->invalidateActiveHistory();
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
 
     source.setSampleIndex(position.packetIndex);
@@ -1104,7 +1103,7 @@ namespace ao::audio
 
     if (stopToken.stop_requested())
     {
-      return makeError(Error::Code::Conflict, "AAC seek cancelled");
+      return makeFailure(Error::Code::Conflict, "AAC seek cancelled");
     }
 
     _implPtr->selectReadPosition(target);
@@ -1170,7 +1169,7 @@ namespace ao::audio
     catch (detail::DecoderException const& ex)
     {
       _implPtr->invalidateActiveHistory();
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

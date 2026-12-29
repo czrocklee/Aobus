@@ -1300,8 +1300,7 @@ namespace ao::cli
 
       if (!dateRes)
       {
-        throwCommandError(
-          Error::Code::InvalidInput, "invalid --recording-date value '{}': {}", value, dateRes.error().message);
+        throwCommandError(dateRes.error(), "invalid --recording-date value '{}': {}", value, dateRes.error().message);
       }
 
       patch.optRecordingDate = *dateRes;
@@ -1372,7 +1371,10 @@ namespace ao::cli
 
       if (!creditsRes)
       {
-        throwCommandError(Error::Code::InvalidInput, "invalid --credit value: {}", creditsRes.error().message);
+        throwCommandError(makeError(Error::Code::InvalidInput,
+                                    creditsRes.error().location,
+                                    "invalid --credit value: {}",
+                                    creditsRes.error().message));
       }
 
       replacement.entries = std::move(*creditsRes);

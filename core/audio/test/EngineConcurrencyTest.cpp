@@ -28,7 +28,6 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -87,7 +86,7 @@ namespace ao::audio::test
           return PropertyValue{false};
         }
 
-        return std::unexpected(Error{.code = Error::Code::NotSupported});
+        return makeFailure(Error::Code::NotSupported);
       }
 
       PropertyInfo queryProperty(PropertyId /*id*/) const noexcept override
@@ -199,7 +198,7 @@ namespace ao::audio::test
           return PropertyValue{false};
         }
 
-        return std::unexpected(Error{.code = Error::Code::NotSupported});
+        return makeFailure(Error::Code::NotSupported);
       }
 
       PropertyInfo queryProperty(PropertyId /*id*/) const noexcept override

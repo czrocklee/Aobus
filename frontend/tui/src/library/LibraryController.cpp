@@ -33,7 +33,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <numeric>
 #include <string>
 #include <tuple>
@@ -268,12 +267,12 @@ namespace ao::tui
 
     if (!foundProjectionRes)
     {
-      return std::unexpected{foundProjectionRes.error()};
+      return makeFailure(foundProjectionRes.error());
     }
 
     if (*foundProjectionRes == nullptr)
     {
-      return makeError(Error::Code::InvalidState, "TUI track view has no projection");
+      return makeFailure(Error::Code::InvalidState, "TUI track view has no projection");
     }
 
     // The destination can belong to a different list than the one still on screen.
@@ -366,19 +365,19 @@ namespace ao::tui
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     if (stateRes->listId != rt::kAllTracksListId && !_library.snapshot().listNode(stateRes->listId))
     {
-      return makeError(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
+      return makeFailure(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
     }
 
     auto snapshotRes = materializeView(*stateRes);
 
     if (!snapshotRes)
     {
-      return std::unexpected{snapshotRes.error()};
+      return makeFailure(snapshotRes.error());
     }
 
     installRows(*stateRes, std::move(*snapshotRes));
@@ -460,19 +459,19 @@ namespace ao::tui
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     auto snapshotRes = materializeView(*stateRes);
 
     if (!snapshotRes)
     {
-      return std::unexpected{snapshotRes.error()};
+      return makeFailure(snapshotRes.error());
     }
 
     if (stateRes->listId != rt::kAllTracksListId && !_library.snapshot().listNode(stateRes->listId))
     {
-      return makeError(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
+      return makeFailure(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
     }
 
     auto const sameView = viewId == _activeViewId;
@@ -508,12 +507,12 @@ namespace ao::tui
 
     if (!std::ranges::contains(workspace.openViews, workspace.activeViewId))
     {
-      return makeError(Error::Code::InvalidState, "TUI workspace active view is not open");
+      return makeFailure(Error::Code::InvalidState, "TUI workspace active view is not open");
     }
 
     if (auto const attachedRes = attachView(workspace.activeViewId); !attachedRes)
     {
-      return std::unexpected{attachedRes.error()};
+      return makeFailure(attachedRes.error());
     }
 
     return true;

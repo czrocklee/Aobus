@@ -31,7 +31,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <format>
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -85,7 +84,7 @@ namespace ao::i18n
                                         Error::Code const fallback = Error::Code::InitFailed)
     {
       auto const code = status == U_MEMORY_ALLOCATION_ERROR ? Error::Code::ResourceExhausted : fallback;
-      return makeError(code, std::format("{}: {}", operation, ::u_errorName(status)));
+      return makeFailure(code, "{}: {}", operation, ::u_errorName(status));
     }
 
     Result<> registerEmbeddedCatalogData()
@@ -94,7 +93,7 @@ namespace ao::i18n
 
       if (data.empty() || !utility::bytes::isAligned(data.data(), 16))
       {
-        return makeError(Error::Code::CorruptData, "Embedded ICU catalog data is empty or misaligned");
+        return makeFailure(Error::Code::CorruptData, "Embedded ICU catalog data is empty or misaligned");
       }
 
       UErrorCode status = U_ZERO_ERROR;
@@ -112,12 +111,12 @@ namespace ao::i18n
     {
       if (tag.empty())
       {
-        return makeError(Error::Code::InvalidInput, "A locale tag cannot be empty");
+        return makeFailure(Error::Code::InvalidInput, "A locale tag cannot be empty");
       }
 
       if (tag.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) || tag.contains('\0'))
       {
-        return makeError(Error::Code::InvalidInput, "The locale tag is not a complete BCP 47 value");
+        return makeFailure(Error::Code::InvalidInput, "The locale tag is not a complete BCP 47 value");
       }
 
       auto localeId = std::array<char, ULOC_FULLNAME_CAPACITY>{};
@@ -128,8 +127,7 @@ namespace ao::i18n
 
       if (U_FAILURE(status) != 0 || std::cmp_not_equal(parsedLength, tag.size()))
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Invalid BCP 47 locale tag '{}': {}", tag, ::u_errorName(status)));
+        return makeFailure(Error::Code::InvalidInput, "Invalid BCP 47 locale tag '{}': {}", tag, ::u_errorName(status));
       }
 
       return std::string{localeId.data(), static_cast<std::size_t>(length)};
@@ -171,14 +169,14 @@ namespace ao::i18n
 
       if (!localeIdRes)
       {
-        return std::unexpected{localeIdRes.error()};
+        return makeFailure(localeIdRes.error());
       }
 
       auto canonicalTagRes = languageTagFromLocaleId(*localeIdRes);
 
       if (!canonicalTagRes)
       {
-        return std::unexpected{canonicalTagRes.error()};
+        return makeFailure(canonicalTagRes.error());
       }
 
       if (*localeIdRes == "root")
@@ -210,7 +208,7 @@ namespace ao::i18n
 
         if (!tagRes)
         {
-          return std::unexpected{tagRes.error()};
+          return makeFailure(tagRes.error());
         }
 
         candidates.push_back({.resourceLocale = current, .publicLocale = *tagRes, .formatLocale = std::move(*tagRes)});
@@ -219,7 +217,7 @@ namespace ao::i18n
 
       if (auto res = addCandidate(*localeIdRes); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto maximized = std::array<char, ULOC_FULLNAME_CAPACITY>{};
@@ -235,14 +233,14 @@ namespace ao::i18n
       {
         if (auto res = addCandidate(current); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         auto parentRes = parentLocaleId(current);
 
         if (!parentRes)
         {
-          return std::unexpected{parentRes.error()};
+          return makeFailure(parentRes.error());
         }
 
         current = std::move(*parentRes);
@@ -286,7 +284,7 @@ namespace ao::i18n
 
       if (result.empty() || result.back().locale.resourceLocale != "root")
       {
-        return makeError(Error::Code::CorruptData, "The embedded catalog has no English root bundle");
+        return makeFailure(Error::Code::CorruptData, "The embedded catalog has no English root bundle");
       }
 
       return result;
@@ -351,21 +349,21 @@ namespace ao::i18n
 
     if (!kRegistrationRes)
     {
-      return std::unexpected{kRegistrationRes.error()};
+      return makeFailure(kRegistrationRes.error());
     }
 
     auto localeRes = localeCandidates(localeTag);
 
     if (!localeRes)
     {
-      return std::unexpected{localeRes.error()};
+      return makeFailure(localeRes.error());
     }
 
     auto bundlesRes = loadBundles(localeRes->second);
 
     if (!bundlesRes)
     {
-      return std::unexpected{bundlesRes.error()};
+      return makeFailure(bundlesRes.error());
     }
 
     auto implPtr = std::make_shared<Impl>();
@@ -382,7 +380,7 @@ namespace ao::i18n
 
         if (!patternRes)
         {
-          return std::unexpected{patternRes.error()};
+          return makeFailure(patternRes.error());
         }
 
         if (*patternRes)
@@ -395,16 +393,15 @@ namespace ao::i18n
 
       if (!optSelectedPattern || selectedBundle == nullptr)
       {
-        return makeError(
-          Error::Code::CorruptData, std::format("English root catalog is missing message '{}'", definition.key));
+        return makeFailure(Error::Code::CorruptData, "English root catalog is missing message '{}'", definition.key);
       }
 
       auto signatureRes = detail::messageArgumentSignature(*optSelectedPattern);
 
       if (!signatureRes)
       {
-        return makeError(signatureRes.error().code,
-                         std::format("Embedded message '{}': {}", definition.key, signatureRes.error().message));
+        return makeFailure(
+          signatureRes.error(), "Embedded message '{}': {}", definition.key, signatureRes.error().message);
       }
 
       UErrorCode status = U_ZERO_ERROR;
@@ -479,14 +476,14 @@ namespace ao::i18n
 
     if (index >= _implPtr->messages.size())
     {
-      return makeError(Error::Code::NotFound, "Unknown localization message id");
+      return makeFailure(Error::Code::NotFound, "Unknown localization message id");
     }
 
     auto const& message = _implPtr->messages[index];
 
     if (!message.optText)
     {
-      return makeError(Error::Code::InvalidInput, "Localized message requires arguments");
+      return makeFailure(Error::Code::InvalidInput, "Localized message requires arguments");
     }
 
     return std::string_view{*message.optText};
@@ -499,16 +496,17 @@ namespace ao::i18n
 
     if (index >= _implPtr->messages.size())
     {
-      return makeError(Error::Code::NotFound, "Unknown localization message id");
+      return makeFailure(Error::Code::NotFound, "Unknown localization message id");
     }
 
     auto const& message = _implPtr->messages[index];
 
     if (arguments.size() != message.signature.size())
     {
-      return makeError(
-        Error::Code::InvalidInput,
-        std::format("Message expects {} arguments but received {}", message.signature.size(), arguments.size()));
+      return makeFailure(Error::Code::InvalidInput,
+                         "Message expects {} arguments but received {}",
+                         message.signature.size(),
+                         arguments.size());
     }
 
     for (std::size_t argumentIndex = 0; argumentIndex < arguments.size(); ++argumentIndex)
@@ -517,23 +515,22 @@ namespace ao::i18n
 
       if (auto const validRes = utility::validateUtf8(argument.name); !validRes)
       {
-        return makeError(Error::Code::InvalidInput, "Message argument name is not valid UTF-8");
+        return makeFailure(validRes.error(), Error::Code::InvalidInput, "Message argument name is not valid UTF-8");
       }
 
       if (auto const* text = std::get_if<std::string_view>(&argument.value); text != nullptr)
       {
         if (auto const validRes = utility::validateUtf8(*text); !validRes)
         {
-          return makeError(
-            Error::Code::InvalidInput, std::format("Message argument '{}' is not valid UTF-8", argument.name));
+          return makeFailure(
+            validRes.error(), Error::Code::InvalidInput, "Message argument '{}' is not valid UTF-8", argument.name);
         }
       }
 
       if (std::ranges::find(arguments.first(argumentIndex), argument.name, &MessageArgument::name) !=
           arguments.first(argumentIndex).end())
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Message argument '{}' appears more than once", argument.name));
+        return makeFailure(Error::Code::InvalidInput, "Message argument '{}' appears more than once", argument.name);
       }
 
       auto const expected =
@@ -541,22 +538,20 @@ namespace ao::i18n
 
       if (expected == message.signature.end())
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Message does not accept argument '{}'", argument.name));
+        return makeFailure(Error::Code::InvalidInput, "Message does not accept argument '{}'", argument.name);
       }
 
       if (!acceptsArgumentKind(expected->kind, argument.value))
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Message argument '{}' has the wrong value kind", argument.name));
+        return makeFailure(Error::Code::InvalidInput, "Message argument '{}' has the wrong value kind", argument.name);
       }
 
       if (auto const* unsignedValue = std::get_if<std::uint64_t>(&argument.value);
           unsignedValue != nullptr &&
           *unsignedValue > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
       {
-        return makeError(Error::Code::InvalidInput,
-                         std::format("Message argument '{}' exceeds the supported integer range", argument.name));
+        return makeFailure(
+          Error::Code::InvalidInput, "Message argument '{}' exceeds the supported integer range", argument.name);
       }
     }
 

@@ -10,7 +10,6 @@
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 
-#include <expected>
 #include <span>
 
 namespace ao::uimodel
@@ -30,7 +29,7 @@ namespace ao::uimodel
 
     if (auto res = loadTrackPropertiesFormBaseline(snapshot, sessionRes->targetIds(), spec, form); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     AO_INVARIANT(form.targetCount() == targetIds.size(), "Properties must bind every requested target occurrence");

@@ -27,9 +27,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -169,7 +167,7 @@ namespace ao::audio
       if (decoderHandle == nullptr || error != OPUS_OK)
       {
         detail::throwDecoderError(
-          Error::Code::InitFailed, std::format("Failed to create Opus decoder: {}", opusErrorMessage(error)));
+          Error::Code::InitFailed, "Failed to create Opus decoder: {}", opusErrorMessage(error));
       }
 
       // OpusHead carries its output gain in the same Q7.8 decibel unit that
@@ -179,7 +177,7 @@ namespace ao::audio
           result != OPUS_OK)
       {
         detail::throwDecoderError(
-          Error::Code::InitFailed, std::format("Failed to apply Opus header gain: {}", opusErrorMessage(result)));
+          Error::Code::InitFailed, "Failed to apply Opus header gain: {}", opusErrorMessage(result));
       }
 
       pcmBuffer.resize(static_cast<std::size_t>(media::opus::kMaxPacketFrames) * head.channels);
@@ -245,8 +243,7 @@ namespace ao::audio
 
       if (decoded < 0)
       {
-        detail::throwDecoderError(
-          Error::Code::DecodeFailed, std::format("Opus decode failed: {}", opusErrorMessage(decoded)));
+        detail::throwDecoderError(Error::Code::DecodeFailed, "Opus decode failed: {}", opusErrorMessage(decoded));
       }
 
       packetSource.advance();
@@ -309,7 +306,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -319,7 +316,7 @@ namespace ao::audio
   {
     if (!_implPtr->packetSource.isOpen())
     {
-      return makeError(Error::Code::SeekFailed, "Opus packet source is not open");
+      return makeFailure(Error::Code::SeekFailed, "Opus packet source is not open");
     }
 
     // Playback positions are measured from the first audible sample, which sits
@@ -409,7 +406,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

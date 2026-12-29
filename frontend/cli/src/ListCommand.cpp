@@ -202,9 +202,9 @@ namespace ao::cli
     {
       case rt::AuthoringStatus::Applied:
       case rt::AuthoringStatus::NoOp: return {};
-      case rt::AuthoringStatus::Stale: return makeError(Error::Code::Conflict, "List order target became stale");
+      case rt::AuthoringStatus::Stale: return makeFailure(Error::Code::Conflict, "List order target became stale");
       case rt::AuthoringStatus::Busy:
-      case rt::AuthoringStatus::Unavailable: return makeError(Error::Code::InvalidState, "Library is busy");
+      case rt::AuthoringStatus::Unavailable: return makeFailure(Error::Code::InvalidState, "Library is busy");
     }
 
     AO_FATAL("Unknown List order authoring status");

@@ -27,7 +27,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -210,7 +209,7 @@ namespace ao::rt::test
 
               if (!listRes)
               {
-                return std::unexpected{listRes.error()};
+                return makeFailure(listRes.error());
               }
 
               return std::pair{trackId, *listRes};

@@ -82,7 +82,7 @@ namespace ao::rt
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       auto mutation = std::move(*mutationRes);
@@ -103,7 +103,7 @@ namespace ao::rt
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       auto mutation = std::move(*mutationRes);
@@ -134,7 +134,7 @@ namespace ao::rt
 
       if (!executionRes)
       {
-        co_return std::unexpected{executionRes.error()};
+        co_return makeFailure(executionRes.error());
       }
 
       result.reply = std::move(executionRes->value);
@@ -173,7 +173,7 @@ namespace ao::rt
 
           if (!workRes)
           {
-            return std::unexpected{workRes.error()};
+            return makeFailure(workRes.error());
           }
 
           auto work = std::move(*workRes);
@@ -185,7 +185,7 @@ namespace ao::rt
 
       if (!executionRes)
       {
-        co_return std::unexpected{executionRes.error()};
+        co_return makeFailure(executionRes.error());
       }
 
       co_return std::move(executionRes->value);
@@ -198,7 +198,7 @@ namespace ao::rt
 
       if (!workRes)
       {
-        co_return std::unexpected{workRes.error()};
+        co_return makeFailure(workRes.error());
       }
 
       co_return std::move(workRes->reply);

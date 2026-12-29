@@ -53,7 +53,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -152,7 +151,7 @@ namespace ao::rt::test
 
       if (!planRes)
       {
-        return std::unexpected{planRes.error()};
+        return makeFailure(planRes.error());
       }
 
       INFO("Applying prepared library import");

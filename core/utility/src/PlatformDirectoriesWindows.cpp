@@ -81,7 +81,7 @@ namespace ao::utility
       return *optPath / kApplicationDirectoryName;
     }
 
-    return makeError(Error::Code::NotFound, "Neither LOCALAPPDATA nor APPDATA names a configuration directory");
+    return makeFailure(Error::Code::NotFound, "Neither LOCALAPPDATA nor APPDATA names a configuration directory");
   }
 
   Result<std::filesystem::path> applicationCacheDirectory()
@@ -94,6 +94,6 @@ namespace ao::utility
       return *optPath / kApplicationDirectoryName / kCacheDirectoryName;
     }
 
-    return makeError(Error::Code::NotFound, "LOCALAPPDATA names no cache directory");
+    return makeFailure(Error::Code::NotFound, "LOCALAPPDATA names no cache directory");
   }
 } // namespace ao::utility

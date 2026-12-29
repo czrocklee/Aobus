@@ -41,21 +41,21 @@ namespace ao::rt::test
     {
       if (records.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Requested baseline report has no records");
+        return makeFailure(Error::Code::InvalidInput, "Requested baseline report has no records");
       }
 
       for (auto const& record : records)
       {
         if (record.benchmark.empty() || record.metrics.empty())
         {
-          return makeError(Error::Code::InvalidInput, "Baseline records require a benchmark and metrics");
+          return makeFailure(Error::Code::InvalidInput, "Baseline records require a benchmark and metrics");
         }
 
         for (auto const& metric : record.metrics)
         {
           if (metric.name.empty() || metric.unit.empty())
           {
-            return makeError(Error::Code::InvalidInput, "Baseline metrics require a name and unit");
+            return makeFailure(Error::Code::InvalidInput, "Baseline metrics require a name and unit");
           }
         }
       }
@@ -132,12 +132,12 @@ namespace ao::rt::test
     }
     catch (std::ios_base::failure const&)
     {
-      return makeError(Error::Code::IoError, "Could not write or flush baseline report");
+      return makeFailure(Error::Code::IoError, "Could not write or flush baseline report");
     }
 
     if (!output)
     {
-      return makeError(Error::Code::IoError, "Could not write or flush baseline report");
+      return makeFailure(Error::Code::IoError, "Could not write or flush baseline report");
     }
 
     return {};
@@ -154,7 +154,7 @@ namespace ao::rt::test
 
     if (!output)
     {
-      return makeError(Error::Code::IoError, "Could not create baseline report; use a fresh output path");
+      return makeFailure(Error::Code::IoError, "Could not create baseline report; use a fresh output path");
     }
 
     auto writeRes = writeBaselineReport(output, records);
@@ -167,7 +167,7 @@ namespace ao::rt::test
 
     if (!output)
     {
-      return makeError(Error::Code::IoError, "Could not close baseline report");
+      return makeFailure(Error::Code::IoError, "Could not close baseline report");
     }
 
     return {};

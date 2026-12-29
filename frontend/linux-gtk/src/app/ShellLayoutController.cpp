@@ -66,7 +66,6 @@
 
 #include <array>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <map>
 #include <memory>
@@ -103,12 +102,12 @@ namespace ao::gtk
 
       if (!preparedRes)
       {
-        return std::unexpected{preparedRes.error()};
+        return makeFailure(preparedRes.error());
       }
 
       if (auto validatedRes = uimodel::requireValidLayout(*preparedRes, schema, layout::layoutDialect()); !validatedRes)
       {
-        return std::unexpected{validatedRes.error()};
+        return makeFailure(validatedRes.error());
       }
 
       return preparedRes;
@@ -687,7 +686,7 @@ namespace ao::gtk
     if (!optBuildSnapshot)
     {
       APP_LOG_ERROR("ShellLayoutController: Layout component-state generation is exhausted");
-      return makeError(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
+      return makeFailure(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
     }
 
     auto preparedRes = prepareValidatedLayout(doc, layoutLimits(), _registry.schema());
@@ -695,7 +694,7 @@ namespace ao::gtk
     if (!preparedRes)
     {
       APP_LOG_WARN("ShellLayoutController: Rejected layout rebuild: {}", preparedRes.error().message);
-      return std::unexpected{std::move(preparedRes.error())};
+      return makeFailure(std::move(preparedRes.error()));
     }
 
     auto pendingRes = prepareHost(*preparedRes, std::move(*optBuildSnapshot));
@@ -703,7 +702,7 @@ namespace ao::gtk
     if (!pendingRes)
     {
       APP_LOG_ERROR("ShellLayoutController: Failed to prepare layout rebuild: {}", pendingRes.error().message);
-      return std::unexpected{std::move(pendingRes.error())};
+      return makeFailure(std::move(pendingRes.error()));
     }
 
     _session.advanceGeneration(pendingRes->generation());
@@ -1036,7 +1035,7 @@ namespace ao::gtk
 
     if (!optBuildSnapshot)
     {
-      return makeError(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
+      return makeFailure(Error::Code::ResourceExhausted, "Layout component-state generation is exhausted");
     }
 
     return prepareHost(prepared, std::move(*optBuildSnapshot));
@@ -1060,7 +1059,7 @@ namespace ao::gtk
             ? gtkText(_textCatalog, GtkMessageId::LayoutPreferencesNewer)
             : i18n::requiredFormat(
                 _textCatalog, GtkMessageId::LayoutPreferencesUnreadable, {{"detail", diagnosticText(error.message)}});
-        return std::unexpected{std::move(error)};
+        return makeFailure(std::move(error));
       }
 
       if (!*loadedRes || prefs.lastLayoutPreset != activePresetId)
@@ -1095,7 +1094,7 @@ namespace ao::gtk
 
     if (!savedRes)
     {
-      return std::unexpected{std::move(savedRes.error())};
+      return makeFailure(std::move(savedRes.error()));
     }
 
     return prefs;
@@ -1106,7 +1105,7 @@ namespace ao::gtk
     auto const presetFailure = [this](std::string_view id, Error error)
     {
       error.message = layout::editor::presetDiagnostic(_textCatalog, id, error.message);
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     };
     auto const edits = presetEdits(result);
     auto preparedModified = std::map<std::string, uimodel::PreparedLayout, std::less<>>{};
@@ -1169,7 +1168,7 @@ namespace ao::gtk
 
     if (!prefsRes)
     {
-      return std::unexpected{std::move(prefsRes.error())};
+      return makeFailure(std::move(prefsRes.error()));
     }
 
     if (_componentStateStorePtr)

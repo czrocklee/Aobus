@@ -11,8 +11,6 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
-#include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -40,8 +38,7 @@ namespace ao::winui
     {
       if (!isColor(value))
       {
-        return makeError(
-          Error::Code::FormatRejected, std::format("Windows theme token '{}' is not #RRGGBB or #AARRGGBB", name));
+        return makeFailure(Error::Code::FormatRejected, "Windows theme token '{}' is not #RRGGBB or #AARRGGBB", name);
       }
 
       return {};
@@ -51,7 +48,7 @@ namespace ao::winui
     {
       if (theme.shared.fontFamily.empty())
       {
-        return makeError(Error::Code::FormatRejected, "Windows theme fontFamily cannot be empty");
+        return makeFailure(Error::Code::FormatRejected, "Windows theme fontFamily cannot be empty");
       }
 
       auto res = Result<>{};
@@ -95,8 +92,8 @@ namespace ao::winui
         return ClassicChrome::Retro;
       }
 
-      return makeError(
-        Error::Code::FormatRejected, std::format("Unknown classic.chrome value '{}'", yaml::boundedErrorContext(id)));
+      return makeFailure(
+        Error::Code::FormatRejected, "Unknown classic.chrome value '{}'", yaml::boundedErrorContext(id));
     }
 
     Result<> writeShared(ryml::NodeRef node, SharedThemeTokens const& value)
@@ -191,7 +188,7 @@ namespace ao::winui
 
       if (!parsedChromeRes)
       {
-        return std::unexpected{parsedChromeRes.error()};
+        return makeFailure(parsedChromeRes.error());
       }
 
       res->chrome = *parsedChromeRes;
@@ -230,7 +227,7 @@ namespace ao::winui
 
     if (auto const validRes = validateTheme(*res); !validRes)
     {
-      return std::unexpected{validRes.error()};
+      return makeFailure(validRes.error());
     }
 
     return res;
@@ -242,7 +239,7 @@ namespace ao::winui
 
     if (!candidateRes)
     {
-      return std::unexpected{candidateRes.error()};
+      return makeFailure(candidateRes.error());
     }
 
     _theme = std::move(*candidateRes);

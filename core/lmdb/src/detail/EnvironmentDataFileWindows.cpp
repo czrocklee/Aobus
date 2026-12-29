@@ -16,7 +16,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -59,8 +58,8 @@ namespace ao::lmdb::detail
       // LMDB could not open the same file for writing either, so failing here
       // only replaces its diagnostic with one that names the real step.
       auto const errorCode = ::GetLastError();
-      return makeError(Error::Code::IoError,
-                       std::format("Failed to open {}: {}", utility::pathToUtf8(dataPath), systemMessage(errorCode)));
+      return makeFailure(
+        Error::Code::IoError, "Failed to open {}: {}", utility::pathToUtf8(dataPath), systemMessage(errorCode));
     }
 
     // Marking an already sparse file is accepted, so repeat opens need no check
@@ -77,8 +76,7 @@ namespace ao::lmdb::detail
       return {};
     }
 
-    return makeError(
-      Error::Code::IoError,
-      std::format("Failed to make {} sparse: {}", utility::pathToUtf8(dataPath), systemMessage(markError)));
+    return makeFailure(
+      Error::Code::IoError, "Failed to make {} sparse: {}", utility::pathToUtf8(dataPath), systemMessage(markError));
   }
 } // namespace ao::lmdb::detail

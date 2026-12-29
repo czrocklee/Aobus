@@ -25,14 +25,14 @@ namespace ao::i18n::detail
 
     if (languagesPtr == nullptr || ::CFArrayGetCount(languagesPtr.get()) == 0)
     {
-      return makeError(Error::Code::NotFound, "macOS did not provide a preferred language");
+      return makeFailure(Error::Code::NotFound, "macOS did not provide a preferred language");
     }
 
     auto const* const value = ::CFArrayGetValueAtIndex(languagesPtr.get(), 0);
 
     if (::CFGetTypeID(value) != ::CFStringGetTypeID())
     {
-      return makeError(Error::Code::InvalidInput, "The first preferred macOS language is not a string");
+      return makeFailure(Error::Code::InvalidInput, "The first preferred macOS language is not a string");
     }
 
     auto output = std::array<char, ULOC_FULLNAME_CAPACITY>{};
@@ -42,8 +42,8 @@ namespace ao::i18n::detail
 
     if (converted == 0U)
     {
-      return makeError(Error::Code::InvalidInput,
-                       "Could not encode the preferred macOS language as UTF-8 within the locale-name capacity");
+      return makeFailure(Error::Code::InvalidInput,
+                         "Could not encode the preferred macOS language as UTF-8 within the locale-name capacity");
     }
 
     return std::string{output.data()};

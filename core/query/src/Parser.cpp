@@ -61,7 +61,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <format>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -143,7 +142,7 @@ namespace
 
   std::unexpected<ao::Error> complexityLimitError()
   {
-    return ao::makeError(
+    return ao::makeFailure(
       ao::Error::Code::FormatRejected,
       "Query expression exceeds complexity limits (65536 bytes, 512 structural tokens, 64 nested groups)");
   }
@@ -352,7 +351,7 @@ namespace ao::query
     {
       case TokenAdmission::OverBudget: return complexityLimitError();
       case TokenAdmission::MalformedList:
-        return makeError(Error::Code::FormatRejected, "Query expression contains a malformed scalar list");
+        return makeFailure(Error::Code::FormatRejected, "Query expression contains a malformed scalar list");
       case TokenAdmission::Allowed: break;
     }
 
@@ -361,7 +360,7 @@ namespace ao::query
       return std::move(*optExpression);
     }
 
-    return makeError(Error::Code::FormatRejected, std::format("failed to parse query expression '{}'", expr));
+    return makeFailure(Error::Code::FormatRejected, "failed to parse query expression '{}'", expr);
   }
 
   bool detail::hasCompletionPredicateShape(std::string_view prefix, std::span<CompletionToken const> tokens)

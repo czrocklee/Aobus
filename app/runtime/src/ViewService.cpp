@@ -84,7 +84,7 @@ namespace ao::rt
 
         if (!sourceRes)
         {
-          return std::unexpected{sourceRes.error()};
+          return makeFailure(sourceRes.error());
         }
 
         activeSourceLease = std::move(*sourceRes);
@@ -116,14 +116,14 @@ namespace ao::rt
 
     std::unexpected<Error> missingViewError(ViewId const viewId)
     {
-      return makeError(Error::Code::NotFound, std::format("View {} does not exist", viewId));
+      return makeFailure(Error::Code::NotFound, "View {} does not exist", viewId);
     }
 
     Result<> validateColumnSort(TrackPresentationSpec const& presentation)
     {
       if (presentation.optColumnSort && !trackSortFieldForColumn(presentation.optColumnSort->column))
       {
-        return makeError(Error::Code::InvalidInput, "The track column does not support sorting");
+        return makeFailure(Error::Code::InvalidInput, "The track column does not support sorting");
       }
 
       return {};
@@ -266,7 +266,7 @@ namespace ao::rt
 
     if (!baseSourceRes)
     {
-      return std::unexpected{baseSourceRes.error()};
+      return makeFailure(baseSourceRes.error());
     }
 
     auto const id = ViewId{_implPtr->nextViewId};
@@ -275,7 +275,7 @@ namespace ao::rt
 
     if (auto res = validateColumnSort(presentation); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto resourcesRes = prepareViewResources(id,
@@ -291,7 +291,7 @@ namespace ao::rt
 
     if (!resourcesRes)
     {
-      return std::unexpected{resourcesRes.error()};
+      return makeFailure(resourcesRes.error());
     }
 
     auto state = TrackListViewState{
@@ -353,7 +353,7 @@ namespace ao::rt
 
     if (!resourcesRes)
     {
-      return std::unexpected{resourcesRes.error()};
+      return makeFailure(resourcesRes.error());
     }
 
     entry.projectionPtr = std::move(resourcesRes->projectionPtr);
@@ -581,12 +581,12 @@ namespace ao::rt
 
     if (!sourceRes)
     {
-      return std::unexpected{sourceRes.error()};
+      return makeFailure(sourceRes.error());
     }
 
     if (auto const optError = _implPtr->sources.sourceError(*sourceRes); optError)
     {
-      return std::unexpected{*optError};
+      return makeFailure(*optError);
     }
 
     return (*sourceRes)->indexOf(trackId).has_value();
@@ -619,7 +619,7 @@ namespace ao::rt
 
     if (!trackIdsRes)
     {
-      return makeError(trackIdsRes.error().code, std::format("View {}: {}", viewId, trackIdsRes.error().message));
+      return makeFailure(trackIdsRes.error(), "View {}: {}", viewId, trackIdsRes.error().message);
     }
 
     return trackIdsRes;

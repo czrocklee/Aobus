@@ -16,7 +16,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <optional>
 #include <string>
@@ -101,7 +100,7 @@ namespace ao::tui
 
     if (!planRes)
     {
-      return std::unexpected{planRes.error()};
+      return makeFailure(planRes.error());
     }
 
     _expression = expression;

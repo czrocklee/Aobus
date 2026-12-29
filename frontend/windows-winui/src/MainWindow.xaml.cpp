@@ -65,7 +65,6 @@
 
 #include <exception>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -245,7 +244,7 @@ namespace winrt::Aobus::implementation
   {
     if (_sessionPhase != SessionPhase::Prepared)
     {
-      return ao::makeError(ao::Error::Code::InvalidState, "Only a prepared WinUI session can be activated");
+      return ao::makeFailure(ao::Error::Code::InvalidState, "Only a prepared WinUI session can be activated");
     }
 
     try
@@ -258,9 +257,9 @@ namespace winrt::Aobus::implementation
     }
     catch (winrt::hresult_error const& error)
     {
-      return ao::makeError(
-        ao::Error::Code::InitFailed,
-        std::format("Failed to activate WinUI playback adapters: {}", winrt::to_string(error.message())));
+      return ao::makeFailure(ao::Error::Code::InitFailed,
+                             "Failed to activate WinUI playback adapters: {}",
+                             winrt::to_string(error.message()));
     }
   }
 
@@ -846,7 +845,7 @@ namespace winrt::Aobus::implementation
   {
     if (_sessionPhase != SessionPhase::Active || _session == nullptr)
     {
-      return ao::makeError(ao::Error::Code::InvalidState, "The WinUI library window is not active");
+      return ao::makeFailure(ao::Error::Code::InvalidState, "The WinUI library window is not active");
     }
 
     saveWindowState();

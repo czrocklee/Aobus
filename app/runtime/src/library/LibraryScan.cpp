@@ -30,7 +30,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -367,9 +366,10 @@ namespace ao::rt
 
       if (ec)
       {
-        return makeError(Error::Code::IoError,
-                         "Failed to continue filesystem walk at " +
-                           utility::pathToUtf8(utility::ordinaryFilePath(entryPath)) + ": " + ec.message());
+        return makeFailure(Error::Code::IoError,
+                           "Failed to continue filesystem walk at {}: {}",
+                           utility::pathToUtf8(utility::ordinaryFilePath(entryPath)),
+                           ec.message());
       }
 
       return {};
@@ -1291,7 +1291,7 @@ namespace ao::rt
 
     if (!rootRes)
     {
-      return std::unexpected{rootRes.error()};
+      return makeFailure(rootRes.error());
     }
 
     auto const root = utility::ordinaryFilePath(*rootRes);
@@ -1300,11 +1300,13 @@ namespace ao::rt
     {
       if (rootEc)
       {
-        return makeError(Error::Code::IoError,
-                         "Failed to inspect library root path " + utility::pathToUtf8(root) + ": " + rootEc.message());
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect library root path {}: {}",
+                           utility::pathToUtf8(root),
+                           rootEc.message());
       }
 
-      return makeError(Error::Code::NotFound, "Library root path does not exist: " + utility::pathToUtf8(root));
+      return makeFailure(Error::Code::NotFound, "Library root path does not exist: {}", utility::pathToUtf8(root));
     }
 
     auto rootEc = std::error_code{};
@@ -1312,8 +1314,10 @@ namespace ao::rt
 
     if (rootEc)
     {
-      return makeError(Error::Code::IoError,
-                       "Failed to resolve library root path " + utility::pathToUtf8(root) + ": " + rootEc.message());
+      return makeFailure(Error::Code::IoError,
+                         "Failed to resolve library root path {}: {}",
+                         utility::pathToUtf8(root),
+                         rootEc.message());
     }
 
     auto const snapshot = capturePlanSnapshot(_library, stopToken);
@@ -1333,8 +1337,8 @@ namespace ao::rt
 
     if (ec)
     {
-      return makeError(
-        Error::Code::IoError, "Failed to start filesystem walk of " + utility::pathToUtf8(root) + ": " + ec.message());
+      return makeFailure(
+        Error::Code::IoError, "Failed to start filesystem walk of {}: {}", utility::pathToUtf8(root), ec.message());
     }
 
     while (it != std::filesystem::recursive_directory_iterator{})
@@ -1368,7 +1372,7 @@ namespace ao::rt
 
       if (auto const advanceRes = advanceWalk(it, entry.path()); !advanceRes)
       {
-        return std::unexpected{advanceRes.error()};
+        return makeFailure(advanceRes.error());
       }
     }
 

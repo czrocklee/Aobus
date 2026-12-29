@@ -9,6 +9,8 @@
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/audio/SampleEncoding.h>
+#include <ao/media/mp4/SampleDescription.h>
+#include <ao/utility/Path.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -16,6 +18,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -89,11 +92,20 @@ namespace ao::audio::test
 
     SECTION("MP4 container without an audio track")
     {
-      auto const m4a = ao::test::TempFile{ao::test::mp4::makeAtom("moov", {}), ".m4a"};
+      auto const movie = ao::test::mp4::makeAtom("moov", {});
+      auto const entryRes = media::mp4::audioSampleEntryType(std::as_bytes(std::span<std::uint8_t const>{movie}));
+      REQUIRE_FALSE(entryRes);
+      REQUIRE(entryRes.error().code == Error::Code::NotFound);
+
+      auto const m4a = ao::test::TempFile{movie, ".m4a"};
       auto const res = openDecoderSession(m4a.path, SampleEncoding::Signed16Le);
 
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::NotSupported);
+      CHECK(res.error().message ==
+            "MP4 container in '" + utility::pathToUtf8(m4a.path) + "' has no supported audio track");
+      CHECK(std::string_view{res.error().location.file_name()} == entryRes.error().location.file_name());
+      CHECK(res.error().location.line() == entryRes.error().location.line());
     }
 
     SECTION("Malformed MP4 structure")

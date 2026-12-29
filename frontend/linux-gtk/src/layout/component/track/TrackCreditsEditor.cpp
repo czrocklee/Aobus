@@ -48,7 +48,6 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -356,19 +355,19 @@ namespace ao::gtk::layout
 
     if (!sessionRes)
     {
-      return std::unexpected{sessionRes.error()};
+      return makeFailure(sessionRes.error());
     }
 
     auto baselineRes = uimodel::loadTrackCreditsEditorBaseline(snapshot, sessionRes->targetIds());
 
     if (!baselineRes)
     {
-      return std::unexpected{baselineRes.error()};
+      return makeFailure(baselineRes.error());
     }
 
     if (!sessionRes->isCurrent())
     {
-      return makeError(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
+      return makeFailure(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
     }
 
     return PreparedEdit{.session = std::move(*sessionRes), .baseline = std::move(*baselineRes)};

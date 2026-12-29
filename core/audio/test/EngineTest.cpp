@@ -638,7 +638,7 @@ namespace ao::audio::test
     {
       if (requestedPath != path)
       {
-        return makeError(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
+        return makeFailure(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
       }
 
       auto requestedInfo = info;

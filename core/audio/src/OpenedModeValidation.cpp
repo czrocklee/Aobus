@@ -11,7 +11,6 @@
 #include <ao/audio/SignalFormat.h>
 
 #include <cstdint>
-#include <format>
 
 namespace ao::audio::detail
 {
@@ -28,25 +27,25 @@ namespace ao::audio::detail
 
     if (client.sampleRate != sourceFormat.sampleRate || client.channels != sourceFormat.channels)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Backend returned {} Hz / {} ch for a {} Hz / {} ch source",
-                                   client.sampleRate,
-                                   static_cast<std::uint32_t>(client.channels),
-                                   sourceFormat.sampleRate,
-                                   static_cast<std::uint32_t>(sourceFormat.channels)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Backend returned {} Hz / {} ch for a {} Hz / {} ch source",
+                         client.sampleRate,
+                         static_cast<std::uint32_t>(client.channels),
+                         sourceFormat.sampleRate,
+                         static_cast<std::uint32_t>(sourceFormat.channels));
     }
 
     if (client.speakerMask != sourceFormat.speakerMask)
     {
-      return makeError(Error::Code::FormatRejected, "Backend returned a different client speaker mask");
+      return makeFailure(Error::Code::FormatRejected, "Backend returned a different client speaker mask");
     }
 
     if (!isLosslessPcmEncoding(sourceFormat, client.encoding))
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Backend returned lossy {} for a {}-bit source",
-                                   sampleEncodingName(client.encoding),
-                                   static_cast<std::uint32_t>(sourceFormat.precisionBits)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Backend returned lossy {} for a {}-bit source",
+                         sampleEncodingName(client.encoding),
+                         static_cast<std::uint32_t>(sourceFormat.precisionBits));
     }
 
     if (!mode.optEndpoint)
@@ -58,7 +57,7 @@ namespace ao::audio::detail
 
     if (endpoint.sampleRate != sourceFormat.sampleRate || endpoint.channels != sourceFormat.channels)
     {
-      return makeError(Error::Code::FormatRejected, "Backend confirmed an endpoint with a different rate or layout");
+      return makeFailure(Error::Code::FormatRejected, "Backend confirmed an endpoint with a different rate or layout");
     }
 
     // Unknown endpoint positions provide no matching-speaker proof. Only a
@@ -66,30 +65,30 @@ namespace ao::audio::detail
     if (sourceFormat.speakerMask != 0U && endpoint.speakerMask != 0U &&
         endpoint.speakerMask != sourceFormat.speakerMask)
     {
-      return makeError(Error::Code::FormatRejected, "Backend confirmed an endpoint with a different speaker mask");
+      return makeFailure(Error::Code::FormatRejected, "Backend confirmed an endpoint with a different speaker mask");
     }
 
     if (endpoint.precisionBits == 0U || endpoint.precisionBits > encodingNominalBits(client.encoding))
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Backend confirmed a {}-bit endpoint behind {}, which cannot carry it",
-                                   static_cast<std::uint32_t>(endpoint.precisionBits),
-                                   sampleEncodingName(client.encoding)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Backend confirmed a {}-bit endpoint behind {}, which cannot carry it",
+                         static_cast<std::uint32_t>(endpoint.precisionBits),
+                         sampleEncodingName(client.encoding));
     }
 
     auto const clientKind = isFloatEncoding(client.encoding) ? SampleKind::FloatingPoint : SampleKind::Integer;
 
     if (endpoint.sampleKind != clientKind)
     {
-      return makeError(Error::Code::FormatRejected, "Backend confirmed an endpoint in a different sample domain");
+      return makeFailure(Error::Code::FormatRejected, "Backend confirmed an endpoint in a different sample domain");
     }
 
     if (endpoint.precisionBits < sourceFormat.precisionBits)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Backend confirmed a {}-bit endpoint for a {}-bit source",
-                                   static_cast<std::uint32_t>(endpoint.precisionBits),
-                                   static_cast<std::uint32_t>(sourceFormat.precisionBits)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Backend confirmed a {}-bit endpoint for a {}-bit source",
+                         static_cast<std::uint32_t>(endpoint.precisionBits),
+                         static_cast<std::uint32_t>(sourceFormat.precisionBits));
     }
 
     return {};

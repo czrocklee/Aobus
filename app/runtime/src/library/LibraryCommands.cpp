@@ -31,7 +31,6 @@
 #include <exception>
 #include <expected>
 #include <filesystem>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -59,7 +58,7 @@ namespace ao::rt
 
         if (!tagRes)
         {
-          return std::unexpected{tagRes.error()};
+          return makeFailure(tagRes.error());
         }
 
         if (seen.insert(*tagRes).second)
@@ -81,19 +80,19 @@ namespace ao::rt
 
       if (!addRes)
       {
-        return std::unexpected{addRes.error()};
+        return makeFailure(addRes.error());
       }
 
       auto removeRes = normalizeTags(tagsToRemove);
 
       if (!removeRes)
       {
-        return std::unexpected{removeRes.error()};
+        return makeFailure(removeRes.error());
       }
 
       if (std::ranges::any_of(*addRes, [&](auto const& tag) { return std::ranges::contains(*removeRes, tag); }))
       {
-        return makeError(Error::Code::InvalidInput, "A tag cannot be both added and removed");
+        return makeFailure(Error::Code::InvalidInput, "A tag cannot be both added and removed");
       }
 
       return NormalizedTrackTagEdit{.tagsToAdd = std::move(*addRes), .tagsToRemove = std::move(*removeRes)};
@@ -105,9 +104,7 @@ namespace ao::rt
 
       if (!normalizedRes)
       {
-        auto error = std::move(normalizedRes.error());
-        error.message = std::format("{}: {}", context, error.message);
-        return std::unexpected{std::move(error)};
+        return makeFailure(normalizedRes.error(), "{}: {}", context, normalizedRes.error().message);
       }
 
       return std::move(*normalizedRes);
@@ -115,11 +112,7 @@ namespace ao::rt
 
     std::unexpected<Error> storageError(char const* action, Error const& error)
     {
-      return std::unexpected{Error{
-        .code = error.code,
-        .message = std::format("{}: {}", action, error.message),
-        .location = error.location,
-      }};
+      return makeFailure(error, "{}: {}", action, error.message);
     }
 
     std::vector<TrackId> orderTrackIdsFrom(library::ListView const& view)
@@ -151,7 +144,7 @@ namespace ao::rt
 
       if (!optView)
       {
-        return makeError(Error::Code::NotFound, std::format("list not found: {}", listId));
+        return makeFailure(Error::Code::NotFound, "list not found: {}", listId);
       }
 
       return *optView;
@@ -234,7 +227,7 @@ namespace ao::rt
 
       if (!editRes)
       {
-        return std::unexpected{editRes.error()};
+        return makeFailure(editRes.error());
       }
 
       auto writer = transaction.tracks();

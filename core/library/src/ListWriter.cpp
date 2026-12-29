@@ -12,8 +12,6 @@
 #include <ao/library/ListView.h>
 #include <ao/library/WriteTransaction.h>
 
-#include <expected>
-#include <format>
 #include <optional>
 #include <ranges>
 #include <unordered_map>
@@ -43,7 +41,7 @@ namespace ao::library
 
     if (parentId == targetId)
     {
-      return makeError(Error::Code::InvalidInput, "list parent cannot be the list itself");
+      return makeFailure(Error::Code::InvalidInput, "list parent cannot be the list itself");
     }
 
     auto const& writer = detail::WriteTransactionAccess::listStoreWriter(*_transaction);
@@ -60,7 +58,7 @@ namespace ao::library
 
       if (!optParent && isDirectCandidateParent)
       {
-        return makeError(Error::Code::InvalidInput, std::format("list parent not found: {}", current.raw()));
+        return makeFailure(Error::Code::InvalidInput, "list parent not found: {}", current.raw());
       }
 
       AO_INVARIANT(optParent, "List parent chain refers to missing List {} after library validation", current.raw());
@@ -69,7 +67,7 @@ namespace ao::library
 
       if (targetId != kInvalidListId && current == targetId)
       {
-        return makeError(Error::Code::InvalidInput, "list parent cannot be a descendant of the list");
+        return makeFailure(Error::Code::InvalidInput, "list parent cannot be a descendant of the list");
       }
     }
 
@@ -86,8 +84,8 @@ namespace ao::library
     {
       if (trackId.raw() > lastTrackId)
       {
-        return makeError(Error::Code::InvalidInput,
-                         std::format("list order names Track {}, which was never allocated", trackId.raw()));
+        return makeFailure(
+          Error::Code::InvalidInput, "list order names Track {}, which was never allocated", trackId.raw());
       }
     }
 
@@ -102,7 +100,7 @@ namespace ao::library
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto const view = ListView{preparedRes->bytes()};
@@ -110,12 +108,12 @@ namespace ao::library
 
     if (auto validationRes = validateParent(kInvalidListId, view.parentId()); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     if (auto validationRes = validateOrderTrackIds(view); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return detail::WriteTransactionAccess::listStoreWriter(*_transaction).create(*preparedRes);
@@ -129,7 +127,7 @@ namespace ao::library
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto const view = ListView{preparedRes->bytes()};
@@ -138,7 +136,7 @@ namespace ao::library
 
     if (!writer.get(id))
     {
-      return makeError(Error::Code::NotFound, std::format("List {} does not exist", id.raw()));
+      return makeFailure(Error::Code::NotFound, "List {} does not exist", id.raw());
     }
 
     if (auto validationRes = validateParent(id, view.parentId()); !validationRes)
@@ -162,15 +160,14 @@ namespace ao::library
 
     if (!writer.get(id))
     {
-      return makeError(Error::Code::NotFound, std::format("List {} does not exist", id.raw()));
+      return makeFailure(Error::Code::NotFound, "List {} does not exist", id.raw());
     }
 
     for (auto const& [candidateId, view] : _transaction->listStore().reader(*_transaction))
     {
       if (candidateId != id && view.parentId() == id)
       {
-        return makeError(
-          Error::Code::Conflict, std::format("List {} still has child List {}", id.raw(), candidateId.raw()));
+        return makeFailure(Error::Code::Conflict, "List {} still has child List {}", id.raw(), candidateId.raw());
       }
     }
 
@@ -187,7 +184,7 @@ namespace ao::library
 
     if (!writer.get(rootId))
     {
-      return makeError(Error::Code::NotFound, std::format("List {} does not exist", rootId.raw()));
+      return makeFailure(Error::Code::NotFound, "List {} does not exist", rootId.raw());
     }
 
     auto children = std::unordered_map<ListId, std::vector<ListId>>{};

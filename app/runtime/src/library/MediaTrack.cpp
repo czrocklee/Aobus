@@ -16,7 +16,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -144,7 +143,7 @@ namespace ao::rt
 
     if (!fileRes)
     {
-      return std::unexpected{fileRes.error()};
+      return makeFailure(fileRes.error());
     }
 
     auto builder = library::TrackBuilder::makeEmpty();
@@ -152,7 +151,7 @@ namespace ao::rt
 
     if (auto const visitRes = fileRes->visit(visitor); !visitRes)
     {
-      return std::unexpected{visitRes.error()};
+      return makeFailure(visitRes.error());
     }
 
     return MediaTrack{

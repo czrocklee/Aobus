@@ -21,7 +21,6 @@ namespace ao::query::detail
 
   [[noreturn]] void throwQueryError(std::string_view const what, std::source_location const loc)
   {
-    AO_EXCEPTION_CARRIER(PrivateErrorTransport);
-    throw QueryException{Error::Code::FormatRejected, std::string{what}, loc};
+    throwQueryError(makeError(Error::Code::FormatRejected, std::string{what}, loc));
   }
 } // namespace ao::query::detail

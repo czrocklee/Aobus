@@ -16,7 +16,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <limits>
 #include <numeric>
@@ -306,7 +305,7 @@ namespace ao::media::mp4
 
       if (!nodeRes)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, nodeRes.error().message);
+        detail::throwMediaError(nodeRes.error().message, nodeRes.error().location);
       }
 
       return *nodeRes;
@@ -460,7 +459,7 @@ namespace ao::media::mp4
 
       if (payload.size() < sizeof(std::uint32_t))
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "Malformed mdhd atom");
+        detail::throwMediaError("Malformed mdhd atom");
       }
 
       auto const version = std::to_integer<std::uint8_t>(payload[0]);
@@ -469,7 +468,7 @@ namespace ao::media::mp4
       {
         if (payload.size() < sizeof(MdhdVersion0BodyLayout))
         {
-          detail::throwMediaError(Error::Code::FormatRejected, "Malformed version 0 mdhd atom");
+          detail::throwMediaError("Malformed version 0 mdhd atom");
         }
 
         auto const* layout = utility::layout::view<MdhdVersion0BodyLayout>(payload);
@@ -482,7 +481,7 @@ namespace ao::media::mp4
       {
         if (payload.size() < sizeof(MdhdVersion1BodyLayout))
         {
-          detail::throwMediaError(Error::Code::FormatRejected, "Malformed version 1 mdhd atom");
+          detail::throwMediaError("Malformed version 1 mdhd atom");
         }
 
         auto const* layout = utility::layout::view<MdhdVersion1BodyLayout>(payload);
@@ -491,7 +490,7 @@ namespace ao::media::mp4
         return timing;
       }
 
-      detail::throwMediaError(Error::Code::FormatRejected, "Unsupported mdhd version");
+      detail::throwMediaError("Unsupported mdhd version");
     }
   } // namespace
 
@@ -513,7 +512,7 @@ namespace ao::media::mp4
 
     if (auto const res = demuxer.parseTrack(targetFormat); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return Result<Demuxer>{std::in_place, std::move(demuxer)};
@@ -525,8 +524,7 @@ namespace ao::media::mp4
   {
     if (sizes.count == 0 || chunkOffsets.empty() || sampleToChunk.empty())
     {
-      detail::throwMediaError(
-        Error::Code::FormatRejected, "Missing MP4 samples, chunk offsets, or sample-to-chunk table");
+      detail::throwMediaError("Missing MP4 samples, chunk offsets, or sample-to-chunk table");
     }
 
     std::uint64_t mappedSampleCount = 0;
@@ -537,14 +535,14 @@ namespace ao::media::mp4
 
       if (entry.firstChunk == 0 || entry.samplesPerChunk == 0 || entry.sampleDescriptionIndex != 1)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "Invalid MP4 sample-to-chunk entry");
+        detail::throwMediaError("Invalid MP4 sample-to-chunk entry");
       }
 
       auto const chunkStartIndex = static_cast<std::size_t>(entry.firstChunk - 1);
 
       if ((entryIndex == 0 && entry.firstChunk != 1) || chunkStartIndex >= chunkOffsets.size())
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample-to-chunk entry references an invalid chunk");
+        detail::throwMediaError("MP4 sample-to-chunk entry references an invalid chunk");
       }
 
       auto chunkEndIndex = chunkOffsets.size();
@@ -555,7 +553,7 @@ namespace ao::media::mp4
 
         if (nextFirstChunk <= entry.firstChunk)
         {
-          detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample-to-chunk entries are not ordered");
+          detail::throwMediaError("MP4 sample-to-chunk entries are not ordered");
         }
 
         chunkEndIndex = std::min(chunkEndIndex, static_cast<std::size_t>(nextFirstChunk - 1));
@@ -567,7 +565,7 @@ namespace ao::media::mp4
 
       if (runChunkCount > (sizes.count - mappedSampleCount) / entry.samplesPerChunk)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample-to-chunk table has too many samples");
+        detail::throwMediaError("MP4 sample-to-chunk table has too many samples");
       }
 
       mappedSampleCount += static_cast<std::uint64_t>(runChunkCount) * entry.samplesPerChunk;
@@ -580,7 +578,7 @@ namespace ao::media::mp4
         {
           if (chunkByteCount > std::numeric_limits<std::uint64_t>::max() - chunkOffsets[chunkIndex])
           {
-            detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample offset overflow");
+            detail::throwMediaError("MP4 sample offset overflow");
           }
         }
       }
@@ -588,7 +586,7 @@ namespace ao::media::mp4
 
     if (mappedSampleCount != sizes.count)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample-to-chunk table does not cover every sample");
+      detail::throwMediaError("MP4 sample-to-chunk table does not cover every sample");
     }
   }
 
@@ -605,12 +603,12 @@ namespace ao::media::mp4
     {
       if (entry.sampleCount == 0 || entry.sampleDelta == 0)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "Invalid MP4 time-to-sample entry");
+        detail::throwMediaError("Invalid MP4 time-to-sample entry");
       }
 
       if (entry.sampleCount > sizes.count - timedSampleCount)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "MP4 timing table has too many samples");
+        detail::throwMediaError("MP4 timing table has too many samples");
       }
 
       timedSampleCount += entry.sampleCount;
@@ -618,7 +616,7 @@ namespace ao::media::mp4
 
     if (!timeToSample.empty() && timedSampleCount != sizes.count)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "MP4 timing table does not cover every sample");
+      detail::throwMediaError("MP4 timing table does not cover every sample");
     }
 
     // Fixed-size stsz has no per-sample bytes to bound its declared count.
@@ -628,7 +626,7 @@ namespace ao::media::mp4
     if (sizes.fixedSize != 0 &&
         sizes.count > _fileData.size() / std::max<std::size_t>(sizes.fixedSize, sizeof(SampleEntry)))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "MP4 fixed-size samples or index exceed file size");
+      detail::throwMediaError("MP4 fixed-size samples or index exceed file size");
     }
 
     _samples.resize(sizes.count);
@@ -695,7 +693,7 @@ namespace ao::media::mp4
 
           if (samples[sampleIndex].size > std::numeric_limits<std::uint64_t>::max() - sampleOffset)
           {
-            detail::throwMediaError(Error::Code::FormatRejected, "MP4 sample offset overflow");
+            detail::throwMediaError("MP4 sample offset overflow");
           }
 
           sampleOffset += samples[sampleIndex].size;
@@ -709,7 +707,7 @@ namespace ao::media::mp4
   {
     if (bytes.size() < sizeof(EntryCountBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stts atom");
+      detail::throwMediaError("Malformed stts atom");
     }
 
     auto const* header = utility::layout::view<EntryCountBodyLayout>(bytes);
@@ -718,7 +716,7 @@ namespace ao::media::mp4
 
     if (!optEntries)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stts entry table");
+      detail::throwMediaError("Malformed stts entry table");
     }
 
     out.assign_range(std::views::transform(*optEntries,
@@ -735,7 +733,7 @@ namespace ao::media::mp4
   {
     if (bytes.size() < sizeof(SampleSizeBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stsz atom");
+      detail::throwMediaError("Malformed stsz atom");
     }
 
     auto const* header = utility::layout::view<SampleSizeBodyLayout>(bytes);
@@ -748,7 +746,7 @@ namespace ao::media::mp4
 
       if (!optEntries)
       {
-        detail::throwMediaError(Error::Code::FormatRejected, "Malformed stsz entry table");
+        detail::throwMediaError("Malformed stsz entry table");
       }
 
       return {.count = count, .entries = *optEntries};
@@ -756,7 +754,7 @@ namespace ao::media::mp4
 
     if (bytes.size() != sizeof(SampleSizeBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed fixed-size stsz atom");
+      detail::throwMediaError("Malformed fixed-size stsz atom");
     }
 
     return {.count = count, .fixedSize = sampleSize};
@@ -766,7 +764,7 @@ namespace ao::media::mp4
   {
     if (bytes.size() < sizeof(EntryCountBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stsc atom");
+      detail::throwMediaError("Malformed stsc atom");
     }
 
     auto const* header = utility::layout::view<EntryCountBodyLayout>(bytes);
@@ -775,7 +773,7 @@ namespace ao::media::mp4
 
     if (!optEntries)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stsc entry table");
+      detail::throwMediaError("Malformed stsc entry table");
     }
 
     out.assign_range(std::views::transform(*optEntries,
@@ -793,7 +791,7 @@ namespace ao::media::mp4
   {
     if (bytes.size() < sizeof(EntryCountBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stco atom");
+      detail::throwMediaError("Malformed stco atom");
     }
 
     auto const* header = utility::layout::view<EntryCountBodyLayout>(bytes);
@@ -802,7 +800,7 @@ namespace ao::media::mp4
 
     if (!optEntries)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed stco entry table");
+      detail::throwMediaError("Malformed stco entry table");
     }
 
     out.assign_range(
@@ -813,7 +811,7 @@ namespace ao::media::mp4
   {
     if (bytes.size() < sizeof(EntryCountBodyLayout))
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed co64 atom");
+      detail::throwMediaError("Malformed co64 atom");
     }
 
     auto const* header = utility::layout::view<EntryCountBodyLayout>(bytes);
@@ -822,7 +820,7 @@ namespace ao::media::mp4
 
     if (!optEntries)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, "Malformed co64 entry table");
+      detail::throwMediaError("Malformed co64 entry table");
     }
 
     out.assign_range(
@@ -867,7 +865,7 @@ namespace ao::media::mp4
 
     if (!visitRes)
     {
-      detail::throwMediaError(Error::Code::FormatRejected, visitRes.error().message);
+      detail::throwMediaError(visitRes.error().message, visitRes.error().location);
     }
 
     return sizes;
@@ -962,11 +960,11 @@ namespace ao::media::mp4
       auto sampleToChunk = std::vector<SampleToChunkEntry>{};
       auto timeToSample = std::vector<TimeToSampleEntry>{};
 
-      auto const selectionRes = findAudioTrack(root, targetFormat);
+      auto selectionRes = findAudioTrack(root, targetFormat);
 
       if (!selectionRes)
       {
-        return makeError(Error::Code::FormatRejected, selectionRes.error().message);
+        return makeFailure(std::move(selectionRes.error()), Error::Code::FormatRejected);
       }
 
       auto const& track = selectionRes->track;
@@ -1038,14 +1036,14 @@ namespace ao::media::mp4
 
       if (!optStbl)
       {
-        return makeError(Error::Code::FormatRejected, "Missing stbl atom");
+        return makeFailure(Error::Code::FormatRejected, "Missing stbl atom");
       }
 
       auto const sizes = parseSampleTable(*optStbl, chunkOffsets, sampleToChunk, timeToSample);
 
       if (_magicCookie.empty() || sizes.count == 0)
       {
-        return makeError(Error::Code::FormatRejected, "Failed to extract track extradata or sample table");
+        return makeFailure(Error::Code::FormatRejected, "Failed to extract track extradata or sample table");
       }
 
       buildSamples(sizes, chunkOffsets, sampleToChunk, timeToSample);
@@ -1059,7 +1057,7 @@ namespace ao::media::mp4
     }
     catch (detail::MediaException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

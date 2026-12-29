@@ -26,7 +26,6 @@
 #include <lmdb.h>
 
 #include <cstddef>
-#include <expected>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -98,11 +97,11 @@ namespace ao::library::test
 
         if (!createRes)
         {
-          return std::unexpected{createRes.error()};
+          return makeFailure(createRes.error());
         }
 
         stagedId = *createRes;
-        return makeError(Error::Code::Conflict, "reject staged write");
+        return makeFailure(Error::Code::Conflict, "reject staged write");
       });
 
     REQUIRE_FALSE(operationRes);
@@ -136,7 +135,7 @@ namespace ao::library::test
 
         if (!idRes)
         {
-          return std::unexpected{idRes.error()};
+          return makeFailure(idRes.error());
         }
 
         return {};
@@ -222,7 +221,7 @@ namespace ao::library::test
 
                           if (!createRes)
                           {
-                            return std::unexpected{createRes.error()};
+                            return makeFailure(createRes.error());
                           }
 
                           stagedId = *createRes;

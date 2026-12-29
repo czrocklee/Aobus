@@ -15,7 +15,6 @@
 #include <ao/uimodel/library/LibraryEditing.h>
 
 #include <cstddef>
-#include <expected>
 #include <format>
 #include <string>
 #include <string_view>
@@ -29,7 +28,7 @@ namespace ao::uimodel
     {
       if (!replyRes)
       {
-        return std::unexpected{std::move(replyRes).error()};
+        return makeFailure(std::move(replyRes).error());
       }
 
       auto subtree = rt::DeleteListSubtreeReply{.rootListId = listId};
@@ -151,7 +150,7 @@ namespace ao::uimodel
 
     if (auto res = co_await commands.updateListAsync(std::move(draft)); !res)
     {
-      co_return std::unexpected{std::move(res).error()};
+      co_return makeFailure(std::move(res).error());
     }
 
     co_return listId;

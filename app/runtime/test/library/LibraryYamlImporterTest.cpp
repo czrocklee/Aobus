@@ -9,6 +9,7 @@
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/RecordingDate.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
 #include <ao/rt/library/LibraryTransfer.h>
@@ -236,10 +237,15 @@ namespace ao::rt::test
       for (auto const date : kRejectedDates)
       {
         CAPTURE(date);
+        auto const parsedRes = parseRecordingDate(date);
+        REQUIRE_FALSE(parsedRes);
         auto const yaml = trackDocument(std::format("      title: Song\n      recording-date: '{}'\n", date));
         auto const error = previewFailure(yaml);
         CHECK(error.code == Error::Code::FormatRejected);
-        CHECK_THAT(error.message, Catch::Matchers::ContainsSubstring("recording-date"));
+        CHECK(error.message == "Track record.recording-date must be an empty scalar or a canonical "
+                               "YYYY, YYYY-MM, or YYYY-MM-DD date");
+        CHECK(std::string_view{error.location.file_name()} == parsedRes.error().location.file_name());
+        CHECK(error.location.line() == parsedRes.error().location.line());
       }
     }
 

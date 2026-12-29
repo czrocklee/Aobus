@@ -15,7 +15,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <functional>
 #include <map>
@@ -134,14 +133,15 @@ namespace ao::uimodel
 
       if (!sequenceRes)
       {
-        return std::unexpected{sequenceRes.error()};
+        return makeFailure(sequenceRes.error());
       }
 
       return LayoutValue{std::move(*sequenceRes)};
     }
 
-    return makeError(Error::Code::FormatRejected,
-                     yaml::boundedErrorContext(context) + " must be null, a scalar, or a scalar sequence");
+    return makeFailure(Error::Code::FormatRejected,
+                       "{} must be null, a scalar, or a scalar sequence",
+                       yaml::boundedErrorContext(context));
   }
 
   namespace
@@ -150,8 +150,8 @@ namespace ao::uimodel
     {
       if (depth > LayoutDocumentLimits::kMaxDepth)
       {
-        return makeError(Error::Code::ValueTooLarge,
-                         std::format("Layout node depth {} exceeds limit {}", depth, LayoutDocumentLimits::kMaxDepth));
+        return makeFailure(
+          Error::Code::ValueTooLarge, "Layout node depth {} exceeds limit {}", depth, LayoutDocumentLimits::kMaxDepth);
       }
 
       auto const writeDescendant = [depth](ryml::NodeRef child, LayoutNode const& descendant)
@@ -195,11 +195,11 @@ namespace ao::uimodel
     {
       if (depth > LayoutDocumentLimits::kMaxDepth)
       {
-        return makeError(Error::Code::ValueTooLarge,
-                         std::format("{} is at layout depth {}, beyond the limit {}",
-                                     yaml::boundedErrorContext(context),
-                                     depth,
-                                     LayoutDocumentLimits::kMaxDepth));
+        return makeFailure(Error::Code::ValueTooLarge,
+                           "{} is at layout depth {}, beyond the limit {}",
+                           yaml::boundedErrorContext(context),
+                           depth,
+                           LayoutDocumentLimits::kMaxDepth);
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>({"id", "type", "props", "layout", "children", "tooltip"});
@@ -216,12 +216,12 @@ namespace ao::uimodel
 
       if (!reader.result())
       {
-        return std::unexpected{reader.result().error()};
+        return makeFailure(reader.result().error());
       }
 
       if (value.type.empty())
       {
-        return makeError(Error::Code::FormatRejected, yaml::fieldContext(context, "type") + " must not be empty");
+        return makeFailure(Error::Code::FormatRejected, "{} must not be empty", yaml::fieldContext(context, "type"));
       }
 
       if (auto const tooltipNode = yaml::findChild(node, "tooltip"); tooltipNode.readable())
@@ -230,7 +230,7 @@ namespace ao::uimodel
 
         if (!tooltipRes)
         {
-          return std::unexpected{tooltipRes.error()};
+          return makeFailure(tooltipRes.error());
         }
 
         value.optTooltip = BoxedLayoutNode{std::move(*tooltipRes)};
@@ -254,8 +254,7 @@ namespace ao::uimodel
   {
     if (document.version != kLayoutDocumentVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported layout document version {}", document.version));
+      return makeFailure(Error::Code::NotSupported, "Unsupported layout document version {}", document.version);
     }
 
     auto writer = yaml::MapWriter{node};
@@ -276,14 +275,14 @@ namespace ao::uimodel
 
     if (auto const res = yaml::requireMap(node, kContext); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
     if (!versionRes)
     {
-      return std::unexpected{versionRes.error()};
+      return makeFailure(versionRes.error());
     }
 
     // Version 1 is the first version any release writes, and the store refuses a
@@ -296,7 +295,7 @@ namespace ao::uimodel
 
     if (*versionRes != kLayoutDocumentVersion)
     {
-      return makeError(Error::Code::NotSupported, std::format("Unsupported layout document version {}", *versionRes));
+      return makeFailure(Error::Code::NotSupported, "Unsupported layout document version {}", *versionRes);
     }
 
     constexpr auto kKeys = std::to_array<std::string_view>({"version", "root", "templates"});

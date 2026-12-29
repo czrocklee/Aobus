@@ -207,8 +207,7 @@ namespace ao::gtk::portal
 
         if (!requestConfirmation)
         {
-          auto const error =
-            Error{.code = Error::Code::InvalidState, .message = "Library restore confirmation is unavailable"};
+          auto const error = makeError(Error::Code::InvalidState, "Library restore confirmation is unavailable");
           presentFailure(
             "Import failed", gtkText(_textCatalog, i18n::SharedMessageId::LibraryImportConfirmationUnavailable), error);
           return;

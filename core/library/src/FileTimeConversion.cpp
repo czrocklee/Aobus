@@ -24,7 +24,7 @@ namespace ao::library
 
     if (ec)
     {
-      return makeError(Error::Code::IoError, ec.message());
+      return makeFailure(Error::Code::IoError, ec.message());
     }
 
     return fileTimestampFromFileTime(lastWriteTime);

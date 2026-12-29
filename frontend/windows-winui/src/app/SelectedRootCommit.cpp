@@ -8,7 +8,6 @@
 #include <ao/winui/DesktopSettingsYamlSchema.h>
 
 #include <filesystem>
-#include <format>
 
 namespace ao::winui
 {
@@ -22,8 +21,7 @@ namespace ao::winui
     }
     catch (std::filesystem::filesystem_error const& error)
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Failed to encode the selected library path: {}", error.what()));
+      return makeFailure(Error::Code::InvalidInput, "Failed to encode the selected library path: {}", error.what());
     }
 
     return candidate;

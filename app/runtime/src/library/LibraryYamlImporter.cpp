@@ -155,11 +155,11 @@ namespace ao::rt
     {
       if (error.code == Error::Code::InvalidInput || error.code == Error::Code::ValueTooLarge)
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("{} cannot be represented in the library: {}", context, error.message));
+        return makeFailure(
+          error, Error::Code::FormatRejected, "{} cannot be represented in the library: {}", context, error.message);
       }
 
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     Result<ryml::ConstNodeRef> requireField(ryml::ConstNodeRef const& node,
@@ -170,7 +170,7 @@ namespace ao::rt
 
       if (!child.readable())
       {
-        return makeError(Error::Code::FormatRejected, std::format("{} missing required '{}' field", context, field));
+        return makeFailure(Error::Code::FormatRejected, "{} missing required '{}' field", context, field);
       }
 
       return child;
@@ -180,7 +180,7 @@ namespace ao::rt
     {
       if (!node.has_val())
       {
-        return makeError(Error::Code::FormatRejected, std::format("{} must be a scalar", context));
+        return makeFailure(Error::Code::FormatRejected, "{} must be a scalar", context);
       }
 
       return yaml::scalarView(node);
@@ -192,7 +192,7 @@ namespace ao::rt
     {
       if (!node.has_val())
       {
-        return makeError(Error::Code::FormatRejected, std::format("{}.{} must be a scalar", context, field));
+        return makeFailure(Error::Code::FormatRejected, "{}.{} must be a scalar", context, field);
       }
 
       return yaml::scalarView(node);
@@ -206,7 +206,7 @@ namespace ao::rt
 
       if (!childRes)
       {
-        return std::unexpected{childRes.error()};
+        return makeFailure(childRes.error());
       }
 
       return requireScalarInFieldContext(*childRes, context, field);
@@ -222,7 +222,7 @@ namespace ao::rt
         return value;
       }
 
-      return makeError(Error::Code::FormatRejected, std::format("{}.{} must be a valid scalar", context, field));
+      return makeFailure(Error::Code::FormatRejected, "{}.{} must be a valid scalar", context, field);
     }
 
     template<typename T>
@@ -232,7 +232,7 @@ namespace ao::rt
 
       if (!childRes)
       {
-        return std::unexpected{childRes.error()};
+        return makeFailure(childRes.error());
       }
 
       return requireScalarInFieldContextAs<T>(*childRes, context, field);
@@ -242,7 +242,7 @@ namespace ao::rt
     {
       if (!node.is_map())
       {
-        return makeError(Error::Code::FormatRejected, std::format("{} must be a map", context));
+        return makeFailure(Error::Code::FormatRejected, "{} must be a map", context);
       }
 
       return {};
@@ -252,7 +252,7 @@ namespace ao::rt
     {
       if (!node.is_seq())
       {
-        return makeError(Error::Code::FormatRejected, std::format("{} must be a sequence", context));
+        return makeFailure(Error::Code::FormatRejected, "{} must be a sequence", context);
       }
 
       return {};
@@ -264,7 +264,8 @@ namespace ao::rt
 
       if (!parsedRes)
       {
-        return makeError(Error::Code::FormatRejected, std::format("{}: {}", context, parsedRes.error().message));
+        return makeFailure(
+          parsedRes.error(), Error::Code::FormatRejected, "{}: {}", context, parsedRes.error().message);
       }
 
       return std::string{parsedRes->value()};
@@ -282,12 +283,12 @@ namespace ao::rt
 
         if (!std::ranges::contains(allowedFields, key))
         {
-          return makeError(Error::Code::FormatRejected, std::format("{} contains unknown field '{}'", context, key));
+          return makeFailure(Error::Code::FormatRejected, "{} contains unknown field '{}'", context, key);
         }
 
         if (!seenFields.insert(key).second)
         {
-          return makeError(Error::Code::FormatRejected, std::format("{} contains duplicate field '{}'", context, key));
+          return makeFailure(Error::Code::FormatRejected, "{} contains duplicate field '{}'", context, key);
         }
       }
 
@@ -351,12 +352,12 @@ namespace ao::rt
     {
       if (auto res = requireMap(node, "Track record.segment"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = rejectUnknownFields(node, kSegmentFields, "Track record.segment"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto ordinalRes = requireScalarFieldAs<std::uint16_t>(node, "ordinal", "Track record.segment");
@@ -367,33 +368,33 @@ namespace ao::rt
 
       if (!ordinalRes)
       {
-        return std::unexpected{ordinalRes.error()};
+        return makeFailure(ordinalRes.error());
       }
 
       if (!startRes)
       {
-        return std::unexpected{startRes.error()};
+        return makeFailure(startRes.error());
       }
 
       if (!countRes)
       {
-        return std::unexpected{countRes.error()};
+        return makeFailure(countRes.error());
       }
 
       if (!totalRes)
       {
-        return std::unexpected{totalRes.error()};
+        return makeFailure(totalRes.error());
       }
 
       if (!rateRes)
       {
-        return std::unexpected{rateRes.error()};
+        return makeFailure(rateRes.error());
       }
 
       if (*ordinalRes == 0 || *ordinalRes > library::kMaxTrackSegmentOrdinal || *countRes == 0 || *totalRes == 0 ||
           *rateRes == 0 || *startRes > *totalRes || *countRes > *totalRes - *startRes)
       {
-        return makeError(
+        return makeFailure(
           Error::Code::FormatRejected, "Track record.segment has invalid ordinal, range, extent or sample-rate");
       }
 
@@ -401,7 +402,7 @@ namespace ao::rt
 
       if (!optDuration)
       {
-        return makeError(Error::Code::FormatRejected, "Track record.segment duration cannot be represented");
+        return makeFailure(Error::Code::FormatRejected, "Track record.segment duration cannot be represented");
       }
 
       for (auto const* field : {"duration", "sample-rate"})
@@ -412,7 +413,7 @@ namespace ao::rt
 
           if (!valueRes)
           {
-            return std::unexpected{valueRes.error()};
+            return makeFailure(valueRes.error());
           }
 
           auto const expected =
@@ -420,7 +421,7 @@ namespace ao::rt
 
           if (*valueRes != expected)
           {
-            return makeError(Error::Code::FormatRejected, std::format("Track record.{} contradicts segment", field));
+            return makeFailure(Error::Code::FormatRejected, "Track record.{} contradicts segment", field);
           }
         }
       }
@@ -444,7 +445,7 @@ namespace ao::rt
             segment.startFrame > totalFrames || segment.frameCount == 0 ||
             segment.frameCount > totalFrames - segment.startFrame)
         {
-          return makeError(
+          return makeFailure(
             Error::Code::FormatRejected, "Carrier has duplicate ordinals, overlapping or out-of-bounds ranges");
         }
 
@@ -502,7 +503,7 @@ namespace ao::rt
     {
       if (manifest.totalFrames() != facts.totalFrames)
       {
-        return makeError(Error::Code::FormatRejected, "YAML carrier extent differs from target");
+        return makeFailure(Error::Code::FormatRejected, "YAML carrier extent differs from target");
       }
 
       auto segments = std::vector<library::TrackSegment>{};
@@ -514,7 +515,7 @@ namespace ao::rt
 
         if (optView->property().sampleRate() != facts.sampleRate)
         {
-          return makeError(Error::Code::FormatRejected, "YAML carrier sample-rate differs from target");
+          return makeFailure(Error::Code::FormatRejected, "YAML carrier sample-rate differs from target");
         }
 
         auto const optSegment = optView->property().segment();
@@ -531,7 +532,7 @@ namespace ao::rt
     {
       if (member.manifest.serialize() != first.manifest.serialize())
       {
-        return makeError(Error::Code::FormatRejected, "Carrier records disagree on file facts");
+        return makeFailure(Error::Code::FormatRejected, "Carrier records disagree on file facts");
       }
 
       auto const& segment = carrierFacts(member).segment;
@@ -543,7 +544,7 @@ namespace ao::rt
       }
       else if (*found != segment)
       {
-        return makeError(Error::Code::FormatRejected, "YAML merge cannot change a stored segment range");
+        return makeFailure(Error::Code::FormatRejected, "YAML merge cannot change a stored segment range");
       }
 
       return {};
@@ -564,7 +565,7 @@ namespace ao::rt
 
         if (!segmentsRes)
         {
-          return std::unexpected{segmentsRes.error()};
+          return makeFailure(segmentsRes.error());
         }
 
         segments = std::move(*segmentsRes);
@@ -722,35 +723,35 @@ namespace ao::rt
 
       if (!mtimeNode.is_map())
       {
-        return makeError(Error::Code::FormatRejected, "Track record.mtime must be a map or null");
+        return makeFailure(Error::Code::FormatRejected, "Track record.mtime must be a map or null");
       }
 
       if (auto res = rejectUnknownFields(mtimeNode, kMtimeFields, "Track record.mtime"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto secondsRes = requireScalarFieldAs<std::int64_t>(mtimeNode, "seconds", "Track record.mtime");
 
       if (!secondsRes)
       {
-        return std::unexpected{secondsRes.error()};
+        return makeFailure(secondsRes.error());
       }
 
       auto nanosecondsRes = requireScalarFieldAs<std::uint32_t>(mtimeNode, "nanoseconds", "Track record.mtime");
 
       if (!nanosecondsRes)
       {
-        return std::unexpected{nanosecondsRes.error()};
+        return makeFailure(nanosecondsRes.error());
       }
 
       auto const mtime = FileTimestamp{.seconds = *secondsRes, .nanoseconds = *nanosecondsRes};
 
       if (!mtime.isNormalized())
       {
-        return makeError(
-          Error::Code::FormatRejected,
-          std::format("Track record.mtime.nanoseconds must be below {}", FileTimestamp::kNanosecondsPerSecond));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Track record.mtime.nanoseconds must be below {}",
+                           FileTimestamp::kNanosecondsPerSecond);
       }
 
       return std::optional<FileTimestamp>{mtime};
@@ -763,16 +764,19 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        return makeError(Error::Code::FormatRejected, uriRes.error().message);
+        return makeFailure(std::move(uriRes.error()), Error::Code::FormatRejected);
       }
 
       auto optFullPathRes = uriRes->resolveOptionalFileUnder(root);
 
       if (!optFullPathRes)
       {
-        auto const& error = optFullPathRes.error();
-        auto const code = error.code == Error::Code::InvalidInput ? Error::Code::FormatRejected : error.code;
-        return makeError(code, error.message);
+        if (auto& error = optFullPathRes.error(); error.code == Error::Code::InvalidInput)
+        {
+          error.code = Error::Code::FormatRejected;
+        }
+
+        return optFullPathRes;
       }
 
       auto const& optFullPath = *optFullPathRes;
@@ -788,10 +792,10 @@ namespace ao::rt
 
       if (fileEc)
       {
-        return makeError(Error::Code::IoError,
-                         std::format("Failed to inspect file '{}': {}",
-                                     utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
-                                     fileEc.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect file '{}': {}",
+                           utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
+                           fileEc.message());
       }
 
       if (!exists)
@@ -818,10 +822,10 @@ namespace ao::rt
 
         if (fileEc)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to read file size for '{}': {}",
-                                       utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
-                                       fileEc.message()));
+          return makeFailure(Error::Code::IoError,
+                             "Failed to read file size for '{}': {}",
+                             utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
+                             fileEc.message());
         }
 
         manifestBuilder.fileSize(fileSize);
@@ -836,10 +840,11 @@ namespace ao::rt
 
         if (!mtimeRes)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to read modification time for '{}': {}",
-                                       utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
-                                       mtimeRes.error().message));
+          return makeFailure(mtimeRes.error(),
+                             Error::Code::IoError,
+                             "Failed to read modification time for '{}': {}",
+                             utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
+                             mtimeRes.error().message);
         }
 
         manifestBuilder.mtime(*mtimeRes);
@@ -860,7 +865,17 @@ namespace ao::rt
         return library::RecordingDate{};
       }
 
-      return library::parseRecordingDate(text);
+      auto parsedRes = library::parseRecordingDate(text);
+
+      if (!parsedRes)
+      {
+        return makeFailure(parsedRes.error(),
+                           Error::Code::FormatRejected,
+                           "Track record.recording-date must be an empty scalar or a canonical "
+                           "YYYY, YYYY-MM, or YYYY-MM-DD date");
+      }
+
+      return parsedRes;
     }
 
     // Strings borrow the document tree through builder preparation. Use the
@@ -873,33 +888,33 @@ namespace ao::rt
       {
         if (auto res = requireMap(entryNode, "Track record.credits[]"); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         if (auto res = rejectUnknownFields(entryNode, kCreditFields, "Track credit"); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         auto nameRes = requireScalarField(entryNode, "name", "Track credit");
 
         if (!nameRes)
         {
-          return std::unexpected{nameRes.error()};
+          return makeFailure(nameRes.error());
         }
 
         auto kindRes = requireScalarField(entryNode, "kind", "Track credit");
 
         if (!kindRes)
         {
-          return std::unexpected{kindRes.error()};
+          return makeFailure(kindRes.error());
         }
 
         auto const optKind = library::parseCreditKind(*kindRes);
 
         if (!optKind)
         {
-          return makeError(Error::Code::FormatRejected, std::format("Unknown credit kind '{}'", *kindRes));
+          return makeFailure(Error::Code::FormatRejected, "Unknown credit kind '{}'", *kindRes);
         }
 
         auto entry = library::CreditView{.name = *nameRes, .kind = *optKind, .role = {}};
@@ -910,7 +925,7 @@ namespace ao::rt
 
           if (!roleRes)
           {
-            return std::unexpected{roleRes.error()};
+            return makeFailure(roleRes.error());
           }
 
           entry.role = *roleRes;
@@ -926,14 +941,14 @@ namespace ao::rt
     {
       if (auto res = requireSequence(creditsNode, "Track record.credits"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto entriesRes = readCreditEntries(creditsNode);
 
       if (!entriesRes)
       {
-        return std::unexpected{entriesRes.error()};
+        return makeFailure(entriesRes.error());
       }
 
       if (auto normalizedRes = library::normalizeCredits(*entriesRes); !normalizedRes)
@@ -960,7 +975,7 @@ namespace ao::rt
         }
       }
 
-      return makeError(Error::Code::FormatRejected, "Track record.title must be a scalar or {clear: true}");
+      return makeFailure(Error::Code::FormatRejected, "Track record.title must be a scalar or {clear: true}");
     }
 
     Result<> validateTrackNestedSchema(ryml::ConstNodeRef const& trackNode)
@@ -988,14 +1003,13 @@ namespace ao::rt
           // raw key reaches the same decision.
           if (isReservedCustomMetadataKey(key))
           {
-            return makeError(
-              Error::Code::FormatRejected, std::format("Track record.custom contains reserved metadata key '{}'", key));
+            return makeFailure(
+              Error::Code::FormatRejected, "Track record.custom contains reserved metadata key '{}'", key);
           }
 
           if (!keys.insert(key).second)
           {
-            return makeError(
-              Error::Code::FormatRejected, std::format("Track record.custom contains duplicate field '{}'", key));
+            return makeFailure(Error::Code::FormatRejected, "Track record.custom contains duplicate field '{}'", key);
           }
         }
       }
@@ -1008,7 +1022,7 @@ namespace ao::rt
       {
         if (auto parsedRes = parseTrackMtime(mtime); !parsedRes)
         {
-          return std::unexpected{parsedRes.error()};
+          return makeFailure(parsedRes.error());
         }
       }
 
@@ -1023,14 +1037,12 @@ namespace ao::rt
 
         if (!textRes)
         {
-          return std::unexpected{textRes.error()};
+          return makeFailure(textRes.error());
         }
 
-        if (auto const parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
+        if (auto parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
         {
-          return makeError(Error::Code::FormatRejected,
-                           "Track record.recording-date must be an empty scalar or a canonical "
-                           "YYYY, YYYY-MM, or YYYY-MM-DD date");
+          return makeFailure(std::move(parsedRes.error()));
         }
       }
 
@@ -1075,31 +1087,31 @@ namespace ao::rt
     {
       if (auto res = requireMap(trackNode, "Track record"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = rejectUnknownFields(trackNode, kTrackFields, "Track record"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = validateTrackNestedSchema(trackNode); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto uriRes = requireScalarField(trackNode, "uri", "Track record");
 
       if (!uriRes)
       {
-        return std::unexpected{uriRes.error()};
+        return makeFailure(uriRes.error());
       }
 
       auto parsedUriRes = parseLibraryUri(*uriRes, "Track record.uri");
 
       if (!parsedUriRes)
       {
-        return std::unexpected{parsedUriRes.error()};
+        return makeFailure(parsedUriRes.error());
       }
 
       auto track = ValidatedTrack{};
@@ -1112,7 +1124,7 @@ namespace ao::rt
 
         if (!segmentRes)
         {
-          return std::unexpected{segmentRes.error()};
+          return makeFailure(segmentRes.error());
         }
 
         track.optSegment = *segmentRes;
@@ -1122,14 +1134,15 @@ namespace ao::rt
       // while supported but absent files remain restorable.
       if (!media::file::File::isSupported(utility::pathFromUtf8(track.uri)))
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Track record.uri '{}' has an unsupported media file extension", track.uri));
+        return makeFailure(
+          Error::Code::FormatRejected, "Track record.uri '{}' has an unsupported media file extension", track.uri);
       }
 
       if (track.optSegment && !isCarrierExtension(track.uri))
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Track record.segment names '{}', which is not a FLAC or WAV carrier", track.uri));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Track record.segment names '{}', which is not a FLAC or WAV carrier",
+                           track.uri);
       }
 
       if (auto const idNode = yaml::findChild(trackNode, "id"); idNode.readable())
@@ -1138,15 +1151,14 @@ namespace ao::rt
 
         if (!yamlIdRes)
         {
-          return std::unexpected{yamlIdRes.error()};
+          return makeFailure(yamlIdRes.error());
         }
 
         track.yamlId = *yamlIdRes;
 
         if (track.yamlId != 0 && !seenYamlIds.insert(track.yamlId).second)
         {
-          return makeError(
-            Error::Code::FormatRejected, std::format("Duplicate track YAML id {} in payload", track.yamlId));
+          return makeFailure(Error::Code::FormatRejected, "Duplicate track YAML id {} in payload", track.yamlId);
         }
       }
 
@@ -1167,11 +1179,10 @@ namespace ao::rt
 
         auto const mixesCarrier = std::ranges::any_of(
           indices, [tracks](std::size_t const index) { return tracks[index].optSegment.has_value(); });
-        return makeError(
-          Error::Code::FormatRejected,
-          mixesCarrier
-            ? std::format("Duplicate canonical track URI '{}' mixes whole-file and carrier records", first.uri)
-            : std::format("Duplicate canonical track URI '{}' in payload", first.uri));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Duplicate canonical track URI '{}' {}",
+                           first.uri,
+                           mixesCarrier ? "mixes whole-file and carrier records" : "in payload");
       }
 
       auto segments = std::vector<library::TrackSegment>{};
@@ -1182,15 +1193,15 @@ namespace ao::rt
 
         if (!optSegment)
         {
-          return makeError(
-            Error::Code::FormatRejected,
-            std::format("Duplicate canonical track URI '{}' mixes whole-file and carrier records", first.uri));
+          return makeFailure(Error::Code::FormatRejected,
+                             "Duplicate canonical track URI '{}' mixes whole-file and carrier records",
+                             first.uri);
         }
 
         if (optSegment->totalFrames != optFirstSegment->totalFrames ||
             optSegment->sampleRate != optFirstSegment->sampleRate)
         {
-          return makeError(Error::Code::FormatRejected, "Carrier records disagree on extent or sample-rate");
+          return makeFailure(Error::Code::FormatRejected, "Carrier records disagree on extent or sample-rate");
         }
 
         segments.push_back(optSegment->segment);
@@ -1232,26 +1243,26 @@ namespace ao::rt
 
       if (!yamlIdRes)
       {
-        return std::unexpected{yamlIdRes.error()};
+        return makeFailure(yamlIdRes.error());
       }
 
       list.yamlId = *yamlIdRes;
 
       if (list.yamlId == 0)
       {
-        return makeError(Error::Code::FormatRejected, "List id 0 is reserved for the root");
+        return makeFailure(Error::Code::FormatRejected, "List id 0 is reserved for the root");
       }
 
       if (!seenYamlIds.insert(list.yamlId).second)
       {
-        return makeError(Error::Code::FormatRejected, std::format("Duplicate list YAML id {} in payload", list.yamlId));
+        return makeFailure(Error::Code::FormatRejected, "Duplicate list YAML id {} in payload", list.yamlId);
       }
 
       auto nameRes = requireScalarField(listNode, "name", "List record");
 
       if (!nameRes)
       {
-        return std::unexpected{nameRes.error()};
+        return makeFailure(nameRes.error());
       }
 
       list.name = *nameRes;
@@ -1266,7 +1277,7 @@ namespace ao::rt
 
         if (!parentIdRes)
         {
-          return std::unexpected{parentIdRes.error()};
+          return makeFailure(parentIdRes.error());
         }
 
         list.yamlParentId = *parentIdRes;
@@ -1278,7 +1289,7 @@ namespace ao::rt
 
         if (!descriptionRes)
         {
-          return std::unexpected{descriptionRes.error()};
+          return makeFailure(descriptionRes.error());
         }
 
         list.description = *descriptionRes;
@@ -1295,7 +1306,7 @@ namespace ao::rt
 
         if (!trackIdRes)
         {
-          return std::unexpected{trackIdRes.error()};
+          return makeFailure(trackIdRes.error());
         }
 
         return ValidatedListOrderIdReference{.yamlId = *trackIdRes};
@@ -1303,12 +1314,12 @@ namespace ao::rt
 
       if (!orderRef.is_map())
       {
-        return makeError(Error::Code::FormatRejected, "List order reference must be a scalar or map");
+        return makeFailure(Error::Code::FormatRejected, "List order reference must be a scalar or map");
       }
 
       if (auto res = rejectUnknownFields(orderRef, kListReferenceFields, "List order reference"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto const trackIdNode = yaml::findChild(orderRef, "id");
@@ -1316,7 +1327,8 @@ namespace ao::rt
 
       if (trackIdNode.readable() == uriNode.readable())
       {
-        return makeError(Error::Code::FormatRejected, "List order reference must contain exactly one of 'id' or 'uri'");
+        return makeFailure(
+          Error::Code::FormatRejected, "List order reference must contain exactly one of 'id' or 'uri'");
       }
 
       auto const ordinalNode = yaml::findChild(orderRef, "ordinal");
@@ -1325,14 +1337,14 @@ namespace ao::rt
       {
         if (ordinalNode.readable())
         {
-          return makeError(Error::Code::FormatRejected, "List order ordinal requires uri");
+          return makeFailure(Error::Code::FormatRejected, "List order ordinal requires uri");
         }
 
         auto trackIdRes = yaml::scalarAs<std::uint32_t>(trackIdNode, "List record.order[].id");
 
         if (!trackIdRes)
         {
-          return std::unexpected{trackIdRes.error()};
+          return makeFailure(trackIdRes.error());
         }
 
         return ValidatedListOrderIdReference{.yamlId = *trackIdRes};
@@ -1342,14 +1354,14 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        return std::unexpected{uriRes.error()};
+        return makeFailure(uriRes.error());
       }
 
       auto normalizedRes = parseLibraryUri(*uriRes, "List record.order[].uri");
 
       if (!normalizedRes)
       {
-        return std::unexpected{normalizedRes.error()};
+        return makeFailure(normalizedRes.error());
       }
 
       auto optOrdinal = std::optional<std::uint16_t>{};
@@ -1360,12 +1372,12 @@ namespace ao::rt
 
         if (!ordinalRes)
         {
-          return std::unexpected{ordinalRes.error()};
+          return makeFailure(ordinalRes.error());
         }
 
         if (*ordinalRes == 0 || *ordinalRes > library::kMaxTrackSegmentOrdinal)
         {
-          return makeError(Error::Code::FormatRejected, "List order ordinal must be between 1 and 99");
+          return makeFailure(Error::Code::FormatRejected, "List order ordinal must be between 1 and 99");
         }
 
         optOrdinal = *ordinalRes;
@@ -1378,7 +1390,7 @@ namespace ao::rt
     {
       if (auto res = requireSequence(orderNode, "List record.order"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       for (auto const& orderRef : orderNode.children())
@@ -1387,7 +1399,7 @@ namespace ao::rt
 
         if (!referenceRes)
         {
-          return std::unexpected{referenceRes.error()};
+          return makeFailure(referenceRes.error());
         }
 
         list.orderReferences.push_back(std::move(*referenceRes));
@@ -1407,7 +1419,7 @@ namespace ao::rt
 
         if (!filterRes)
         {
-          return std::unexpected{filterRes.error()};
+          return makeFailure(filterRes.error());
         }
 
         // A filter that does not parse or compile is kept byte-exactly, as the
@@ -1435,29 +1447,29 @@ namespace ao::rt
     {
       if (auto res = requireMap(listNode, "List record"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = rejectUnknownFields(listNode, kListFields, "List record"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto list = ValidatedList{};
 
       if (auto res = validateListIdentity(listNode, seenYamlIds, list); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = validateListMetadata(listNode, list); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = validateListContents(listNode, list); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return list;
@@ -1470,8 +1482,7 @@ namespace ao::rt
       if (auto const status = std::filesystem::status(path, ec);
           !ec && std::filesystem::exists(status) && !std::filesystem::is_regular_file(status))
       {
-        return makeError(
-          Error::Code::IoError, std::format("Cannot reread '{}': not a regular file", utility::pathToUtf8(path)));
+        return makeFailure(Error::Code::IoError, "Cannot reread '{}': not a regular file", utility::pathToUtf8(path));
       }
 
       auto const filePtr = std::unique_ptr<std::FILE, int (*)(std::FILE*)>{
@@ -1479,8 +1490,7 @@ namespace ao::rt
 
       if (!filePtr)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Failed to open '{}' for rereading", utility::pathToUtf8(path)));
+        return makeFailure(Error::Code::IoError, "Failed to open '{}' for rereading", utility::pathToUtf8(path));
       }
 
       constexpr std::size_t kChunkBytes = 8192;
@@ -1493,8 +1503,7 @@ namespace ao::rt
 
         if (std::ferror(filePtr.get()) != 0 || (count < buffer.size() && !atEnd))
         {
-          return makeError(
-            Error::Code::IoError, std::format("Read error while rereading '{}'", utility::pathToUtf8(path)));
+          return makeFailure(Error::Code::IoError, "Read error while rereading '{}'", utility::pathToUtf8(path));
         }
 
         auto const bytes = std::span<char const>{buffer.data(), count};
@@ -1659,14 +1668,14 @@ namespace ao::rt
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto writableRes = library::WritableMusicLibrary::acquire(_implPtr->ml);
 
     if (!writableRes)
     {
-      return std::unexpected{writableRes.error()};
+      return makeFailure(writableRes.error());
     }
 
     auto transaction = writableRes->writeTransaction();
@@ -1680,7 +1689,7 @@ namespace ao::rt
 
     if (auto commitRes = transaction.commit(); !commitRes)
     {
-      return std::unexpected{commitRes.error()};
+      return makeFailure(commitRes.error());
     }
 
     return reportRes;
@@ -1693,14 +1702,14 @@ namespace ao::rt
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto writableRes = library::WritableMusicLibrary::acquire(_implPtr->ml);
 
     if (!writableRes)
     {
-      return std::unexpected{writableRes.error()};
+      return makeFailure(writableRes.error());
     }
 
     auto transaction = writableRes->writeTransaction();
@@ -1717,8 +1726,11 @@ namespace ao::rt
 
     if (!bufferRes)
     {
-      return makeError(Error::Code::IoError,
-                       std::format("Failed to read '{}': {}", utility::pathToUtf8(path), bufferRes.error().message));
+      return makeFailure(bufferRes.error(),
+                         Error::Code::IoError,
+                         "Failed to read '{}': {}",
+                         utility::pathToUtf8(path),
+                         bufferRes.error().message);
     }
 
     preparedPtr->buffer = std::move(*bufferRes);
@@ -1727,8 +1739,8 @@ namespace ao::rt
     if (auto const parsedRes = yaml::parseInPlace(preparedPtr->tree, preparedPtr->buffer, preparedPtr->yamlErrorState);
         !parsedRes)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Failed to parse '{}': {}", utility::pathToUtf8(path), parsedRes.error().message));
+      return makeFailure(
+        parsedRes.error(), "Failed to parse '{}': {}", utility::pathToUtf8(path), parsedRes.error().message);
     }
 
     // Literal records, including every record written by the exporter, spend none of this allowance.
@@ -1738,16 +1750,15 @@ namespace ao::rt
     if (auto const resolvedRes = yaml::resolve(preparedPtr->tree, preparedPtr->yamlErrorState, kAliasBudget);
         !resolvedRes)
     {
-      return makeError(
-        Error::Code::FormatRejected,
-        std::format("Failed to resolve '{}': {}", utility::pathToUtf8(path), resolvedRes.error().message));
+      return makeFailure(
+        resolvedRes.error(), "Failed to resolve '{}': {}", utility::pathToUtf8(path), resolvedRes.error().message);
     }
 
     auto validationRes = _implPtr->validate(preparedPtr->tree.rootref());
 
     if (!validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     preparedPtr->validated = std::move(*validationRes);
@@ -1788,7 +1799,7 @@ namespace ao::rt
 
     if (!tracksRes)
     {
-      return std::unexpected{tracksRes.error()};
+      return makeFailure(tracksRes.error());
     }
 
     preparedPtr->tracks = std::move(*tracksRes);
@@ -1803,7 +1814,7 @@ namespace ao::rt
 
       if (!prepared._implPtr->matchesTarget(ml.metadataHeader(read), ml.libraryRevision(read)))
       {
-        return makeError(Error::Code::Conflict, "Target library changed after the import preview");
+        return makeFailure(Error::Code::Conflict, "Target library changed after the import preview");
       }
     }
 
@@ -1811,12 +1822,12 @@ namespace ao::rt
 
     if (!matchesRes)
     {
-      return std::unexpected{matchesRes.error()};
+      return makeFailure(matchesRes.error());
     }
 
     if (!*matchesRes)
     {
-      return makeError(Error::Code::Conflict, "Import file changed after its preview was prepared");
+      return makeFailure(Error::Code::Conflict, "Import file changed after its preview was prepared");
     }
 
     return {};
@@ -1950,7 +1961,7 @@ namespace ao::rt
   {
     if (!prepared.matchesTarget(ml.metadataHeader(transaction), transaction.baseRevision()))
     {
-      return makeError(Error::Code::InvalidState, "Target library changed after preparing YAML import");
+      return makeFailure(Error::Code::InvalidState, "Target library changed after preparing YAML import");
     }
 
     auto report = prepared.initialReport;
@@ -1958,7 +1969,7 @@ namespace ao::rt
 
     if (!applyRes)
     {
-      return std::unexpected{applyRes.error()};
+      return makeFailure(applyRes.error());
     }
 
     return report;
@@ -1997,19 +2008,19 @@ namespace ao::rt
   {
     if (auto res = requireMap(root, "YAML root"); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto validated = ValidatedImport{};
 
     if (auto res = validateHeader(root, validated); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     if (auto res = validateLibrary(root, validated); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return validated;
@@ -2021,14 +2032,14 @@ namespace ao::rt
 
     if (!versionNode.readable())
     {
-      return makeError(Error::Code::FormatRejected, "Missing 'version' field in YAML");
+      return makeFailure(Error::Code::FormatRejected, "Missing 'version' field in YAML");
     }
 
     auto versionRes = yaml::scalarAs<std::uint32_t>(versionNode, "version");
 
     if (!versionRes)
     {
-      return std::unexpected{versionRes.error()};
+      return makeFailure(versionRes.error());
     }
 
     // Version 1 is the first version any release writes, so a document of
@@ -2038,18 +2049,18 @@ namespace ao::rt
 
     if (*versionRes > kYamlFormatVersion)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Unsupported YAML version {} (current {}): a newer version of Aobus exported this "
-                                   "document. Import it with that version or a later one; nothing was imported. A "
-                                   "fresh media scan does not recover the tags, lists, and custom fields it holds.",
-                                   *versionRes,
-                                   kYamlFormatVersion));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Unsupported YAML version {} (current {}): a newer version of Aobus exported this "
+                         "document. Import it with that version or a later one; nothing was imported. A "
+                         "fresh media scan does not recover the tags, lists, and custom fields it holds.",
+                         *versionRes,
+                         kYamlFormatVersion);
     }
 
     if (*versionRes != kYamlFormatVersion)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Unsupported YAML version {}, which no Aobus build writes", *versionRes));
+      return makeFailure(
+        Error::Code::FormatRejected, "Unsupported YAML version {}, which no Aobus build writes", *versionRes);
     }
 
     validated.version = *versionRes;
@@ -2063,14 +2074,14 @@ namespace ao::rt
 
     if (!exportModeTextRes)
     {
-      return std::unexpected{exportModeTextRes.error()};
+      return makeFailure(exportModeTextRes.error());
     }
 
     auto optExportMode = parseExportMode(*exportModeTextRes);
 
     if (!optExportMode)
     {
-      return makeError(Error::Code::FormatRejected, std::format("Unknown export-mode '{}'", *exportModeTextRes));
+      return makeFailure(Error::Code::FormatRejected, "Unknown export-mode '{}'", *exportModeTextRes);
     }
 
     validated.payloadMode = *optExportMode;
@@ -2083,12 +2094,12 @@ namespace ao::rt
 
     if (!library.readable())
     {
-      return makeError(Error::Code::FormatRejected, "Missing 'library' section in YAML");
+      return makeFailure(Error::Code::FormatRejected, "Missing 'library' section in YAML");
     }
 
     if (auto res = requireMap(library, "library"); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     if (auto res = rejectUnknownFields(library, kLibraryFields, "library"); !res)
@@ -2103,24 +2114,24 @@ namespace ao::rt
     {
       if (tracks.readable())
       {
-        return makeError(Error::Code::FormatRejected, "library.tracks is forbidden for a list-only payload");
+        return makeFailure(Error::Code::FormatRejected, "library.tracks is forbidden for a list-only payload");
       }
     }
     else
     {
       if (!tracks.readable())
       {
-        return makeError(Error::Code::FormatRejected, "library missing required 'tracks' field");
+        return makeFailure(Error::Code::FormatRejected, "library missing required 'tracks' field");
       }
 
       if (auto res = requireSequence(tracks, "library.tracks"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (auto res = validateTracks(tracks, validated); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -2140,17 +2151,17 @@ namespace ao::rt
 
     if (!lists.readable())
     {
-      return makeError(Error::Code::FormatRejected, "library missing required 'lists' field");
+      return makeFailure(Error::Code::FormatRejected, "library missing required 'lists' field");
     }
 
     if (auto res = requireSequence(lists, "library.lists"); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     if (auto res = validateLists(lists, validated); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return {};
@@ -2171,9 +2182,9 @@ namespace ao::rt
     {
       if (resources.readable())
       {
-        return makeError(
-          Error::Code::FormatRejected,
-          std::format("library.resources is forbidden for a {} payload", exportModeName(validated.payloadMode)));
+        return makeFailure(Error::Code::FormatRejected,
+                           "library.resources is forbidden for a {} payload",
+                           exportModeName(validated.payloadMode));
       }
 
       return {};
@@ -2181,7 +2192,7 @@ namespace ao::rt
 
     if (!resources.readable())
     {
-      return makeError(Error::Code::FormatRejected, "library missing required 'resources' field");
+      return makeFailure(Error::Code::FormatRejected, "library missing required 'resources' field");
     }
 
     if (auto res = requireSequence(resources, "library.resources"); !res)
@@ -2205,23 +2216,23 @@ namespace ao::rt
 
       if (!digestTextRes)
       {
-        return std::unexpected{digestTextRes.error()};
+        return makeFailure(digestTextRes.error());
       }
 
       auto const optDigest = utility::parseSha256Hex(*digestTextRes);
 
       if (!optDigest)
       {
-        return makeError(
-          Error::Code::FormatRejected,
-          std::format("Resource digest '{}' is not 64 lowercase hexadecimal characters", *digestTextRes));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Resource digest '{}' is not 64 lowercase hexadecimal characters",
+                           *digestTextRes);
       }
 
       auto lengthRes = requireScalarFieldAs<std::uint32_t>(rowNode, "length", "Resource record");
 
       if (!lengthRes)
       {
-        return std::unexpected{lengthRes.error()};
+        return makeFailure(lengthRes.error());
       }
 
       // Two rows carrying one digest have no defined meaning at all: they would
@@ -2231,8 +2242,7 @@ namespace ao::rt
              .emplace(*digestTextRes, library::ResourceDescriptor{.digest = *optDigest, .byteLength = *lengthRes})
              .second)
       {
-        return makeError(
-          Error::Code::FormatRejected, std::format("library.resources repeats the digest '{}'", *digestTextRes));
+        return makeFailure(Error::Code::FormatRejected, "library.resources repeats the digest '{}'", *digestTextRes);
       }
     }
 
@@ -2264,9 +2274,9 @@ namespace ao::rt
 
       if (validated.payloadMode != ExportMode::Full)
       {
-        return makeError(
-          Error::Code::FormatRejected,
-          std::format("Track covers are forbidden for a {} payload", exportModeName(validated.payloadMode)));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Track covers are forbidden for a {} payload",
+                           exportModeName(validated.payloadMode));
       }
 
       for (auto const& coverNode : covers.children())
@@ -2275,14 +2285,14 @@ namespace ao::rt
 
         if (!resourceTextRes)
         {
-          return std::unexpected{resourceTextRes.error()};
+          return makeFailure(resourceTextRes.error());
         }
 
         if (!validated.resources.contains(*resourceTextRes))
         {
-          return makeError(
-            Error::Code::FormatRejected,
-            std::format("Track cover names resource '{}', which library.resources does not declare", *resourceTextRes));
+          return makeFailure(Error::Code::FormatRejected,
+                             "Track cover names resource '{}', which library.resources does not declare",
+                             *resourceTextRes);
         }
 
         referenced.insert(*resourceTextRes);
@@ -2295,8 +2305,8 @@ namespace ao::rt
       {
         if (!referenced.contains(digestText))
         {
-          return makeError(Error::Code::FormatRejected,
-                           std::format("library.resources declares '{}', which no track references", digestText));
+          return makeFailure(
+            Error::Code::FormatRejected, "library.resources declares '{}', which no track references", digestText);
         }
       }
     }
@@ -2317,7 +2327,7 @@ namespace ao::rt
 
       if (!trackRes)
       {
-        return std::unexpected{trackRes.error()};
+        return makeFailure(trackRes.error());
       }
 
       uriGroups[trackRes->uri].push_back(validated.tracks.size());
@@ -2353,7 +2363,7 @@ namespace ao::rt
 
       if (!listRes)
       {
-        return std::unexpected{listRes.error()};
+        return makeFailure(listRes.error());
       }
 
       validated.lists.push_back(std::move(*listRes));
@@ -2385,8 +2395,7 @@ namespace ao::rt
       {
         if (!seenAncestors.insert(cursor).second)
         {
-          return makeError(
-            Error::Code::FormatRejected, std::format("List parent graph contains a cycle at YAML id {}", cursor));
+          return makeFailure(Error::Code::FormatRejected, "List parent graph contains a cycle at YAML id {}", cursor);
         }
 
         path.push_back(cursor);
@@ -2424,7 +2433,7 @@ namespace ao::rt
 
       if (!trackRes)
       {
-        return std::unexpected{trackRes.error()};
+        return makeFailure(trackRes.error());
       }
 
       preparedTracks.push_back(std::move(*trackRes));
@@ -2432,7 +2441,7 @@ namespace ao::rt
 
     if (auto res = validatePreparedCarriers(preparedTracks, trackReader, manifestReader, mode); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return preparedTracks;
@@ -2451,7 +2460,7 @@ namespace ao::rt
     {
       if ((optManifest->segmentCount() != 0) != validatedTrack.optSegment.has_value())
       {
-        return makeError(Error::Code::FormatRejected, "YAML whole-file/carrier form conflicts with target");
+        return makeFailure(Error::Code::FormatRejected, "YAML whole-file/carrier form conflicts with target");
       }
 
       optExistingTrackId = findTrack(*optManifest, segmentOrdinal(validatedTrack.optSegment), trackReader);
@@ -2464,7 +2473,7 @@ namespace ao::rt
           validatedTrack.uri, optExistingTrackId, payloadMode, optBuilder, optMediaTrack, trackReader);
         !baselineRes)
     {
-      return std::unexpected{baselineRes.error()};
+      return makeFailure(baselineRes.error());
     }
 
     if (validatedTrack.optSegment && optMediaTrack)
@@ -2473,7 +2482,7 @@ namespace ao::rt
           optMediaTrack->optTotalFrames() != std::optional<std::uint64_t>{facts.totalFrames} ||
           optMediaTrack->builder().property().sampleRate() != facts.sampleRate)
       {
-        return makeError(
+        return makeFailure(
           Error::Code::FormatRejected, "Readable carrier extent or sample-rate differs from YAML segment");
       }
     }
@@ -2487,17 +2496,17 @@ namespace ao::rt
 
     if (auto overlayRes = overlayMetadata(builder, validatedTrack.node); !overlayRes)
     {
-      return std::unexpected{overlayRes.error()};
+      return makeFailure(overlayRes.error());
     }
 
     if (auto overlayRes = overlayTagsAndCustomMetadata(builder, validatedTrack.node); !overlayRes)
     {
-      return std::unexpected{overlayRes.error()};
+      return makeFailure(overlayRes.error());
     }
 
     if (auto overlayRes = overlayTechnicalProperties(builder, validatedTrack.node); !overlayRes)
     {
-      return std::unexpected{overlayRes.error()};
+      return makeFailure(overlayRes.error());
     }
 
     if (validatedTrack.optSegment)
@@ -2507,7 +2516,7 @@ namespace ao::rt
 
     if (auto coversRes = importCovers(validatedTrack.node, resources, builder); !coversRes)
     {
-      return std::unexpected{coversRes.error()};
+      return makeFailure(coversRes.error());
     }
 
     auto manifestBuilder = library::FileManifestBuilder::makeEmpty();
@@ -2515,14 +2524,14 @@ namespace ao::rt
 
     if (!fileFactsRes)
     {
-      return std::unexpected{fileFactsRes.error()};
+      return makeFailure(fileFactsRes.error());
     }
 
     auto snapshotRes = TrackBuilderSnapshot::make(builder);
 
     if (!snapshotRes)
     {
-      return std::unexpected{snapshotRes.error()};
+      return makeFailure(snapshotRes.error());
     }
 
     return PreparedTrack{
@@ -2637,7 +2646,7 @@ namespace ao::rt
 
     if (!coversNode.is_seq())
     {
-      return makeError(Error::Code::FormatRejected, "Track covers must be a sequence");
+      return makeFailure(Error::Code::FormatRejected, "Track covers must be a sequence");
     }
 
     builder.coverArt().clear();
@@ -2653,19 +2662,19 @@ namespace ao::rt
 
       if (!rawTypeRes)
       {
-        return std::unexpected{rawTypeRes.error()};
+        return makeFailure(rawTypeRes.error());
       }
 
       if (*rawTypeRes > static_cast<std::uint32_t>(PictureType::PublisherLogo))
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown cover type {}", *rawTypeRes));
+        return makeFailure(Error::Code::FormatRejected, "Unknown cover type {}", *rawTypeRes);
       }
 
       auto resourceTextRes = requireScalarField(coverNode, "resource", "Track cover");
 
       if (!resourceTextRes)
       {
-        return std::unexpected{resourceTextRes.error()};
+        return makeFailure(resourceTextRes.error());
       }
 
       auto const found = resources.find(*resourceTextRes);
@@ -2698,7 +2707,7 @@ namespace ao::rt
 
       if (!optFullPathRes)
       {
-        return std::unexpected{optFullPathRes.error()};
+        return makeFailure(std::move(optFullPathRes.error()));
       }
 
       if (auto const& optFullPath = *optFullPathRes; optFullPath)
@@ -2707,7 +2716,7 @@ namespace ao::rt
               seedOmittedFileFacts(*optFullPath, !fileSizeNode.readable(), !mtimeNode.readable(), manifestBuilder);
             !seedRes)
         {
-          return std::unexpected{seedRes.error()};
+          return makeFailure(seedRes.error());
         }
       }
     }
@@ -2721,7 +2730,7 @@ namespace ao::rt
 
       if (!fileSizeRes)
       {
-        return std::unexpected{fileSizeRes.error()};
+        return makeFailure(fileSizeRes.error());
       }
 
       sizeChanged = optManifest && *fileSizeRes != optManifest->fileSize();
@@ -2734,7 +2743,7 @@ namespace ao::rt
 
       if (!mtimeRes)
       {
-        return std::unexpected{mtimeRes.error()};
+        return makeFailure(mtimeRes.error());
       }
 
       // The overlay is the rule the preflight already enforced: a map carries
@@ -2769,7 +2778,7 @@ namespace ao::rt
 
         if (!builderRes)
         {
-          return std::unexpected{std::move(builderRes.error())};
+          return makeFailure(std::move(builderRes.error()));
         }
 
         optBuilder = std::move(*builderRes);
@@ -2780,7 +2789,7 @@ namespace ao::rt
     {
       if (auto res = loadFileBaseline(uriStr, payloadMode, optBuilder, optMediaTrack); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -2796,7 +2805,7 @@ namespace ao::rt
 
     if (!optFullPathRes)
     {
-      return std::unexpected{optFullPathRes.error()};
+      return makeFailure(std::move(optFullPathRes.error()));
     }
 
     auto const& optFullPath = *optFullPathRes;
@@ -2936,7 +2945,7 @@ namespace ao::rt
 
           if (!textRes)
           {
-            return std::unexpected{textRes.error()};
+            return makeFailure(textRes.error());
           }
 
           map.stringSetter(builder.metadata(), *textRes);
@@ -2947,7 +2956,7 @@ namespace ao::rt
 
           if (!valueRes)
           {
-            return std::unexpected{valueRes.error()};
+            return makeFailure(valueRes.error());
           }
 
           map.numberSetter(builder.metadata(), *valueRes);
@@ -2974,16 +2983,14 @@ namespace ao::rt
 
       if (!textRes)
       {
-        return std::unexpected{textRes.error()};
+        return makeFailure(textRes.error());
       }
 
       auto parsedRes = decodePortableRecordingDate(*textRes);
 
       if (!parsedRes)
       {
-        return makeError(Error::Code::FormatRejected,
-                         "Track record.recording-date must be an empty scalar or a canonical "
-                         "YYYY, YYYY-MM, or YYYY-MM-DD date");
+        return makeFailure(std::move(parsedRes.error()));
       }
 
       // An empty scalar clears the date; an omitted key preserves it.
@@ -2996,7 +3003,7 @@ namespace ao::rt
 
       if (!entriesRes)
       {
-        return std::unexpected{entriesRes.error()};
+        return makeFailure(entriesRes.error());
       }
 
       // The list replaces the builder's whole list; admission trims and
@@ -3014,7 +3021,7 @@ namespace ao::rt
     {
       if (auto res = requireSequence(tagsNode, "Track record.tags"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       builder.tags().clear();
@@ -3025,7 +3032,7 @@ namespace ao::rt
 
         if (!textRes)
         {
-          return std::unexpected{textRes.error()};
+          return makeFailure(textRes.error());
         }
 
         builder.tags().add(*textRes);
@@ -3036,7 +3043,7 @@ namespace ao::rt
     {
       if (auto res = requireMap(customNode, "Track record.custom"); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       builder.customMetadata().clear();
@@ -3047,7 +3054,7 @@ namespace ao::rt
 
         if (!valueRes)
         {
-          return std::unexpected{valueRes.error()};
+          return makeFailure(valueRes.error());
         }
 
         builder.customMetadata().add(yaml::keyView(it), *valueRes);
@@ -3091,7 +3098,7 @@ namespace ao::rt
 
       if (!codecRes)
       {
-        return std::unexpected{codecRes.error()};
+        return makeFailure(codecRes.error());
       }
 
       if (auto const optCodec = parseAudioCodecName(*codecRes); optCodec)
@@ -3100,7 +3107,7 @@ namespace ao::rt
       }
       else
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown codec '{}'", *codecRes));
+        return makeFailure(Error::Code::FormatRejected, "Unknown codec '{}'", *codecRes);
       }
     }
 
@@ -3116,7 +3123,7 @@ namespace ao::rt
 
           if (!valueRes)
           {
-            return std::unexpected{valueRes.error()};
+            return makeFailure(valueRes.error());
           }
 
           map.u32Setter(builder.property(), *valueRes);
@@ -3127,7 +3134,7 @@ namespace ao::rt
 
           if (!valueRes)
           {
-            return std::unexpected{valueRes.error()};
+            return makeFailure(valueRes.error());
           }
 
           map.u8Setter(builder.property(), *valueRes);
@@ -3164,13 +3171,14 @@ namespace ao::rt
       {
         if (createRes.error().code == Error::Code::ValueTooLarge || createRes.error().code == Error::Code::InvalidInput)
         {
-          return makeError(Error::Code::FormatRejected,
-                           std::format("List YAML id {} cannot be represented in the library: {}",
-                                       importedList.yamlId,
-                                       createRes.error().message));
+          return makeFailure(createRes.error(),
+                             Error::Code::FormatRejected,
+                             "List YAML id {} cannot be represented in the library: {}",
+                             importedList.yamlId,
+                             createRes.error().message);
         }
 
-        return std::unexpected{createRes.error()};
+        return makeFailure(createRes.error());
       }
 
       yamlListIdToNewListId[importedList.yamlId] = *createRes;
@@ -3186,7 +3194,7 @@ namespace ao::rt
     {
       if (auto res = updateListParent(importedList, yamlListIdToNewListId, listWriter, report); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -3262,7 +3270,7 @@ namespace ao::rt
 
     if (auto res = listWriter.update(childId, builder); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return {};

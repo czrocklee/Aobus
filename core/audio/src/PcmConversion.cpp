@@ -98,32 +98,32 @@ namespace ao::audio
         sourceSampleBytes == 0U || destinationSampleBytes == 0U || sourceFrameBytes == 0U ||
         (source.size() % sourceFrameBytes) != 0U)
     {
-      return makeError(Error::Code::InvalidInput, "Invalid PCM conversion format or byte count");
+      return makeFailure(Error::Code::InvalidInput, "Invalid PCM conversion format or byte count");
     }
 
     if (sourceSignalFormat.sampleRate != sourcePcmFormat.sampleRate ||
         sourceSignalFormat.channels != sourcePcmFormat.channels ||
         sourceSignalFormat.speakerMask != sourcePcmFormat.speakerMask)
     {
-      return makeError(Error::Code::InvalidInput, "PCM byte layout and logical signal format do not match");
+      return makeFailure(Error::Code::InvalidInput, "PCM byte layout and logical signal format do not match");
     }
 
     if (!detail::isLosslessPcmEncoding(sourceSignalFormat, sourcePcmFormat.encoding) ||
         !detail::isLosslessPcmEncoding(sourceSignalFormat, destinationEncoding))
     {
-      return makeError(Error::Code::NotSupported, "PCM conversion would lose source precision");
+      return makeFailure(Error::Code::NotSupported, "PCM conversion would lose source precision");
     }
 
     if (sourcePcmFormat.encoding == SampleEncoding::Float32Le && destinationEncoding != SampleEncoding::Float32Le)
     {
-      return makeError(Error::Code::NotSupported, "Float PCM cannot be converted losslessly to integer PCM");
+      return makeFailure(Error::Code::NotSupported, "Float PCM cannot be converted losslessly to integer PCM");
     }
 
     auto const sampleCount = source.size() / sourceSampleBytes;
 
     if (sampleCount > destination.max_size() / destinationSampleBytes)
     {
-      return makeError(Error::Code::ValueTooLarge, "PCM conversion output size overflows the host address space");
+      return makeFailure(Error::Code::ValueTooLarge, "PCM conversion output size overflows the host address space");
     }
 
     destination.resize(sampleCount * destinationSampleBytes);

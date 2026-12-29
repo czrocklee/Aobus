@@ -37,7 +37,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <expected>
 #include <format>
 #include <memory>
 #include <optional>
@@ -623,7 +622,7 @@ namespace ao::rt
           return false;
         }
 
-        return tryCompleteLookahead(pendingPtr, std::unexpected{admittedRes.error()});
+        return tryCompleteLookahead(pendingPtr, makeFailure(admittedRes.error()));
       }
 
       if (pendingLookaheadPtr == pendingPtr)
@@ -714,14 +713,14 @@ namespace ao::rt
     {
       if (!sessionPtr)
       {
-        return makeError(Error::Code::InvalidState, "No active playback sequence");
+        return makeFailure(Error::Code::InvalidState, "No active playback sequence");
       }
 
       auto startRes = transport.startTrack(trackId, sessionPtr->cursor().launchSpec().sourceListId, false);
 
       if (!startRes)
       {
-        return std::unexpected{startRes.error()};
+        return makeFailure(startRes.error());
       }
 
       if (isClosing())
@@ -734,7 +733,7 @@ namespace ao::rt
 
       if (!adoptedRes)
       {
-        return std::unexpected{adoptedRes.error()};
+        return makeFailure(adoptedRes.error());
       }
 
       if (startRes->playbackStarted)
@@ -1389,7 +1388,7 @@ namespace ao::rt
 
     if (!launchSpecRes)
     {
-      return std::unexpected{launchSpecRes.error()};
+      return makeFailure(launchSpecRes.error());
     }
 
     auto candidateSessionRes = PlaybackCursorSession::create(*launchSpecRes,
@@ -1402,14 +1401,14 @@ namespace ao::rt
 
     if (!candidateSessionRes)
     {
-      return std::unexpected{candidateSessionRes.error()};
+      return makeFailure(candidateSessionRes.error());
     }
 
     auto requestRes = playbackRequestForTrack(impl->library, startTrackId);
 
     if (!requestRes)
     {
-      return std::unexpected{requestRes.error()};
+      return makeFailure(requestRes.error());
     }
 
     impl->pendingSessionPtr = std::move(*candidateSessionRes);
@@ -1423,7 +1422,7 @@ namespace ao::rt
     if (!admittedRes)
     {
       impl->pendingSessionPtr.reset();
-      return std::unexpected{admittedRes.error()};
+      return makeFailure(admittedRes.error());
     }
 
     return {};

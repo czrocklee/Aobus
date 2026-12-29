@@ -13,8 +13,6 @@
 
 #include <ryml.hpp>
 
-#include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -30,12 +28,12 @@ namespace ao::uimodel
 
     if (yaml.size() > kLimits.maxFileBytes)
     {
-      return makeError(Error::Code::ValueTooLarge,
-                       std::format("{} layout document '{}' is {} bytes, over the {} byte limit",
-                                   dialect.name,
-                                   sourceName,
-                                   yaml.size(),
-                                   kLimits.maxFileBytes));
+      return makeFailure(Error::Code::ValueTooLarge,
+                         "{} layout document '{}' is {} bytes, over the {} byte limit",
+                         dialect.name,
+                         sourceName,
+                         yaml.size(),
+                         kLimits.maxFileBytes);
     }
 
     auto errorState = yaml::ErrorCallbackState{std::string{sourceName}};
@@ -43,10 +41,11 @@ namespace ao::uimodel
 
     if (auto const parsedRes = yaml::parseInArena(tree, yaml, errorState); !parsedRes)
     {
-      return makeError(
-        Error::Code::FormatRejected,
-        std::format(
-          "Failed to parse {} layout document '{}': {}", dialect.name, sourceName, parsedRes.error().message));
+      return makeFailure(parsedRes.error(),
+                         "Failed to parse {} layout document '{}': {}",
+                         dialect.name,
+                         sourceName,
+                         parsedRes.error().message);
     }
 
     auto deserializedRes = LayoutDocumentYamlSchema{}.deserialize(tree.rootref(), LayoutDocument{});
@@ -55,10 +54,11 @@ namespace ao::uimodel
     {
       // Keep the schema's code: an unsupported version is a different defect
       // from a malformed node, even though both reject the whole candidate.
-      return makeError(
-        deserializedRes.error().code,
-        std::format(
-          "Failed to read {} layout document '{}': {}", dialect.name, sourceName, deserializedRes.error().message));
+      return makeFailure(deserializedRes.error(),
+                         "Failed to read {} layout document '{}': {}",
+                         dialect.name,
+                         sourceName,
+                         deserializedRes.error().message);
     }
 
     auto const document = std::move(*deserializedRes);
@@ -67,14 +67,13 @@ namespace ao::uimodel
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     if (auto validatedRes = requireValidLayout(*preparedRes, schema, dialect); !validatedRes)
     {
-      return makeError(
-        validatedRes.error().code,
-        std::format("{} layout document '{}': {}", dialect.name, sourceName, validatedRes.error().message));
+      return makeFailure(
+        validatedRes.error(), "{} layout document '{}': {}", dialect.name, sourceName, validatedRes.error().message);
     }
 
     return preparedRes;

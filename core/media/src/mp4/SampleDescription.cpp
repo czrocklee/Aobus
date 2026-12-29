@@ -8,7 +8,6 @@
 #include <ao/media/mp4/TrackSelection.h>
 
 #include <cstddef>
-#include <expected>
 #include <span>
 #include <string>
 #include <utility>
@@ -22,7 +21,7 @@ namespace ao::media::mp4
 
     if (!selectionRes)
     {
-      return std::unexpected{selectionRes.error()};
+      return makeFailure(selectionRes.error());
     }
 
     return std::move(selectionRes->sampleEntryType);

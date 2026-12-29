@@ -45,7 +45,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -140,7 +139,7 @@ namespace ao::rt::test
 
       if (!writableRes)
       {
-        co_return std::unexpected{writableRes.error()};
+        co_return makeFailure(writableRes.error());
       }
 
       auto candidates = revalidate({});
@@ -155,7 +154,7 @@ namespace ao::rt::test
 
       if (auto commitRes = transaction.commit(); !commitRes)
       {
-        co_return std::unexpected{commitRes.error()};
+        co_return makeFailure(commitRes.error());
       }
 
       co_return res;
@@ -214,7 +213,7 @@ namespace ao::rt::test
 
             if (auto createRes = writer.create(track, std::move(manifest)); !createRes)
             {
-              return std::unexpected{createRes.error()};
+              return makeFailure(createRes.error());
             }
           }
 
@@ -559,7 +558,7 @@ namespace ao::rt::test
       {
         if (path.filename() == "bad.flac")
         {
-          return makeError(Error::Code::IoError, "injected fingerprint failure");
+          return makeFailure(Error::Code::IoError, "injected fingerprint failure");
         }
 
         return std::optional{fakeIdentity()};
@@ -841,14 +840,14 @@ namespace ao::rt::test
 
       if (!fileRes)
       {
-        return std::unexpected{fileRes.error()};
+        return makeFailure(fileRes.error());
       }
 
       auto payloadRes = fileRes->audioPayload();
 
       if (!payloadRes)
       {
-        return std::unexpected{payloadRes.error()};
+        return makeFailure(payloadRes.error());
       }
 
       return library::readAudioIdentity(payloadRes->bytes, std::move(progress), token);

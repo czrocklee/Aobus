@@ -23,8 +23,8 @@ namespace ao::media::detail
   class MediaException final : public std::exception
   {
   public:
-    MediaException(Error::Code code, std::string message, std::source_location loc = std::source_location::current())
-      : _error{.code = code, .message = std::move(message), .location = loc}
+    explicit MediaException(Error error)
+      : _error{std::move(error)}
     {
     }
 
@@ -35,7 +35,6 @@ namespace ao::media::detail
     Error _error;
   };
 
-  [[noreturn]] void throwMediaError(Error::Code code,
-                                    std::string message,
-                                    std::source_location loc = std::source_location::current());
+  // Always reports FormatRejected. When reclassifying an error, pass its original location.
+  [[noreturn]] void throwMediaError(std::string message, std::source_location loc = std::source_location::current());
 } // namespace ao::media::detail

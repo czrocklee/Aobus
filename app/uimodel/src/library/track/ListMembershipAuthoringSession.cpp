@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
-#include <expected>
 #include <memory>
 #include <span>
 #include <string>
@@ -233,7 +232,7 @@ namespace ao::uimodel
         if (!res)
         {
           statePtr->submitting = false;
-          co_return std::unexpected{res.error()};
+          co_return makeFailure(res.error());
         }
 
         auto completed = std::move(*res);
@@ -331,7 +330,7 @@ namespace ao::uimodel
 
     if (!targetsRes)
     {
-      return std::unexpected{targetsRes.error()};
+      return makeFailure(targetsRes.error());
     }
 
     return ListMembershipAuthoringSession{

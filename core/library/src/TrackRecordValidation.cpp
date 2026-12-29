@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <span>
 #include <string_view>
 #include <tuple>
@@ -54,7 +53,7 @@ namespace ao::library
     if (bytes.empty() || bytes.size() % kSerializedAlignmentBytes != 0 ||
         !utility::bytes::isAligned(bytes.data(), kSerializedAlignmentBytes) || !view.isHotValid())
     {
-      return makeError(Error::Code::CorruptData, "Hot Track record has an invalid structural layout");
+      return makeFailure(Error::Code::CorruptData, "Hot Track record has an invalid structural layout");
     }
 
     auto const* header = utility::layout::view<TrackHotHeader>(bytes);
@@ -63,7 +62,7 @@ namespace ao::library
 
     if (align4(logicalSize) != bytes.size() || !std::ranges::all_of(bytes.subspan(logicalSize), isZero))
     {
-      return makeError(Error::Code::CorruptData, "Hot Track record has a non-canonical size or padding");
+      return makeFailure(Error::Code::CorruptData, "Hot Track record has a non-canonical size or padding");
     }
 
     auto const tagBytes = bytes.subspan(sizeof(TrackHotHeader), tagPayloadBytes);
@@ -76,12 +75,12 @@ namespace ao::library
     {
       if (id == kInvalidDictionaryId)
       {
-        return makeError(Error::Code::CorruptData, "Hot Track record contains an invalid tag ID");
+        return makeFailure(Error::Code::CorruptData, "Hot Track record contains an invalid tag ID");
       }
 
       if (!seenTags.insert(id).second)
       {
-        return makeError(Error::Code::CorruptData, "Hot Track record contains a duplicate tag ID");
+        return makeFailure(Error::Code::CorruptData, "Hot Track record contains a duplicate tag ID");
       }
 
       expectedBloom |= std::uint32_t{1} << (id.raw() & kBloomBitMask);
@@ -89,14 +88,14 @@ namespace ao::library
 
     if (header->tagBloom != expectedBloom)
     {
-      return makeError(Error::Code::CorruptData, "Hot Track record tag bloom does not match its tag IDs");
+      return makeFailure(Error::Code::CorruptData, "Hot Track record tag bloom does not match its tag IDs");
     }
 
     auto const title = view.metadata().title();
 
     if (auto titleRes = detail::validatePersistedLibraryText(title, "Track title"); !titleRes)
     {
-      return std::unexpected{titleRes.error()};
+      return makeFailure(titleRes.error());
     }
 
     return {};
@@ -108,12 +107,12 @@ namespace ao::library
 
     if (!reader.isValid())
     {
-      return makeError(Error::Code::CorruptData, "Cold Track record has a non-canonical structural layout");
+      return makeFailure(Error::Code::CorruptData, "Cold Track record has a non-canonical structural layout");
     }
 
     if (auto const uri = reader.uri(); !detail::isCanonicalLibraryUri(uri))
     {
-      return makeError(Error::Code::CorruptData, "Cold Track record contains a non-canonical library URI");
+      return makeFailure(Error::Code::CorruptData, "Cold Track record contains a non-canonical library URI");
     }
 
     auto const segmentOffset = reader.header().blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::Segment)];
@@ -124,7 +123,7 @@ namespace ao::library
     // admits the bytes so a view can report them.
     if (segmentOffset == 0 && reader.header().duration < TrackDuration::zero())
     {
-      return makeError(Error::Code::CorruptData, "Cold Track record contains a negative duration");
+      return makeFailure(Error::Code::CorruptData, "Cold Track record contains a negative duration");
     }
 
     for (auto const& [keyId, value] : reader.custom())
@@ -133,7 +132,7 @@ namespace ao::library
 
       if (auto valueRes = detail::validatePersistedLibraryText(value, "Custom metadata value"); !valueRes)
       {
-        return std::unexpected{valueRes.error()};
+        return makeFailure(valueRes.error());
       }
     }
 
@@ -168,7 +167,7 @@ namespace ao::library
 
       if (!optDuration || *optDuration != view.property().duration())
       {
-        return makeError(Error::Code::CorruptData, "Segment duration disagrees with its range and hot sample rate");
+        return makeFailure(Error::Code::CorruptData, "Segment duration disagrees with its range and hot sample rate");
       }
     }
 
@@ -179,7 +178,7 @@ namespace ao::library
     {
       if (!validReference(id, true))
       {
-        return makeError(Error::Code::CorruptData, "Track record contains an unresolved metadata dictionary id");
+        return makeFailure(Error::Code::CorruptData, "Track record contains an unresolved metadata dictionary id");
       }
     }
 
@@ -187,7 +186,7 @@ namespace ao::library
     {
       if (!validReference(id, false))
       {
-        return makeError(Error::Code::CorruptData, "Track record contains an unresolved tag dictionary id");
+        return makeFailure(Error::Code::CorruptData, "Track record contains an unresolved tag dictionary id");
       }
     }
 
@@ -198,7 +197,7 @@ namespace ao::library
     {
       if (!validReference(id, true))
       {
-        return makeError(
+        return makeFailure(
           Error::Code::CorruptData, "Track record contains an unresolved work/performance dictionary id");
       }
     }
@@ -207,7 +206,7 @@ namespace ao::library
     {
       if (!validReference(entry.nameId, false) || !validReference(entry.roleId, true))
       {
-        return makeError(Error::Code::CorruptData, "Track record contains an unresolved credit dictionary id");
+        return makeFailure(Error::Code::CorruptData, "Track record contains an unresolved credit dictionary id");
       }
 
       // Dictionary admission already proves scalar UTF-8 and NFC. Credits
@@ -215,7 +214,7 @@ namespace ao::library
       if (!isTrimmedNonEmptyText(dictionary.get(entry.nameId)) ||
           (entry.roleId != kInvalidDictionaryId && !isTrimmedNonEmptyText(dictionary.get(entry.roleId))))
       {
-        return makeError(Error::Code::CorruptData, "Track record contains non-canonical credit text");
+        return makeFailure(Error::Code::CorruptData, "Track record contains non-canonical credit text");
       }
     }
 
@@ -225,7 +224,7 @@ namespace ao::library
 
       if (!validReference(id, false))
       {
-        return makeError(Error::Code::CorruptData, "Track record contains an unresolved custom dictionary id");
+        return makeFailure(Error::Code::CorruptData, "Track record contains an unresolved custom dictionary id");
       }
     }
 

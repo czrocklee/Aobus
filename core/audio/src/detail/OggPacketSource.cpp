@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <span>
 #include <utility>
@@ -23,7 +22,7 @@ namespace ao::audio::detail
 
     if (auto const res = _mappedFile.map(filePath); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto demuxerRes = media::ogg::Demuxer::parse(_mappedFile.bytes());
@@ -32,7 +31,7 @@ namespace ao::audio::detail
     {
       auto error = demuxerRes.error();
       close();
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     _optDemuxer.emplace(std::move(*demuxerRes));

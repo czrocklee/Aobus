@@ -296,7 +296,7 @@ namespace ao::rt::test
             return false;
           }
 
-          return makeError(Error::Code::NotSupported);
+          return makeFailure(Error::Code::NotSupported);
         });
     fakeit::When(Method(backendMock, queryProperty))
       .AlwaysDo(
@@ -323,7 +323,7 @@ namespace ao::rt::test
 
           if (controlFails)
           {
-            return makeError(Error::Code::IoError, "simulated control failure");
+            return makeFailure(Error::Code::IoError, "simulated control failure");
           }
 
           return {};

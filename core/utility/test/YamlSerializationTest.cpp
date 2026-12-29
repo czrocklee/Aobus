@@ -518,7 +518,7 @@ namespace ao::test
         .value("broken",
                0,
                [](ryml::NodeRef /*child*/, std::int32_t /*value*/) -> Result<>
-               { return makeError(Error::Code::InvalidState, "intentional writer failure"); })
+               { return makeFailure(Error::Code::InvalidState, "intentional writer failure"); })
         .scalar("skipped", true);
 
       auto res = std::move(writer).finish();

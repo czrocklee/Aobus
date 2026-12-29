@@ -124,6 +124,7 @@ FILE "C:\old rip\disc.wav" WAVE
     auto const lineRes = parseSheet(std::string{kFile} + "\r\n\rTRACK 01 AUDIO\r\nUNKNOWN\r");
     REQUIRE_FALSE(lineRes);
     CHECK(lineRes.error().message == "CUE line 5: Unknown CUE directive 'UNKNOWN'");
+    CHECK(std::string_view{lineRes.error().location.function_name()}.contains("parseLine"));
   }
 
   TEST_CASE("CUE sheet - recognized metadata repeats within one scope only with the same value")
@@ -175,6 +176,16 @@ FILE "C:\old rip\disc.wav" WAVE
     auto const parsedRes = parseSheet("UNKNOWN\x1B[2J\x7F\n" + std::string{kFile});
     REQUIRE_FALSE(parsedRes);
     CHECK(parsedRes.error().message == "CUE line 1: Unknown CUE directive 'UNKNOWN\\x1B[2J\\x7F'");
+  }
+
+  TEST_CASE("CUE sheet - invalid UTF-8 retains the validator's diagnostic and location")
+  {
+    auto const parsedRes = parseSheet("REM \xFF");
+    REQUIRE_FALSE(parsedRes);
+    CHECK(parsedRes.error().code == Error::Code::InvalidInput);
+    CHECK(parsedRes.error().message == "CUE sheet is not valid UTF-8; save the sheet as UTF-8 and scan again. "
+                                       "Invalid UTF-8 sequence at byte 4");
+    CHECK(std::string_view{parsedRes.error().location.file_name()}.ends_with("UnicodeText.cpp"));
   }
 
   TEST_CASE("CUE sheet - invalid UTF-8 requests an explicit UTF-8 save")

@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <utility>
 
@@ -91,12 +90,13 @@ namespace ao::library::detail
 
       if (creation == Creation::RequireExisting && errorCode == ENOENT)
       {
-        return makeError(Error::Code::NotFound, "Lock file not found");
+        return makeFailure(Error::Code::NotFound, "Lock file not found");
       }
 
-      return makeError(
-        Error::Code::IoError,
-        std::format("Failed to open lock file {}: {}", utility::quoteDiagnosticPath(path), std::strerror(errorCode)));
+      return makeFailure(Error::Code::IoError,
+                         "Failed to open lock file {}: {}",
+                         utility::quoteDiagnosticPath(path),
+                         std::strerror(errorCode));
     }
 
     auto implPtr = std::make_unique<Impl>(descriptor);
@@ -107,13 +107,11 @@ namespace ao::library::detail
 
       if (errorCode == EWOULDBLOCK || errorCode == EAGAIN)
       {
-        return makeError(
-          Error::Code::ResourceBusy, std::format("Lock file {} is held", utility::quoteDiagnosticPath(path)));
+        return makeFailure(Error::Code::ResourceBusy, "Lock file {} is held", utility::quoteDiagnosticPath(path));
       }
 
-      return makeError(
-        Error::Code::IoError,
-        std::format("Failed to lock {}: {}", utility::quoteDiagnosticPath(path), std::strerror(errorCode)));
+      return makeFailure(
+        Error::Code::IoError, "Failed to lock {}: {}", utility::quoteDiagnosticPath(path), std::strerror(errorCode));
     }
 
     return LockFile{std::move(implPtr)};

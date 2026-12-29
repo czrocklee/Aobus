@@ -26,7 +26,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <future>
 #include <semaphore>
 #include <string>
@@ -217,7 +216,7 @@ namespace ao::library::test
                           {
                             if (auto res = physicalDictionary(write).intern(symbols[index]); !res)
                             {
-                              return std::unexpected{std::move(res.error())};
+                              return makeFailure(std::move(res.error()));
                             }
                           }
 

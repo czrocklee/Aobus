@@ -16,7 +16,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <optional>
 #include <span>
@@ -113,7 +112,7 @@ namespace ao::library
   {
     if (!canDescribeResourceByteLength(data.size()))
     {
-      return std::unexpected{detail::oversizedResourceError(data.size())};
+      return makeFailure(detail::oversizedResourceError(data.size()));
     }
 
     return store(
@@ -147,7 +146,7 @@ namespace ao::library
         // Slot is free: this content has not been stored under this key yet.
         if (auto createRes = _writer.create(key.raw(), utility::bytes::view(descriptor)); !createRes)
         {
-          return std::unexpected{createRes.error()};
+          return makeFailure(createRes.error());
         }
 
         return key;
@@ -162,7 +161,7 @@ namespace ao::library
           // a document guessed wrong gets repaired.
           if (auto updateRes = _writer.update(key.raw(), utility::bytes::view(descriptor)); !updateRes)
           {
-            return std::unexpected{updateRes.error()};
+            return makeFailure(updateRes.error());
           }
         }
 
@@ -184,6 +183,6 @@ namespace ao::library
       }
     }
 
-    return makeError(Error::Code::ResourceExhausted, "Resource ID space exhausted");
+    return makeFailure(Error::Code::ResourceExhausted, "Resource ID space exhausted");
   }
 } // namespace ao::library

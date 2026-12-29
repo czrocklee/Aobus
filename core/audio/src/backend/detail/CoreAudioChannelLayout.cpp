@@ -71,7 +71,7 @@ namespace ao::audio::backend::detail
     BackendOpenFailure observationFailure(std::string message)
     {
       return {
-        .error = makeError(Error::Code::InitFailed, std::move(message)).error(),
+        .error = makeError(Error::Code::InitFailed, std::move(message)),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       };
     }
@@ -82,12 +82,11 @@ namespace ao::audio::backend::detail
     {
       return {
         .error = makeError(Error::Code::InitFailed,
-                           std::format("{} returned an invalid ASBD byte extent: expectedBytes={} returnedBytes={}",
-                                       operation,
-                                       sizeof(::AudioStreamBasicDescription),
-                                       bytes),
-                           location)
-                   .error(),
+                           location,
+                           "{} returned an invalid ASBD byte extent: expectedBytes={} returnedBytes={}",
+                           operation,
+                           sizeof(::AudioStreamBasicDescription),
+                           bytes),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       };
     }
@@ -96,8 +95,7 @@ namespace ao::audio::backend::detail
     {
       return {
         .error = makeError(Error::Code::FormatRejected,
-                           "Core Audio observed channel roles cannot carry the canonical source losslessly")
-                   .error(),
+                           "Core Audio observed channel roles cannot carry the canonical source losslessly"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       };
     }

@@ -647,7 +647,7 @@ namespace ao::audio::backend::detail
          optPrevious->format.encoding != native.format.encoding))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire changed PCM mode after stream activation").error(),
+        .error = makeError(Error::Code::FormatRejected, "PipeWire changed PCM mode after stream activation"),
       }};
     }
 
@@ -656,7 +656,7 @@ namespace ao::audio::backend::detail
         native.format.encoding == SampleEncoding::Unknown)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated invalid PCM geometry").error(),
+        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated invalid PCM geometry"),
       }};
     }
 
@@ -665,7 +665,7 @@ namespace ao::audio::backend::detail
     if (!optPositions)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated malformed channel positions").error(),
+        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated malformed channel positions"),
       }};
     }
 
@@ -680,8 +680,7 @@ namespace ao::audio::backend::detail
         (offeredMask != 0U && (optPositions->mask & ~offeredMask) != 0U))
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::FormatRejected, "PipeWire client channel positions conflict with the source").error(),
+        .error = makeError(Error::Code::FormatRejected, "PipeWire client channel positions conflict with the source"),
         .cause =
           exactOffer ? BackendOpenFailure::Cause::OutputFailure : BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};

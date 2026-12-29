@@ -34,15 +34,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <source_location>
 #include <span>
-#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -360,36 +357,34 @@ namespace ao::audio
       {
         auto const& mismatch = *optFormatMismatch;
         // Materialize the owning diagnostic only after returning from libFLAC.
-        detail::throwDecoderError(
-          Error::Code::DecodeFailed,
-          std::format("FLAC frame does not match the stream format: expected {} Hz, {} channels, "
-                      "{} bits per sample, frame declares {} Hz, {} channels, {} bits per sample",
-                      mismatch.expectedFormat.sampleRate,
-                      mismatch.expectedFormat.channels,
-                      mismatch.expectedFormat.precisionBits,
-                      mismatch.frameSampleRate,
-                      mismatch.frameChannels,
-                      mismatch.framePrecisionBits),
-          mismatch.location);
+        detail::throwDecoderError(Error::Code::DecodeFailed,
+                                  mismatch.location,
+                                  "FLAC frame does not match the stream format: expected {} Hz, {} channels, "
+                                  "{} bits per sample, frame declares {} Hz, {} channels, {} bits per sample",
+                                  mismatch.expectedFormat.sampleRate,
+                                  mismatch.expectedFormat.channels,
+                                  mismatch.expectedFormat.precisionBits,
+                                  mismatch.frameSampleRate,
+                                  mismatch.frameChannels,
+                                  mismatch.framePrecisionBits);
       }
 
       if (optFrameDiscontinuity)
       {
         auto const& discontinuity = *optFrameDiscontinuity;
         detail::throwDecoderError(Error::Code::DecodeFailed,
-                                  std::format("FLAC frame does not continue the decoded timeline: expected sample {}, "
-                                              "frame declares sample {}, pending frames {}",
-                                              discontinuity.expectedFrameIndex,
-                                              discontinuity.frameIndex,
-                                              discontinuity.pendingFrames),
-                                  discontinuity.location);
+                                  discontinuity.location,
+                                  "FLAC frame does not continue the decoded timeline: expected sample {}, "
+                                  "frame declares sample {}, pending frames {}",
+                                  discontinuity.expectedFrameIndex,
+                                  discontinuity.frameIndex,
+                                  discontinuity.pendingFrames);
       }
 
       if (optDecodeError)
       {
         detail::throwDecoderError(
-          Error::Code::DecodeFailed,
-          std::string{"FLAC decode error: "} + ::FLAC__StreamDecoderErrorStatusString[*optDecodeError]);
+          Error::Code::DecodeFailed, "FLAC decode error: {}", ::FLAC__StreamDecoderErrorStatusString[*optDecodeError]);
       }
 
       if (optOperationError)
@@ -417,11 +412,9 @@ namespace ao::audio
         return;
       }
 
-      auto error = Error{
-        .code = Error::Code::DecodeFailed,
-        .message = missingSamples ? "FLAC stream ended before the declared sample count" : "FLAC process single failed",
-        .location = std::source_location::current(),
-      };
+      auto error =
+        makeError(Error::Code::DecodeFailed,
+                  missingSamples ? "FLAC stream ended before the declared sample count" : "FLAC process single failed");
 
       if (failedNativeRead)
       {
@@ -540,7 +533,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -614,7 +607,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -644,11 +637,8 @@ namespace ao::audio
           return;
         }
 
-        _implPtr->optOperationError = Error{
-          .code = Error::Code::DecodeFailed,
-          .message = "FLAC flush could not preserve the decode position",
-          .location = std::source_location::current(),
-        };
+        _implPtr->optOperationError =
+          makeError(Error::Code::DecodeFailed, "FLAC flush could not preserve the decode position");
       }
     }
 
@@ -714,7 +704,7 @@ namespace ao::audio
       if (!convertedRes)
       {
         _implPtr->optOperationError = std::move(convertedRes).error();
-        return std::unexpected{*_implPtr->optOperationError};
+        return makeFailure(*_implPtr->optOperationError);
       }
 
       auto block = PcmBlock{
@@ -735,7 +725,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

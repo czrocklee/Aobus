@@ -15,7 +15,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -147,7 +146,7 @@ namespace ao::media::file::test
   {
     if (!_implPtr->fileRes)
     {
-      return std::unexpected{_implPtr->fileRes.error()};
+      return makeFailure(_implPtr->fileRes.error());
     }
 
     auto content = RecordedContent{};
@@ -155,7 +154,7 @@ namespace ao::media::file::test
 
     if (auto const visitRes = _implPtr->fileRes->visit(visitor); !visitRes)
     {
-      return std::unexpected{visitRes.error()};
+      return makeFailure(visitRes.error());
     }
 
     return content;
@@ -165,7 +164,7 @@ namespace ao::media::file::test
   {
     if (!_implPtr->fileRes)
     {
-      return std::unexpected{_implPtr->fileRes.error()};
+      return makeFailure(_implPtr->fileRes.error());
     }
 
     return _implPtr->fileRes->audioPayload();

@@ -19,7 +19,6 @@ extern "C"
 #include <cstdint>
 #include <ctime>
 #include <exception>
-#include <expected>
 #include <format>
 #include <optional>
 #include <string_view>
@@ -122,7 +121,7 @@ namespace ao::audio::backend::detail
 
       if (::pw_core_add_listener(&core, coreListener.get(), &kCoreEvents, &snapshot) < 0)
       {
-        return makeError(Error::Code::InitFailed, "Failed to start PipeWire target lookup");
+        return makeFailure(Error::Code::InitFailed, "Failed to start PipeWire target lookup");
       }
 
       auto const registryPtr = PwRegistryPtr{::pw_core_get_registry(&core, PW_VERSION_REGISTRY, 0)};
@@ -131,7 +130,7 @@ namespace ao::audio::backend::detail
       if (!registryPtr ||
           ::pw_registry_add_listener(registryPtr.get(), registryListener.get(), &kRegistryEvents, &snapshot) < 0)
       {
-        return makeError(Error::Code::InitFailed, "Failed to observe PipeWire target registry");
+        return makeFailure(Error::Code::InitFailed, "Failed to observe PipeWire target registry");
       }
 
       // PipeWire's typed registry handle is an opaque proxy on this connection, not a registry global ID.
@@ -142,21 +141,20 @@ namespace ao::audio::backend::detail
 
       if (snapshot.sequence < 0)
       {
-        return makeError(Error::Code::InitFailed, "Failed to synchronize PipeWire target registry");
+        return makeFailure(Error::Code::InitFailed, "Failed to synchronize PipeWire target registry");
       }
 
       while (!snapshot.done && !snapshot.optProtocolError)
       {
         if (::pw_thread_loop_timed_wait_full(&loop, &deadline) < 0)
         {
-          return makeError(Error::Code::InitFailed, "Timed out waiting for PipeWire target registry");
+          return makeFailure(Error::Code::InitFailed, "Timed out waiting for PipeWire target registry");
         }
       }
 
       if (snapshot.optProtocolError)
       {
-        return makeError(
-          Error::Code::InitFailed, std::format("PipeWire target registry error: {}", *snapshot.optProtocolError));
+        return makeFailure(Error::Code::InitFailed, "PipeWire target registry error: {}", *snapshot.optProtocolError);
       }
 
       if (snapshot.matches.size() != 1)
@@ -180,28 +178,28 @@ namespace ao::audio::backend::detail
 
     if (!optNodeName)
     {
-      return makeError(Error::Code::InvalidInput, "Invalid PipeWire target identity");
+      return makeFailure(Error::Code::InvalidInput, "Invalid PipeWire target identity");
     }
 
     auto serialRes = lookupTargetSerial(core, loop, deadline, *optNodeName);
 
     if (!serialRes)
     {
-      return std::unexpected{std::move(serialRes.error())};
+      return makeFailure(std::move(serialRes.error()));
     }
 
     auto const& optSerial = *serialRes;
 
     if (optSerial && ::pw_properties_set(&properties, PW_KEY_TARGET_OBJECT, std::format("{}", *optSerial).c_str()) < 0)
     {
-      return makeError(Error::Code::InitFailed, "Failed to set PipeWire target object");
+      return makeFailure(Error::Code::InitFailed, "Failed to set PipeWire target object");
     }
 
     if (routingPolicy == OutputRoutingPolicy::Fixed)
     {
       if (!optSerial)
       {
-        return makeError(Error::Code::DeviceNotFound, "PipeWire target has no unique identifiable sink");
+        return makeFailure(Error::Code::DeviceNotFound, "PipeWire target has no unique identifiable sink");
       }
 
       // Refuse native fallback if this object disappears after the snapshot;
@@ -209,13 +207,13 @@ namespace ao::audio::backend::detail
       if (::pw_properties_set(&properties, "node.dont-fallback", "true") < 0 ||
           ::pw_properties_set(&properties, "node.dont-move", "true") < 0)
       {
-        return makeError(Error::Code::InitFailed, "Failed to pin PipeWire stream target");
+        return makeFailure(Error::Code::InitFailed, "Failed to pin PipeWire stream target");
       }
     }
 
     if (exclusive && ::pw_properties_set(&properties, PW_KEY_NODE_EXCLUSIVE, "true") < 0)
     {
-      return makeError(Error::Code::InitFailed, "Failed to set PipeWire exclusive mode");
+      return makeFailure(Error::Code::InitFailed, "Failed to set PipeWire exclusive mode");
     }
 
     return {};

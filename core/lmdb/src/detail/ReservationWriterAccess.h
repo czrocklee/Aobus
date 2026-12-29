@@ -9,7 +9,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <span>
 #include <utility>
@@ -43,7 +42,7 @@ namespace ao::lmdb::detail
 
       if (!reservedRes)
       {
-        return std::unexpected{std::move(reservedRes.error())};
+        return makeFailure(std::move(reservedRes.error()));
       }
 
       auto const [id, bytes] = *reservedRes;
@@ -67,7 +66,7 @@ namespace ao::lmdb::detail
     {
       if (!reservationRes)
       {
-        return std::unexpected{std::move(reservationRes.error())};
+        return makeFailure(std::move(reservationRes.error()));
       }
 
       std::invoke(std::forward<Encoder>(encoder), std::span<std::byte>{*reservationRes});

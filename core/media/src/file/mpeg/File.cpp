@@ -20,7 +20,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
@@ -261,14 +260,14 @@ namespace ao::media::file::mpeg
 
       if (!payloadEndRes)
       {
-        return std::unexpected{payloadEndRes.error()};
+        return makeFailure(payloadEndRes.error());
       }
 
       auto const payloadEnd = *payloadEndRes;
 
       if (payloadEnd <= audioStartOffset)
       {
-        return makeError(Error::Code::CorruptData, "mpeg file has no audio payload");
+        return makeFailure(Error::Code::CorruptData, "mpeg file has no audio payload");
       }
 
       auto const searchBytes = fileBytes.subspan(audioStartOffset, payloadEnd - audioStartOffset);
@@ -276,7 +275,7 @@ namespace ao::media::file::mpeg
 
       if (!optFrame)
       {
-        return makeError(Error::Code::CorruptData, "mpeg file has no complete audio frame");
+        return makeFailure(Error::Code::CorruptData, "mpeg file has no complete audio frame");
       }
 
       auto const frameOffset =
@@ -319,7 +318,7 @@ namespace ao::media::file::mpeg
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     auto builder = detail::ContentBuilder::makeEmpty();
@@ -359,7 +358,7 @@ namespace ao::media::file::mpeg
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     return indexRes->payload;

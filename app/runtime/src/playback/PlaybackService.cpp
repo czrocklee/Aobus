@@ -36,7 +36,6 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
-#include <expected>
 #include <memory>
 #include <source_location>
 #include <string>
@@ -176,7 +175,7 @@ namespace ao::rt
         {
           if (auto const startedRes = succession.playFromView(viewId, startTrackId); !startedRes)
           {
-            return std::unexpected{startedRes.error()};
+            return makeFailure(startedRes.error());
           }
 
           // Admission starts worker preparation but does not establish a new
@@ -435,7 +434,7 @@ namespace ao::rt
           notifySeekSettled(command.onSettled);
         }
 
-        return makeError(Error::Code::InvalidState, "Playback service is closed");
+        return makeFailure(Error::Code::InvalidState, "Playback service is closed");
       }
 
       command.generation = ++commandGenerationCounter;
@@ -540,7 +539,7 @@ namespace ao::rt
 
       if (!res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return {};

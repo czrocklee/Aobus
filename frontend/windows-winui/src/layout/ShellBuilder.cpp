@@ -52,7 +52,6 @@
 #include <winrt/base.h>
 
 #include <algorithm>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -401,7 +400,7 @@ namespace ao::winui::layout
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     auto generation = ShellGeneration{};
@@ -458,14 +457,14 @@ namespace ao::winui::layout
       if (!builtRes)
       {
         _host.discard(std::move(generation));
-        return std::unexpected{builtRes.error()};
+        return makeFailure(builtRes.error());
       }
 
       generation.rootPtr = std::move(builtRes->componentPtr);
 
       if (auto publishedRes = _host.publish(std::move(generation)); !publishedRes)
       {
-        return std::unexpected{publishedRes.error()};
+        return makeFailure(publishedRes.error());
       }
 
       _optLivePreset = preset;
@@ -506,7 +505,7 @@ namespace ao::winui::layout
           showFatalLayoutError(builtRes.error());
         }
 
-        return std::unexpected{builtRes.error()};
+        return makeFailure(builtRes.error());
       }
     }
 

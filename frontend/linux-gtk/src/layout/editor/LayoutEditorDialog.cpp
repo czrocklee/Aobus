@@ -58,7 +58,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -633,7 +632,7 @@ namespace ao::gtk::layout::editor
 
     if (!preparedRes)
     {
-      showPreviewResult(std::unexpected{preparedRes.error()});
+      showPreviewResult(makeFailure(preparedRes.error()));
       return;
     }
 
@@ -681,7 +680,7 @@ namespace ao::gtk::layout::editor
 
     if (!preparedRes)
     {
-      showPreviewResult(std::unexpected{preparedRes.error()});
+      showPreviewResult(makeFailure(preparedRes.error()));
       return;
     }
 
@@ -710,7 +709,7 @@ namespace ao::gtk::layout::editor
 
         if (!strippedRes)
         {
-          showPreviewResult(std::unexpected{strippedRes.error()});
+          showPreviewResult(makeFailure(strippedRes.error()));
           return;
         }
 
@@ -766,7 +765,7 @@ namespace ao::gtk::layout::editor
         notifyPreview();
       }
 
-      showPreviewResult(std::unexpected{preparedRes.error()});
+      showPreviewResult(makeFailure(preparedRes.error()));
       return;
     }
 

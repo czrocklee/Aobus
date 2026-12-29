@@ -24,7 +24,7 @@ namespace ao::uimodel::test
 
     Result<> fails()
     {
-      return makeError(Error::Code::InitFailed, "native attachment failed");
+      return makeFailure(Error::Code::InitFailed, "native attachment failed");
     }
 
     Result<> throws()

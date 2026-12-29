@@ -879,10 +879,10 @@ namespace ao::winui::layout
 
         if (!nodeTemplate)
         {
-          return makeError(Error::Code::NotFound,
-                           std::format("Node '{}' needs the window resource '{}', which the frame does not declare",
-                                       node.id,
-                                       kTreeNodeTemplateKey));
+          return makeFailure(Error::Code::NotFound,
+                             "Node '{}' needs the window resource '{}', which the frame does not declare",
+                             node.id,
+                             kTreeNodeTemplateKey);
         }
 
         return std::make_unique<NavigationTreePaneComponent>(

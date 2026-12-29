@@ -6,7 +6,6 @@
 #include <ao/Error.h>
 #include <ao/utility/Path.h>
 
-#include <expected>
 #include <filesystem>
 #include <system_error>
 
@@ -115,13 +114,13 @@ namespace ao::utility
     if (component.empty() || component != component.filename() || component == "." || component == ".." ||
         component.native().contains(std::filesystem::path::value_type{}))
     {
-      return makeError(Error::Code::InvalidInput, "Expected a single disk filename");
+      return makeFailure(Error::Code::InvalidInput, "Expected a single disk filename");
     }
 
 #ifdef _WIN32
     if (!hasLiteralNameSyntax(component.native()))
     {
-      return makeError(Error::Code::InvalidInput, "Expected a literal Windows disk filename");
+      return makeFailure(Error::Code::InvalidInput, "Expected a literal Windows disk filename");
     }
 
     return isAvailableName(component.native());
@@ -138,12 +137,12 @@ namespace ao::utility
 
     if (hasInvalidNamespaceSpelling(raw, verbatim))
     {
-      return makeError(Error::Code::InvalidInput, "Invalid Windows disk namespace spelling");
+      return makeFailure(Error::Code::InvalidInput, "Invalid Windows disk namespace spelling");
     }
 
     if (verbatim && startsWithAsciiToken(std::wstring_view{raw}.substr(kVerbatim.size()), L"VOLUME{"))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "Windows volume GUID paths are not supported; expected a DOS drive or UNC share");
     }
 
@@ -155,7 +154,7 @@ namespace ao::utility
         (unc && !hasDiskShare(native.substr(2))) ||
         (!plain.is_absolute() && (verbatim || plain.has_root_name() || plain.has_root_directory())))
     {
-      return makeError(Error::Code::InvalidInput, "Expected a Windows disk path");
+      return makeFailure(Error::Code::InvalidInput, "Expected a Windows disk path");
     }
 
     // Validate the input components before absolute() can trim a relative
@@ -177,7 +176,7 @@ namespace ao::utility
         // lexical normalization consume the share, even if it reappears later.
         if (unc && (depth == 0 || (name == L".." && depth == 1)))
         {
-          return makeError(Error::Code::InvalidInput, "Windows disk path crosses its UNC share root");
+          return makeFailure(Error::Code::InvalidInput, "Windows disk path crosses its UNC share root");
         }
 
         if (name == L".." && depth != 0)
@@ -190,7 +189,7 @@ namespace ao::utility
 
       if (!isDiskComponent(name))
       {
-        return makeError(Error::Code::InvalidInput, "Ambiguous Windows disk path component");
+        return makeFailure(Error::Code::InvalidInput, "Ambiguous Windows disk path component");
       }
 
       ++depth;
@@ -210,7 +209,7 @@ namespace ao::utility
 
     if (!spellingRes)
     {
-      return std::unexpected{spellingRes.error()};
+      return makeFailure(spellingRes.error());
     }
 
     if (!spellingRes->is_absolute())
@@ -220,7 +219,7 @@ namespace ao::utility
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, "Cannot determine the current directory: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Cannot determine the current directory: {}", ec.message());
       }
 
       return fileAccessPath(cwd / *spellingRes);
@@ -266,7 +265,7 @@ namespace ao::utility
 
     if (!accessRes)
     {
-      return std::unexpected{accessRes.error()};
+      return makeFailure(accessRes.error());
     }
 
     auto ec = std::error_code{};
@@ -274,8 +273,8 @@ namespace ao::utility
 
     if (ec)
     {
-      return makeError(Error::Code::IoError,
-                       "Failed to resolve disk path '" + pathToUtf8(ordinaryFilePath(path)) + "': " + ec.message());
+      return makeFailure(
+        Error::Code::IoError, "Failed to resolve disk path '{}': {}", pathToUtf8(ordinaryFilePath(path)), ec.message());
     }
 
     return ordinaryFilePath(resolved);

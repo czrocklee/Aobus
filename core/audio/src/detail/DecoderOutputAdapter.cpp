@@ -12,7 +12,6 @@
 #include <ao/audio/SignalFormat.h>
 
 #include <cstddef>
-#include <expected>
 #include <optional>
 #include <span>
 #include <vector>
@@ -29,19 +28,19 @@ namespace ao::audio::detail
   {
     if (!isLosslessPcmEncoding(sourceFormat, nativeEncoding))
     {
-      return makeError(Error::Code::NotSupported, "Decoder native PCM encoding loses source precision");
+      return makeFailure(Error::Code::NotSupported, "Decoder native PCM encoding loses source precision");
     }
 
     auto const outputEncoding = _optRequestedEncoding.value_or(nativeEncoding);
 
     if (!isLosslessPcmEncoding(sourceFormat, outputEncoding))
     {
-      return makeError(Error::Code::NotSupported, "Requested decoder PCM encoding loses source precision");
+      return makeFailure(Error::Code::NotSupported, "Requested decoder PCM encoding loses source precision");
     }
 
     if (isFloatEncoding(nativeEncoding) && !isFloatEncoding(outputEncoding))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::NotSupported, "Decoder PCM adapter cannot convert floating-point output to integer PCM");
     }
 
@@ -66,7 +65,7 @@ namespace ao::audio::detail
           convertPcmEncoding(nativeBytes, _nativeFormat, _sourceFormat, _outputEncoding, _convertedBytes);
         !convertedRes)
     {
-      return std::unexpected{convertedRes.error()};
+      return makeFailure(convertedRes.error());
     }
 
     return std::span<std::byte const>{_convertedBytes};

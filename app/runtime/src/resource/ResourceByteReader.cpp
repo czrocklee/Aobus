@@ -153,7 +153,7 @@ namespace ao::rt
     {
       if (exceedsCeiling(*optBytes))
       {
-        return makeError(Error::Code::ValueTooLarge, "Interactive resource exceeds the encoded-byte limit");
+        return makeFailure(Error::Code::ValueTooLarge, "Interactive resource exceeds the encoded-byte limit");
       }
 
       return optBytes;
@@ -173,7 +173,7 @@ namespace ao::rt
       {
         // The ceiling applies to produced bytes, never the descriptor's length
         // hint. A failed request installs nothing in the disk cache.
-        return makeError(Error::Code::ValueTooLarge, "Interactive resource exceeds the encoded-byte limit");
+        return makeFailure(Error::Code::ValueTooLarge, "Interactive resource exceeds the encoded-byte limit");
       }
 
       context.diskCache.store(context.descriptor.digest, *optBytes);

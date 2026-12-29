@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -136,7 +135,7 @@ namespace ao::library
 
     if (!uriRes)
     {
-      return std::unexpected{uriRes.error()};
+      return makeFailure(uriRes.error());
     }
 
     return validate(std::move(*uriRes));
@@ -148,12 +147,12 @@ namespace ao::library
 
     if (auto const keyRes = validateFileManifestKey(key.bytes()); !keyRes)
     {
-      return std::unexpected{keyRes.error()};
+      return makeFailure(keyRes.error());
     }
 
     if (auto const factsRes = validateManifestFacts(_header); !factsRes)
     {
-      return std::unexpected{factsRes.error()};
+      return makeFailure(factsRes.error());
     }
 
     auto unboundHeader = _header;

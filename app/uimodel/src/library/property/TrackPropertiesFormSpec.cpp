@@ -11,7 +11,6 @@
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/track/TrackAuthoring.h>
 
-#include <expected>
 #include <string_view>
 #include <utility>
 
@@ -54,10 +53,10 @@ namespace ao::uimodel
       case TrackPropertiesFormEditorKind::Number: return parseUint16EditValue(text);
       case TrackPropertiesFormEditorKind::Date: return parseRecordingDateEditValue(text);
       case TrackPropertiesFormEditorKind::ReadonlyText:
-        return makeError(Error::Code::InvalidInput, "A read-only property cannot be edited.");
+        return makeFailure(Error::Code::InvalidInput, "A read-only property cannot be edited.");
     }
 
-    return makeError(Error::Code::InvalidInput, "Unknown track property editor kind.");
+    return makeFailure(Error::Code::InvalidInput, "Unknown track property editor kind.");
   }
 
   Result<> applyTrackPropertiesFieldText(TrackPropertiesFormModel& form,
@@ -73,7 +72,7 @@ namespace ao::uimodel
     if (!valueRes)
     {
       form.restoreFieldEdit(field);
-      return std::unexpected{std::move(valueRes.error())};
+      return makeFailure(std::move(valueRes.error()));
     }
 
     form.setFieldInput(field, std::move(*valueRes));

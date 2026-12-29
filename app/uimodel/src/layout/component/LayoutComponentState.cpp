@@ -20,7 +20,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <functional>
 #include <map>
@@ -41,8 +40,8 @@ namespace ao::uimodel
 
       if (entry.stateVersion != kStateEntryVersion)
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("Unsupported layout component state entry version {}", entry.stateVersion));
+        return makeFailure(
+          Error::Code::NotSupported, "Unsupported layout component state entry version {}", entry.stateVersion);
       }
 
       auto writer = yaml::MapWriter{node};
@@ -57,20 +56,20 @@ namespace ao::uimodel
     {
       if (auto const res = yaml::requireMap(node, context); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto stateVersionRes = yaml::requireScalar<std::uint32_t>(node, "stateVersion", context);
 
       if (!stateVersionRes)
       {
-        return std::unexpected{stateVersionRes.error()};
+        return makeFailure(stateVersionRes.error());
       }
 
       if (*stateVersionRes != kStateEntryVersion)
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("Unsupported layout component state entry version {}", *stateVersionRes));
+        return makeFailure(
+          Error::Code::NotSupported, "Unsupported layout component state entry version {}", *stateVersionRes);
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>({"type", "stateVersion", "baselineHash", "state"});
@@ -83,13 +82,14 @@ namespace ao::uimodel
 
       if (!reader.result())
       {
-        return std::unexpected{reader.result().error()};
+        return makeFailure(reader.result().error());
       }
 
       if (entry.type.empty() || entry.baselineHash.empty())
       {
-        return makeError(
-          Error::Code::FormatRejected, yaml::boundedErrorContext(context) + " type and baselineHash must not be empty");
+        return makeFailure(Error::Code::FormatRejected,
+                           "{} type and baselineHash must not be empty",
+                           yaml::boundedErrorContext(context));
       }
 
       return entry;
@@ -338,8 +338,7 @@ namespace ao::uimodel
   {
     if (document.version != kStateFileVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported layout component state version {}", document.version));
+      return makeFailure(Error::Code::NotSupported, "Unsupported layout component state version {}", document.version);
     }
 
     AO_EXPECTS(!document.preset.empty(), "Layout component state preset id must not be empty");
@@ -359,20 +358,19 @@ namespace ao::uimodel
 
     if (auto const res = yaml::requireMap(node, kContext); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
     if (!versionRes)
     {
-      return std::unexpected{versionRes.error()};
+      return makeFailure(versionRes.error());
     }
 
     if (*versionRes != kStateFileVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported layout component state version {}", *versionRes));
+      return makeFailure(Error::Code::NotSupported, "Unsupported layout component state version {}", *versionRes);
     }
 
     constexpr auto kKeys = std::to_array<std::string_view>({"version", "preset", "components"});
@@ -383,12 +381,12 @@ namespace ao::uimodel
 
     if (!reader.result())
     {
-      return std::unexpected{reader.result().error()};
+      return makeFailure(reader.result().error());
     }
 
     if (document.preset.empty())
     {
-      return makeError(Error::Code::FormatRejected, "Layout component state preset id must not be empty");
+      return makeFailure(Error::Code::FormatRejected, "Layout component state preset id must not be empty");
     }
 
     return document;

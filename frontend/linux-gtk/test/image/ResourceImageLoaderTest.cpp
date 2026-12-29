@@ -57,7 +57,7 @@ namespace ao::gtk::test
 
       if (failNextPtr->exchange(false))
       {
-        co_return makeError(Error::Code::IoError, "injected resource read failure");
+        co_return makeFailure(Error::Code::IoError, "injected resource read failure");
       }
 
       co_return std::optional<std::vector<std::byte>>{};

@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
@@ -48,14 +47,14 @@ namespace ao::rt
 
       if (launchSpec.sourceListId == kInvalidListId || optCurrentTrackId == kInvalidTrackId)
       {
-        return makeError(Error::Code::InvalidInput, "Playback launch requires valid source and track identities");
+        return makeFailure(Error::Code::InvalidInput, "Playback launch requires valid source and track identities");
       }
 
       auto baseSourceRes = sources.acquire(launchSpec.sourceListId);
 
       if (!baseSourceRes)
       {
-        return std::unexpected{baseSourceRes.error()};
+        return makeFailure(baseSourceRes.error());
       }
 
       auto baseSourceLease = std::move(*baseSourceRes);
@@ -68,7 +67,7 @@ namespace ao::rt
 
         if (!filteredRes)
         {
-          return std::unexpected{filteredRes.error()};
+          return makeFailure(filteredRes.error());
         }
 
         projectionSourceLease = std::move(*filteredRes);
@@ -76,12 +75,12 @@ namespace ao::rt
 
       if (auto const optError = sources.sourceError(projectionSourceLease); optError)
       {
-        return std::unexpected{*optError};
+        return makeFailure(*optError);
       }
 
       if (projectionSourceLease->state() == TrackSourceState::Invalidated)
       {
-        return makeError(Error::Code::InvalidState, "Playback source was invalidated during launch");
+        return makeFailure(Error::Code::InvalidState, "Playback source was invalidated during launch");
       }
 
       auto projectionPtr = views.createTransientTrackListProjection(std::move(projectionSourceLease), launchSpec.order);
@@ -89,7 +88,7 @@ namespace ao::rt
 
       if (!optCurrentIndex && !optSavedAnchor)
       {
-        return makeError(Error::Code::NotFound, "Start track is not present in the captured playback projection");
+        return makeFailure(Error::Code::NotFound, "Start track is not present in the captured playback projection");
       }
 
       auto const size = projectionPtr->size();
@@ -386,7 +385,7 @@ namespace ao::rt
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::InvalidInput, "Playback transition requires a valid track identity");
+      return makeFailure(Error::Code::InvalidInput, "Playback transition requires a valid track identity");
     }
 
     auto const leavingTrackId = _cursor.currentTrackId();

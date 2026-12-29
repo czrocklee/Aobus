@@ -20,7 +20,6 @@
 #include <bitset>
 #include <chrono>
 #include <cstdint>
-#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -189,7 +188,7 @@ namespace ao::gtk::layout
       APP_LOG_ERROR("Metadata undo failed: {}", replyRes.error().message);
       auto error = replyRes.error();
       clearPending();
-      co_return std::unexpected{std::move(error)};
+      co_return makeFailure(std::move(error));
     }
 
     auto res = Result<>{};
@@ -198,12 +197,13 @@ namespace ao::gtk::layout
     {
       case rt::AuthoringStatus::Applied:
       case rt::AuthoringStatus::NoOp: break;
-      case rt::AuthoringStatus::Busy: co_return makeError(Error::Code::ResourceBusy, "Metadata undo is currently busy");
+      case rt::AuthoringStatus::Busy:
+        co_return makeFailure(Error::Code::ResourceBusy, "Metadata undo is currently busy");
       case rt::AuthoringStatus::Stale:
-        res = makeError(Error::Code::InvalidState, "Library changed before metadata undo could be applied");
+        res = makeFailure(Error::Code::InvalidState, "Library changed before metadata undo could be applied");
         break;
       case rt::AuthoringStatus::Unavailable:
-        res = makeError(Error::Code::InvalidState, "Metadata undo is currently unavailable");
+        res = makeFailure(Error::Code::InvalidState, "Metadata undo is currently unavailable");
         break;
     }
 

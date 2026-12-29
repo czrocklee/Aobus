@@ -735,13 +735,13 @@ namespace ao::rt::test
         if (_gate.owner.isCurrent())
         {
           _gate.ranOnOwner = true;
-          return makeError(Error::Code::InvalidState, "Alias derivation ran on the owner");
+          return makeFailure(Error::Code::InvalidState, "Alias derivation ran on the owner");
         }
 
         if (_gate.active.exchange(true))
         {
           _gate.overlap.store(true);
-          return makeError(Error::Code::InvalidState, "Concurrent alias derivation");
+          return makeFailure(Error::Code::InvalidState, "Concurrent alias derivation");
         }
 
         _gate.barrier.wait();
@@ -916,7 +916,7 @@ namespace ao::rt::test
         if (++_calls.derivations == 2)
         {
           output = {"incomplete"};
-          return makeError(_failure, "Transform unavailable");
+          return makeFailure(_failure, "Transform unavailable");
         }
 
         output = {text == "周杰倫" ? "zhoujielun" : "zhouxun"};

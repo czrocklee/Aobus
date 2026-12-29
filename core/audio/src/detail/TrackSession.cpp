@@ -16,7 +16,6 @@
 #include <ao/utility/StrongTypeFormatter.h>
 
 #include <chrono>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -78,7 +77,7 @@ namespace ao::audio::detail
     }
     catch (DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -119,7 +118,7 @@ namespace ao::audio::detail
     }
     catch (DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

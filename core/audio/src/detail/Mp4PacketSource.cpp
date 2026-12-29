@@ -13,7 +13,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <numeric>
 #include <optional>
@@ -29,7 +28,7 @@ namespace ao::audio::detail
 
     if (auto const res = _mappedFile.map(filePath); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto demuxerRes = media::mp4::Demuxer::parse(_mappedFile.bytes(), sampleEntry);
@@ -38,7 +37,7 @@ namespace ao::audio::detail
     {
       auto error = demuxerRes.error();
       close();
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     _optDemuxer.emplace(std::move(*demuxerRes));
@@ -56,14 +55,14 @@ namespace ao::audio::detail
   {
     if (!_optDemuxer)
     {
-      return makeError(Error::Code::SeekFailed, "MP4 packet source is not open");
+      return makeFailure(Error::Code::SeekFailed, "MP4 packet source is not open");
     }
 
     auto const effectiveTimescale = timescale(fallbackTimescale);
 
     if (effectiveTimescale == 0)
     {
-      return makeError(Error::Code::SeekFailed, "Timescale is 0");
+      return makeFailure(Error::Code::SeekFailed, "Timescale is 0");
     }
 
     auto const targetTime = durationToSamples(offset, effectiveTimescale);

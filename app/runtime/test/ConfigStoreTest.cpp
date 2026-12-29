@@ -5,6 +5,7 @@
 
 #include "testing/TestFixtureSupport.h"
 #include <ao/Error.h>
+#include <ao/yaml/RymlAdapter.h>
 #include <ao/yaml/Serialization.h>
 
 #include <catch2/catch_message.hpp>
@@ -133,14 +134,16 @@ unprotected:
 
     struct RejectingYamlSchema final
     {
+      std::string reason = "intentional schema rejection";
+
       Result<> serialize(ryml::NodeRef /*node*/, State const& /*state*/) const
       {
-        return makeError(Error::Code::InvalidState, "intentional schema rejection");
+        return makeFailure(Error::Code::InvalidState, reason);
       }
 
       Result<State> deserialize(ryml::ConstNodeRef /*node*/, State const& /*seed*/) const
       {
-        return makeError(Error::Code::FormatRejected, "intentional schema rejection");
+        return makeFailure(Error::Code::FormatRejected, reason);
       }
     };
 
@@ -397,7 +400,7 @@ unprotected:
 
       REQUIRE_FALSE(loadedRes);
       CHECK(loadedRes.error().code == Error::Code::FormatRejected);
-      CHECK(loadedRes.error().message.contains("owned"));
+      CHECK(loadedRes.error().message.starts_with("Failed to deserialize config group 'owned': "));
       CHECK(target.count == 99);
       CHECK(target.name == "unchanged");
       CHECK(target.enabled);
@@ -428,6 +431,23 @@ unprotected:
     }
   }
 
+  TEST_CASE("ConfigStore - serialization errors bound the group and reason independently at UTF-8 boundaries")
+  {
+    constexpr std::size_t kAsciiCutoff = yaml::kMaximumErrorContextBytes - std::string_view{"..."}.size();
+    auto store = ConfigStore{ConfigStore::NoLocation{}};
+    auto const groupPrefix = std::string(kAsciiCutoff - 1, 'g');
+    auto const reasonPrefix = std::string(kAsciiCutoff - 2, 'r');
+    auto const group = groupPrefix + "\xC3\xA9-tail";
+    auto const schema = RejectingYamlSchema{.reason = reasonPrefix + "\xE2\x82\xAC-tail"};
+
+    auto const res = store.save(group, State{}, schema);
+
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidState);
+    CHECK(res.error().message == "Failed to serialize config group '" + groupPrefix + "...': " + reasonPrefix + "...");
+    CHECK(std::string_view{res.error().location.file_name()}.ends_with("ConfigStoreTest.cpp"));
+  }
+
   TEST_CASE("ConfigStore - batch saves are atomic across schemas")
   {
     auto const tempDir = ao::test::TempDir{};
@@ -443,7 +463,8 @@ unprotected:
 
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::InvalidState);
-      CHECK(res.error().message.contains("broken"));
+      CHECK(res.error().message == "Failed to serialize config group 'broken': intentional schema rejection");
+      CHECK(std::string_view{res.error().location.file_name()}.ends_with("ConfigStoreTest.cpp"));
       CHECK(ao::test::readFile(configPath) == originalContents);
     }
 

@@ -23,7 +23,6 @@
 #include <winrt/base.h>
 
 #include <cstdint>
-#include <format>
 #include <functional>
 #include <optional>
 #include <span>
@@ -121,14 +120,14 @@ namespace ao::winui::layout
           element.Style(*optStyle);
           return {};
         case StyleResolution::MissingKey:
-          return makeError(Error::Code::NotFound,
-                           std::format("styleKey '{}' does not name a Style in the window resources", plan.key));
+          return makeFailure(
+            Error::Code::NotFound, "styleKey '{}' does not name a Style in the window resources", plan.key);
         case StyleResolution::IncompatibleTarget:
-          return makeError(Error::Code::FormatRejected,
-                           std::format("styleKey '{}' targets '{}', which does not accept a {}",
-                                       plan.key,
-                                       optTarget ? toString(*optTarget) : std::string_view{"<unknown>"},
-                                       toString(plan.elementKind)));
+          return makeFailure(Error::Code::FormatRejected,
+                             "styleKey '{}' targets '{}', which does not accept a {}",
+                             plan.key,
+                             optTarget ? toString(*optTarget) : std::string_view{"<unknown>"},
+                             toString(plan.elementKind));
         case StyleResolution::NoStyleAuthored: return {};
       }
 
@@ -237,10 +236,10 @@ namespace ao::winui::layout
   {
     if (!isElementKind(element, kind))
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Component '{}' constructs an element that is not the {} its schema entry declares",
-                                   node.type,
-                                   toString(kind)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Component '{}' constructs an element that is not the {} its schema entry declares",
+                         node.type,
+                         toString(kind));
     }
 
     if (auto const optPlan = planStyleLookup(node, kind); optPlan)

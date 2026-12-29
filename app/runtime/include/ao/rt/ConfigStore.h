@@ -119,7 +119,7 @@ namespace ao::rt
 
       if (!candidateRes)
       {
-        return std::unexpected{std::move(candidateRes.error())};
+        return makeFailure(std::move(candidateRes.error()));
       }
 
       return serializeCandidate(*candidateRes);
@@ -138,7 +138,7 @@ namespace ao::rt
     {
       if (auto const res = ensureLoaded(); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto const child = _root.rootref()[yaml::toCsubstr(group)];
@@ -152,7 +152,7 @@ namespace ao::rt
       {
         if (auto const res = refuseNewerGroup(group, Schema::kVersion); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
       }
 
@@ -160,7 +160,7 @@ namespace ao::rt
 
       if (!deserializedRes)
       {
-        return std::unexpected{withGroupContext(deserializedRes.error(), "deserialize", group)};
+        return groupFailure(deserializedRes.error(), "deserialize", group);
       }
 
       value = std::move(*deserializedRes);
@@ -168,7 +168,7 @@ namespace ao::rt
     }
 
   private:
-    static Error withGroupContext(Error error, std::string_view operation, std::string_view group);
+    static std::unexpected<Error> groupFailure(Error const& error, std::string_view operation, std::string_view group);
     Result<> checkGroupReplacement(std::string_view group) const;
 
     /// Fails as `NotSupported`, and remembers @p group, when its stored `version` exceeds @p currentVersion.
@@ -201,7 +201,7 @@ namespace ao::rt
 
       if (auto const res = schema.serialize(output, value); !res)
       {
-        return std::unexpected{withGroupContext(res.error(), "serialize", group)};
+        return groupFailure(res.error(), "serialize", group);
       }
 
       if constexpr (ProtectedConfigSchema<Schema, T>)
@@ -222,7 +222,7 @@ namespace ao::rt
 
       if (!candidateRes)
       {
-        return std::unexpected{candidateRes.error()};
+        return makeFailure(candidateRes.error());
       }
 
       auto candidate = std::move(*candidateRes);
@@ -239,7 +239,7 @@ namespace ao::rt
 
       if (!serializedRes)
       {
-        return std::unexpected{std::move(serializedRes.error())};
+        return makeFailure(std::move(serializedRes.error()));
       }
 
       return candidate;
@@ -252,7 +252,7 @@ namespace ao::rt
 
       if (!candidateRes)
       {
-        return std::unexpected{std::move(candidateRes.error())};
+        return makeFailure(std::move(candidateRes.error()));
       }
 
       return commitCandidate(std::move(*candidateRes));

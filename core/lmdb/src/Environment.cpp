@@ -14,9 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -100,8 +98,7 @@ namespace ao::lmdb
 
       if ((flags & ~kSupported) != 0)
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Unsupported LMDB environment flags {:#x}", flags & ~kSupported));
+        return makeFailure(Error::Code::InvalidInput, "Unsupported LMDB environment flags {:#x}", flags & ~kSupported);
       }
 
       return {};
@@ -122,7 +119,7 @@ namespace ao::lmdb
   {
     if (auto res = admitFlags(options.flags); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto envPtr = EnvPtr{};
@@ -130,7 +127,7 @@ namespace ao::lmdb
 
     if (auto res = resultFromCode("mdb_env_create", createCode); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     // Without a pin, mdb_env_open adopts the persisted map size. Only then can
@@ -144,7 +141,7 @@ namespace ao::lmdb
                            ::mdb_env_set_mapsize(envPtr.get(), static_cast<std::size_t>(options.pinnedMapBytes)));
           !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -153,7 +150,7 @@ namespace ao::lmdb
       if (auto res = resultFromCode("mdb_env_set_maxdbs", ::mdb_env_set_maxdbs(envPtr.get(), options.maxDatabases));
           !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -163,7 +160,7 @@ namespace ao::lmdb
             resultFromCode("mdb_env_set_maxreaders", ::mdb_env_set_maxreaders(envPtr.get(), options.maxReaders));
           !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -176,7 +173,7 @@ namespace ao::lmdb
     {
       if (auto res = detail::prepareEnvironmentDataFile(path); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -188,14 +185,14 @@ namespace ao::lmdb
           resultFromCode("mdb_env_open", ::mdb_env_open(envPtr.get(), nativeUtf8.c_str(), options.flags, options.mode));
         !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     if (!readOnly && !pinned)
     {
       if (auto res = applyCapacityPolicy(envPtr.get(), options.capacity); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -206,7 +203,7 @@ namespace ao::lmdb
 
       if (auto res = resultFromCode("mdb_reader_check", ::mdb_reader_check(envPtr.get(), &cleared)); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 

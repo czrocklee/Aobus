@@ -61,7 +61,7 @@ namespace ao::audio::backend::detail
     std::unexpected<BackendOpenFailure> malformedMap(char const* context)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, context).error(),
+        .error = makeError(Error::Code::InitFailed, context),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -71,7 +71,7 @@ namespace ao::audio::backend::detail
                                                           "no lossless slot mapping is available")
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, message).error(),
+        .error = makeError(Error::Code::FormatRejected, message),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }

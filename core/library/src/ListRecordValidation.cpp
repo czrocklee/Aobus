@@ -12,7 +12,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <span>
 #include <string_view>
@@ -27,7 +26,7 @@ namespace ao::library
 
     if (!view.isValid())
     {
-      return makeError(Error::Code::CorruptData, "List record has a non-canonical structural layout");
+      return makeFailure(Error::Code::CorruptData, "List record has a non-canonical structural layout");
     }
 
     auto const* header = utility::layout::view<ListHeader>(bytes);
@@ -36,7 +35,7 @@ namespace ao::library
     if (header->nameLength > kMaxTextLength || header->descLength > kMaxTextLength ||
         header->filterLength > kMaxTextLength)
     {
-      return makeError(Error::Code::CorruptData, "List record contains a text field above the product limit");
+      return makeFailure(Error::Code::CorruptData, "List record contains a text field above the product limit");
     }
 
     for (auto const& [text, context] : {
@@ -46,13 +45,13 @@ namespace ao::library
     {
       if (auto textRes = detail::validatePersistedLibraryText(text, context); !textRes)
       {
-        return std::unexpected{textRes.error()};
+        return makeFailure(textRes.error());
       }
     }
 
     if (auto filterRes = detail::validatePersistedLibraryUtf8(view.filter(), "List filter"); !filterRes)
     {
-      return std::unexpected{filterRes.error()};
+      return makeFailure(filterRes.error());
     }
 
     auto seen = std::unordered_set<std::uint32_t>{};
@@ -62,12 +61,12 @@ namespace ao::library
     {
       if (trackId == kInvalidTrackId)
       {
-        return makeError(Error::Code::CorruptData, "List record contains the reserved Track id zero");
+        return makeFailure(Error::Code::CorruptData, "List record contains the reserved Track id zero");
       }
 
       if (!seen.insert(trackId.raw()).second)
       {
-        return makeError(Error::Code::CorruptData, "List record contains a duplicate saved-order Track id");
+        return makeFailure(Error::Code::CorruptData, "List record contains a duplicate saved-order Track id");
       }
     }
 

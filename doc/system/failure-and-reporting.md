@@ -23,7 +23,9 @@ When composing lower operations:
 
 ## Recoverable `Error` semantics
 
-`ao::Error` (`core/utility/include/ao/Error.h`) carries a scoped `Error::Code`, diagnostic `message`, and cold-path `location` (`std::source_location` captured by `makeError()` for logging only, never persisted or shown to users). `Error::Code` numeric values are in-process only and must never be persisted without an explicit versioned format mapping.
+`ao::Error` (`core/utility/include/ao/Error.h`) carries a scoped `Error::Code`, diagnostic `message`, and cold-path `location` (`std::source_location` captured at the failure site for logging only, never persisted or shown to users). `Error::Code` numeric values are in-process only and must never be persisted without an explicit versioned format mapping.
+
+Adding context preserves the original code and location. A boundary that reclassifies a failure keeps its location: for example, the MP4 demuxer reports an invalid atom as `FormatRejected` but retains the atom reader's diagnostic site. See [error handling](../development/coding-style.md#error-handling) for the factory calls.
 
 Most enumerators are self-descriptive (`NotFound`, `DeviceNotFound`, `InvalidInput`, `InitFailed`, `DecodeFailed`, `SeekFailed`, `NotSupported`, `InvalidState`, `Conflict`, `ValueTooLarge`, `Generic`); preserve these boundaries where codes overlap:
 

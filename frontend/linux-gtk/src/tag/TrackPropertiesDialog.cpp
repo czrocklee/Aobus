@@ -50,7 +50,6 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <span>
 #include <string>
@@ -355,7 +354,7 @@ namespace ao::gtk
 
     if (!sessionRes)
     {
-      return std::unexpected{sessionRes.error()};
+      return makeFailure(sessionRes.error());
     }
 
     auto session = std::move(*sessionRes);
@@ -369,7 +368,7 @@ namespace ao::gtk
 
     if (!session.isCurrent())
     {
-      return makeError(Error::Code::InvalidState, "The library changed while Track Properties was opening");
+      return makeFailure(Error::Code::InvalidState, "The library changed while Track Properties was opening");
     }
 
     _optEditSession.emplace(std::move(session));
