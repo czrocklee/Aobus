@@ -12,6 +12,7 @@
 #include <ao/i18n/TuiMessageId.h>
 #include <ao/i18n/WinUiMessageId.h>
 #include <ao/utility/ScopedRegistration.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -835,6 +836,31 @@ namespace ao::i18n::test
       catalogRes->format(SharedMessageId::PilotTrackCount, {{"count", std::numeric_limits<std::uint64_t>::max()}});
     REQUIRE_FALSE(oversizedRes);
     CHECK(oversizedRes.error().code == Error::Code::InvalidInput);
+  }
+
+  TEST_CASE("MessageCatalog - malformed UTF-8 arguments retain the validator's location")
+  {
+    auto const catalogRes = MessageCatalog::create("en");
+    REQUIRE(catalogRes);
+
+    constexpr auto kInvalid = std::string_view{"\xFF"};
+    auto const validationRes = utility::validateUtf8(kInvalid);
+    REQUIRE_FALSE(validationRes);
+    auto const origin = validationRes.error().location;
+
+    auto const nameRes = catalogRes->format(SharedMessageId::PilotGreeting, {{kInvalid, "A"}});
+    REQUIRE_FALSE(nameRes);
+    CHECK(nameRes.error().code == Error::Code::InvalidInput);
+    CHECK(nameRes.error().message == "Message argument name is not valid UTF-8");
+    CHECK(std::string_view{nameRes.error().location.file_name()} == origin.file_name());
+    CHECK(nameRes.error().location.line() == origin.line());
+
+    auto const textRes = catalogRes->format(SharedMessageId::PilotGreeting, {{"name", kInvalid}});
+    REQUIRE_FALSE(textRes);
+    CHECK(textRes.error().code == Error::Code::InvalidInput);
+    CHECK(textRes.error().message == "Message argument 'name' is not valid UTF-8");
+    CHECK(std::string_view{textRes.error().location.file_name()} == origin.file_name());
+    CHECK(textRes.error().location.line() == origin.line());
   }
 
   TEST_CASE("MessageCatalog - one published catalog formats concurrently", "[concurrency]")

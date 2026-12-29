@@ -80,6 +80,40 @@ namespace ao::test
       CHECK(res.error().location.line() == origin.line());
     }
 
+    SECTION("Reclassification can keep or replace the message without moving the failure site")
+    {
+      auto const origin = std::source_location::current();
+      auto error = makeError(Error::Code::InvalidInput, "bad {field}", origin);
+
+      auto const plainRes = Result<>{makeFailure(error, Error::Code::CorruptData, std::string{"invalid {record}"})};
+      REQUIRE_FALSE(plainRes);
+      CHECK(plainRes.error().code == Error::Code::CorruptData);
+      CHECK(plainRes.error().message == "invalid {record}");
+      CHECK(plainRes.error().location.line() == origin.line());
+
+      auto const formattedRes =
+        Result<>{makeFailure(error, Error::Code::FormatRejected, "line {:02}: {}", 3, error.message)};
+      REQUIRE_FALSE(formattedRes);
+      CHECK(formattedRes.error().code == Error::Code::FormatRejected);
+      CHECK(formattedRes.error().message == "line 03: bad {field}");
+      CHECK(formattedRes.error().location.line() == origin.line());
+      CHECK(error.code == Error::Code::InvalidInput);
+
+      auto const borrowedRes = Result<>{makeFailure(std::as_const(error), Error::Code::IoError)};
+      REQUIRE_FALSE(borrowedRes);
+      CHECK(borrowedRes.error().code == Error::Code::IoError);
+      CHECK(borrowedRes.error().message == "bad {field}");
+      CHECK(borrowedRes.error().location.line() == origin.line());
+      CHECK(error.code == Error::Code::InvalidInput);
+      CHECK(error.message == "bad {field}");
+
+      auto const movedRes = Result<>{makeFailure(std::move(error), Error::Code::DecodeFailed)};
+      REQUIRE_FALSE(movedRes);
+      CHECK(movedRes.error().code == Error::Code::DecodeFailed);
+      CHECK(movedRes.error().message == "bad {field}");
+      CHECK(movedRes.error().location.line() == origin.line());
+    }
+
     SECTION("Result<T> integration with makeFailure")
     {
       auto const fn = [] -> Result<int> { return makeFailure(Error::Code::InvalidState, "Bad state"); };

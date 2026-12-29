@@ -354,9 +354,13 @@ namespace ao::rt::test
     for (auto const listId : std::array{invalidParentId, invalidChildId})
     {
       auto const lease = ao::test::requireValue(cache.acquire(listId));
+      auto const optError = cache.sourceError(lease);
+      REQUIRE(optError);
       auto const res = cache.orderableTrackIds(lease);
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::InvalidState);
+      CHECK(std::string_view{res.error().location.file_name()} == optError->location.file_name());
+      CHECK(res.error().location.line() == optError->location.line());
       CHECK(res.error().message.contains("List " + std::to_string(invalidParentId.raw()) + " stored filter"));
     }
 

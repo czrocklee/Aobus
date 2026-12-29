@@ -23,6 +23,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 
@@ -431,6 +432,7 @@ namespace ao::tui::test
       auto const res = controller.revealPlayingTrack(TrackId{999999}, rt::kAllTracksListId);
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::NotFound);
+      CHECK(std::string_view{res.error().location.file_name()}.ends_with("WorkspaceService.cpp"));
       CHECK(res.error().message == "Could not locate the current track in the library");
     }
 

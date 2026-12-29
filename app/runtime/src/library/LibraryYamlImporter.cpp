@@ -155,11 +155,8 @@ namespace ao::rt
     {
       if (error.code == Error::Code::InvalidInput || error.code == Error::Code::ValueTooLarge)
       {
-        return makeFailure(Error::Code::FormatRejected,
-                           error.location,
-                           "{} cannot be represented in the library: {}",
-                           context,
-                           error.message);
+        return makeFailure(
+          error, Error::Code::FormatRejected, "{} cannot be represented in the library: {}", context, error.message);
       }
 
       return makeFailure(std::move(error));
@@ -268,7 +265,7 @@ namespace ao::rt
       if (!parsedRes)
       {
         return makeFailure(
-          Error::Code::FormatRejected, parsedRes.error().location, "{}: {}", context, parsedRes.error().message);
+          parsedRes.error(), Error::Code::FormatRejected, "{}: {}", context, parsedRes.error().message);
       }
 
       return std::string{parsedRes->value()};
@@ -767,9 +764,7 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        auto& error = uriRes.error();
-        error.code = Error::Code::FormatRejected;
-        return makeFailure(std::move(error));
+        return makeFailure(std::move(uriRes.error()), Error::Code::FormatRejected);
       }
 
       auto optFullPathRes = uriRes->resolveOptionalFileUnder(root);
@@ -845,8 +840,8 @@ namespace ao::rt
 
         if (!mtimeRes)
         {
-          return makeFailure(Error::Code::IoError,
-                             mtimeRes.error().location,
+          return makeFailure(mtimeRes.error(),
+                             Error::Code::IoError,
                              "Failed to read modification time for '{}': {}",
                              utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
                              mtimeRes.error().message);
@@ -870,7 +865,17 @@ namespace ao::rt
         return library::RecordingDate{};
       }
 
-      return library::parseRecordingDate(text);
+      auto parsedRes = library::parseRecordingDate(text);
+
+      if (!parsedRes)
+      {
+        return makeFailure(parsedRes.error(),
+                           Error::Code::FormatRejected,
+                           "Track record.recording-date must be an empty scalar or a canonical "
+                           "YYYY, YYYY-MM, or YYYY-MM-DD date");
+      }
+
+      return parsedRes;
     }
 
     // Strings borrow the document tree through builder preparation. Use the
@@ -1035,11 +1040,9 @@ namespace ao::rt
           return makeFailure(textRes.error());
         }
 
-        if (auto const parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
+        if (auto parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
         {
-          return makeFailure(Error::Code::FormatRejected,
-                             "Track record.recording-date must be an empty scalar or a canonical "
-                             "YYYY, YYYY-MM, or YYYY-MM-DD date");
+          return makeFailure(std::move(parsedRes.error()));
         }
       }
 
@@ -1723,8 +1726,8 @@ namespace ao::rt
 
     if (!bufferRes)
     {
-      return makeFailure(Error::Code::IoError,
-                         bufferRes.error().location,
+      return makeFailure(bufferRes.error(),
+                         Error::Code::IoError,
                          "Failed to read '{}': {}",
                          utility::pathToUtf8(path),
                          bufferRes.error().message);
@@ -2987,9 +2990,7 @@ namespace ao::rt
 
       if (!parsedRes)
       {
-        return makeFailure(Error::Code::FormatRejected,
-                           "Track record.recording-date must be an empty scalar or a canonical "
-                           "YYYY, YYYY-MM, or YYYY-MM-DD date");
+        return makeFailure(std::move(parsedRes.error()));
       }
 
       // An empty scalar clears the date; an omitted key preserves it.
@@ -3170,8 +3171,8 @@ namespace ao::rt
       {
         if (createRes.error().code == Error::Code::ValueTooLarge || createRes.error().code == Error::Code::InvalidInput)
         {
-          return makeFailure(Error::Code::FormatRejected,
-                             createRes.error().location,
+          return makeFailure(createRes.error(),
+                             Error::Code::FormatRejected,
                              "List YAML id {} cannot be represented in the library: {}",
                              importedList.yamlId,
                              createRes.error().message);

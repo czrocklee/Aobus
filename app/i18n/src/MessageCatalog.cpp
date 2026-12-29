@@ -515,14 +515,15 @@ namespace ao::i18n
 
       if (auto const validRes = utility::validateUtf8(argument.name); !validRes)
       {
-        return makeFailure(Error::Code::InvalidInput, "Message argument name is not valid UTF-8");
+        return makeFailure(validRes.error(), Error::Code::InvalidInput, "Message argument name is not valid UTF-8");
       }
 
       if (auto const* text = std::get_if<std::string_view>(&argument.value); text != nullptr)
       {
         if (auto const validRes = utility::validateUtf8(*text); !validRes)
         {
-          return makeFailure(Error::Code::InvalidInput, "Message argument '{}' is not valid UTF-8", argument.name);
+          return makeFailure(
+            validRes.error(), Error::Code::InvalidInput, "Message argument '{}' is not valid UTF-8", argument.name);
         }
       }
 

@@ -141,8 +141,9 @@ namespace ao::tui
 
       if (targetRes.error().code == Error::Code::NotFound && !_library.snapshot().containsTrack(trackId))
       {
-        return makeFailure(
-          Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
+        return makeFailure(targetRes.error().code,
+                           chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView),
+                           targetRes.error().location);
       }
 
       return makeFailure(formatNavigationFailedError(targetRes.error()));

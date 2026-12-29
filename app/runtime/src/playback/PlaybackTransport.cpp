@@ -302,8 +302,8 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        return makeFailure(Error::Code::CorruptData,
-                           uriRes.error().location,
+        return makeFailure(uriRes.error(),
+                           Error::Code::CorruptData,
                            "track {} contains an invalid library URI: {}",
                            trackId.raw(),
                            uriRes.error().message);

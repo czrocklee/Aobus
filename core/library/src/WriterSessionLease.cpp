@@ -22,8 +22,8 @@ namespace ao::library::detail
 
     if (!lockRes && lockRes.error().code == Error::Code::ResourceBusy)
     {
-      return makeFailure(Error::Code::Conflict,
-                         lockRes.error().location,
+      return makeFailure(lockRes.error(),
+                         Error::Code::Conflict,
                          "Library already has a writable process or an initialization in progress: {}",
                          utility::quoteDiagnosticPath(databasePath));
     }

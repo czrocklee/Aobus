@@ -1318,7 +1318,10 @@ namespace ao::cli
       // truncated image nor spends a file the user already had at that path.
       if (auto const writtenRes = utility::writeAtomically(path, utility::bytes::stringView(bytes)); !writtenRes)
       {
-        throwCommandError(Error::Code::IoError, "failed to write resource output: {}", utility::pathToUtf8(path));
+        throwCommandError(makeError(Error::Code::IoError,
+                                    writtenRes.error().location,
+                                    "failed to write resource output: {}",
+                                    utility::pathToUtf8(path)));
       }
 
       printResourceExport(id, path, bytes.size(), cli.io());

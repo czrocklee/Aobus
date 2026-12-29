@@ -373,8 +373,9 @@ namespace ao::uimodel
       if (orderRes.error().code == Error::Code::InvalidState)
       {
         return makeFailure(
-          Error::Code::InvalidState,
-          std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable)});
+          orderRes.error().code,
+          std::string{i18n::requiredText(textCatalog, i18n::SharedMessageId::ListOrderAuthoringUnavailable)},
+          orderRes.error().location);
       }
 
       return makeFailure(orderRes.error());

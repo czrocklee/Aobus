@@ -59,8 +59,8 @@ namespace ao::audio
 
       if (auto const mapRes = mappedFile.map(filePath); !mapRes)
       {
-        return makeFailure(Error::Code::IoError,
-                           mapRes.error().location,
+        return makeFailure(mapRes.error(),
+                           Error::Code::IoError,
                            "Failed to map '{}': {}",
                            utility::pathToUtf8(filePath),
                            mapRes.error().message);
@@ -72,7 +72,8 @@ namespace ao::audio
       {
         if (sampleEntryTypeRes.error().code == Error::Code::NotFound)
         {
-          return makeFailure(Error::Code::NotSupported,
+          return makeFailure(sampleEntryTypeRes.error(),
+                             Error::Code::NotSupported,
                              "MP4 container in '{}' has no supported audio track",
                              utility::pathToUtf8(filePath));
         }

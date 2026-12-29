@@ -1117,8 +1117,8 @@ namespace ao::library
 
         if (auto validationRes = validateSerializedTrackReferences(hotPayload, coldPayload, dictionary); !validationRes)
         {
-          return makeFailure(Error::Code::CorruptData,
-                             validationRes.error().location,
+          return makeFailure(validationRes.error(),
+                             Error::Code::CorruptData,
                              "Track {} failed persisted validation: {}",
                              *hotIdRes,
                              validationRes.error().message);
@@ -1185,8 +1185,8 @@ namespace ao::library
 
       if (auto validationRes = validateSerializedList(payload); !validationRes)
       {
-        return makeFailure(Error::Code::CorruptData,
-                           validationRes.error().location,
+        return makeFailure(validationRes.error(),
+                           Error::Code::CorruptData,
                            "List {} failed persisted validation: {}",
                            id,
                            validationRes.error().message);

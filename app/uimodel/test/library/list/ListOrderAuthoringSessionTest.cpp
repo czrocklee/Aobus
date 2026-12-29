@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -241,6 +242,7 @@ namespace ao::uimodel::test
     REQUIRE_FALSE(sessionRes);
     CHECK(sessionRes.error().code == Error::Code::InvalidState);
     CHECK(sessionRes.error().message == "Library authoring is unavailable.");
+    CHECK(std::string_view{sessionRes.error().location.file_name()}.ends_with("LibraryWriteLane.cpp"));
 
     REQUIRE(fixture.executor.tryDrainUntil([&completedPtr] { return completedPtr->load(); }));
     REQUIRE(future.get());

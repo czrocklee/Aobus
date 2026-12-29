@@ -143,7 +143,7 @@ namespace ao::rt
     if (auto const optError = sourceError(lease); optError)
     {
       return makeFailure(
-        Error::Code::InvalidState, "{}; fix the filter before editing the saved order", optError->message);
+        *optError, Error::Code::InvalidState, "{}; fix the filter before editing the saved order", optError->message);
     }
 
     auto trackIds = std::vector<TrackId>{};

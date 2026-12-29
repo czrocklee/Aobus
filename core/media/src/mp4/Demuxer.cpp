@@ -960,11 +960,11 @@ namespace ao::media::mp4
       auto sampleToChunk = std::vector<SampleToChunkEntry>{};
       auto timeToSample = std::vector<TimeToSampleEntry>{};
 
-      auto const selectionRes = findAudioTrack(root, targetFormat);
+      auto selectionRes = findAudioTrack(root, targetFormat);
 
       if (!selectionRes)
       {
-        return makeFailure(Error::Code::FormatRejected, selectionRes.error().message, selectionRes.error().location);
+        return makeFailure(std::move(selectionRes.error()), Error::Code::FormatRejected);
       }
 
       auto const& track = selectionRes->track;

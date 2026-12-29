@@ -48,6 +48,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <span>
 #include <string>
 #include <string_view>
@@ -526,7 +527,9 @@ namespace ao::winui
 
     if (!stateRes || stateRes->listId == kInvalidListId)
     {
-      return makeFailure(Error::Code::InvalidState, resourceString("NoListActive"));
+      return makeFailure(Error::Code::InvalidState,
+                         resourceString("NoListActive"),
+                         stateRes ? std::source_location::current() : stateRes.error().location);
     }
 
     auto const specs = visibleColumnSpecs(stateRes->presentation, _columnLayouts.layoutForList(stateRes->listId));
@@ -557,7 +560,9 @@ namespace ao::winui
 
     if (!stateRes || stateRes->listId == kInvalidListId)
     {
-      return makeFailure(Error::Code::InvalidState, resourceString("NoListActive"));
+      return makeFailure(Error::Code::InvalidState,
+                         resourceString("NoListActive"),
+                         stateRes ? std::source_location::current() : stateRes.error().location);
     }
 
     auto specs = visibleColumnSpecs(stateRes->presentation, _columnLayouts.layoutForList(stateRes->listId));

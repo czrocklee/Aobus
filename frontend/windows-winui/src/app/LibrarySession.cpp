@@ -856,10 +856,8 @@ namespace ao::winui
       return;
     }
 
-    callback(Error{
-      .code = outcome.optError ? outcome.optError->code : Error::Code::FormatRejected,
-      .message = std::move(message),
-    });
+    callback(outcome.optError ? makeError(outcome.optError->code, std::move(message), outcome.optError->location)
+                              : makeError(Error::Code::FormatRejected, std::move(message)));
   }
 
   void LibrarySession::reportStatus(std::string status)

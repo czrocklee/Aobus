@@ -152,11 +152,31 @@ namespace ao
     return makeFailure(makeError(code, fmt, std::forward<Args>(args)...));
   }
 
+  inline std::unexpected<Error> makeFailure(Error error, Error::Code code)
+  {
+    return makeFailure(code, std::move(error.message), error.location);
+  }
+
+  inline std::unexpected<Error> makeFailure(Error const& error, Error::Code code, std::string message)
+  {
+    return makeFailure(code, std::move(message), error.location);
+  }
+
+  template<typename... Args>
+    requires(sizeof...(Args) > 0)
+  inline std::unexpected<Error> makeFailure(Error const& error,
+                                            Error::Code code,
+                                            std::format_string<Args...> fmt,
+                                            Args&&... args)
+  {
+    return makeFailure(code, error.location, fmt, std::forward<Args>(args)...);
+  }
+
   // Adding context must keep the original failure's code and diagnostic site.
   template<typename... Args>
     requires(sizeof...(Args) > 0)
   inline std::unexpected<Error> makeFailure(Error const& error, std::format_string<Args...> fmt, Args&&... args)
   {
-    return makeFailure(error.code, error.location, fmt, std::forward<Args>(args)...);
+    return makeFailure(error, error.code, fmt, std::forward<Args>(args)...);
   }
 } // namespace ao
