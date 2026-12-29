@@ -181,7 +181,13 @@ Press `g` or run `:goto`, then press a case-sensitive key below. You can also ch
 
 The [commands](#command-aliases) without `focused` use the playing track. Artist applies an exact, case-sensitive filter. Album, Composer and Work open unfiltered **All Tracks** and reveal the track in its group. After a successful metadata jump, **Tracks** has keyboard focus and an open **Detail** sidebar stays visible. Use `{` and `}` for neighboring groups. These jumps leave playback and saved presentation preferences unchanged.
 
-A dash marks an unavailable action. The Command Palette shows the reason when you highlight an unavailable metadata command. On narrow screens, the field name replaces a long description; the category distinguishes playback from the focused track. Artist, Composer and Work require the corresponding field. Work groups use both composer and work, ignoring case. Tracks with a work but no composer form a separate group for that work. The menu captures each track when it opens. If the cursor moves, playback changes (including a replay of the same track), or the captured metadata changes, reopen the menu to refresh the affected actions.
+Artist, Composer and Work require the corresponding field. Work groups use both composer and work, ignoring case. Tracks with a work but no composer form a separate group for that work.
+
+A dash marks an unavailable action. The Command Palette explains missing tracks and fields when you highlight a metadata command. The TUI checks the Artist filter when you run the command, not during preview. If the filter is too long, the view stays unchanged.
+
+The menu captures both tracks when it opens. When you choose a track action, its target must match the captured track. For playback, the source list and playback occurrence must also match. Replaying the same track starts a new occurrence. Metadata actions check the captured fields too, but `t` can locate a renamed track. Reopen the menu to refresh a stale target.
+
+On narrow screens, the Command Palette may show only the field name. If the category and shortcut are both clipped, type the full command, for example `:composer` for playback or `:focused composer` for the cursor.
 
 ### Quick Filter and Command Palette keys
 
