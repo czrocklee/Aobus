@@ -163,6 +163,12 @@ namespace ao::tui
       return;
     }
 
+    if (action == CommandAction::RevealCurrentTrack && !_library.isTrackInLibrary(_goTo.nowPlaying.trackId))
+    {
+      _goTo.nowPlaying = {};
+      return;
+    }
+
     if (auto const optMetadata = goToMetadata(action); optMetadata)
     {
       auto& captured = optMetadata->focused ? _goTo.focused : _goTo.nowPlaying;

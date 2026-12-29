@@ -6,6 +6,7 @@
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "tui/command/Command.h"
 #include "tui/command/GoToMenu.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
@@ -459,6 +460,92 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("EventController - a playing track can be revealed after a rename but not after deletion")
+  {
+    auto fixture = EventControllerFixture{};
+    auto const forward = fixture.addList("Forward");
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    prepareSeekablePlayback(fixture, library);
+    auto& runtime = fixture.runtime;
+    auto const target = currentPlayback(fixture).transport.nowPlaying.trackId;
+    enterQuickFilter(events, "Second");
+    openList(library, forward);
+    REQUIRE(library.navigateHistory(false));
+    REQUIRE(library.canNavigateForward());
+    REQUIRE(library.filterDraft() == "Second");
+    auto const browsing = library.focusedTrackId();
+    REQUIRE(browsing != kInvalidTrackId);
+    REQUIRE(browsing != target);
+    library.toggleVisualSelection();
+    press(events, 'g');
+    REQUIRE(canActivateGoTo(events.goToMenuState(), CommandAction::RevealCurrentTrack));
+
+    SECTION("The playing track's title is not its identity")
+    {
+      rt::test::updateRuntimeTrack(
+        *fixture.runtimeOwnerPtr,
+        target,
+        [](library::test::TrackSpec& spec) { spec.title = "Renamed"; },
+        [&] { fixture.executor->drain(); });
+      press(events, 't');
+      CHECK(fixture.shell.overlay() == Overlay::None);
+      CHECK(library.focusedTrackId() == target);
+      CHECK(lastNotification(fixture) == "Revealed Renamed");
+    }
+
+    SECTION("A menu opened before deletion cannot reveal the track after publication")
+    {
+      REQUIRE(rt::test::runRuntimeTask(runtime, fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(target)));
+      fixture.executor->drain();
+      REQUIRE(currentPlayback(fixture).transport.nowPlaying.trackId == target);
+      press(events, 't');
+      CHECK(fixture.shell.overlay() == Overlay::GoTo);
+      CHECK_FALSE(canActivateGoTo(events.goToMenuState(), CommandAction::RevealCurrentTrack));
+    }
+
+    SECTION("A committed deletion precedes projection refresh")
+    {
+      auto const menu = GENERATE(true, false);
+      CAPTURE(menu);
+      library.setFilterDraft({.text = "unfinished"});
+      auto const before = runtime.workspace().snapshot();
+      std::int32_t reveals = 0;
+      auto const sub =
+        runtime.playback().events().onRevealTrackRequested([&](rt::PlaybackRevealTrackRequest const&) { ++reveals; });
+      rt::test::inspectBeforePublication(
+        runtime,
+        *fixture.executor,
+        fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(target),
+        [&]
+        {
+          REQUIRE_FALSE(runtime.library().snapshot().containsTrack(target));
+          REQUIRE(currentPlayback(fixture).transport.nowPlaying.trackId == target);
+
+          if (menu)
+          {
+            press(events, 't');
+            CHECK(fixture.shell.overlay() == Overlay::GoTo);
+            CHECK_FALSE(canActivateGoTo(events.goToMenuState(), CommandAction::RevealCurrentTrack));
+          }
+          else
+          {
+            REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+            enterCommand(events, "current");
+            CHECK(lastNotification(fixture) == "Could not locate the current track in the library");
+          }
+
+          CHECK(runtime.workspace().snapshot() == before);
+          CHECK(library.isVisualSelectionActive());
+          CHECK(library.markedIds() == std::unordered_set{browsing});
+          CHECK(library.filterDraft() == "unfinished");
+        });
+      CHECK(reveals == (menu ? 0 : 1));
+      REQUIRE(library.navigateHistory(true));
+      CHECK(library.currentListId() == forward);
+    }
+  }
+
   TEST_CASE("EventController - current returns to the playback list even when the track is visible elsewhere")
   {
     auto fixture = EventControllerFixture{};
@@ -653,6 +740,11 @@ namespace ao::tui::test
     SECTION("Empty projection after materialization")
     {
       REQUIRE(runtime.views().setFilter(view, R"($title = "Second")"));
+    }
+
+    SECTION("The installed projection still contains the deleted row")
+    {
+      remaining.push_back(first);
     }
 
     SECTION("A surviving row replaces the out-of-bounds cursor")

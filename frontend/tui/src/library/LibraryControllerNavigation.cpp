@@ -18,6 +18,7 @@
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/WorkspaceSnapshot.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
 #include <ao/uimodel/library/track/TrackNavigation.h>
@@ -55,6 +56,11 @@ namespace ao::tui
     }
   } // namespace
 
+  bool LibraryController::isTrackInLibrary(TrackId const trackId) const
+  {
+    return trackId != kInvalidTrackId && _library.snapshot().containsTrack(trackId);
+  }
+
   Result<std::string> LibraryController::revealTrack(TrackId const trackId,
                                                      rt::ViewId const preferredViewId,
                                                      ListId const preferredListId)
@@ -65,7 +71,7 @@ namespace ao::tui
         Error::Code::InvalidInput, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoCurrentTrack));
     }
 
-    if (!_library.snapshot().containsTrack(trackId))
+    if (!isTrackInLibrary(trackId))
     {
       return makeFailure(
         Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
@@ -127,6 +133,20 @@ namespace ao::tui
     }
 
     auto const previousActiveView = _workspace.snapshot().activeViewId;
+
+    // Before publication the source can still admit a deleted track and commit a history step.
+    if (auto const snapshot = _library.snapshot();
+        snapshot.revision() > _library.changes().appliedRevision() && !snapshot.containsTrack(trackId))
+    {
+      if (previousActiveView == _activeViewId && containsTrackId(trackId) && refreshKeepingSelection())
+      {
+        publishSelection();
+      }
+
+      return makeFailure(
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
+    }
+
     auto const targetRes = _workspace.navigateToTrackSource(
       trackId, sourceListId, [this](ListId const listId) { return presentationForList(listId); });
 
@@ -138,7 +158,7 @@ namespace ao::tui
         recoverWorkspaceView();
       }
 
-      if (targetRes.error().code == Error::Code::NotFound && !_library.snapshot().containsTrack(trackId))
+      if (targetRes.error().code == Error::Code::NotFound && !isTrackInLibrary(trackId))
       {
         return makeFailure(targetRes.error().code,
                            chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView),
@@ -211,7 +231,7 @@ namespace ao::tui
 
   Result<> LibraryController::revealTrackGroup(TrackId const trackId, rt::BuiltinPreset const preset)
   {
-    if (trackId == kInvalidTrackId || !_library.snapshot().containsTrack(trackId))
+    if (!isTrackInLibrary(trackId))
     {
       return makeFailure(Error::Code::NotFound, "Cannot reveal an unavailable track's group");
     }

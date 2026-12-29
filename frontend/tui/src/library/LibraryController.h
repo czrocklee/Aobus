@@ -136,6 +136,7 @@ namespace ao::tui
 
     std::string jumpToAdjacentSection(std::int32_t delta);
     std::string selectSection(std::int32_t sectionIndex);
+    bool isTrackInLibrary(TrackId trackId) const;
     Result<std::string> revealTrack(TrackId trackId,
                                     rt::ViewId preferredViewId = rt::kInvalidViewId,
                                     ListId preferredListId = kInvalidListId);
