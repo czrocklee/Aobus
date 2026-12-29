@@ -32,7 +32,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -60,14 +59,14 @@ namespace ao::tui::detail
 
     if (!catalogRes)
     {
-      return std::unexpected{catalogRes.error()};
+      return makeFailure(catalogRes.error());
     }
 
     auto orderingRes = i18n::createIcuTextOrderingPolicy(catalogRes->requestedLocale());
 
     if (!orderingRes)
     {
-      return std::unexpected{orderingRes.error()};
+      return makeFailure(orderingRes.error());
     }
 
     return WorkspaceLocale{.catalog = std::move(*catalogRes), .orderingPtr = std::move(*orderingRes)};
@@ -85,7 +84,7 @@ namespace ao::tui::detail
 
       if (!localeRes)
       {
-        return std::unexpected{localeRes.error()};
+        return makeFailure(localeRes.error());
       }
 
       optLocale = std::move(*localeRes);
@@ -93,7 +92,7 @@ namespace ao::tui::detail
 
     if (auto const res = savePreferences(store, candidate); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return optLocale;
@@ -139,14 +138,14 @@ namespace ao::tui::detail
   {
     if (!store.hasLocation())
     {
-      return makeError(Error::Code::NotFound, "No persistent TUI configuration location");
+      return makeFailure(Error::Code::NotFound, "No persistent TUI configuration location");
     }
 
     auto plan = KeymapPlan{candidate};
 
     if (auto const res = uimodel::saveKeymap(store, candidate); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return plan;

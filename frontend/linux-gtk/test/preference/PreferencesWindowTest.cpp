@@ -89,12 +89,12 @@ namespace ao::gtk::test
         {
           if (activeTarget == nullptr)
           {
-            return makeError(Error::Code::InvalidState, "no active window");
+            return makeFailure(Error::Code::InvalidState, "no active window");
           }
 
           if (activeTarget->failSave)
           {
-            return makeError(Error::Code::IoError, "disk full");
+            return makeFailure(Error::Code::IoError, "disk full");
           }
 
           activeTarget->applied.push_back(keymap);
@@ -107,7 +107,7 @@ namespace ao::gtk::test
     {
       return PreferencesWindow::Callbacks{
         .onCommitShortcuts = [](uimodel::KeymapModel const&) -> Result<>
-        { return makeError(Error::Code::IoError, "disk full"); },
+        { return makeFailure(Error::Code::IoError, "disk full"); },
       };
     }
 
@@ -881,7 +881,7 @@ namespace ao::gtk::test
 
                                         if (persistShouldFail)
                                         {
-                                          return makeError(Error::Code::IoError, "disk full");
+                                          return makeFailure(Error::Code::IoError, "disk full");
                                         }
 
                                         return {};
@@ -999,7 +999,7 @@ namespace ao::gtk::test
 
     // The window keeps one commit capability; each editing session below switches what it does.
     auto commit = ShortcutEditorWidget::ChangedCallback{[](uimodel::KeymapModel const&) -> Result<>
-                                                        { return makeError(Error::Code::IoError, "disk full"); }};
+                                                        { return makeFailure(Error::Code::IoError, "disk full"); }};
     auto target = Gtk::Window{};
     auto window =
       PreferencesWindow{ao::test::englishMessageCatalog(),
@@ -1068,7 +1068,7 @@ namespace ao::gtk::test
       commit = [&freshPersistCount](uimodel::KeymapModel const&) -> Result<>
       {
         ++freshPersistCount;
-        return makeError(Error::Code::IoError, "fresh disk full");
+        return makeFailure(Error::Code::IoError, "fresh disk full");
       };
       window.refreshKeyboardPage(makeSchema(), uimodel::KeymapModel{uimodel::defaultKeymap()});
       window.set_visible(true);

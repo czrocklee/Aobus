@@ -50,7 +50,7 @@ namespace ao::audio::backend::detail
     if (sourceFormat.precisionBits == 0U)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InvalidInput, "Source signal declares no precision").error(),
+        .error = makeError(Error::Code::InvalidInput, "Source signal declares no precision"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -98,11 +98,10 @@ namespace ao::audio::backend::detail
                                            : BackendOpenFailure::Cause::TrackRouteIncompatible;
     return std::unexpected{BackendOpenFailure{
       .error = makeError(Error::Code::FormatRejected,
-                         std::format("ALSA offers no confirmed lossless endpoint for a {}-bit {} signal; evidence: {}",
-                                     sourceFormat.precisionBits,
-                                     domain,
-                                     describeEvidence(evidence)))
-                 .error(),
+                         "ALSA offers no confirmed lossless endpoint for a {}-bit {} signal; evidence: {}",
+                         sourceFormat.precisionBits,
+                         domain,
+                         describeEvidence(evidence)),
       .cause = cause,
     }};
   }

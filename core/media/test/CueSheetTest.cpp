@@ -124,6 +124,7 @@ FILE "C:\old rip\disc.wav" WAVE
     auto const lineRes = parseSheet(std::string{kFile} + "\r\n\rTRACK 01 AUDIO\r\nUNKNOWN\r");
     REQUIRE_FALSE(lineRes);
     CHECK(lineRes.error().message == "CUE line 5: Unknown CUE directive 'UNKNOWN'");
+    CHECK(std::string_view{lineRes.error().location.function_name()}.contains("parseLine"));
   }
 
   TEST_CASE("CUE sheet - recognized metadata repeats within one scope only with the same value")

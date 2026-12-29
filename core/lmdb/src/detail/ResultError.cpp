@@ -8,8 +8,6 @@
 #include <lmdb.h>
 
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <source_location>
 
 namespace ao::lmdb
@@ -33,11 +31,7 @@ namespace ao::lmdb
 
   Error lmdbError(char const* origin, std::int32_t const code, std::source_location const location)
   {
-    return Error{
-      .code = errorCodeFor(code),
-      .message = std::format("{}: {}", origin, ::mdb_strerror(code)),
-      .location = location,
-    };
+    return makeError(errorCodeFor(code), location, "{}: {}", origin, ::mdb_strerror(code));
   }
 
   Result<> resultFromCode(char const* origin, std::int32_t code, std::source_location location)
@@ -47,6 +41,6 @@ namespace ao::lmdb
       return {};
     }
 
-    return std::unexpected{lmdbError(origin, code, location)};
+    return makeFailure(lmdbError(origin, code, location));
   }
 } // namespace ao::lmdb

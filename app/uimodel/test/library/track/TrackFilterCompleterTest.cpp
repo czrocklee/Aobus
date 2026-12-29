@@ -477,7 +477,7 @@ namespace ao::uimodel::test
       Result<> makeAliasesInto(std::vector<std::string>& /*output*/,
                                std::string_view /*admittedUtf8Text*/) const override
       {
-        return makeError(Error::Code::InitFailed, "Transform unavailable");
+        return makeFailure(Error::Code::InitFailed, "Transform unavailable");
       }
     };
 

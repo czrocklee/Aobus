@@ -14,7 +14,6 @@
 #include <ao/yaml/RymlAdapter.h>
 
 #include <cstddef>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -39,9 +38,10 @@ namespace ao::gtk
 
       if (ec)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Failed to inspect shell layout file '{}': {}", utility::pathToUtf8(path), ec.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect shell layout file '{}': {}",
+                           utility::pathToUtf8(path),
+                           ec.message());
       }
 
       return exists;
@@ -60,15 +60,16 @@ namespace ao::gtk
 
       if (std::filesystem::is_symlink(entry))
       {
-        return makeError(Error::Code::IoError,
-                         std::format("Cannot restore a dangling symbolic link at '{}'", utility::pathToUtf8(path)));
+        return makeFailure(
+          Error::Code::IoError, "Cannot restore a dangling symbolic link at '{}'", utility::pathToUtf8(path));
       }
 
       if (entry.type() != std::filesystem::file_type::not_found)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Failed to inspect shell layout file '{}': {}", utility::pathToUtf8(path), ec.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect shell layout file '{}': {}",
+                           utility::pathToUtf8(path),
+                           ec.message());
       }
 
       return false;
@@ -83,18 +84,18 @@ namespace ao::gtk
 
       if (!loadedRes)
       {
-        return std::unexpected{loadedRes.error()};
+        return makeFailure(loadedRes.error());
       }
 
       if (!*loadedRes)
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Shell layout file '{}' has no 'layout' group", utility::pathToUtf8(path)));
+        return makeFailure(
+          Error::Code::FormatRejected, "Shell layout file '{}' has no 'layout' group", utility::pathToUtf8(path));
       }
 
       if (auto preparedRes = uimodel::prepareLayout(doc, limits); !preparedRes)
       {
-        return std::unexpected{preparedRes.error()};
+        return makeFailure(preparedRes.error());
       }
 
       return doc;
@@ -107,9 +108,8 @@ namespace ao::gtk
 
       if (ec)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Failed to remove shell layout file '{}': {}", utility::pathToUtf8(path), ec.message()));
+        return makeFailure(
+          Error::Code::IoError, "Failed to remove shell layout file '{}': {}", utility::pathToUtf8(path), ec.message());
       }
 
       return {};
@@ -141,7 +141,7 @@ namespace ao::gtk
         {
           if (auto previousRes = readPreset(store, path, limits); !previousRes)
           {
-            return std::unexpected{std::move(previousRes.error())};
+            return makeFailure(std::move(previousRes.error()));
           }
         }
 
@@ -149,7 +149,7 @@ namespace ao::gtk
 
         if (!bytesRes)
         {
-          return std::unexpected{std::move(bytesRes.error())};
+          return makeFailure(std::move(bytesRes.error()));
         }
 
         optReplacement = std::move(*bytesRes);
@@ -178,7 +178,7 @@ namespace ao::gtk
         }
       }
 
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     Result<> publishPresets(std::span<PresetChange const> changes, std::function<Result<>()> const& saveSelection)
@@ -238,7 +238,7 @@ namespace ao::gtk
         return false;
       }
 
-      return std::unexpected{presentRes.error()};
+      return makeFailure(presentRes.error());
     }
 
     if (!*presentRes)
@@ -265,7 +265,7 @@ namespace ao::gtk
 
     if (!existsRes)
     {
-      return std::unexpected{existsRes.error()};
+      return makeFailure(existsRes.error());
     }
 
     if (!*existsRes)
@@ -305,14 +305,14 @@ namespace ao::gtk
 
     if (!newerRes)
     {
-      return std::unexpected{newerRes.error()};
+      return makeFailure(newerRes.error());
     }
 
     if (*newerRes)
     {
-      return makeError(Error::Code::NotSupported,
-                       std::format("Shell layout file '{}' was saved by a newer version of Aobus; it is kept",
-                                   utility::pathToUtf8(path)));
+      return makeFailure(Error::Code::NotSupported,
+                         "Shell layout file '{}' was saved by a newer version of Aobus; it is kept",
+                         utility::pathToUtf8(path));
     }
 
     return {};
@@ -330,9 +330,7 @@ namespace ao::gtk
       {
         if (auto preparedRes = uimodel::prepareLayout(*document, _limits); !preparedRes)
         {
-          auto& error = preparedRes.error();
-          error.message = std::format("Layout preset '{}': {}", id, error.message);
-          return std::unexpected{std::move(error)};
+          return makeFailure(preparedRes.error(), "Layout preset '{}': {}", id, preparedRes.error().message);
         }
       }
 
@@ -346,7 +344,7 @@ namespace ao::gtk
 
       if (!existsRes)
       {
-        return std::unexpected{existsRes.error()};
+        return makeFailure(existsRes.error());
       }
 
       if (!*existsRes && document == nullptr)
@@ -366,7 +364,7 @@ namespace ao::gtk
 
       if (!readyRes)
       {
-        return std::unexpected{change.withPath(std::move(readyRes.error()))};
+        return makeFailure(change.withPath(std::move(readyRes.error())));
       }
 
       if (*existsRes && needsRecovery)
@@ -375,7 +373,7 @@ namespace ao::gtk
 
         if (!bytesRes)
         {
-          return std::unexpected{bytesRes.error()};
+          return makeFailure(bytesRes.error());
         }
 
         change.optOriginal = std::move(*bytesRes);

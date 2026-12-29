@@ -79,7 +79,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -952,14 +951,14 @@ namespace
 
       if (!libraryRes)
       {
-        return std::unexpected{libraryRes.error()};
+        return ao::makeFailure(libraryRes.error());
       }
 
       auto writableRes = ao::library::WritableMusicLibrary::acquire(*libraryRes);
 
       if (!writableRes)
       {
-        return std::unexpected{writableRes.error()};
+        return ao::makeFailure(writableRes.error());
       }
 
       auto transaction = writableRes->writeTransaction();
@@ -975,7 +974,7 @@ namespace
 
           if (!createdRes)
           {
-            return std::unexpected{createdRes.error()};
+            return ao::makeFailure(createdRes.error());
           }
 
           _trackId = *createdRes;
@@ -986,7 +985,7 @@ namespace
 
           if (!emptyRes)
           {
-            return std::unexpected{emptyRes.error()};
+            return ao::makeFailure(emptyRes.error());
           }
 
           _emptyTrackId = *emptyRes;
@@ -1004,7 +1003,7 @@ namespace
 
           if (!outsideRes)
           {
-            return std::unexpected{outsideRes.error()};
+            return ao::makeFailure(outsideRes.error());
           }
 
           _outsideTrackId = *outsideRes;
@@ -1013,12 +1012,12 @@ namespace
 
       if (!applyRes)
       {
-        return std::unexpected{applyRes.error()};
+        return ao::makeFailure(applyRes.error());
       }
 
       if (auto commitRes = transaction.commit(); !commitRes)
       {
-        return std::unexpected{commitRes.error()};
+        return ao::makeFailure(commitRes.error());
       }
 
       return {};

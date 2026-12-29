@@ -23,7 +23,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -518,7 +517,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -549,14 +548,14 @@ namespace ao::audio
 
     if (packet.empty())
     {
-      return makeError(Error::Code::DecodeFailed, "Failed to read ALAC sample payload");
+      return makeFailure(Error::Code::DecodeFailed, "Failed to read ALAC sample payload");
     }
 
     auto const framesRes = decoder.decode(packet, _implPtr->targetPcm);
 
     if (!framesRes)
     {
-      return makeError(Error::Code::DecodeFailed, "ALAC decode failed");
+      return makeFailure(Error::Code::DecodeFailed, "ALAC decode failed");
     }
 
     auto const frameCount = *framesRes;
@@ -573,7 +572,7 @@ namespace ao::audio
 
     if (!convertedRes)
     {
-      return std::unexpected{convertedRes.error()};
+      return makeFailure(convertedRes.error());
     }
 
     _implPtr->packetSource.advance();

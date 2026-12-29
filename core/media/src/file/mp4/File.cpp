@@ -22,7 +22,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <optional>
 #include <span>
@@ -897,17 +896,17 @@ namespace ao::media::file::mp4
     {
       if (!visitRes)
       {
-        return std::unexpected{visitRes.error()};
+        return makeFailure(visitRes.error());
       }
 
       if (mdatCount > 1)
       {
-        return makeError(Error::Code::FormatRejected, "mp4 audio payload range requires a single mdat atom");
+        return makeFailure(Error::Code::FormatRejected, "mp4 audio payload range requires a single mdat atom");
       }
 
       if (!optPayload)
       {
-        return makeError(Error::Code::CorruptData, "mp4 file has no mdat audio payload");
+        return makeFailure(Error::Code::CorruptData, "mp4 file has no mdat audio payload");
       }
 
       return Index{.root = root, .payload = *optPayload};
@@ -923,7 +922,7 @@ namespace ao::media::file::mp4
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     auto const& root = indexRes->root;
@@ -967,7 +966,7 @@ namespace ao::media::file::mp4
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     return indexRes->payload;

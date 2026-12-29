@@ -18,7 +18,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
@@ -79,7 +78,7 @@ namespace ao::audio
     catch (detail::DecoderException const& ex)
     {
       _phase = Phase::PreparationFailed;
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -154,7 +153,7 @@ namespace ao::audio
         _onError(ex.error(), seekToken);
       }
 
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

@@ -136,14 +136,14 @@ namespace ao::audio::test
 
       Result<> seek(std::chrono::milliseconds /*offset*/) noexcept override
       {
-        return makeError(Error::Code::NotSupported);
+        return makeFailure(Error::Code::NotSupported);
       }
       bool supportsFrameSeek() const noexcept override { return true; }
       Result<> seekFrame(std::uint64_t frameIndex) noexcept override
       {
         if (_failsSeeks)
         {
-          return makeError(Error::Code::SeekFailed, "Scripted frame seek failure");
+          return makeFailure(Error::Code::SeekFailed, "Scripted frame seek failure");
         }
 
         _nextFrame = frameIndex / 16U * 16U;

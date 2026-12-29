@@ -22,7 +22,6 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <string>
@@ -169,8 +168,7 @@ namespace ao::utility
       if (::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &rawToken) == FALSE)
       {
         auto const errorCode = ::GetLastError();
-        return makeError(
-          Error::Code::IoError, std::format("Failed to open process token: {}", systemMessage(errorCode)));
+        return makeFailure(Error::Code::IoError, "Failed to open process token: {}", systemMessage(errorCode));
       }
 
       auto const token = KernelHandle{rawToken};
@@ -180,8 +178,8 @@ namespace ao::utility
       if (firstQuery != FALSE || ::GetLastError() != ERROR_INSUFFICIENT_BUFFER)
       {
         auto const errorCode = ::GetLastError();
-        return makeError(
-          Error::Code::IoError, std::format("Failed to size process token information: {}", systemMessage(errorCode)));
+        return makeFailure(
+          Error::Code::IoError, "Failed to size process token information: {}", systemMessage(errorCode));
       }
 
       auto tokenInfo = std::vector<std::byte>(tokenInfoSize);
@@ -189,8 +187,8 @@ namespace ao::utility
       if (::GetTokenInformation(token.get(), TokenUser, tokenInfo.data(), tokenInfoSize, &tokenInfoSize) == FALSE)
       {
         auto const errorCode = ::GetLastError();
-        return makeError(
-          Error::Code::IoError, std::format("Failed to read process token information: {}", systemMessage(errorCode)));
+        return makeFailure(
+          Error::Code::IoError, "Failed to read process token information: {}", systemMessage(errorCode));
       }
 
       // GetTokenInformation materializes TOKEN_USER in the caller-provided byte buffer.
@@ -201,8 +199,7 @@ namespace ao::utility
       if (::ConvertSidToStringSidW(tokenUser->User.Sid, &rawSidString) == FALSE)
       {
         auto const errorCode = ::GetLastError();
-        return makeError(
-          Error::Code::IoError, std::format("Failed to encode process SID: {}", systemMessage(errorCode)));
+        return makeFailure(Error::Code::IoError, "Failed to encode process SID: {}", systemMessage(errorCode));
       }
 
       auto const sidAllocation = LocalAllocationHandle{rawSidString};
@@ -215,7 +212,7 @@ namespace ao::utility
 
       if (!sidRes)
       {
-        return std::unexpected{sidRes.error()};
+        return makeFailure(sidRes.error());
       }
 
       auto descriptorText = std::wstring{L"D:P(A;;FA;;;SY)(A;;FA;;;"};
@@ -228,8 +225,7 @@ namespace ao::utility
             descriptorText.c_str(), SDDL_REVISION_1, &rawDescriptor, nullptr) == FALSE)
       {
         auto const errorCode = ::GetLastError();
-        return makeError(
-          Error::Code::IoError, std::format("Failed to create private file ACL: {}", systemMessage(errorCode)));
+        return makeFailure(Error::Code::IoError, "Failed to create private file ACL: {}", systemMessage(errorCode));
       }
 
       return LocalAllocationHandle{rawDescriptor};
@@ -276,13 +272,12 @@ namespace ao::utility
           if (::WriteFile(_file.get(), data.data() + written, chunk, &bytesWritten, nullptr) == FALSE)
           {
             auto const errorCode = ::GetLastError();
-            return makeError(
-              Error::Code::IoError, std::format("Failed to write temp file: {}", systemMessage(errorCode)));
+            return makeFailure(Error::Code::IoError, "Failed to write temp file: {}", systemMessage(errorCode));
           }
 
           if (bytesWritten == 0)
           {
-            return makeError(Error::Code::IoError, "Failed to write temp file: no bytes written");
+            return makeFailure(Error::Code::IoError, "Failed to write temp file: no bytes written");
           }
 
           written += bytesWritten;
@@ -296,8 +291,7 @@ namespace ao::utility
         if (::FlushFileBuffers(_file.get()) == FALSE)
         {
           auto const errorCode = ::GetLastError();
-          return makeError(
-            Error::Code::IoError, std::format("Failed to flush temp file: {}", systemMessage(errorCode)));
+          return makeFailure(Error::Code::IoError, "Failed to flush temp file: {}", systemMessage(errorCode));
         }
 
         return {};
@@ -308,9 +302,8 @@ namespace ao::utility
         if (auto* const handle = _file.release(); ::CloseHandle(handle) == FALSE)
         {
           auto const errorCode = ::GetLastError();
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to close temp file {}: {}", diagnosticPath(_path), systemMessage(errorCode)));
+          return makeFailure(
+            Error::Code::IoError, "Failed to close temp file {}: {}", diagnosticPath(_path), systemMessage(errorCode));
         }
 
         return {};
@@ -328,9 +321,10 @@ namespace ao::utility
         if (::MoveFileExW(_path.c_str(), targetPath.c_str(), flags) == FALSE)
         {
           auto const errorCode = ::GetLastError();
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to rename temp file to {}: {}", diagnosticPath(targetPath), systemMessage(errorCode)));
+          return makeFailure(Error::Code::IoError,
+                             "Failed to rename temp file to {}: {}",
+                             diagnosticPath(targetPath),
+                             systemMessage(errorCode));
         }
 
         _path.clear();
@@ -352,9 +346,8 @@ namespace ao::utility
 
         if (ec)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to resolve target path {}: {}", diagnosticPath(targetPath), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to resolve target path {}: {}", diagnosticPath(targetPath), ec.message());
         }
 
         return extendedPath(absolute);
@@ -367,8 +360,8 @@ namespace ao::utility
 
         if (ec)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to create directory {}: {}", diagnosticPath(parentPath), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to create directory {}: {}", diagnosticPath(parentPath), ec.message());
         }
 
         return {};
@@ -380,7 +373,7 @@ namespace ao::utility
 
         if (!descriptorRes)
         {
-          return std::unexpected{descriptorRes.error()};
+          return makeFailure(descriptorRes.error());
         }
 
         auto const descriptor = std::move(*descriptorRes);
@@ -409,12 +402,11 @@ namespace ao::utility
           if (auto const errorCode = ::GetLastError();
               errorCode != ERROR_FILE_EXISTS && errorCode != ERROR_ALREADY_EXISTS)
           {
-            return makeError(
-              Error::Code::IoError, std::format("Failed to create temp file: {}", systemMessage(errorCode)));
+            return makeFailure(Error::Code::IoError, "Failed to create temp file: {}", systemMessage(errorCode));
           }
         }
 
-        return makeError(Error::Code::IoError, "Failed to create a unique temp file after 128 attempts");
+        return makeFailure(Error::Code::IoError, "Failed to create a unique temp file after 128 attempts");
       }
 
       void synchronizeParentDirectoryBestEffort(std::filesystem::path const& /*parentPath*/) const noexcept

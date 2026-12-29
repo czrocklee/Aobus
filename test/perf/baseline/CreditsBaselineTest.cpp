@@ -44,7 +44,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <map>
 #include <memory>
@@ -171,7 +170,7 @@ namespace ao::rt::test
 
             if (!createRes)
             {
-              return std::unexpected{createRes.error()};
+              return makeFailure(createRes.error());
             }
 
             fixture.ids.push_back(*createRes);

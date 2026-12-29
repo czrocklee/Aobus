@@ -9,7 +9,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <optional>
 #include <span>
@@ -113,7 +112,7 @@ namespace ao::media::wav
     {
       if (bytes.size() < kBaseFormatSize)
       {
-        return makeError(Error::Code::CorruptData, "WAV fmt chunk is truncated");
+        return makeFailure(Error::Code::CorruptData, "WAV fmt chunk is truncated");
       }
 
       auto format = FormatChunk{
@@ -135,7 +134,7 @@ namespace ao::media::wav
             readLe16(bytes, kFormatExtensionSizeOffset) < kExtensibleMinimumExtensionSize ||
             readLe16(bytes, kFormatExtensionSizeOffset) > bytes.size() - kExtensibleValidBitsOffset)
         {
-          return makeError(Error::Code::CorruptData, "WAV extensible fmt chunk is truncated");
+          return makeFailure(Error::Code::CorruptData, "WAV extensible fmt chunk is truncated");
         }
 
         format.validBitsPerSample = readLe16(bytes, kExtensibleValidBitsOffset);
@@ -152,7 +151,7 @@ namespace ao::media::wav
         }
         else
         {
-          return makeError(Error::Code::NotSupported, "Unsupported WAV extensible subformat");
+          return makeFailure(Error::Code::NotSupported, "Unsupported WAV extensible subformat");
         }
 
         if (format.validBitsPerSample == 0)
@@ -164,43 +163,43 @@ namespace ao::media::wav
       if (format.channels == 0 || format.sampleRate == 0 || format.bitsPerSample == 0 || format.blockAlign == 0 ||
           format.byteRate == 0)
       {
-        return makeError(Error::Code::CorruptData, "WAV fmt chunk contains zero audio properties");
+        return makeFailure(Error::Code::CorruptData, "WAV fmt chunk contains zero audio properties");
       }
 
       if (format.channels > std::numeric_limits<std::uint8_t>::max())
       {
-        return makeError(Error::Code::NotSupported, "Unsupported WAV channel count");
+        return makeFailure(Error::Code::NotSupported, "Unsupported WAV channel count");
       }
 
       if (format.validBitsPerSample == 0 || format.validBitsPerSample > format.bitsPerSample)
       {
-        return makeError(Error::Code::CorruptData, "WAV fmt chunk has invalid valid-bit depth");
+        return makeFailure(Error::Code::CorruptData, "WAV fmt chunk has invalid valid-bit depth");
       }
 
       if (format.validBitsPerSample != format.bitsPerSample)
       {
-        return makeError(Error::Code::NotSupported, "Unsupported WAV valid-bit/container mismatch");
+        return makeFailure(Error::Code::NotSupported, "Unsupported WAV valid-bit/container mismatch");
       }
 
       if (format.formatTag == kFormatPcm)
       {
         if (!isSupportedIntegerDepth(format.bitsPerSample))
         {
-          return makeError(Error::Code::NotSupported, "Unsupported WAV PCM bit depth");
+          return makeFailure(Error::Code::NotSupported, "Unsupported WAV PCM bit depth");
         }
       }
       else if (format.formatTag == kFormatIeeeFloat)
       {
         if (format.bitsPerSample != 32 || format.validBitsPerSample != 32)
         {
-          return makeError(Error::Code::NotSupported, "Unsupported WAV float sample format");
+          return makeFailure(Error::Code::NotSupported, "Unsupported WAV float sample format");
         }
 
         format.isFloat = true;
       }
       else
       {
-        return makeError(Error::Code::NotSupported, "Unsupported WAV format code");
+        return makeFailure(Error::Code::NotSupported, "Unsupported WAV format code");
       }
 
       auto const bytesPerSample = static_cast<std::uint16_t>((format.bitsPerSample + 7U) / 8U);
@@ -208,7 +207,7 @@ namespace ao::media::wav
       if (format.blockAlign != format.channels * bytesPerSample ||
           format.byteRate != static_cast<std::uint64_t>(format.sampleRate) * format.blockAlign)
       {
-        return makeError(Error::Code::CorruptData, "WAV fmt chunk byte layout is inconsistent");
+        return makeFailure(Error::Code::CorruptData, "WAV fmt chunk byte layout is inconsistent");
       }
 
       return format;
@@ -229,24 +228,24 @@ namespace ao::media::wav
   {
     if (bytes.size() < kRiffHeaderSize)
     {
-      return makeError(Error::Code::CorruptData, "WAV file is too small");
+      return makeFailure(Error::Code::CorruptData, "WAV file is too small");
     }
 
     if (!matchesByteText(bytes.first(4), "RIFF"))
     {
-      return makeError(Error::Code::NotSupported, "Unsupported WAV container");
+      return makeFailure(Error::Code::NotSupported, "Unsupported WAV container");
     }
 
     if (!matchesByteText(bytes.subspan(8, 4), "WAVE"))
     {
-      return makeError(Error::Code::CorruptData, "RIFF file is not a WAVE file");
+      return makeFailure(Error::Code::CorruptData, "RIFF file is not a WAVE file");
     }
 
     auto const riffSize = readLe32(bytes, 4);
 
     if (riffSize < 4 || static_cast<std::uint64_t>(riffSize) + 8ULL > bytes.size())
     {
-      return makeError(Error::Code::CorruptData, "WAV RIFF size exceeds file size");
+      return makeFailure(Error::Code::CorruptData, "WAV RIFF size exceeds file size");
     }
 
     auto const riffEnd = static_cast<std::size_t>(riffSize) + 8U;
@@ -258,7 +257,7 @@ namespace ao::media::wav
     {
       if (riffEnd - offset < kChunkHeaderSize)
       {
-        return makeError(Error::Code::CorruptData, "WAV chunk header is truncated");
+        return makeFailure(Error::Code::CorruptData, "WAV chunk header is truncated");
       }
 
       auto const chunkId = readChunkId(bytes, offset);
@@ -268,7 +267,7 @@ namespace ao::media::wav
 
       if (auto const remaining = riffEnd - payloadOffset; chunkSize > remaining || padding > remaining - chunkSize)
       {
-        return makeError(Error::Code::CorruptData, "WAV chunk size exceeds RIFF bounds");
+        return makeFailure(Error::Code::CorruptData, "WAV chunk size exceeds RIFF bounds");
       }
 
       auto const chunk =
@@ -279,14 +278,14 @@ namespace ao::media::wav
       {
         if (optFormat)
         {
-          return makeError(Error::Code::CorruptData, "WAV file has multiple fmt chunks");
+          return makeFailure(Error::Code::CorruptData, "WAV file has multiple fmt chunks");
         }
 
         auto const formatRes = parseFormatChunk(chunk.bytes);
 
         if (!formatRes)
         {
-          return std::unexpected{formatRes.error()};
+          return makeFailure(formatRes.error());
         }
 
         optFormat = *formatRes;
@@ -295,7 +294,7 @@ namespace ao::media::wav
       {
         if (!parsed.data.empty())
         {
-          return makeError(Error::Code::CorruptData, "WAV file has multiple data chunks");
+          return makeFailure(Error::Code::CorruptData, "WAV file has multiple data chunks");
         }
 
         parsed.dataOffset = chunk.offset;
@@ -312,17 +311,17 @@ namespace ao::media::wav
 
     if (!optFormat)
     {
-      return makeError(Error::Code::CorruptData, "WAV file has no fmt chunk");
+      return makeFailure(Error::Code::CorruptData, "WAV file has no fmt chunk");
     }
 
     if (parsed.data.empty())
     {
-      return makeError(Error::Code::CorruptData, "WAV file has no audio data");
+      return makeFailure(Error::Code::CorruptData, "WAV file has no audio data");
     }
 
     if ((parsed.data.size() % optFormat->blockAlign) != 0)
     {
-      return makeError(Error::Code::CorruptData, "WAV data chunk is not frame-aligned");
+      return makeFailure(Error::Code::CorruptData, "WAV data chunk is not frame-aligned");
     }
 
     parsed.format = *optFormat;

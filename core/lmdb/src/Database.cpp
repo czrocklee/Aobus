@@ -19,8 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
-#include <format>
 #include <limits>
 #include <optional>
 #include <span>
@@ -105,13 +103,12 @@ namespace ao::lmdb
 
       if (code == MDB_NOTFOUND)
       {
-        return makeError(Error::Code::NotFound, std::format("Named database '{}' does not exist", name));
+        return makeFailure(Error::Code::NotFound, "Named database '{}' does not exist", name);
       }
 
       if (code == MDB_INCOMPATIBLE)
       {
-        return makeError(
-          Error::Code::CorruptData, std::format("Main catalog entry '{}' is not a named database", name));
+        return makeFailure(Error::Code::CorruptData, "Main catalog entry '{}' is not a named database", name);
       }
 
       if (code != MDB_SUCCESS)
@@ -128,10 +125,11 @@ namespace ao::lmdb
     {
       if (nativeFlags != expectedFlags)
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format(
-            "Named database '{}' has flags 0x{:x} (expected 0x{:x})", databaseName, nativeFlags, expectedFlags));
+        return makeFailure(Error::Code::CorruptData,
+                           "Named database '{}' has flags 0x{:x} (expected 0x{:x})",
+                           databaseName,
+                           nativeFlags,
+                           expectedFlags);
       }
 
       return {};
@@ -153,12 +151,12 @@ namespace ao::lmdb
 
       if (!openedRes)
       {
-        return std::unexpected{std::move(openedRes.error())};
+        return makeFailure(std::move(openedRes.error()));
       }
 
       if (auto validationRes = validateExactFlags(name, openedRes->nativeFlags, expectedFlags); !validationRes)
       {
-        return std::unexpected{std::move(validationRes.error())};
+        return makeFailure(std::move(validationRes.error()));
       }
 
       return openedRes->dbi;
@@ -168,8 +166,7 @@ namespace ao::lmdb
     {
       if (nativeFlags != 0)
       {
-        return makeError(
-          Error::Code::CorruptData, std::format("Main database has flags 0x{:x} (expected 0x0)", nativeFlags));
+        return makeFailure(Error::Code::CorruptData, "Main database has flags 0x{:x} (expected 0x0)", nativeFlags);
       }
 
       return {};
@@ -265,7 +262,7 @@ namespace ao::lmdb
 
       if (auto res = put(cursor, key, value, flags | MDB_RESERVE); !res)
       {
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       return utility::bytes::view(value.mv_data, value.mv_size);
@@ -350,7 +347,7 @@ namespace ao::lmdb
 
     if (auto validationRes = validateByteKeyMain(flags); !validationRes)
     {
-      return std::unexpected{std::move(validationRes.error())};
+      return makeFailure(std::move(validationRes.error()));
     }
 
     return ByteKeyDatabase{dbi};
@@ -837,14 +834,14 @@ namespace ao::lmdb
 
     if (_lastId == std::numeric_limits<std::uint32_t>::max())
     {
-      return makeError(Error::Code::ResourceExhausted, "LMDB integer key space exhausted");
+      return makeFailure(Error::Code::ResourceExhausted, "LMDB integer key space exhausted");
     }
 
     auto const id = _lastId + 1;
 
     if (auto res = putCopied(_cursorPtr.get(), utility::bytes::view(id), data, MDB_NOOVERWRITE); !res)
     {
-      return std::unexpected{std::move(res.error())};
+      return makeFailure(std::move(res.error()));
     }
 
     _lastId = id;
@@ -858,7 +855,7 @@ namespace ao::lmdb
 
     if (_lastId == std::numeric_limits<std::uint32_t>::max())
     {
-      return makeError(Error::Code::ResourceExhausted, "LMDB integer key space exhausted");
+      return makeFailure(Error::Code::ResourceExhausted, "LMDB integer key space exhausted");
     }
 
     auto const id = _lastId + 1;
@@ -866,7 +863,7 @@ namespace ao::lmdb
 
     if (!dataRes)
     {
-      return std::unexpected{std::move(dataRes.error())};
+      return makeFailure(std::move(dataRes.error()));
     }
 
     _lastId = id;
@@ -1006,7 +1003,7 @@ namespace ao::lmdb
 
     if (!openedRes)
     {
-      return std::unexpected{std::move(openedRes.error())};
+      return makeFailure(std::move(openedRes.error()));
     }
 
     return UnvalidatedDatabase{openedRes->dbi, openedRes->nativeFlags};
@@ -1030,7 +1027,7 @@ namespace ao::lmdb
     if (auto validationRes = validateExactFlags(databaseName, _nativeFlags, static_cast<std::uint32_t>(MDB_INTEGERKEY));
         !validationRes)
     {
-      return std::unexpected{std::move(validationRes.error())};
+      return makeFailure(std::move(validationRes.error()));
     }
 
     _nativeFlags = 0;

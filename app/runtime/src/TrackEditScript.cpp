@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
 #include <functional>
 #include <limits>
 #include <ranges>
@@ -228,7 +227,7 @@ namespace ao::rt::delta
   {
     if (!isValid(script, initial.size()))
     {
-      return std::unexpected{makeError(Error::Code::InvalidInput, "Invalid regular track edit script")};
+      return makeFailure(Error::Code::InvalidInput, "Invalid regular track edit script");
     }
 
     auto removed = std::vector<bool>(initial.size());
@@ -248,7 +247,7 @@ namespace ao::rt::delta
 
         if (initial[index] != removal->trackIds[offset])
         {
-          return std::unexpected{makeError(Error::Code::InvalidInput, "Track removal identity mismatch")};
+          return makeFailure(Error::Code::InvalidInput, "Track removal identity mismatch");
         }
 
         removed[index] = true;
@@ -310,7 +309,7 @@ namespace ao::rt::delta
 
       if (!std::ranges::equal(update->trackIds, std::span{result}.subspan(update->start, update->trackIds.size())))
       {
-        return std::unexpected{makeError(Error::Code::InvalidInput, "Track update identity mismatch")};
+        return makeFailure(Error::Code::InvalidInput, "Track update identity mismatch");
       }
     }
 

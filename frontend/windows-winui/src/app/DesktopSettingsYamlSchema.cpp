@@ -12,8 +12,6 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -39,14 +37,14 @@ namespace ao::winui
         return ShellMode::Classic;
       }
 
-      return makeError(Error::Code::FormatRejected, std::format("Unknown Windows shell mode '{}'", id));
+      return makeFailure(Error::Code::FormatRejected, "Unknown Windows shell mode '{}'", id);
     }
 
     Result<> validateWindow(WindowPlacement const& window)
     {
       if (window.width < kMinimumWindowWidth || window.height < kMinimumWindowHeight)
       {
-        return makeError(Error::Code::FormatRejected, "Windows window size must be at least 640x480");
+        return makeFailure(Error::Code::FormatRejected, "Windows window size must be at least 640x480");
       }
 
       return {};
@@ -82,7 +80,7 @@ namespace ao::winui
 
       if (auto const validRes = validateWindow(*res); !validRes)
       {
-        return std::unexpected{validRes.error()};
+        return makeFailure(validRes.error());
       }
 
       return res;
@@ -92,8 +90,7 @@ namespace ao::winui
     {
       if (version != kDesktopSettingsVersion)
       {
-        return makeError(
-          Error::Code::NotSupported, std::format("Unsupported Windows desktop settings version {}", version));
+        return makeFailure(Error::Code::NotSupported, "Unsupported Windows desktop settings version {}", version);
       }
 
       return {};
@@ -116,8 +113,7 @@ namespace ao::winui
     {
       if (version < kOldestReadableDesktopSettingsVersion || version > kDesktopSettingsVersion)
       {
-        return makeError(
-          Error::Code::NotSupported, std::format("Unsupported Windows desktop settings version {}", version));
+        return makeFailure(Error::Code::NotSupported, "Unsupported Windows desktop settings version {}", version);
       }
 
       return {};
@@ -130,7 +126,7 @@ namespace ao::winui
           state.inspectorPaneWidth < kMinimumInspectorPaneWidth ||
           state.inspectorPaneWidth > kMaximumInspectorPaneWidth)
       {
-        return makeError(Error::Code::FormatRejected, "Windows desktop pane widths are invalid");
+        return makeFailure(Error::Code::FormatRejected, "Windows desktop pane widths are invalid");
       }
 
       return {};
@@ -181,19 +177,19 @@ namespace ao::winui
 
     if (auto const res = yaml::requireMap(node, kContext); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
     if (!versionRes)
     {
-      return std::unexpected{versionRes.error()};
+      return makeFailure(versionRes.error());
     }
 
     if (auto const supportedRes = requireReadableVersion(*versionRes); !supportedRes)
     {
-      return std::unexpected{supportedRes.error()};
+      return makeFailure(supportedRes.error());
     }
 
     constexpr auto kKeys = std::to_array<std::string_view>({
@@ -234,14 +230,14 @@ namespace ao::winui
 
     if (!modeRes)
     {
-      return std::unexpected{modeRes.error()};
+      return makeFailure(modeRes.error());
     }
 
     res->shellMode = *modeRes;
 
     if (auto const validRes = validateSettingsValues(*res); !validRes)
     {
-      return std::unexpected{validRes.error()};
+      return makeFailure(validRes.error());
     }
 
     return res;

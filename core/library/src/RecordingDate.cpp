@@ -122,10 +122,10 @@ namespace ao::library
   {
     if (!hasRecordingDateSyntax(text))
     {
-      return makeError(Error::Code::InvalidInput,
-                       std::format("Recording date '{}' is not a canonical YYYY, YYYY-MM, "
-                                   "or YYYY-MM-DD literal",
-                                   text));
+      return makeFailure(Error::Code::InvalidInput,
+                         "Recording date '{}' is not a canonical YYYY, YYYY-MM, "
+                         "or YYYY-MM-DD literal",
+                         text);
     }
 
     auto date = RecordingDate{};
@@ -133,7 +133,7 @@ namespace ao::library
 
     if (date.year == 0)
     {
-      return makeError(Error::Code::InvalidInput, std::format("Recording date '{}' uses year zero", text));
+      return makeFailure(Error::Code::InvalidInput, "Recording date '{}' uses year zero", text);
     }
 
     if (text.size() >= kMonthPrecisionLength)
@@ -142,7 +142,7 @@ namespace ao::library
 
       if (date.month < 1 || date.month > kMaxMonth)
       {
-        return makeError(Error::Code::InvalidInput, std::format("Recording date '{}' names an invalid month", text));
+        return makeFailure(Error::Code::InvalidInput, "Recording date '{}' names an invalid month", text);
       }
     }
 
@@ -152,8 +152,7 @@ namespace ao::library
 
       if (date.day < 1 || date.day > lastDayOfMonth(date.year, date.month))
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Recording date '{}' names an invalid day for its month", text));
+        return makeFailure(Error::Code::InvalidInput, "Recording date '{}' names an invalid day for its month", text);
       }
     }
 

@@ -6,7 +6,6 @@
 #include <ao/Error.h>
 
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <string_view>
 
@@ -34,14 +33,14 @@ namespace ao::utility::detail
     // Native path APIs are null-terminated even when filesystem::path isn't.
     if (targetPath.native().contains(std::filesystem::path::value_type{}))
     {
-      return makeError(Error::Code::IoError, "Atomic file target contains an embedded null");
+      return makeFailure(Error::Code::IoError, "Atomic file target contains an embedded null");
     }
 
     auto normalizedTargetRes = operations.normalizeTargetPath(targetPath);
 
     if (!normalizedTargetRes)
     {
-      return std::unexpected{normalizedTargetRes.error()};
+      return makeFailure(normalizedTargetRes.error());
     }
 
     auto const& normalizedTarget = *normalizedTargetRes;
@@ -56,7 +55,7 @@ namespace ao::utility::detail
 
     if (!temporaryFileRes)
     {
-      return std::unexpected{temporaryFileRes.error()};
+      return makeFailure(temporaryFileRes.error());
     }
 
     auto& temporaryFile = *temporaryFileRes;

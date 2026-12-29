@@ -50,7 +50,7 @@ namespace ao::tui
       {
         if (widths.navigation < 0 || widths.detail < 0)
         {
-          return makeError(Error::Code::InvalidInput, "Invalid TUI panel widths");
+          return makeFailure(Error::Code::InvalidInput, "Invalid TUI panel widths");
         }
 
         auto writer = yaml::MapWriter{node};
@@ -76,12 +76,12 @@ namespace ao::tui
 
         if (version != 1)
         {
-          return makeError(Error::Code::NotSupported, "Unsupported TUI panel widths version");
+          return makeFailure(Error::Code::NotSupported, "Unsupported TUI panel widths version");
         }
 
         if (widths.navigation < 0 || widths.detail < 0)
         {
-          return makeError(Error::Code::InvalidInput, "Invalid TUI panel widths");
+          return makeFailure(Error::Code::InvalidInput, "Invalid TUI panel widths");
         }
 
         return res;
@@ -113,7 +113,7 @@ namespace ao::tui
 
         if (version != 1)
         {
-          return makeError(Error::Code::NotSupported, "Unsupported TUI navigation version");
+          return makeFailure(Error::Code::NotSupported, "Unsupported TUI navigation version");
         }
 
         return res;
@@ -195,19 +195,19 @@ namespace ao::tui
 
     if (isSameFilePath(workspaceConfigPath, layoutPath))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "The TUI workspace configuration path aliases the TUI layout-state file");
     }
 
     if (optAppConfigPath && isSameFilePath(workspaceConfigPath, *optAppConfigPath))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "The TUI workspace configuration path aliases the TUI application-preference file");
     }
 
     if (optAppConfigPath && isSameFilePath(layoutPath, *optAppConfigPath))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "The TUI layout-state path aliases the TUI application-preference file");
     }
 

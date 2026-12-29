@@ -73,7 +73,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -322,7 +321,7 @@ namespace ao::appkit
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     return views.setColumnSort(renderedViewId, stateRes->presentation.nextColumnSort(column));
@@ -361,7 +360,7 @@ namespace ao::appkit
 
     if (auto res = sessionPtr->initialize(root, stateRoot, restorePlayback, createProviders); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     if (bindLibraryCommands)
@@ -393,7 +392,7 @@ namespace ao::appkit
     if (!textOrderingPolicyRes)
     {
       storage.executor = nullptr;
-      return std::unexpected{textOrderingPolicyRes.error()};
+      return makeFailure(textOrderingPolicyRes.error());
     }
 
     storage.textOrderingPolicyPtr = std::move(*textOrderingPolicyRes);
@@ -411,7 +410,7 @@ namespace ao::appkit
     if (!runtimeRes)
     {
       storage.executor = nullptr;
-      return std::unexpected{runtimeRes.error()};
+      return makeFailure(runtimeRes.error());
     }
 
     auto& owner = storage.optRuntimeOwner.emplace(std::move(*runtimeRes));
@@ -443,7 +442,7 @@ namespace ao::appkit
           });
           !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 
@@ -829,26 +828,26 @@ namespace ao::appkit
 
       if (!viewRes)
       {
-        return std::unexpected{viewRes.error()};
+        return makeFailure(viewRes.error());
       }
 
       auto const eligibility = uimodel::trackPresentationEligibility(storage.catalog, viewRes->listId, *optPresetId);
 
       if (!eligibility.enabled)
       {
-        return makeError(Error::Code::NotSupported, eligibility.disabledReason);
+        return makeFailure(Error::Code::NotSupported, eligibility.disabledReason);
       }
 
       // Let the runtime supply its ordinary unknown-id error; never pin a rejected choice.
       auto const res = runtime().workspace().setActivePresentation(*optPresetId);
-      return res ? Result<>{} : std::unexpected{res.error()};
+      return res ? Result<>{} : makeFailure(res.error());
     }
 
     auto const viewRes = runtime().views().findTrackListState(runtime().workspace().snapshot().activeViewId);
 
     if (!viewRes)
     {
-      return std::unexpected{viewRes.error()};
+      return makeFailure(viewRes.error());
     }
 
     // Auto drops the pin first so the shared resolver supplies the recommendation.

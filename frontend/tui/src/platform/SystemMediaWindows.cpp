@@ -12,8 +12,6 @@
 #include <roapi.h>
 
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -41,9 +39,9 @@ namespace ao::tui
       // hands them to the executor.
       if (auto const code = ::RoInitialize(RO_INIT_MULTITHREADED); FAILED(code))
       {
-        return makeError(
-          Error::Code::InitFailed,
-          std::format("Windows media apartment initialization failed (0x{:08X})", static_cast<std::uint32_t>(code)));
+        return makeFailure(Error::Code::InitFailed,
+                           "Windows media apartment initialization failed (0x{:08X})",
+                           static_cast<std::uint32_t>(code));
       }
 
       sessionPtr->apartment = utility::ScopedRegistration{[] { ::RoUninitialize(); }};
@@ -51,7 +49,7 @@ namespace ao::tui
 
       if (window == nullptr)
       {
-        return makeError(Error::Code::InitFailed, "Windows media host did not create a window");
+        return makeFailure(Error::Code::InitFailed, "Windows media host did not create a window");
       }
 
       auto bridgeRes = systemmedia::SmtcBridge::create(
@@ -59,7 +57,7 @@ namespace ao::tui
 
       if (!bridgeRes)
       {
-        return std::unexpected{std::move(bridgeRes.error())};
+        return makeFailure(std::move(bridgeRes.error()));
       }
 
       sessionPtr->bridgePtr = std::move(*bridgeRes);

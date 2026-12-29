@@ -85,9 +85,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -195,7 +193,7 @@ namespace ao::tui
     {
       if (auto const formatRes = formatter.setFormat(expression); !formatRes)
       {
-        return std::unexpected{formatRes.error()};
+        return makeFailure(formatRes.error());
       }
 
       auto const& transport = playback.snapshot().transport;
@@ -374,7 +372,7 @@ namespace ao::tui
       if (auto const pathsRes = validateConfigStorePaths(options.libraryRoot, options.configPath, optAppConfigPath);
           !pathsRes)
       {
-        return std::unexpected{pathsRes.error()};
+        return makeFailure(pathsRes.error());
       }
 
       auto policyRes = chooseLibrarySchemaPolicy(options.libraryRoot, options.databasePath, optAppConfigPath);
@@ -389,9 +387,8 @@ namespace ao::tui
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Failed to prepare the TUI workspace configuration directory: {}", error.message()));
+        return makeFailure(
+          Error::Code::IoError, "Failed to prepare the TUI workspace configuration directory: {}", error.message());
       }
 
       return policyRes;
@@ -416,14 +413,14 @@ namespace ao::tui
         auto& error = runtimeRes.error();
         error.message =
           libraryOpenDiagnostic(catalog, options.libraryRoot, options.databasePath, policy, initialCatalog, error);
-        return std::unexpected{std::move(error)};
+        return makeFailure(std::move(error));
       }
 
       auto const scanRes = offerInitialScan(catalog, initialCatalog);
 
       if (!scanRes)
       {
-        return std::unexpected{scanRes.error()};
+        return makeFailure(scanRes.error());
       }
 
       return OpenedLibrary{.owner = std::move(*runtimeRes), .initialScan = *scanRes};
@@ -677,7 +674,7 @@ namespace ao::tui
 
           if (!localeRes)
           {
-            return std::unexpected{localeRes.error()};
+            return makeFailure(localeRes.error());
           }
 
           applyMousePreference(screen, candidate.mouseEnabled, preferences.mouseEnabled, signalExitPtr, onSignalExit);
@@ -706,7 +703,7 @@ namespace ao::tui
 
           if (!planRes)
           {
-            return std::unexpected{planRes.error()};
+            return makeFailure(planRes.error());
           }
 
           keymap = candidate;

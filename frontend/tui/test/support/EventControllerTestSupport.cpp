@@ -56,7 +56,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <string>
@@ -184,7 +183,7 @@ namespace ao::tui::test
 
           if (!planRes)
           {
-            return std::unexpected{planRes.error()};
+            return makeFailure(planRes.error());
           }
 
           return *planRes ? std::optional{std::string{"Aobus"}} : std::nullopt;

@@ -8,7 +8,6 @@
 
 #include <chrono>
 #include <cstdint>
-#include <format>
 #include <limits>
 #include <stdexcept>
 
@@ -77,7 +76,7 @@ namespace ao::library::detail
       if (unixSeconds < std::numeric_limits<std::int64_t>::min() ||
           unixSeconds > std::numeric_limits<std::int64_t>::max())
       {
-        return makeError(Error::Code::ValueTooLarge, "File modification time exceeds the Unix-seconds range");
+        return makeFailure(Error::Code::ValueTooLarge, "File modification time exceeds the Unix-seconds range");
       }
 
       return FileTimestamp{
@@ -87,8 +86,8 @@ namespace ao::library::detail
     }
     catch (std::runtime_error const& error)
     {
-      return makeError(
-        Error::Code::IoError, std::format("Failed to convert file modification time to Unix time: {}", error.what()));
+      return makeFailure(
+        Error::Code::IoError, "Failed to convert file modification time to Unix time: {}", error.what());
     }
   }
 } // namespace ao::library::detail

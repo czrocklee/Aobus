@@ -9,7 +9,6 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/WriteTransaction.h>
 
-#include <expected>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -28,7 +27,7 @@ namespace ao::library
 
     if (!leaseRes)
     {
-      return std::unexpected{leaseRes.error()};
+      return makeFailure(leaseRes.error());
     }
 
     // The lease closes the open-to-writer gap. Refresh append-only lookup state

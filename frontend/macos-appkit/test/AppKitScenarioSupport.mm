@@ -8,6 +8,7 @@
 #include "media/testing/wav/TestWav.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include <ao/Contract.h>
+#include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
@@ -66,18 +67,18 @@ namespace ao::appkit::test
         {
           if (error)
           {
-            return makeError(Error::Code::IoError,
-                             std::format("Cannot inspect AppKit fixture ancestor '{}': {}",
-                                         utility::pathToUtf8(location.anchor),
-                                         error.message()));
+            return makeFailure(Error::Code::IoError,
+                               "Cannot inspect AppKit fixture ancestor '{}': {}",
+                               utility::pathToUtf8(location.anchor),
+                               error.message());
           }
 
           // weakly_canonical resolves live links. A dangling link is not a missing directory.
           if (!std::filesystem::is_directory(status))
           {
-            return makeError(
-              Error::Code::InvalidInput,
-              std::format("AppKit fixture ancestor is not a directory: {}", utility::pathToUtf8(location.anchor)));
+            return makeFailure(Error::Code::InvalidInput,
+                               "AppKit fixture ancestor is not a directory: {}",
+                               utility::pathToUtf8(location.anchor));
           }
 
           return location;
@@ -87,9 +88,9 @@ namespace ao::appkit::test
 
         if (parent == location.anchor)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Cannot locate existing AppKit fixture ancestor for '{}'", utility::pathToUtf8(resolved)));
+          return makeFailure(Error::Code::IoError,
+                             "Cannot locate existing AppKit fixture ancestor for '{}'",
+                             utility::pathToUtf8(resolved));
         }
 
         if (location.anchor.has_filename())
@@ -121,10 +122,10 @@ namespace ao::appkit::test
         auto const reason = caseSensitive == -1 && pathconfError != 0
                               ? std::error_code{pathconfError, std::generic_category()}.message()
                               : std::format("indeterminate pathconf result ({})", caseSensitive);
-        return makeError(Error::Code::IoError,
-                         std::format("Cannot determine AppKit fixture volume case sensitivity at '{}': {}",
-                                     utility::pathToUtf8(anchor),
-                                     reason));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot determine AppKit fixture volume case sensitivity at '{}': {}",
+                           utility::pathToUtf8(anchor),
+                           reason);
       }
 
       return caseSensitive == 1;
@@ -168,7 +169,7 @@ namespace ao::appkit::test
 
         if (!caseSensitiveRes)
         {
-          return std::unexpected{caseSensitiveRes.error()};
+          return makeFailure(caseSensitiveRes.error());
         }
 
         if (*caseSensitiveRes)
@@ -179,9 +180,9 @@ namespace ao::appkit::test
 
       if (ambiguousNonAscii)
       {
-        return makeError(Error::Code::InvalidInput,
-                         "cannot determine whether --library and --state-root overlap for missing non-ASCII names; "
-                         "precreate distinct empty fixture directories");
+        return makeFailure(Error::Code::InvalidInput,
+                           "cannot determine whether --library and --state-root overlap for missing non-ASCII names; "
+                           "precreate distinct empty fixture directories");
       }
 
       return true;
@@ -201,11 +202,11 @@ namespace ao::appkit::test
 
         if (error)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Cannot compare AppKit fixture directories '{}' and '{}': {}",
-                                       utility::pathToUtf8(parent.anchor),
-                                       utility::pathToUtf8(ancestor),
-                                       error.message()));
+          return makeFailure(Error::Code::IoError,
+                             "Cannot compare AppKit fixture directories '{}' and '{}': {}",
+                             utility::pathToUtf8(parent.anchor),
+                             utility::pathToUtf8(ancestor),
+                             error.message());
         }
 
         if (sameDirectory)
@@ -238,11 +239,10 @@ namespace ao::appkit::test
           if (auto const status = std::filesystem::status(prefix, error);
               error || !std::filesystem::is_directory(status))
           {
-            return makeError(
-              Error::Code::InvalidInput,
-              std::format("AppKit {} fixture: '..' requires an existing directory with search permission: '{}'",
-                          option,
-                          utility::pathToUtf8(prefix)));
+            return makeFailure(Error::Code::InvalidInput,
+                               "AppKit {} fixture: '..' requires an existing directory with search permission: '{}'",
+                               option,
+                               utility::pathToUtf8(prefix));
           }
         }
       }
@@ -254,7 +254,7 @@ namespace ao::appkit::test
     {
       if ([NSString stringWithUTF8String:path.c_str()] == nil)
       {
-        return makeError(Error::Code::InvalidInput, std::format("AppKit {} is not UTF-8", option));
+        return makeFailure(Error::Code::InvalidInput, "AppKit {} is not UTF-8", option);
       }
 
       auto error = std::error_code{};
@@ -262,38 +262,43 @@ namespace ao::appkit::test
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Cannot resolve AppKit {} fixture '{}': {}", option, utility::pathToUtf8(path), error.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot resolve AppKit {} fixture '{}': {}",
+                           option,
+                           utility::pathToUtf8(path),
+                           error.message());
       }
 
       if (auto traversalRes = requireTraversableParentComponents(absolute, option); !traversalRes)
       {
-        return std::unexpected{traversalRes.error()};
+        return makeFailure(traversalRes.error());
       }
 
       auto resolved = std::filesystem::weakly_canonical(absolute, error);
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Cannot resolve AppKit {} fixture '{}': {}", option, utility::pathToUtf8(path), error.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot resolve AppKit {} fixture '{}': {}",
+                           option,
+                           utility::pathToUtf8(path),
+                           error.message());
       }
 
       if ([NSString stringWithUTF8String:resolved.c_str()] == nil)
       {
-        return makeError(Error::Code::InvalidInput, std::format("AppKit {} resolved path is not UTF-8", option));
+        return makeFailure(Error::Code::InvalidInput, "AppKit {} resolved path is not UTF-8", option);
       }
 
       auto const exists = std::filesystem::exists(resolved, error);
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format(
-            "Cannot inspect AppKit {} fixture '{}': {}", option, utility::pathToUtf8(resolved), error.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot inspect AppKit {} fixture '{}': {}",
+                           option,
+                           utility::pathToUtf8(resolved),
+                           error.message());
       }
 
       if (exists)
@@ -302,17 +307,18 @@ namespace ao::appkit::test
 
         if (error || !directory)
         {
-          return makeError(
-            Error::Code::InvalidInput,
-            std::format("AppKit {} must be absent or an empty directory: {}", option, utility::pathToUtf8(resolved)));
+          return makeFailure(Error::Code::InvalidInput,
+                             "AppKit {} must be absent or an empty directory: {}",
+                             option,
+                             utility::pathToUtf8(resolved));
         }
 
         auto const empty = std::filesystem::is_empty(resolved, error);
 
         if (error || !empty)
         {
-          return makeError(Error::Code::InvalidInput,
-                           std::format("AppKit {} must be absent or empty: {}", option, utility::pathToUtf8(resolved)));
+          return makeFailure(
+            Error::Code::InvalidInput, "AppKit {} must be absent or empty: {}", option, utility::pathToUtf8(resolved));
         }
       }
 
@@ -396,8 +402,7 @@ namespace ao::appkit::test
 
       if (!output)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Cannot create AppKit fixture track '{}'", utility::pathToUtf8(path)));
+        return makeFailure(Error::Code::IoError, "Cannot create AppKit fixture track '{}'", utility::pathToUtf8(path));
       }
 
       output.write(reinterpret_cast<char const*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -405,8 +410,7 @@ namespace ao::appkit::test
 
       if (!output)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Cannot write AppKit fixture track '{}'", utility::pathToUtf8(path)));
+        return makeFailure(Error::Code::IoError, "Cannot write AppKit fixture track '{}'", utility::pathToUtf8(path));
       }
 
       return {};
@@ -422,7 +426,7 @@ namespace ao::appkit::test
 
       if (!rootRes)
       {
-        return std::unexpected{rootRes.error()};
+        return makeFailure(rootRes.error());
       }
 
       auto error = std::error_code{};
@@ -430,9 +434,10 @@ namespace ao::appkit::test
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Cannot create AppKit media fixture '{}': {}", utility::pathToUtf8(*rootRes), error.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot create AppKit media fixture '{}': {}",
+                           utility::pathToUtf8(*rootRes),
+                           error.message());
       }
 
       for (std::int32_t trackNumber = 1; trackNumber <= trackCount; ++trackNumber)
@@ -482,28 +487,28 @@ namespace ao::appkit::test
 
     if (!libraryRes)
     {
-      return std::unexpected{libraryRes.error()};
+      return makeFailure(libraryRes.error());
     }
 
     auto stateRes = requireEmptyFixturePath(stateRoot, "--state-root");
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     auto const libraryLocationRes = locateFixture(*libraryRes);
 
     if (!libraryLocationRes)
     {
-      return std::unexpected{libraryLocationRes.error()};
+      return makeFailure(libraryLocationRes.error());
     }
 
     auto const stateLocationRes = locateFixture(*stateRes);
 
     if (!stateLocationRes)
     {
-      return std::unexpected{stateLocationRes.error()};
+      return makeFailure(stateLocationRes.error());
     }
 
     auto overlapRes = containsFixturePath(*libraryLocationRes, *stateLocationRes);
@@ -515,12 +520,12 @@ namespace ao::appkit::test
 
     if (!overlapRes)
     {
-      return std::unexpected{overlapRes.error()};
+      return makeFailure(overlapRes.error());
     }
 
     if (*overlapRes)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "AppKit --library and --state-root must not equal or contain one another");
     }
 
@@ -529,9 +534,10 @@ namespace ao::appkit::test
 
     if (error)
     {
-      return makeError(
-        Error::Code::IoError,
-        std::format("Cannot create AppKit state fixture '{}': {}", utility::pathToUtf8(*stateRes), error.message()));
+      return makeFailure(Error::Code::IoError,
+                         "Cannot create AppKit state fixture '{}': {}",
+                         utility::pathToUtf8(*stateRes),
+                         error.message());
     }
 
     musicRoot = std::move(*libraryRes);

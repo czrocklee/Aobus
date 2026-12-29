@@ -105,7 +105,7 @@ namespace ao::library::test
           return updatePreparedTrackRecord(writer, missingId, preparedRes->first, preparedRes->second);
       }
 
-      return makeError(Error::Code::InvalidState, "Unreachable update mode");
+      return makeFailure(Error::Code::InvalidState, "Unreachable update mode");
     }();
 
     REQUIRE_FALSE(res);

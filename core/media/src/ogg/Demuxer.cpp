@@ -143,7 +143,7 @@ namespace ao::media::ogg
   {
     if (!isPageBeginning(fileBytes))
     {
-      return makeError(Error::Code::CorruptData, "unrecognized ogg file content");
+      return makeFailure(Error::Code::CorruptData, "unrecognized ogg file content");
     }
 
     auto demuxer = Demuxer{fileBytes};
@@ -151,12 +151,12 @@ namespace ao::media::ogg
 
     if (firstHeader->version != kSupportedVersion)
     {
-      return makeError(Error::Code::CorruptData, "unsupported ogg bitstream version");
+      return makeFailure(Error::Code::CorruptData, "unsupported ogg bitstream version");
     }
 
     if ((firstHeader->headerType & kBeginOfStreamFlag) == 0)
     {
-      return makeError(Error::Code::CorruptData, "ogg file does not begin a logical bitstream");
+      return makeFailure(Error::Code::CorruptData, "ogg file does not begin a logical bitstream");
     }
 
     demuxer._serialNumber = firstHeader->serialNumber.value();
@@ -187,17 +187,17 @@ namespace ao::media::ogg
 
       if (page.header->version != kSupportedVersion)
       {
-        return makeError(Error::Code::CorruptData, "unsupported ogg bitstream version");
+        return makeFailure(Error::Code::CorruptData, "unsupported ogg bitstream version");
       }
 
       if (optPreviousSequence && (page.header->headerType & kBeginOfStreamFlag) != 0)
       {
-        return makeError(Error::Code::CorruptData, "unexpected begin-of-stream flag after the first ogg page");
+        return makeFailure(Error::Code::CorruptData, "unexpected begin-of-stream flag after the first ogg page");
       }
 
       if (((page.header->headerType & kContinuedPacketFlag) != 0) != optPending.has_value())
       {
-        return makeError(Error::Code::CorruptData, "ogg page continuation flag contradicts the packet in progress");
+        return makeFailure(Error::Code::CorruptData, "ogg page continuation flag contradicts the packet in progress");
       }
 
       // Sequence numbers count pages of this logical bitstream only, so an
@@ -206,7 +206,7 @@ namespace ao::media::ogg
 
       if (optPreviousSequence && pageSequence != *optPreviousSequence + 1)
       {
-        return makeError(Error::Code::CorruptData, "ogg page sequence skips a page of the logical bitstream");
+        return makeFailure(Error::Code::CorruptData, "ogg page sequence skips a page of the logical bitstream");
       }
 
       optPreviousSequence = pageSequence;

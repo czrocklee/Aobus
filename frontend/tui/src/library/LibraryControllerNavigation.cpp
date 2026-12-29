@@ -26,7 +26,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -63,13 +62,13 @@ namespace ao::tui
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoCurrentTrack));
     }
 
     if (!_library.snapshot().containsTrack(trackId))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
     }
 
@@ -108,13 +107,13 @@ namespace ao::tui
 
     if (!targetRes)
     {
-      return std::unexpected{formatNavigationFailedError(targetRes.error())};
+      return makeFailure(formatNavigationFailedError(targetRes.error()));
     }
 
     if (auto res = syncRevealView(*targetRes); !res)
     {
       recoverWorkspaceView();
-      return std::unexpected{formatNavigationFailedError(res.error())};
+      return makeFailure(formatNavigationFailedError(res.error()));
     }
 
     return revealLoadedTrack(trackId);
@@ -124,7 +123,7 @@ namespace ao::tui
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoCurrentTrack));
     }
 
@@ -142,11 +141,11 @@ namespace ao::tui
 
       if (targetRes.error().code == Error::Code::NotFound && !_library.snapshot().containsTrack(trackId))
       {
-        return makeError(
+        return makeFailure(
           Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
       }
 
-      return std::unexpected{formatNavigationFailedError(targetRes.error())};
+      return makeFailure(formatNavigationFailedError(targetRes.error()));
     }
 
     if (auto const res = syncRevealView(*targetRes); !res)
@@ -158,7 +157,7 @@ namespace ao::tui
       }
 
       recoverWorkspaceView();
-      return std::unexpected{formatNavigationFailedError(res.error())};
+      return makeFailure(formatNavigationFailedError(res.error()));
     }
 
     return revealLoadedTrack(trackId);
@@ -200,7 +199,7 @@ namespace ao::tui
 
     if (expression.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Cannot navigate to an empty artist");
+      return makeFailure(Error::Code::InvalidInput, "Cannot navigate to an empty artist");
     }
 
     return navigateFromActiveView({
@@ -212,7 +211,7 @@ namespace ao::tui
   {
     if (trackId == kInvalidTrackId || !_library.snapshot().containsTrack(trackId))
     {
-      return makeError(Error::Code::NotFound, "Cannot reveal an unavailable track's album");
+      return makeFailure(Error::Code::NotFound, "Cannot reveal an unavailable track's album");
     }
 
     auto res = navigateFromActiveView({
@@ -231,7 +230,7 @@ namespace ao::tui
 
     if (!trySetSelectedTrackById(trackId))
     {
-      return makeError(Error::Code::NotFound, "Cannot locate the track in the albums view");
+      return makeFailure(Error::Code::NotFound, "Cannot locate the track in the albums view");
     }
 
     afterFocusMove();
@@ -248,7 +247,7 @@ namespace ao::tui
 
     if (id != rt::kAllTracksListId && !_library.snapshot().listNode(id))
     {
-      return makeError(Error::Code::NotFound, "List is no longer available");
+      return makeFailure(Error::Code::NotFound, "List is no longer available");
     }
 
     if (auto const res = navigateToList(id); !res)
@@ -258,7 +257,7 @@ namespace ao::tui
         recoverWorkspaceView();
       }
 
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     publishSelection();
@@ -283,7 +282,7 @@ namespace ao::tui
 
     if (!found)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::LibraryCurrentTrackNotInView));
     }
 
@@ -304,11 +303,10 @@ namespace ao::tui
 
   Error LibraryController::formatNavigationFailedError(Error const& error) const
   {
-    return Error{
-      .code = error.code,
-      .message =
-        i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::NavigationFailed, {{"detail", error.message}}),
-    };
+    return makeError(
+      error.code,
+      i18n::requiredFormat(_textCatalog, i18n::SharedMessageId::NavigationFailed, {{"detail", error.message}}),
+      error.location);
   }
 
   Result<> LibraryController::syncRevealView(rt::ViewId const viewId)
@@ -324,7 +322,7 @@ namespace ao::tui
 
     if (!projectionRes)
     {
-      return std::unexpected{projectionRes.error()};
+      return makeFailure(projectionRes.error());
     }
 
     if (_loadedRowsDirty || _loadedProjectionPtr.lock() != *projectionRes)
@@ -364,12 +362,12 @@ namespace ao::tui
 
     if (!navigationRes)
     {
-      return std::unexpected{navigationRes.error()};
+      return makeFailure(navigationRes.error());
     }
 
     if (auto const attachedRes = attachView(*navigationRes); !attachedRes)
     {
-      return std::unexpected{attachedRes.error()};
+      return makeFailure(attachedRes.error());
     }
 
     return {};
@@ -381,7 +379,7 @@ namespace ao::tui
 
     if (!navigationRes)
     {
-      return std::unexpected{navigationRes.error()};
+      return makeFailure(navigationRes.error());
     }
 
     commitVisualSelection();

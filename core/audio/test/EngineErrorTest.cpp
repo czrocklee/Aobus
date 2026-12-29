@@ -24,7 +24,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <future>
 #include <memory>
 #include <optional>
@@ -59,7 +58,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto const factory = [](auto const&, std::optional<SampleEncoding>) -> Result<std::unique_ptr<DecoderSession>>
-    { return std::unexpected{Error{.message = "open failed"}}; };
+    { return makeFailure(Error::Code::Generic, "open failed"); };
 
     auto engine = Engine{std::make_unique<FakeCapturingBackend>(), device, factory};
     auto const desc = PlaybackInput{.filePath = "song.flac"};
@@ -85,7 +84,7 @@ namespace ao::audio::test
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
 
-    backendPtr->setOpenResult(std::unexpected(Error{.message = "hw init failed"}));
+    backendPtr->setOpenResult(makeFailure(Error::Code::Generic, "hw init failed"));
 
     auto const factory = [](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
@@ -130,7 +129,7 @@ namespace ao::audio::test
       auto decPtr = std::make_unique<ScriptedDecoderSession>(info);
 
       decPtr->setReadScript({{{}, true}});
-      decPtr->setSeekResult(std::unexpected(Error{.code = Error::Code::SeekFailed, .message = "restore seek failed"}));
+      decPtr->setSeekResult(makeFailure(Error::Code::SeekFailed, "restore seek failed"));
       return decPtr;
     };
 
@@ -226,7 +225,7 @@ namespace ao::audio::test
     auto candidateRes = engine.stagePlayback(candidateItem);
     REQUIRE(candidateRes);
     auto failureFuture = captureNextFailure(engine);
-    backend->setOpenResult(makeError(Error::Code::ResourceBusy, "device busy"));
+    backend->setOpenResult(makeFailure(Error::Code::ResourceBusy, "device busy"));
 
     auto const committedRes = engine.commitPlayback(std::move(*candidateRes));
     REQUIRE(committedRes);
@@ -308,7 +307,7 @@ namespace ao::audio::test
       // 100,000 bytes at 44.1kHz stereo 16-bit is ~566ms, satisfying the 500ms preroll
       decPtr->setReadScript({
         {.data = std::vector<std::byte>(100000, std::byte{0}), .endOfStream = false},
-        {.endOfStream = false, .res = std::unexpected(Error{.message = "decode failed"})},
+        {.endOfStream = false, .res = makeFailure(Error::Code::Generic, "decode failed")},
       });
       return decPtr;
     };

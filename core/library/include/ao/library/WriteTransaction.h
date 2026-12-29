@@ -8,7 +8,6 @@
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -101,7 +100,7 @@ namespace ao::library
 
             if (!*optResult)
             {
-              return std::unexpected{std::move(optResult->error())};
+              return makeFailure(std::move(optResult->error()));
             }
 
             return {};
@@ -109,7 +108,7 @@ namespace ao::library
 
         if (!boundaryRes)
         {
-          return std::unexpected{std::move(boundaryRes.error())};
+          return makeFailure(std::move(boundaryRes.error()));
         }
 
         AO_INVARIANT(optResult, "Library write operation completed without publishing its result");

@@ -530,7 +530,7 @@ namespace ao::i18n::test
   {
     auto const systemLocaleRes = GENERATE(Result<std::string>{"12345"},
                                           Result<std::string>{"en_US"},
-                                          Result<std::string>{makeError(Error::Code::NotFound, "No system locale")});
+                                          Result<std::string>{makeFailure(Error::Code::NotFound, "No system locale")});
     CAPTURE(systemLocaleRes.value_or("<error>"));
 
     auto catalogRes = detail::createCatalogForSystemLocale(systemLocaleRes);

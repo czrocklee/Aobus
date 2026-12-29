@@ -40,7 +40,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -154,7 +153,7 @@ namespace ao::rt
 
           if (!res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           revalidatedResult = std::move(*res);
@@ -163,7 +162,7 @@ namespace ao::rt
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       auto mutation = std::move(*mutationRes);
@@ -187,7 +186,7 @@ namespace ao::rt
 
           if (!applyRes)
           {
-            return std::unexpected{applyRes.error()};
+            return makeFailure(applyRes.error());
           }
 
           auto result = std::move(*applyRes);
@@ -212,7 +211,7 @@ namespace ao::rt
 
       if (!executionRes)
       {
-        co_return std::unexpected{executionRes.error()};
+        co_return makeFailure(executionRes.error());
       }
 
       if (executionRes->optCommittedRevision)
@@ -286,7 +285,7 @@ namespace ao::rt
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       auto mutation = std::move(*mutationRes);
@@ -298,7 +297,7 @@ namespace ao::rt
 
           if (!res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           if (res->completedCount == 0)
@@ -312,7 +311,7 @@ namespace ao::rt
 
       if (!executionRes)
       {
-        co_return std::unexpected{executionRes.error()};
+        co_return makeFailure(executionRes.error());
       }
 
       co_return std::move(executionRes->value);
@@ -529,7 +528,7 @@ namespace ao::rt
       }
 
       AO_INVARIANT(optAdmissionError);
-      co_return std::unexpected{std::move(*optAdmissionError)};
+      co_return makeFailure(std::move(*optAdmissionError));
     }
 
     async::Runtime& asyncRuntime;
@@ -570,7 +569,7 @@ namespace ao::rt
     if (!backgroundTaskRes)
     {
       _implPtr->notifyProgressFinished(progressConversation.id);
-      co_return std::unexpected{backgroundTaskRes.error()};
+      co_return makeFailure(backgroundTaskRes.error());
     }
 
     auto backgroundTask = std::move(*backgroundTaskRes);
@@ -578,7 +577,7 @@ namespace ao::rt
 
     if (!maintenanceRes)
     {
-      co_return std::unexpected{maintenanceRes.error()};
+      co_return makeFailure(maintenanceRes.error());
     }
 
     auto maintenance = std::move(*maintenanceRes);
@@ -596,7 +595,7 @@ namespace ao::rt
 
       if (auto preparedRes = importer.prepare(path, mode, true); !preparedRes)
       {
-        optRes.emplace(std::unexpected{preparedRes.error()});
+        optRes.emplace(makeFailure(preparedRes.error()));
       }
       else
       {
@@ -605,7 +604,7 @@ namespace ao::rt
 
         if (!mutationRes)
         {
-          optRes.emplace(std::unexpected{mutationRes.error()});
+          optRes.emplace(makeFailure(mutationRes.error()));
         }
         else
         {
@@ -615,7 +614,7 @@ namespace ao::rt
 
           if (!reportRes)
           {
-            optRes.emplace(std::unexpected{reportRes.error()});
+            optRes.emplace(makeFailure(reportRes.error()));
           }
           else
           {
@@ -680,7 +679,7 @@ namespace ao::rt
     if (!backgroundTaskRes)
     {
       _implPtr->notifyProgressFinished(progressConversation.id);
-      co_return std::unexpected{backgroundTaskRes.error()};
+      co_return makeFailure(backgroundTaskRes.error());
     }
 
     auto backgroundTask = std::move(*backgroundTaskRes);
@@ -688,7 +687,7 @@ namespace ao::rt
 
     if (!maintenanceRes)
     {
-      co_return std::unexpected{maintenanceRes.error()};
+      co_return makeFailure(maintenanceRes.error());
     }
 
     auto maintenance = std::move(*maintenanceRes);
@@ -704,7 +703,7 @@ namespace ao::rt
 
       if (auto const& binding = *plan._implPtr; availability.runtimeInstanceId != binding.runtimeInstanceId)
       {
-        optRes.emplace(makeError(Error::Code::Conflict, "Import plan belongs to a different library runtime"));
+        optRes.emplace(makeFailure(Error::Code::Conflict, "Import plan belongs to a different library runtime"));
       }
       else
       {
@@ -713,7 +712,7 @@ namespace ao::rt
 
         if (!bindingRes)
         {
-          optRes.emplace(std::unexpected{bindingRes.error()});
+          optRes.emplace(makeFailure(bindingRes.error()));
         }
         else
         {
@@ -722,7 +721,7 @@ namespace ao::rt
 
           if (!mutationRes)
           {
-            optRes.emplace(std::unexpected{mutationRes.error()});
+            optRes.emplace(makeFailure(mutationRes.error()));
           }
           else
           {
@@ -734,7 +733,7 @@ namespace ao::rt
 
                 if (!importRes)
                 {
-                  return std::unexpected{importRes.error()};
+                  return makeFailure(importRes.error());
                 }
 
                 auto changeSet = importer.buildChangeSet(binding.prepared, transaction);
@@ -747,7 +746,7 @@ namespace ao::rt
 
             if (!executionRes)
             {
-              optRes.emplace(std::unexpected{executionRes.error()});
+              optRes.emplace(makeFailure(executionRes.error()));
             }
             else
             {
@@ -885,7 +884,7 @@ namespace ao::rt
     if (!backgroundTaskRes)
     {
       _implPtr->notifyProgressFinished(progressConversation.id);
-      co_return std::unexpected{backgroundTaskRes.error()};
+      co_return makeFailure(backgroundTaskRes.error());
     }
 
     auto backgroundTask = std::move(*backgroundTaskRes);
@@ -951,7 +950,7 @@ namespace ao::rt
       if (!leaseRes)
       {
         _implPtr->notifyProgressFinished(conversation.id);
-        co_return std::unexpected{std::move(leaseRes.error())};
+        co_return makeFailure(std::move(leaseRes.error()));
       }
 
       optLease.emplace(std::move(*leaseRes));
@@ -1022,7 +1021,7 @@ namespace ao::rt
     if (!backgroundTaskRes)
     {
       _implPtr->notifyProgressFinished(progressConversation.id);
-      co_return std::unexpected{backgroundTaskRes.error()};
+      co_return makeFailure(backgroundTaskRes.error());
     }
 
     auto backgroundTask = std::move(*backgroundTaskRes);

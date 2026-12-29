@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -51,7 +50,7 @@ namespace ao::audio::test
     auto const runRefusedPlay = [&error](BackendOpenFailure::Cause cause) -> Engine::PlaybackFailure
     {
       auto backendPtr = std::make_unique<FakeCapturingBackend>();
-      backendPtr->setOpenResult(std::unexpected{error}, cause);
+      backendPtr->setOpenResult(makeFailure(error), cause);
       auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), makeRefusalDecoderFactory()};
       auto failureFuture = captureNextFailure(engine);
 
@@ -81,7 +80,7 @@ namespace ao::audio::test
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto const* const backend = backendPtr.get();
     auto const injected = Error{.code = Error::Code::FormatRejected, .message = "route cannot carry this source"};
-    backendPtr->setOpenResult(std::unexpected{injected}, BackendOpenFailure::Cause::TrackRouteIncompatible);
+    backendPtr->setOpenResult(makeFailure(injected), BackendOpenFailure::Cause::TrackRouteIncompatible);
 
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), makeRefusalDecoderFactory()};
     auto const desc = PlaybackInput{.filePath = "song.flac"};
@@ -114,9 +113,8 @@ namespace ao::audio::test
   {
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backend = backendPtr.get();
-    backend->setOpenResult(
-      std::unexpected{Error{.code = Error::Code::FormatRejected, .message = "route cannot carry this source"}},
-      BackendOpenFailure::Cause::TrackRouteIncompatible);
+    backend->setOpenResult(makeFailure(Error::Code::FormatRejected, "route cannot carry this source"),
+                           BackendOpenFailure::Cause::TrackRouteIncompatible);
 
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), makeRefusalDecoderFactory()};
     auto failureFuture = captureNextFailure(engine);

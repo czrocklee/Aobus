@@ -9,7 +9,6 @@
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/WriteTransaction.h>
 
-#include <expected>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -30,7 +29,7 @@ namespace ao::rt::test
 
     if (!mutationRes)
     {
-      co_return std::unexpected{mutationRes.error()};
+      co_return makeFailure(mutationRes.error());
     }
 
     auto executionRes = co_await mutationRes->executeAsync(std::move(operation), std::move(operationName));

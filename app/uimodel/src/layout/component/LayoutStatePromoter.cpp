@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <expected>
 #include <map>
 #include <optional>
 #include <string>
@@ -110,7 +109,7 @@ namespace ao::uimodel
 
     if (!preparedRes)
     {
-      return std::unexpected{std::move(preparedRes.error())};
+      return makeFailure(std::move(preparedRes.error()));
     }
 
     auto candidate = doc;
@@ -134,7 +133,7 @@ namespace ao::uimodel
 
     if (!promotedRes)
     {
-      return std::unexpected{std::move(promotedRes.error())};
+      return makeFailure(std::move(promotedRes.error()));
     }
 
     auto residual = stateDoc;

@@ -13,7 +13,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <format>
 #include <limits>
 #include <utility>
 
@@ -26,14 +25,15 @@ namespace ao::library
 
     if (!optBytes)
     {
-      return makeError(Error::Code::NotFound, "Library metadata header was not found");
+      return makeFailure(Error::Code::NotFound, "Library metadata header was not found");
     }
 
     if (optBytes->size() != sizeof(MetadataHeader))
     {
-      return makeError(
-        Error::Code::CorruptData,
-        std::format("Invalid library metadata header size {} (expected {})", optBytes->size(), sizeof(MetadataHeader)));
+      return makeFailure(Error::Code::CorruptData,
+                         "Invalid library metadata header size {} (expected {})",
+                         optBytes->size(),
+                         sizeof(MetadataHeader));
     }
 
     auto header = MetadataHeader{};
@@ -42,7 +42,7 @@ namespace ao::library
     if (header.magic != kMetadataMagic || header.libraryVersion != kLibraryVersion || header.flags != 0 ||
         header.reserved != 0 || isNilLibraryId(header.libraryId))
     {
-      return makeError(Error::Code::CorruptData, "Library metadata header changed after open validation");
+      return makeFailure(Error::Code::CorruptData, "Library metadata header changed after open validation");
     }
 
     return header;

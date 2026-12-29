@@ -21,8 +21,6 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
-#include <expected>
-#include <format>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -189,7 +187,7 @@ namespace ao::rt
           {
             auto error = std::move(outcomeRes.error());
             abort();
-            co_return std::unexpected{std::move(error)};
+            co_return makeFailure(std::move(error));
           }
 
           if (auto* unchanged = std::get_if<Unchanged<Value>>(&*outcomeRes); unchanged != nullptr)
@@ -205,9 +203,7 @@ namespace ao::rt
 
           if (!commitRes)
           {
-            auto error = std::move(commitRes.error());
-            error.message = std::format("{} commit failed: {}", operationName, error.message);
-            co_return std::unexpected{std::move(error)};
+            co_return makeFailure(commitRes.error(), "{} commit failed: {}", operationName, commitRes.error().message);
           }
 
           execution.optCommittedRevision = *commitRes;

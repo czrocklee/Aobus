@@ -63,7 +63,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -1286,7 +1285,7 @@ namespace ao::library::test
 
               if (auto res = writer.create(track, FileManifestBuilder::makeEmpty()); !res)
               {
-                return std::unexpected{res.error()};
+                return makeFailure(res.error());
               }
             }
 

@@ -26,7 +26,6 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <iterator>
 #include <limits>
@@ -1196,7 +1195,10 @@ namespace ao::query
 
       if (!dateRes)
       {
-        detail::throwQueryError("invalid recordingDate literal: {}", dateRes.error().message);
+        detail::throwQueryError(makeError(Error::Code::FormatRejected,
+                                          dateRes.error().location,
+                                          "invalid recordingDate literal: {}",
+                                          dateRes.error().message));
       }
 
       date = *dateRes;
@@ -1464,7 +1466,7 @@ namespace ao::query
   }
   catch (detail::QueryException const& ex)
   {
-    return std::unexpected{ex.error()};
+    return makeFailure(ex.error());
   }
 
   AccessProfile accessProfile(ExecutionPlan const& plan) noexcept

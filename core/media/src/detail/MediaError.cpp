@@ -12,9 +12,9 @@
 
 namespace ao::media::detail
 {
-  [[noreturn]] void throwMediaError(Error::Code const code, std::string message, std::source_location const loc)
+  [[noreturn]] void throwMediaError(std::string message, std::source_location const loc)
   {
     AO_EXCEPTION_CARRIER(PrivateErrorTransport);
-    throw MediaException{code, std::move(message), loc};
+    throw MediaException{makeError(Error::Code::FormatRejected, std::move(message), loc)};
   }
 } // namespace ao::media::detail

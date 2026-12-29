@@ -15,7 +15,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -43,7 +42,7 @@ namespace ao::audio
       {
         if (offset.count() < 0)
         {
-          return makeError(Error::Code::SeekFailed, "Negative segment seek offset");
+          return makeFailure(Error::Code::SeekFailed, "Negative segment seek offset");
         }
 
         return seekFrame(
@@ -79,7 +78,7 @@ namespace ao::audio
       {
         if (_optError)
         {
-          return std::unexpected{*_optError};
+          return makeFailure(*_optError);
         }
 
         if (_nextFrame == _segment.frameCount)
@@ -96,7 +95,7 @@ namespace ao::audio
 
           if (!blockRes)
           {
-            return std::unexpected{blockRes.error()};
+            return makeFailure(blockRes.error());
           }
 
           auto const& block = *blockRes;
@@ -148,7 +147,7 @@ namespace ao::audio
       {
         _optError =
           Error{.code = Error::Code::DecodeFailed, .message = "Carrier ended early or returned invalid segment PCM"};
-        return std::unexpected{*_optError};
+        return makeFailure(*_optError);
       }
 
       std::unique_ptr<DecoderSession> _decoderPtr;
@@ -165,14 +164,14 @@ namespace ao::audio
   {
     if (!decoderPtr)
     {
-      return makeError(Error::Code::InvalidInput, "Segment decoder is absent");
+      return makeFailure(Error::Code::InvalidInput, "Segment decoder is absent");
     }
 
     auto const info = decoderPtr->streamInfo();
 
     if (!decoderPtr->supportsFrameSeek() || !info.optTotalFrames)
     {
-      return makeError(Error::Code::NotSupported, "Segment requires an exact extent and exact frame seeking");
+      return makeFailure(Error::Code::NotSupported, "Segment requires an exact extent and exact frame seeking");
     }
 
     if (expectedRate == 0 || info.sourceFormat.sampleRate != expectedRate ||
@@ -180,14 +179,14 @@ namespace ao::audio
         segment.startFrame > segment.totalFrames || segment.frameCount > segment.totalFrames - segment.startFrame ||
         info.outputFormat.sampleRate != expectedRate || frameBytes(info.outputFormat) == 0)
     {
-      return makeError(Error::Code::FormatRejected, "Segment does not match the carrier rate, extent, or PCM format");
+      return makeFailure(Error::Code::FormatRejected, "Segment does not match the carrier rate, extent, or PCM format");
     }
 
     auto segmentPtr = std::make_unique<SegmentDecoderSession>(std::move(decoderPtr), segment, info);
 
     if (auto const seekRes = segmentPtr->seekFrame(0); !seekRes)
     {
-      return std::unexpected{seekRes.error()};
+      return makeFailure(seekRes.error());
     }
 
     return std::unique_ptr<DecoderSession>{std::move(segmentPtr)};

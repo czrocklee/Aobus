@@ -33,7 +33,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -81,7 +80,7 @@ namespace ao::tui
     {
       auto const unavailable = [&catalog]
       {
-        return makeError(
+        return makeFailure(
           Error::Code::IoError, std::string{i18n::requiredText(catalog, i18n::TuiMessageId::StartupTerminalRequired)});
       };
 
@@ -158,7 +157,7 @@ namespace ao::tui
 
     if (!markerRes)
     {
-      return std::unexpected{markerRes.error()};
+      return makeFailure(markerRes.error());
     }
 
     if (*markerRes == rt::LibraryDatabaseMarker::Nonempty)
@@ -170,7 +169,7 @@ namespace ao::tui
 
     if (!catalogRes)
     {
-      return std::unexpected{catalogRes.error()};
+      return makeFailure(catalogRes.error());
     }
 
     auto const question =
@@ -184,13 +183,14 @@ namespace ao::tui
 
     if (!answerRes)
     {
-      return std::unexpected{answerRes.error()};
+      return makeFailure(answerRes.error());
     }
 
     if (*answerRes == StartupAnswer::EndOfInput)
     {
-      return makeError(Error::Code::IoError,
-                       std::string{i18n::requiredText(*catalogRes, i18n::TuiMessageId::StartupConfirmationIncomplete)});
+      return makeFailure(
+        Error::Code::IoError,
+        std::string{i18n::requiredText(*catalogRes, i18n::TuiMessageId::StartupConfirmationIncomplete)});
     }
 
     if (*answerRes != StartupAnswer::Yes)

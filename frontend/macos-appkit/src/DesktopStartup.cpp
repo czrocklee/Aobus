@@ -10,7 +10,6 @@
 #include <cstddef>
 #include <expected>
 #include <filesystem>
-#include <format>
 #include <span>
 #include <string_view>
 #include <system_error>
@@ -43,7 +42,7 @@ namespace ao::appkit
 
     std::unexpected<Error> missingPathOperand(std::string_view option)
     {
-      return makeError(Error::Code::InvalidInput, std::format("Startup argument '{}' requires a path", option));
+      return makeFailure(Error::Code::InvalidInput, "Startup argument '{}' requires a path", option);
     }
 
     Result<std::filesystem::path> resolvePathArgument(std::string_view option, std::string_view value)
@@ -56,8 +55,8 @@ namespace ao::appkit
       }
       catch (std::filesystem::filesystem_error const& error)
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Invalid path for startup argument '{}': {}", option, error.what()));
+        return makeFailure(
+          Error::Code::InvalidInput, "Invalid path for startup argument '{}': {}", option, error.what());
       }
 
       auto error = std::error_code{};
@@ -65,9 +64,11 @@ namespace ao::appkit
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError,
-          std::format("Cannot resolve path for startup argument '{}' ('{}'): {}", option, value, error.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Cannot resolve path for startup argument '{}' ('{}'): {}",
+                           option,
+                           value,
+                           error.message());
       }
 
       return absolute;
@@ -111,12 +112,12 @@ namespace ao::appkit
 
     if (auto validationRes = validateRawPathOperands(arguments, acceptsScenario); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     if (!protocolRes)
     {
-      return std::unexpected{protocolRes.error()};
+      return makeFailure(protocolRes.error());
     }
 
     auto startup = DesktopStartupArguments{};
@@ -137,17 +138,17 @@ namespace ao::appkit
 
         if (option == kLibraryOption && startup.launch.optRequest)
         {
-          return makeError(Error::Code::InvalidInput,
-                           startup.successor
-                             ? "Startup argument '--library' cannot be combined with a successor request"
-                             : "Startup argument '--library' may only be specified once");
+          return makeFailure(Error::Code::InvalidInput,
+                             startup.successor
+                               ? "Startup argument '--library' cannot be combined with a successor request"
+                               : "Startup argument '--library' may only be specified once");
         }
 
         auto pathRes = resolvePathArgument(option, remaining[index]);
 
         if (!pathRes)
         {
-          return std::unexpected{pathRes.error()};
+          return makeFailure(pathRes.error());
         }
 
         if (option == kStateRootOption)
@@ -166,14 +167,14 @@ namespace ao::appkit
 
         if (!hasOptionValueAt(remaining, index))
         {
-          return makeError(Error::Code::InvalidInput, "Startup argument '--scenario' requires a value");
+          return makeFailure(Error::Code::InvalidInput, "Startup argument '--scenario' requires a value");
         }
 
         startup.scenario = remaining[index];
       }
       else
       {
-        return makeError(
+        return makeFailure(
           Error::Code::InvalidInput, "Invalid arguments: expected --state-root <path> or --library <path>.");
       }
     }

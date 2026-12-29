@@ -7,7 +7,6 @@
 #include <ao/audio/DecoderSession.h>
 #include <ao/audio/SampleEncoding.h>
 
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -31,7 +30,7 @@ namespace ao::audio::detail
 
       if (auto const res = sessionPtr->initialize(filePath); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return std::move(sessionPtr);

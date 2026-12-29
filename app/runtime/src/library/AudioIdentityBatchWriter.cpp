@@ -12,7 +12,6 @@
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/TrackWriter.h>
 
-#include <expected>
 #include <span>
 #include <utility>
 
@@ -50,7 +49,7 @@ namespace ao::rt
 
       if (auto putRes = writer.updateManifest(candidate.uri, std::move(builder)); !putRes)
       {
-        return std::unexpected{putRes.error()};
+        return makeFailure(putRes.error());
       }
 
       ++result.completedCount;

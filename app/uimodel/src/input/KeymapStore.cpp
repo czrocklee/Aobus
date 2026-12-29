@@ -11,8 +11,6 @@
 
 #include <array>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -48,14 +46,14 @@ namespace ao::uimodel
 
         if (auto const res = yaml::requireMap(node, kContext); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         auto const versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
         if (!versionRes)
         {
-          return std::unexpected{versionRes.error()};
+          return makeFailure(versionRes.error());
         }
 
         // Version 1 is the first version any release writes, and the store refuses a
@@ -65,8 +63,7 @@ namespace ao::uimodel
 
         if (*versionRes != kVersion)
         {
-          return makeError(
-            Error::Code::NotSupported, std::format("Unsupported keymap overrides version {}", *versionRes));
+          return makeFailure(Error::Code::NotSupported, "Unsupported keymap overrides version {}", *versionRes);
         }
 
         auto const readBindings = [](ryml::ConstNodeRef child, std::string_view context)

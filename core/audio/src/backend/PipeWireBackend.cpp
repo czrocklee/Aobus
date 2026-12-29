@@ -647,8 +647,7 @@ namespace ao::audio::backend
         sourceFormat.sampleRate > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()))
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::InvalidInput, "PipeWire PCM formats require a sample rate and channels").error(),
+        .error = makeError(Error::Code::InvalidInput, "PipeWire PCM formats require a sample rate and channels"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -658,7 +657,7 @@ namespace ao::audio::backend
     if (offeredEncodings.empty())
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available for PipeWire").error(),
+        .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available for PipeWire"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -668,7 +667,7 @@ namespace ao::audio::backend
     if (!hasSupportedSourceSpeakerSet(sourceFormat))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::NotSupported, "PipeWire requires a complete supported speaker set").error(),
+        .error = makeError(Error::Code::NotSupported, "PipeWire requires a complete supported speaker set"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -678,7 +677,7 @@ namespace ao::audio::backend
     if (!_implPtr->threadLoopPtr || !_implPtr->corePtr)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "PipeWire not initialized").error(),
+        .error = makeError(Error::Code::InitFailed, "PipeWire not initialized"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -708,7 +707,7 @@ namespace ao::audio::backend
       if (!propsPtr)
       {
         return std::unexpected{BackendOpenFailure{
-          .error = makeError(Error::Code::InitFailed, "Failed to allocate PipeWire stream properties").error(),
+          .error = makeError(Error::Code::InitFailed, "Failed to allocate PipeWire stream properties"),
         }};
       }
 
@@ -718,7 +717,7 @@ namespace ao::audio::backend
       if (::pw_thread_loop_get_time(_implPtr->threadLoopPtr.get(), &deadline, kOpenTimeoutNanoseconds) < 0)
       {
         return std::unexpected{BackendOpenFailure{
-          .error = makeError(Error::Code::InitFailed, "Failed to establish PipeWire open deadline").error(),
+          .error = makeError(Error::Code::InitFailed, "Failed to establish PipeWire open deadline"),
         }};
       }
 
@@ -1000,7 +999,7 @@ namespace ao::audio::backend
       return {};
     }
 
-    return makeError(Error::Code::NotSupported);
+    return makeFailure(Error::Code::NotSupported);
   }
 
   Result<PropertyValue> PipeWireBackend::property(PropertyId id) const
@@ -1015,7 +1014,7 @@ namespace ao::audio::backend
       return PropertyValue{_implPtr->muted.load(std::memory_order_relaxed)};
     }
 
-    return makeError(Error::Code::NotSupported);
+    return makeFailure(Error::Code::NotSupported);
   }
 
   PropertyInfo PipeWireBackend::queryProperty(PropertyId id) const noexcept

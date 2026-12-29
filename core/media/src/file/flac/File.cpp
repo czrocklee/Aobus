@@ -16,7 +16,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <optional>
 #include <span>
 #include <tuple>
@@ -117,7 +116,7 @@ namespace ao::media::file::flac
 
     if (fileBytes.size() < 4 || std::memcmp(fileBytes.data(), "fLaC", 4) != 0)
     {
-      return makeError(Error::Code::CorruptData, "unrecognized flac file content");
+      return makeFailure(Error::Code::CorruptData, "unrecognized flac file content");
     }
 
     auto result = Index{};
@@ -129,7 +128,7 @@ namespace ao::media::file::flac
     {
       if (offset > fileBytes.size() || sizeof(MetadataBlockLayout) > fileBytes.size() - offset)
       {
-        return makeError(Error::Code::CorruptData, "invalid flac metadata block header");
+        return makeFailure(Error::Code::CorruptData, "invalid flac metadata block header");
       }
 
       auto const* const header = utility::layout::view<MetadataBlockLayout>(fileBytes.subspan(offset));
@@ -138,19 +137,19 @@ namespace ao::media::file::flac
 
       if (payloadOffset > fileBytes.size() || payloadSize > fileBytes.size() - payloadOffset)
       {
-        return makeError(Error::Code::CorruptData, "invalid flac metadata block boundary");
+        return makeFailure(Error::Code::CorruptData, "invalid flac metadata block boundary");
       }
 
       if (isFirst && header->type != MetadataBlockType::StreamInfo)
       {
-        return makeError(Error::Code::CorruptData, "first flac metadata block is not StreamInfo");
+        return makeFailure(Error::Code::CorruptData, "first flac metadata block is not StreamInfo");
       }
 
       if (header->type == MetadataBlockType::StreamInfo)
       {
         if (sawStreamInfo || payloadSize != StreamInfoLayout::kSize)
         {
-          return makeError(Error::Code::CorruptData, "invalid flac StreamInfo block");
+          return makeFailure(Error::Code::CorruptData, "invalid flac StreamInfo block");
         }
 
         sawStreamInfo = true;
@@ -169,7 +168,7 @@ namespace ao::media::file::flac
 
     if (offset == fileBytes.size())
     {
-      return makeError(Error::Code::CorruptData, "flac file has no audio payload");
+      return makeFailure(Error::Code::CorruptData, "flac file has no audio payload");
     }
 
     result.payload = payloadRange(offset, fileBytes.size() - offset);
@@ -192,7 +191,7 @@ namespace ao::media::file::flac
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     auto builder = detail::ContentBuilder::makeEmpty();
@@ -220,7 +219,7 @@ namespace ao::media::file::flac
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     return indexRes->payload;

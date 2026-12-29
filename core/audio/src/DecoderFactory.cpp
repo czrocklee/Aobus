@@ -18,9 +18,7 @@
 #include <ao/utility/String.h>
 
 #include <algorithm>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -37,7 +35,7 @@ namespace ao::audio
 
       if (!sessionRes)
       {
-        return std::unexpected{sessionRes.error()};
+        return makeFailure(sessionRes.error());
       }
 
       return std::unique_ptr<DecoderSession>{std::move(*sessionRes)};
@@ -61,8 +59,11 @@ namespace ao::audio
 
       if (auto const mapRes = mappedFile.map(filePath); !mapRes)
       {
-        return makeError(Error::Code::IoError,
-                         std::format("Failed to map '{}': {}", utility::pathToUtf8(filePath), mapRes.error().message));
+        return makeFailure(Error::Code::IoError,
+                           mapRes.error().location,
+                           "Failed to map '{}': {}",
+                           utility::pathToUtf8(filePath),
+                           mapRes.error().message);
       }
 
       auto const sampleEntryTypeRes = media::mp4::audioSampleEntryType(mappedFile.bytes());
@@ -71,12 +72,12 @@ namespace ao::audio
       {
         if (sampleEntryTypeRes.error().code == Error::Code::NotFound)
         {
-          return makeError(
-            Error::Code::NotSupported,
-            std::format("MP4 container in '{}' has no supported audio track", utility::pathToUtf8(filePath)));
+          return makeFailure(Error::Code::NotSupported,
+                             "MP4 container in '{}' has no supported audio track",
+                             utility::pathToUtf8(filePath));
         }
 
-        return std::unexpected{sampleEntryTypeRes.error()};
+        return makeFailure(sampleEntryTypeRes.error());
       }
 
       auto const& sampleEntryType = *sampleEntryTypeRes;
@@ -91,9 +92,10 @@ namespace ao::audio
         return openConcreteSession<AacDecoderSession>(filePath, optOutputEncoding);
       }
 
-      return makeError(
-        Error::Code::NotSupported,
-        std::format("Unsupported MP4 audio codec '{}' in '{}'", sampleEntryType, utility::pathToUtf8(filePath)));
+      return makeFailure(Error::Code::NotSupported,
+                         "Unsupported MP4 audio codec '{}' in '{}'",
+                         sampleEntryType,
+                         utility::pathToUtf8(filePath));
     }
 
     if (ext == ".mp3")
@@ -111,6 +113,6 @@ namespace ao::audio
       return openConcreteSession<OpusDecoderSession>(filePath, optOutputEncoding);
     }
 
-    return makeError(Error::Code::NotSupported, std::format("Unsupported audio file extension '{}'", ext));
+    return makeFailure(Error::Code::NotSupported, "Unsupported audio file extension '{}'", ext);
   }
 } // namespace ao::audio

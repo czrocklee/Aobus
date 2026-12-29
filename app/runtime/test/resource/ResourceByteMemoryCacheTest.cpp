@@ -196,7 +196,7 @@ namespace ao::rt::test
         throwBoostReadFailure();
       }
 
-      co_return makeError(Error::Code::IoError, "injected resource read failure");
+      co_return makeFailure(Error::Code::IoError, "injected resource read failure");
     }
 
     async::Task<Result<std::optional<std::vector<std::byte>>>> returnBytesAsync(std::vector<std::byte> bytes)

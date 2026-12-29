@@ -16,7 +16,6 @@
 #include <ao/utility/StrongTypeFormatter.h>
 
 #include <cstdint>
-#include <expected>
 #include <optional>
 #include <utility>
 
@@ -122,14 +121,14 @@ namespace ao::library
   {
     if (_writer.maxKey() >= kMaxListId)
     {
-      return makeError(Error::Code::ResourceExhausted, "List id space exhausted");
+      return makeFailure(Error::Code::ResourceExhausted, "List id space exhausted");
     }
 
     auto idRes = _writer.append(prepared.bytes());
 
     if (!idRes)
     {
-      return std::unexpected{idRes.error()};
+      return makeFailure(idRes.error());
     }
 
     auto const rawListId = *idRes;

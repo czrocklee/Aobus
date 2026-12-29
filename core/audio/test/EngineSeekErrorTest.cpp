@@ -101,7 +101,7 @@ namespace ao::audio::test
 
     auto* const decoder = registryPtr->at(item.input.filePath);
     decoder->setSeekObserver([&](std::chrono::milliseconds) { seekCount.fetch_add(1, std::memory_order_relaxed); });
-    decoder->setSeekResult(makeError(Error::Code::SeekFailed, "seek failed"));
+    decoder->setSeekResult(makeFailure(Error::Code::SeekFailed, "seek failed"));
 
     if (guarded)
     {
@@ -379,7 +379,7 @@ namespace ao::audio::test
 
     if (fail)
     {
-      decoder->setSeekResult(makeError(Error::Code::SeekFailed, "position failed"));
+      decoder->setSeekResult(makeFailure(Error::Code::SeekFailed, "position failed"));
     }
 
     backend->clearEvents();

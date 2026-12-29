@@ -34,7 +34,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <map>
 #include <optional>
@@ -296,7 +295,7 @@ namespace ao::rt::test
 
           if (auto createRes = writer.create(builder, library::FileManifestBuilder::makeEmpty()); !createRes)
           {
-            return std::unexpected{createRes.error()};
+            return makeFailure(createRes.error());
           }
         }
 

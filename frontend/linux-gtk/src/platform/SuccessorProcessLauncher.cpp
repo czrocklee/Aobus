@@ -13,7 +13,6 @@
 #include <unistd.h>
 
 #include <cstdlib>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -89,7 +88,7 @@ namespace ao::gtk
 
     if (!argumentsRes)
     {
-      return std::unexpected{argumentsRes.error()};
+      return makeFailure(argumentsRes.error());
     }
 
     auto plan = SuccessorLaunchPlan{
@@ -112,7 +111,7 @@ namespace ao::gtk
   {
     if (plan.executable.empty())
     {
-      return makeError(Error::Code::InvalidInput, "A successor launch plan requires an executable");
+      return makeFailure(Error::Code::InvalidInput, "A successor launch plan requires an executable");
     }
 
     auto launchedRes = desktop::launchDetachedProcess({
@@ -124,8 +123,8 @@ namespace ao::gtk
 
     if (!launchedRes)
     {
-      return makeError(launchedRes.error().code,
-                       std::format("Failed to launch successor Aobus process: {}", launchedRes.error().message));
+      return makeFailure(
+        launchedRes.error(), "Failed to launch successor Aobus process: {}", launchedRes.error().message);
     }
 
     return {};
@@ -138,7 +137,7 @@ namespace ao::gtk
 
     if (!planRes)
     {
-      return std::unexpected{planRes.error()};
+      return makeFailure(planRes.error());
     }
 
     return launchDetachedSuccessor(*planRes);

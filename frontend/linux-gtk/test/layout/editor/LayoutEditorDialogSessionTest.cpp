@@ -232,7 +232,7 @@ namespace ao::gtk::layout::editor::test
     }
 
     dialog.signalSaveRequest().connect([message](LayoutSaveResult const&) -> Result<>
-                                       { return makeError(Error::Code::IoError, message); });
+                                       { return makeFailure(Error::Code::IoError, message); });
 
     dialog.response(Gtk::ResponseType::OK);
     ao::gtk::test::drainGtkEvents();

@@ -11,7 +11,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -61,20 +60,19 @@ namespace ao::media::opus
   {
     if (!hasMagic(packet, kHeadMagic) || packet.size() < HeadLayout::kSize)
     {
-      return makeError(Error::Code::CorruptData, "opus identification packet is not an OpusHead packet");
+      return makeFailure(Error::Code::CorruptData, "opus identification packet is not an OpusHead packet");
     }
 
     auto const* const layout = utility::layout::view<HeadLayout>(packet);
 
     if ((layout->version >> 4U) != kSupportedVersionMajor)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("unsupported opus bitstream version {}", layout->version));
+      return makeFailure(Error::Code::NotSupported, "unsupported opus bitstream version {}", layout->version);
     }
 
     if (layout->channels == 0)
     {
-      return makeError(Error::Code::CorruptData, "opus identification packet declares no channels");
+      return makeFailure(Error::Code::CorruptData, "opus identification packet declares no channels");
     }
 
     auto head = Head{
@@ -90,8 +88,7 @@ namespace ao::media::opus
     {
       if (head.channels > 2)
       {
-        return makeError(
-          Error::Code::CorruptData, std::format("opus mapping family 0 cannot carry {} channels", head.channels));
+        return makeFailure(Error::Code::CorruptData, "opus mapping family 0 cannot carry {} channels", head.channels);
       }
 
       head.streamCount = 1;
@@ -107,21 +104,20 @@ namespace ao::media::opus
 
     if (head.channelMappingFamily != kMappingFamilySurround && head.channelMappingFamily != kMappingFamilyDiscrete)
     {
-      return makeError(Error::Code::NotSupported,
-                       std::format("unsupported opus channel mapping family {}", head.channelMappingFamily));
+      return makeFailure(
+        Error::Code::NotSupported, "unsupported opus channel mapping family {}", head.channelMappingFamily);
     }
 
     if (head.channelMappingFamily == kMappingFamilySurround && head.channels > kMaxSurroundChannels)
     {
-      return makeError(
-        Error::Code::CorruptData, std::format("opus mapping family 1 cannot carry {} channels", head.channels));
+      return makeFailure(Error::Code::CorruptData, "opus mapping family 1 cannot carry {} channels", head.channels);
     }
 
     auto const mappingSize = std::size_t{2} + head.channels;
 
     if (packet.size() - HeadLayout::kSize < mappingSize)
     {
-      return makeError(Error::Code::CorruptData, "opus identification packet omits its channel mapping table");
+      return makeFailure(Error::Code::CorruptData, "opus identification packet omits its channel mapping table");
     }
 
     auto const mapping = packet.subspan(HeadLayout::kSize, mappingSize);
@@ -134,7 +130,7 @@ namespace ao::media::opus
 
     if (head.streamCount == 0 || head.coupledStreamCount > head.streamCount || streamChannelCount > kMaxChannels)
     {
-      return makeError(Error::Code::CorruptData, "opus identification packet declares an inconsistent stream layout");
+      return makeFailure(Error::Code::CorruptData, "opus identification packet declares an inconsistent stream layout");
     }
 
     for (std::uint8_t channel = 0; channel < head.channels; ++channel)
@@ -144,7 +140,7 @@ namespace ao::media::opus
       // 255 marks a silent channel; every other index must name a decoded one.
       if (value != kSilentChannelMapping && value >= streamChannelCount)
       {
-        return makeError(Error::Code::CorruptData, "opus channel mapping table names a missing stream channel");
+        return makeFailure(Error::Code::CorruptData, "opus channel mapping table names a missing stream channel");
       }
 
       head.channelMapping[channel] = value;

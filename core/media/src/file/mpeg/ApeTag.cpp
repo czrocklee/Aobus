@@ -32,21 +32,21 @@ namespace ao::media::file::mpeg
   {
     if (bytes.size() < kApeV2FooterSize)
     {
-      return makeError(Error::Code::CorruptData, "missing ape trailing tag footer");
+      return makeFailure(Error::Code::CorruptData, "missing ape trailing tag footer");
     }
 
     auto const* const footer = bytes.data() + bytes.size() - kApeV2FooterSize;
 
     if (std::memcmp(footer, kApeV2Magic.data(), kApeV2Magic.size()) != 0)
     {
-      return makeError(Error::Code::CorruptData, "missing ape trailing tag footer");
+      return makeFailure(Error::Code::CorruptData, "missing ape trailing tag footer");
     }
 
     auto const tagSize = static_cast<std::size_t>(readLittleEndianU32(footer + kApeV2SizeOffset));
 
     if (tagSize < kApeV2FooterSize || tagSize > bytes.size())
     {
-      return makeError(Error::Code::CorruptData, "invalid apev2 trailing tag size");
+      return makeFailure(Error::Code::CorruptData, "invalid apev2 trailing tag size");
     }
 
     auto totalTagSize = tagSize;
@@ -56,7 +56,7 @@ namespace ao::media::file::mpeg
     {
       if (tagSize > bytes.size() - kApeV2FooterSize)
       {
-        return makeError(Error::Code::CorruptData, "invalid apev2 trailing tag header size");
+        return makeFailure(Error::Code::CorruptData, "invalid apev2 trailing tag header size");
       }
 
       totalTagSize += kApeV2FooterSize;
@@ -64,7 +64,7 @@ namespace ao::media::file::mpeg
 
       if (std::memcmp(header, kApeV2Magic.data(), kApeV2Magic.size()) != 0)
       {
-        return makeError(Error::Code::CorruptData, "invalid apev2 trailing tag header");
+        return makeFailure(Error::Code::CorruptData, "invalid apev2 trailing tag header");
       }
     }
 

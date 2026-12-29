@@ -9,9 +9,7 @@
 #include <ao/utility/Path.h>
 
 #include <cstddef>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -29,8 +27,7 @@ namespace ao::desktop
     {
       if (value.empty())
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Startup argument '{}' requires a path", kLibraryRootOption));
+        return makeFailure(Error::Code::InvalidInput, "Startup argument '{}' requires a path", kLibraryRootOption);
       }
 
       try
@@ -39,16 +36,15 @@ namespace ao::desktop
 
         if (!root.is_absolute())
         {
-          return makeError(Error::Code::InvalidInput,
-                           std::format("Startup argument '{}' requires an absolute path", kLibraryRootOption));
+          return makeFailure(
+            Error::Code::InvalidInput, "Startup argument '{}' requires an absolute path", kLibraryRootOption);
         }
 
         return normalizeLibraryRoot(std::move(root));
       }
       catch (std::filesystem::filesystem_error const& error)
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Invalid UTF-8 library root '{}': {}", value, error.what()));
+        return makeFailure(Error::Code::InvalidInput, "Invalid UTF-8 library root '{}': {}", value, error.what());
       }
     }
   } // namespace
@@ -69,8 +65,8 @@ namespace ao::desktop
       {
         if (successor)
         {
-          return makeError(Error::Code::InvalidInput,
-                           std::format("Startup argument '{}' may only be specified once", kLibrarySuccessorOption));
+          return makeFailure(
+            Error::Code::InvalidInput, "Startup argument '{}' may only be specified once", kLibrarySuccessorOption);
         }
 
         successor = true;
@@ -83,8 +79,7 @@ namespace ao::desktop
       {
         if (index + 1 >= arguments.size() || arguments[index + 1].empty() || arguments[index + 1].starts_with('-'))
         {
-          return makeError(
-            Error::Code::InvalidInput, std::format("Startup argument '{}' requires a path", kLibraryRootOption));
+          return makeFailure(Error::Code::InvalidInput, "Startup argument '{}' requires a path", kLibraryRootOption);
         }
 
         optRootValue = arguments[++index];
@@ -98,15 +93,15 @@ namespace ao::desktop
       {
         if (optRoot)
         {
-          return makeError(Error::Code::InvalidInput,
-                           std::format("Startup argument '{}' may only be specified once", kLibraryRootOption));
+          return makeFailure(
+            Error::Code::InvalidInput, "Startup argument '{}' may only be specified once", kLibraryRootOption);
         }
 
         auto rootRes = parseAbsoluteRoot(*optRootValue);
 
         if (!rootRes)
         {
-          return std::unexpected{rootRes.error()};
+          return makeFailure(rootRes.error());
         }
 
         optRoot = std::move(*rootRes);
@@ -117,8 +112,8 @@ namespace ao::desktop
       {
         if (scanAfterOpen)
         {
-          return makeError(Error::Code::InvalidInput,
-                           std::format("Startup argument '{}' may only be specified once", kScanAfterOpenOption));
+          return makeFailure(
+            Error::Code::InvalidInput, "Startup argument '{}' may only be specified once", kScanAfterOpenOption);
         }
 
         scanAfterOpen = true;
@@ -130,16 +125,16 @@ namespace ao::desktop
 
     if (successor != optRoot.has_value())
     {
-      return makeError(
-        Error::Code::InvalidInput,
-        std::format(
-          "Successor arguments '{}' and '{}' must be specified together", kLibrarySuccessorOption, kLibraryRootOption));
+      return makeFailure(Error::Code::InvalidInput,
+                         "Successor arguments '{}' and '{}' must be specified together",
+                         kLibrarySuccessorOption,
+                         kLibraryRootOption);
     }
 
     if (scanAfterOpen && !successor)
     {
-      return makeError(Error::Code::InvalidInput,
-                       std::format("Startup argument '{}' requires a successor startup", kScanAfterOpenOption));
+      return makeFailure(
+        Error::Code::InvalidInput, "Startup argument '{}' requires a successor startup", kScanAfterOpenOption);
     }
 
     auto parsed = LibrarySuccessorProtocolParse{.optRequest = std::nullopt, .remainingArguments = std::move(remaining)};
@@ -156,7 +151,7 @@ namespace ao::desktop
   {
     if (request.libraryRoot.empty() || !request.libraryRoot.is_absolute())
     {
-      return makeError(Error::Code::InvalidInput, "A successor process requires an absolute library root");
+      return makeFailure(Error::Code::InvalidInput, "A successor process requires an absolute library root");
     }
 
     auto arguments = std::vector{

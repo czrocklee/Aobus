@@ -2154,7 +2154,7 @@ namespace ao::library::test
           [&transaction](LibraryWrite&) -> Result<>
           {
             transaction.abort();
-            return makeError(Error::Code::InvalidState, "probe failure");
+            return makeFailure(Error::Code::InvalidState, "probe failure");
           });
         return 3;
       }

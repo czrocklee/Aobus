@@ -8,7 +8,6 @@
 #include <ao/Error.h>
 
 #include <cstddef>
-#include <expected>
 #include <format>
 #include <optional>
 #include <span>
@@ -34,21 +33,21 @@ namespace ao::library
 
         if (!shapeRes)
         {
-          return std::unexpected{shapeRes.error()};
+          return makeFailure(shapeRes.error());
         }
 
         auto nameRes = detail::normalizeLibraryText(shapeRes->name, std::format("Credit entry {} name", index));
 
         if (!nameRes)
         {
-          return std::unexpected{nameRes.error()};
+          return makeFailure(nameRes.error());
         }
 
         auto roleRes = detail::normalizeLibraryText(shapeRes->role, std::format("Credit entry {} role", index));
 
         if (!roleRes)
         {
-          return std::unexpected{roleRes.error()};
+          return makeFailure(roleRes.error());
         }
 
         credits.push_back({.name = std::move(*nameRes), .kind = shapeRes->kind, .role = std::move(*roleRes)});

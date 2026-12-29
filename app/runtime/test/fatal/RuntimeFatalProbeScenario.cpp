@@ -81,7 +81,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <expected>
 #include <filesystem>
 #include <functional>
 #include <future>
@@ -411,7 +410,7 @@ namespace ao::rt::test
     {
       if (scratchName.empty())
       {
-        return makeError(Error::Code::InvalidInput, "Playback probe scratch directory is missing");
+        return makeFailure(Error::Code::InvalidInput, "Playback probe scratch directory is missing");
       }
 
       auto const scratchPath = std::filesystem::temp_directory_path() / std::string{scratchName};
@@ -420,7 +419,7 @@ namespace ao::rt::test
 
       if (directoryError)
       {
-        return makeError(Error::Code::IoError, directoryError.message());
+        return makeFailure(Error::Code::IoError, directoryError.message());
       }
 
       auto runtimeRes = AppRuntimeOwner::open(AppRuntimeDependencies{
@@ -433,7 +432,7 @@ namespace ao::rt::test
 
       if (!runtimeRes)
       {
-        return std::unexpected{runtimeRes.error()};
+        return makeFailure(runtimeRes.error());
       }
 
       return std::make_unique<AppRuntimeOwner>(std::move(*runtimeRes));

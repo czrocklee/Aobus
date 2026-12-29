@@ -45,7 +45,7 @@ namespace ao::i18n::detail
                                         Error::Code const fallback = Error::Code::FormatRejected)
     {
       auto const code = status == U_MEMORY_ALLOCATION_ERROR ? Error::Code::ResourceExhausted : fallback;
-      return makeError(code, std::format("{}: {}", operation, ::u_errorName(status)));
+      return makeFailure(code, "{}: {}", operation, ::u_errorName(status));
     }
 
     icu::UnicodeString fromUtf8(std::string_view const text)
@@ -64,7 +64,7 @@ namespace ao::i18n::detail
     {
       if (pattern.size() > static_cast<std::size_t>(INT32_MAX))
       {
-        return makeError(Error::Code::ValueTooLarge, "Message pattern exceeds ICU's 32-bit limit");
+        return makeFailure(Error::Code::ValueTooLarge, "Message pattern exceeds ICU's 32-bit limit");
       }
 
       UErrorCode status = U_ZERO_ERROR;
@@ -73,10 +73,10 @@ namespace ao::i18n::detail
 
       if (U_FAILURE(status) != 0)
       {
-        return makeError(
-          Error::Code::FormatRejected,
-          std::format(
-            "Invalid MessageFormat pattern at UTF-16 offset {}: {}", parseError.offset, ::u_errorName(status)));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Invalid MessageFormat pattern at UTF-16 offset {}: {}",
+                           parseError.offset,
+                           ::u_errorName(status));
       }
 
       return parsedPtr;
@@ -270,7 +270,7 @@ namespace ao::i18n::detail
 
     if (!parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     auto signature = std::vector<MessageArgumentSignature>{};
@@ -287,14 +287,14 @@ namespace ao::i18n::detail
 
       if (index + 1 >= parsed.countParts() || parsed.getPartType(index + 1) != UMSGPAT_PART_TYPE_ARG_NAME)
       {
-        return makeError(Error::Code::FormatRejected, "Message patterns must use named arguments");
+        return makeFailure(Error::Code::FormatRejected, "Message patterns must use named arguments");
       }
 
       if (needsOtherSelector(part.getArgType()) && !hasOtherSelector(parsed, index))
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Message argument '{}' requires an 'other' branch",
-                                     toUtf8(parsed.getSubstring(parsed.getPart(index + 1)))));
+        return makeFailure(Error::Code::FormatRejected,
+                           "Message argument '{}' requires an 'other' branch",
+                           toUtf8(parsed.getSubstring(parsed.getPart(index + 1))));
       }
 
       auto candidate = MessageArgumentSignature{
@@ -309,8 +309,8 @@ namespace ao::i18n::detail
       }
       else if (existing->kind != candidate.kind)
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Message argument '{}' is used with inconsistent kinds", candidate.name));
+        return makeFailure(
+          Error::Code::FormatRejected, "Message argument '{}' is used with inconsistent kinds", candidate.name);
       }
     }
 
@@ -344,13 +344,13 @@ namespace ao::i18n::detail
 
     if (!signatureRes)
     {
-      return std::unexpected{signatureRes.error()};
+      return makeFailure(signatureRes.error());
     }
 
     if (signatureRes->size() != 1 || signatureRes->front().name != argumentName ||
         signatureRes->front().kind != MessageArgumentKind::Value)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::FormatRejected, "A WinUI positional pattern must contain exactly one plain named argument");
     }
 
@@ -373,7 +373,7 @@ namespace ao::i18n::detail
         if (index + 1 < pattern.size() &&
             (pattern[index + 1] == '{' || pattern[index + 1] == '}' || pattern[index + 1] == '#'))
         {
-          return makeError(
+          return makeFailure(
             Error::Code::FormatRejected, "WinUI positional resources do not support ICU apostrophe-quoted syntax");
         }
       }
@@ -392,7 +392,7 @@ namespace ao::i18n::detail
 
     if (!replaced)
     {
-      return makeError(Error::Code::FormatRejected, "A WinUI positional resource contains no replaceable argument");
+      return makeFailure(Error::Code::FormatRejected, "A WinUI positional resource contains no replaceable argument");
     }
 
     for (std::size_t index = 0; index < result.size(); ++index)
@@ -405,7 +405,7 @@ namespace ao::i18n::detail
 
       if (result[index] == '{' || result[index] == '}')
       {
-        return makeError(
+        return makeFailure(
           Error::Code::FormatRejected, "A WinUI positional resource contains unsupported MessageFormat syntax");
       }
     }
@@ -430,7 +430,7 @@ namespace ao::i18n::detail
           continue;
         }
 
-        return makeError(
+        return makeFailure(
           Error::Code::FormatRejected,
           "WinUI positional resource references unknown message id '" + std::string{positional.messageId} + "'");
       }
@@ -439,9 +439,10 @@ namespace ao::i18n::detail
 
       if (!projectedRes)
       {
-        return makeError(projectedRes.error().code,
-                         "WinUI resource cannot positionalize message '" + std::string{positional.messageId} +
-                           "': " + projectedRes.error().message);
+        return makeFailure(projectedRes.error(),
+                           "WinUI resource cannot positionalize message '{}': {}",
+                           positional.messageId,
+                           projectedRes.error().message);
       }
 
       source->pattern = std::move(*projectedRes);
@@ -463,28 +464,28 @@ namespace ao::i18n::detail
           continue;
         }
 
-        return makeError(Error::Code::FormatRejected,
-                         "WinUI resource alias references unknown message id '" + std::string{alias.messageId} + "'");
+        return makeFailure(Error::Code::FormatRejected,
+                           "WinUI resource alias references unknown message id '" + std::string{alias.messageId} + "'");
       }
 
       auto signatureRes = messageArgumentSignature(source->pattern);
 
       if (!signatureRes)
       {
-        return std::unexpected{signatureRes.error()};
+        return makeFailure(signatureRes.error());
       }
 
       if (!signatureRes->empty())
       {
-        return makeError(
+        return makeFailure(
           Error::Code::FormatRejected,
           "WinUI resource alias has an incompatible message signature for '" + std::string{alias.messageId} + "'");
       }
 
       if (std::ranges::contains(result, alias.resourceId, &CatalogMessage::id))
       {
-        return makeError(Error::Code::FormatRejected,
-                         "WinUI resource alias collides with message id '" + std::string{alias.resourceId} + "'");
+        return makeFailure(Error::Code::FormatRejected,
+                           "WinUI resource alias collides with message id '" + std::string{alias.resourceId} + "'");
       }
 
       result.push_back({.id = std::string{alias.resourceId}, .pattern = source->pattern});
@@ -505,8 +506,7 @@ namespace ao::i18n::detail
 
       if (!signatureRes)
       {
-        return makeError(
-          signatureRes.error().code, std::format("Root message '{}': {}", message.id, signatureRes.error().message));
+        return makeFailure(signatureRes.error(), "Root message '{}': {}", message.id, signatureRes.error().message);
       }
 
       rootSignatures.try_emplace(message.id, std::move(*signatureRes));
@@ -518,23 +518,23 @@ namespace ao::i18n::detail
 
       if (rootEntry == rootSignatures.end())
       {
-        return makeError(
-          Error::Code::FormatRejected, std::format("Translation defines unknown message id '{}'", translated.id));
+        return makeFailure(Error::Code::FormatRejected, "Translation defines unknown message id '{}'", translated.id);
       }
 
       auto const translatedSignatureRes = messageArgumentSignature(translated.pattern);
 
       if (!translatedSignatureRes)
       {
-        return makeError(
-          translatedSignatureRes.error().code,
-          std::format("Translation message '{}': {}", translated.id, translatedSignatureRes.error().message));
+        return makeFailure(translatedSignatureRes.error(),
+                           "Translation message '{}': {}",
+                           translated.id,
+                           translatedSignatureRes.error().message);
       }
 
       if (rootEntry->second != *translatedSignatureRes)
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("Translation message '{}' has a different argument signature", translated.id));
+        return makeFailure(
+          Error::Code::FormatRejected, "Translation message '{}' has a different argument signature", translated.id);
       }
     }
 
@@ -547,7 +547,7 @@ namespace ao::i18n::detail
 
     if (!parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     auto output = icu::UnicodeString{u"[!! "};

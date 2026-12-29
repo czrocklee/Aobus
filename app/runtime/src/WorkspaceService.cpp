@@ -38,8 +38,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
-#include <expected>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -81,7 +79,7 @@ namespace ao::rt
         return ResolvedNavigationTarget{.listId = ListId{kAllTracksListId}, .reusePlainView = true};
       }
 
-      return makeError(Error::Code::InvalidInput, "Unsupported workspace navigation target");
+      return makeFailure(Error::Code::InvalidInput, "Unsupported workspace navigation target");
     }
   } // namespace
 
@@ -181,7 +179,7 @@ namespace ao::rt
     {
       if (viewId == kInvalidViewId)
       {
-        return makeError(Error::Code::InvalidInput, "The invalid view id cannot identify a live workspace view");
+        return makeFailure(Error::Code::InvalidInput, "The invalid view id cannot identify a live workspace view");
       }
 
       return views.findTrackListState(viewId);
@@ -191,7 +189,7 @@ namespace ao::rt
     {
       if (!std::ranges::contains(currentSnapshot.openViews, viewId))
       {
-        return makeError(Error::Code::InvalidInput, std::format("View {} is not open in this workspace", viewId));
+        return makeFailure(Error::Code::InvalidInput, "View {} is not open in this workspace", viewId);
       }
 
       return liveViewState(viewId);
@@ -282,7 +280,7 @@ namespace ao::rt
       {
         if (auto res = views.setPresentation(viewId, presentation); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
       }
 
@@ -310,7 +308,7 @@ namespace ao::rt
 
       if (!viewRes)
       {
-        return std::unexpected{viewRes.error()};
+        return makeFailure(viewRes.error());
       }
 
       auto const viewId = *viewRes;
@@ -382,7 +380,7 @@ namespace ao::rt
 
       if (!targetRes)
       {
-        return std::unexpected{targetRes.error()};
+        return makeFailure(targetRes.error());
       }
 
       auto nextHistory = navigationHistory;
@@ -416,13 +414,13 @@ namespace ao::rt
 
       if (!targetRes)
       {
-        return std::unexpected{targetRes.error()};
+        return makeFailure(targetRes.error());
       }
 
       // The view can still be open between a List deletion and its workspace notification.
       if (isMissingSavedList(targetRes->listId))
       {
-        return makeError(Error::Code::NotFound, "The destination view's List no longer exists");
+        return makeFailure(Error::Code::NotFound, "The destination view's List no longer exists");
       }
 
       auto const active = currentSnapshot.activeViewId;
@@ -440,7 +438,7 @@ namespace ao::rt
 
         if (!departureRes)
         {
-          return std::unexpected{departureRes.error()};
+          return makeFailure(departureRes.error());
         }
 
         recordLiveDeparture(nextHistory, *departureRes);
@@ -462,7 +460,7 @@ namespace ao::rt
 
         if (!memberRes && memberRes.error().code != Error::Code::NotFound)
         {
-          return std::unexpected{memberRes.error()};
+          return makeFailure(memberRes.error());
         }
       }
 
@@ -470,12 +468,12 @@ namespace ao::rt
 
       if (!memberRes)
       {
-        return std::unexpected{memberRes.error()};
+        return makeFailure(memberRes.error());
       }
 
       if (!*memberRes)
       {
-        return makeError(Error::Code::NotFound, "Track is no longer in the library");
+        return makeFailure(Error::Code::NotFound, "Track is no longer in the library");
       }
 
       return kAllTracksListId;
@@ -489,7 +487,7 @@ namespace ao::rt
 
       if (!listRes)
       {
-        return std::unexpected{listRes.error()};
+        return makeFailure(listRes.error());
       }
 
       auto nextHistory = navigationHistory;
@@ -500,7 +498,7 @@ namespace ao::rt
 
         if (!stateRes)
         {
-          return std::unexpected{stateRes.error()};
+          return makeFailure(stateRes.error());
         }
 
         if (stateRes->listId == *listRes)
@@ -509,7 +507,7 @@ namespace ao::rt
 
           if (!projectionRes)
           {
-            return std::unexpected{projectionRes.error()};
+            return makeFailure(projectionRes.error());
           }
 
           if ((*projectionRes)->indexOf(trackId))
@@ -545,7 +543,7 @@ namespace ao::rt
     {
       if (auto stateRes = openViewState(viewId); !stateRes)
       {
-        return std::unexpected{stateRes.error()};
+        return makeFailure(stateRes.error());
       }
 
       if (currentSnapshot.activeViewId == viewId)
@@ -592,7 +590,7 @@ namespace ao::rt
 
       if (auto stateRes = liveViewState(viewId); !stateRes)
       {
-        return std::unexpected{stateRes.error()};
+        return makeFailure(stateRes.error());
       }
 
       auto const ids = std::array{viewId};
@@ -606,14 +604,14 @@ namespace ao::rt
 
       if (viewId == kInvalidViewId)
       {
-        return makeError(Error::Code::InvalidState, "No workspace view is focused");
+        return makeFailure(Error::Code::InvalidState, "No workspace view is focused");
       }
 
       auto stateRes = liveViewState(viewId);
 
       if (!stateRes)
       {
-        return std::unexpected{stateRes.error()};
+        return makeFailure(stateRes.error());
       }
 
       auto const presentation = normalizeTrackPresentationSpec(requested);
@@ -642,7 +640,7 @@ namespace ao::rt
       {
         if (auto res = views.setPresentation(viewId, presentation); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
       }
 
@@ -667,7 +665,7 @@ namespace ao::rt
 
         if (!res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         viewId = *res;
@@ -687,7 +685,7 @@ namespace ao::rt
         {
           if (auto res = views.setPresentation(viewId, point.presentation); !res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
         }
 
@@ -714,7 +712,7 @@ namespace ao::rt
 
       if (!optPoint)
       {
-        return makeError(Error::Code::NotFound, "Workspace navigation history has no previous entry");
+        return makeFailure(Error::Code::NotFound, "Workspace navigation history has no previous entry");
       }
 
       return restoreNavigationPoint(*optPoint, std::move(nextHistory));
@@ -728,7 +726,7 @@ namespace ao::rt
 
       if (!optPoint)
       {
-        return makeError(Error::Code::NotFound, "Workspace navigation history has no forward entry");
+        return makeFailure(Error::Code::NotFound, "Workspace navigation history has no forward entry");
       }
 
       return restoreNavigationPoint(*optPoint, std::move(nextHistory));
@@ -738,12 +736,12 @@ namespace ao::rt
     {
       if (!std::holds_alternative<CustomPresetId>(preset.spec.presetId))
       {
-        return makeError(Error::Code::InvalidInput, "A custom preset requires a custom preset id");
+        return makeFailure(Error::Code::InvalidInput, "A custom preset requires a custom preset id");
       }
 
       if (preset.spec.optColumnSort)
       {
-        return makeError(Error::Code::InvalidInput, "A preset definition cannot have a view-local column sort");
+        return makeFailure(Error::Code::InvalidInput, "A preset definition cannot have a view-local column sort");
       }
 
       auto seen = std::array<bool, kTrackSortFieldCount>{};
@@ -754,7 +752,7 @@ namespace ao::rt
 
         if (index >= seen.size() || seen[index])
         {
-          return makeError(Error::Code::InvalidInput, "A custom preset requires distinct, known sort fields");
+          return makeFailure(Error::Code::InvalidInput, "A custom preset requires distinct, known sort fields");
         }
 
         seen[index] = true;
@@ -910,14 +908,14 @@ namespace ao::rt
 
     if (!optPresentation)
     {
-      return makeError(Error::Code::NotFound, std::format("Unknown track presentation '{}'", trackPresetKey(presetId)));
+      return makeFailure(Error::Code::NotFound, "Unknown track presentation '{}'", trackPresetKey(presetId));
     }
 
     auto res = _implPtr->applyPresentation(*optPresentation, options);
 
     if (!res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return normalizeTrackPresentationSpec(*optPresentation);
@@ -1024,7 +1022,7 @@ namespace ao::rt
 
       // Hosts can continue with a fallback view and checkpoint it on normal shutdown.
       store.preserveGroup("workspace");
-      return std::unexpected{loadedRes.error()};
+      return makeFailure(loadedRes.error());
     }
 
     if (!*loadedRes)
@@ -1054,7 +1052,7 @@ namespace ao::rt
           _implPtr->views.destroyView(viewId);
         }
 
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       createdViewIds.push_back(*res);

@@ -18,8 +18,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -110,12 +108,12 @@ namespace ao::rt::detail
 
         if (!optField)
         {
-          return makeError(Error::Code::FormatRejected, std::format("Unknown {} '{}'", context, id));
+          return makeFailure(Error::Code::FormatRejected, "Unknown {} '{}'", context, id);
         }
 
         if (std::ranges::contains(fields, *optField))
         {
-          return makeError(Error::Code::FormatRejected, std::format("Duplicate {} '{}'", context, id));
+          return makeFailure(Error::Code::FormatRejected, "Duplicate {} '{}'", context, id);
         }
 
         fields.push_back(*optField);
@@ -128,7 +126,7 @@ namespace ao::rt::detail
     {
       if (direction != kAscending && direction != kDescending)
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown track sort direction '{}'", direction));
+        return makeFailure(Error::Code::FormatRejected, "Unknown track sort direction '{}'", direction);
       }
 
       return direction == kAscending;
@@ -140,14 +138,14 @@ namespace ao::rt::detail
 
       if (!optField)
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown track sort field '{}'", stored.field));
+        return makeFailure(Error::Code::FormatRejected, "Unknown track sort field '{}'", stored.field);
       }
 
       auto const ascendingRes = ascendingFromStored(stored.direction);
 
       if (!ascendingRes)
       {
-        return std::unexpected{ascendingRes.error()};
+        return makeFailure(ascendingRes.error());
       }
 
       return TrackSortTerm{.field = *optField, .ascending = *ascendingRes};
@@ -159,7 +157,7 @@ namespace ao::rt::detail
 
       if (!optGroup)
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown track group key '{}'", stored.group));
+        return makeFailure(Error::Code::FormatRejected, "Unknown track group key '{}'", stored.group);
       }
 
       auto spec = TrackPresentationSpec{.presetId = stored.presetId, .groupBy = *optGroup};
@@ -171,12 +169,12 @@ namespace ao::rt::detail
 
         if (!termRes)
         {
-          return std::unexpected{termRes.error()};
+          return makeFailure(termRes.error());
         }
 
         if (std::ranges::contains(spec.sortBy, termRes->field, &TrackSortTerm::field))
         {
-          return makeError(Error::Code::FormatRejected, std::format("Duplicate track sort field '{}'", term.field));
+          return makeFailure(Error::Code::FormatRejected, "Duplicate track sort field '{}'", term.field);
         }
 
         spec.sortBy.push_back(*termRes);
@@ -189,14 +187,14 @@ namespace ao::rt::detail
 
         if (!optColumn || !trackSortFieldForColumn(*optColumn))
         {
-          return makeError(Error::Code::FormatRejected, std::format("Unknown or unsortable column '{}'", sort.column));
+          return makeFailure(Error::Code::FormatRejected, "Unknown or unsortable column '{}'", sort.column);
         }
 
         auto const ascendingRes = ascendingFromStored(sort.direction);
 
         if (!ascendingRes)
         {
-          return std::unexpected{ascendingRes.error()};
+          return makeFailure(ascendingRes.error());
         }
 
         spec.optColumnSort = TrackColumnSort{.column = *optColumn, .ascending = *ascendingRes};
@@ -206,19 +204,19 @@ namespace ao::rt::detail
 
       if (!visibleFieldsRes)
       {
-        return std::unexpected{visibleFieldsRes.error()};
+        return makeFailure(visibleFieldsRes.error());
       }
 
       if (visibleFieldsRes->empty())
       {
-        return makeError(Error::Code::FormatRejected, "Track presentation has no visible fields");
+        return makeFailure(Error::Code::FormatRejected, "Track presentation has no visible fields");
       }
 
       auto redundantFieldsRes = trackFieldsFromStored(stored.redundantFields, "redundant field");
 
       if (!redundantFieldsRes)
       {
-        return std::unexpected{redundantFieldsRes.error()};
+        return makeFailure(redundantFieldsRes.error());
       }
 
       spec.visibleFields = std::move(*visibleFieldsRes);
@@ -289,19 +287,19 @@ namespace ao::rt::detail
 
       if (auto const& res = reader.requiredScalar("kind", kind).requiredScalar("presetId", key).result(); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       if (kind != kBuiltin && kind != kCustom)
       {
-        return makeError(Error::Code::FormatRejected, std::format("Unknown presentation kind '{}'", kind));
+        return makeFailure(Error::Code::FormatRejected, "Unknown presentation kind '{}'", kind);
       }
 
       auto const optId = parseTrackPresetId(key);
 
       if (!optId || (kind == kBuiltin) != std::holds_alternative<BuiltinPreset>(*optId))
       {
-        return makeError(Error::Code::FormatRejected, std::format("Invalid {} preset id '{}'", kind, key));
+        return makeFailure(Error::Code::FormatRejected, "Invalid {} preset id '{}'", kind, key);
       }
 
       presentation.presetId = *optId;
@@ -375,20 +373,20 @@ namespace ao::rt::detail
 
       if (auto const res = yaml::requireMap(node, kContext); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto presentationVersionRes = yaml::requireScalar<std::uint32_t>(node, "presentationVersion", kContext);
 
       if (!presentationVersionRes)
       {
-        return std::unexpected{presentationVersionRes.error()};
+        return makeFailure(presentationVersionRes.error());
       }
 
       if (*presentationVersionRes != kWorkspacePresentationVersion)
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("Unsupported workspace presentation version {}", *presentationVersionRes));
+        return makeFailure(
+          Error::Code::NotSupported, "Unsupported workspace presentation version {}", *presentationVersionRes);
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>(
@@ -453,13 +451,13 @@ namespace ao::rt::detail
   {
     if (document.presentationVersion != kWorkspacePresentationVersion)
     {
-      return makeError(Error::Code::NotSupported,
-                       std::format("Unsupported workspace presentation version {}", document.presentationVersion));
+      return makeFailure(
+        Error::Code::NotSupported, "Unsupported workspace presentation version {}", document.presentationVersion);
     }
 
     if (!isValidActiveViewIndex(document.activeViewIndex, document.openViews.size()))
     {
-      return makeError(Error::Code::FormatRejected, "Workspace active view index is out of bounds");
+      return makeFailure(Error::Code::FormatRejected, "Workspace active view index is out of bounds");
     }
 
     auto state = WorkspaceSessionState{.libraryId = document.libraryId, .activeViewIndex = document.activeViewIndex};
@@ -469,14 +467,14 @@ namespace ao::rt::detail
     {
       if (stored.listId == kInvalidListId.raw())
       {
-        return makeError(Error::Code::FormatRejected, "Workspace view uses the invalid list id");
+        return makeFailure(Error::Code::FormatRejected, "Workspace view uses the invalid list id");
       }
 
       auto presentationRes = trackPresentationFromStored(stored.presentation);
 
       if (!presentationRes)
       {
-        return std::unexpected{presentationRes.error()};
+        return makeFailure(presentationRes.error());
       }
 
       state.openViews.push_back(TrackListViewConfig{
@@ -494,24 +492,24 @@ namespace ao::rt::detail
 
       if (!specRes)
       {
-        return std::unexpected{specRes.error()};
+        return makeFailure(specRes.error());
       }
 
       if (specRes->optColumnSort)
       {
-        return makeError(Error::Code::FormatRejected, "A custom preset definition cannot include a column sort");
+        return makeFailure(Error::Code::FormatRejected, "A custom preset definition cannot include a column sort");
       }
 
       if (!std::holds_alternative<CustomPresetId>(specRes->presetId))
       {
-        return makeError(Error::Code::FormatRejected, "A custom preset requires a custom id");
+        return makeFailure(Error::Code::FormatRejected, "A custom preset requires a custom id");
       }
 
       auto const optBaseId = parseTrackPresetId(stored.basePresetId);
 
       if (!optBaseId && !stored.basePresetId.empty())
       {
-        return makeError(Error::Code::FormatRejected, std::format("Invalid base preset id '{}'", stored.basePresetId));
+        return makeFailure(Error::Code::FormatRejected, "Invalid base preset id '{}'", stored.basePresetId);
       }
 
       state.customPresets.push_back(CustomTrackPresentationPreset{
@@ -536,7 +534,7 @@ namespace ao::rt::detail
 
     if (!documentRes)
     {
-      return std::unexpected{documentRes.error()};
+      return makeFailure(documentRes.error());
     }
 
     return workspaceSessionStateFromDocument(*documentRes);

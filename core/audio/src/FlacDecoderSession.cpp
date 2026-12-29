@@ -34,9 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -360,29 +358,28 @@ namespace ao::audio
       {
         auto const& mismatch = *optFormatMismatch;
         // Materialize the owning diagnostic only after returning from libFLAC.
-        detail::throwDecoderError(
-          Error::Code::DecodeFailed,
-          std::format("FLAC frame does not match the stream format: expected {} Hz, {} channels, "
-                      "{} bits per sample, frame declares {} Hz, {} channels, {} bits per sample",
-                      mismatch.expectedFormat.sampleRate,
-                      mismatch.expectedFormat.channels,
-                      mismatch.expectedFormat.precisionBits,
-                      mismatch.frameSampleRate,
-                      mismatch.frameChannels,
-                      mismatch.framePrecisionBits),
-          mismatch.location);
+        detail::throwDecoderError(Error::Code::DecodeFailed,
+                                  mismatch.location,
+                                  "FLAC frame does not match the stream format: expected {} Hz, {} channels, "
+                                  "{} bits per sample, frame declares {} Hz, {} channels, {} bits per sample",
+                                  mismatch.expectedFormat.sampleRate,
+                                  mismatch.expectedFormat.channels,
+                                  mismatch.expectedFormat.precisionBits,
+                                  mismatch.frameSampleRate,
+                                  mismatch.frameChannels,
+                                  mismatch.framePrecisionBits);
       }
 
       if (optFrameDiscontinuity)
       {
         auto const& discontinuity = *optFrameDiscontinuity;
         detail::throwDecoderError(Error::Code::DecodeFailed,
-                                  std::format("FLAC frame does not continue the decoded timeline: expected sample {}, "
-                                              "frame declares sample {}, pending frames {}",
-                                              discontinuity.expectedFrameIndex,
-                                              discontinuity.frameIndex,
-                                              discontinuity.pendingFrames),
-                                  discontinuity.location);
+                                  discontinuity.location,
+                                  "FLAC frame does not continue the decoded timeline: expected sample {}, "
+                                  "frame declares sample {}, pending frames {}",
+                                  discontinuity.expectedFrameIndex,
+                                  discontinuity.frameIndex,
+                                  discontinuity.pendingFrames);
       }
 
       if (optDecodeError)
@@ -540,7 +537,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -614,7 +611,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -714,7 +711,7 @@ namespace ao::audio
       if (!convertedRes)
       {
         _implPtr->optOperationError = std::move(convertedRes).error();
-        return std::unexpected{*_implPtr->optOperationError};
+        return makeFailure(*_implPtr->optOperationError);
       }
 
       auto block = PcmBlock{
@@ -735,7 +732,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 

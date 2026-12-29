@@ -124,8 +124,10 @@ namespace ao::library
     {
       auto const invalid = ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory ||
                            ec == std::errc::too_many_symbolic_link_levels;
-      return makeError(invalid ? Error::Code::InvalidInput : Error::Code::IoError,
-                       std::format("Failed to resolve library path component for '{}': {}", uri, ec.message()));
+      return makeFailure(invalid ? Error::Code::InvalidInput : Error::Code::IoError,
+                         "Failed to resolve library path component for '{}': {}",
+                         uri,
+                         ec.message());
     }
 
     Result<> rejectUnresolvedSymlinks(std::filesystem::path const& root,
@@ -147,10 +149,10 @@ namespace ao::library
 
         if (ec)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to inspect library path '{}': {}",
-                                       utility::pathToUtf8(utility::ordinaryFilePath(current)),
-                                       ec.message()));
+          return makeFailure(Error::Code::IoError,
+                             "Failed to inspect library path '{}': {}",
+                             utility::pathToUtf8(utility::ordinaryFilePath(current)),
+                             ec.message());
         }
 
         if (!redirects)
@@ -169,7 +171,7 @@ namespace ao::library
 
         if (!accessRes)
         {
-          return std::unexpected{accessRes.error()};
+          return makeFailure(accessRes.error());
         }
 
         current = std::move(*accessRes);
@@ -177,8 +179,7 @@ namespace ao::library
 
         if (bound != "." && isOutsideRoot(bound))
         {
-          return makeError(
-            Error::Code::InvalidInput, std::format("Library URI '{}' resolves outside the library root", uri));
+          return makeFailure(Error::Code::InvalidInput, "Library URI '{}' resolves outside the library root", uri);
         }
       }
 
@@ -196,7 +197,7 @@ namespace ao::library
 
       if (!rootRes)
       {
-        return std::unexpected{rootRes.error()};
+        return makeFailure(rootRes.error());
       }
 
       // The ordinary in-root spelling needs only the redirect checks used for
@@ -222,7 +223,7 @@ namespace ao::library
 
       if (!diskRootRes)
       {
-        return std::unexpected{diskRootRes.error()};
+        return makeFailure(diskRootRes.error());
       }
 
       auto const start = relativeToRoot(*diskRootRes, root);
@@ -237,7 +238,7 @@ namespace ao::library
 
         if (!accessRes)
         {
-          return std::unexpected{accessRes.error()};
+          return makeFailure(accessRes.error());
         }
 
         auto ec = std::error_code{};
@@ -245,15 +246,14 @@ namespace ao::library
 
         if (ec && ec != std::errc::no_such_file_or_directory)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to inspect library path '{}': {}", utility::pathToUtf8(prefix), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to inspect library path '{}': {}", utility::pathToUtf8(prefix), ec.message());
         }
 
 #ifndef _WIN32
         if (ec && std::find(part, parts.end(), "..") != parts.end())
         {
-          return makeError(Error::Code::NotFound, "Cannot traverse missing directory in track file path");
+          return makeFailure(Error::Code::NotFound, "Cannot traverse missing directory in track file path");
         }
 #endif
         auto const resolved =
@@ -266,9 +266,8 @@ namespace ao::library
             return unresolvedComponent(input, ec);
           }
 
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to resolve library path '{}': {}", utility::pathToUtf8(prefix), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to resolve library path '{}': {}", utility::pathToUtf8(prefix), ec.message());
         }
 
         auto const relative = relativeToRoot(utility::ordinaryFilePath(resolved), root);
@@ -276,7 +275,7 @@ namespace ao::library
 
         if (!inside && entered)
         {
-          return makeError(Error::Code::InvalidInput, std::format("track file is outside music root: {}", input));
+          return makeFailure(Error::Code::InvalidInput, "track file is outside music root: {}", input);
         }
 
         entered = inside;
@@ -284,7 +283,7 @@ namespace ao::library
 
       if (!entered)
       {
-        return makeError(Error::Code::InvalidInput, std::format("track file is outside music root: {}", input));
+        return makeFailure(Error::Code::InvalidInput, "track file is outside music root: {}", input);
       }
 
       return {};
@@ -300,7 +299,7 @@ namespace ao::library
 
         if (!accessRes)
         {
-          return std::unexpected{accessRes.error()};
+          return makeFailure(accessRes.error());
         }
 
         directory = utility::ordinaryFilePath(*accessRes);
@@ -312,7 +311,7 @@ namespace ao::library
 
           if (!resolvedRes)
           {
-            return std::unexpected{resolvedRes.error()};
+            return makeFailure(resolvedRes.error());
           }
 
           if (std::filesystem::is_directory(*resolvedRes, ec))
@@ -348,9 +347,10 @@ namespace ao::library
           }
         }
 
-        return makeError(
-          Error::Code::IoError,
-          std::format("Failed to inspect baseline directory '{}': {}", utility::pathToUtf8(directory), ec.message()));
+        return makeFailure(Error::Code::IoError,
+                           "Failed to inspect baseline directory '{}': {}",
+                           utility::pathToUtf8(directory),
+                           ec.message());
       }
     }
 #endif
@@ -395,7 +395,7 @@ namespace ao::library
   {
     if (text.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Library URI must be a non-empty path");
+      return makeFailure(Error::Code::InvalidInput, "Library URI must be a non-empty path");
     }
 
     if (std::ranges::any_of(text,
@@ -405,7 +405,7 @@ namespace ao::library
                               return byte < kC0ControlLimit || byte == kDeleteControl;
                             }))
     {
-      return makeError(Error::Code::InvalidInput, "Library URI must not contain control characters");
+      return makeFailure(Error::Code::InvalidInput, "Library URI must not contain control characters");
     }
 
     auto portable = std::string{text};
@@ -413,16 +413,14 @@ namespace ao::library
 
     if (portable.starts_with('/') || hasWindowsRootName(portable))
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Library URI {} must be root-relative", quotedInput(text)));
+      return makeFailure(Error::Code::InvalidInput, "Library URI {} must be root-relative", quotedInput(text));
     }
 
     auto path = utility::pathFromUtf8(portable);
 
     if (path.is_absolute() || path.has_root_name() || path.has_root_directory())
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Library URI {} must be root-relative", quotedInput(text)));
+      return makeFailure(Error::Code::InvalidInput, "Library URI {} must be root-relative", quotedInput(text));
     }
 
     path = path.lexically_normal();
@@ -434,15 +432,14 @@ namespace ao::library
 
     if (path.empty() || path == ".")
     {
-      return makeError(Error::Code::InvalidInput, "Library URI must name an item below the library root");
+      return makeFailure(Error::Code::InvalidInput, "Library URI must name an item below the library root");
     }
 
     for (auto const& component : path)
     {
       if (component == "..")
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("Library URI {} escapes the library root", quotedInput(text)));
+        return makeFailure(Error::Code::InvalidInput, "Library URI {} escapes the library root", quotedInput(text));
       }
     }
 
@@ -450,14 +447,13 @@ namespace ao::library
 
     if (value.empty() || value.starts_with('/') || hasWindowsRootName(value))
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Library URI {} must be root-relative", quotedInput(text)));
+      return makeFailure(Error::Code::InvalidInput, "Library URI {} must be root-relative", quotedInput(text));
     }
 
     if (value.size() > kMaxLength)
     {
-      return makeError(Error::Code::ValueTooLarge,
-                       std::format("Library URI length {} exceeds the maximum of {} bytes", value.size(), kMaxLength));
+      return makeFailure(
+        Error::Code::ValueTooLarge, "Library URI length {} exceeds the maximum of {} bytes", value.size(), kMaxLength);
     }
 
     return LibraryUri{std::move(value)};
@@ -470,7 +466,7 @@ namespace ao::library
 
     if (!rootRes)
     {
-      return std::unexpected{rootRes.error()};
+      return makeFailure(rootRes.error());
     }
 
     auto const& root = *rootRes;
@@ -478,7 +474,7 @@ namespace ao::library
 
     if (!inputRes)
     {
-      return std::unexpected{inputRes.error()};
+      return makeFailure(inputRes.error());
     }
 
     auto const candidate = inputRes->is_absolute() ? *inputRes : root / *inputRes;
@@ -486,7 +482,7 @@ namespace ao::library
 
     if (!candidateRes)
     {
-      return std::unexpected{candidateRes.error()};
+      return makeFailure(candidateRes.error());
     }
 
     auto const inputText = utility::pathToUtf8(input);
@@ -498,11 +494,10 @@ namespace ao::library
     {
       if (ec == std::errc::no_such_file_or_directory)
       {
-        return makeError(Error::Code::NotFound, std::format("track file not found under music root: {}", inputText));
+        return makeFailure(Error::Code::NotFound, "track file not found under music root: {}", inputText);
       }
 
-      return makeError(
-        Error::Code::IoError, std::format("Failed to resolve track file '{}': {}", inputText, ec.message()));
+      return makeFailure(Error::Code::IoError, "Failed to resolve track file '{}': {}", inputText, ec.message());
     }
 
     auto relative = relativeToRoot(fullPath, root);
@@ -522,7 +517,7 @@ namespace ao::library
 
     if (isOutsideRoot(relative))
     {
-      return makeError(Error::Code::InvalidInput, std::format("track file is outside music root: {}", inputText));
+      return makeFailure(Error::Code::InvalidInput, "track file is outside music root: {}", inputText);
     }
 
     auto uriRes = parse(utility::pathToGenericUtf8(relative));
@@ -530,24 +525,23 @@ namespace ao::library
     if (!uriRes)
     {
       auto const& error = uriRes.error();
-      return makeError(
-        error.code,
-        std::format("{}: {}: {}",
-                    error.code == Error::Code::ValueTooLarge ? "track file path is too long for the library"
-                                                             : "track file path does not form a library URI",
-                    inputText,
-                    error.message));
+      return makeFailure(error,
+                         "{}: {}: {}",
+                         error.code == Error::Code::ValueTooLarge ? "track file path is too long for the library"
+                                                                  : "track file path does not form a library URI",
+                         inputText,
+                         error.message);
     }
 
     if (tooLong)
     {
-      return makeError(Error::Code::IoError,
-                       std::format("track file path is too long for the platform: {}: {}", inputText, ec.message()));
+      return makeFailure(
+        Error::Code::IoError, "track file path is too long for the platform: {}: {}", inputText, ec.message());
     }
 
     if (auto checkRes = checkInputTraversal(root, candidate, inputText); !checkRes)
     {
-      return std::unexpected{checkRes.error()};
+      return makeFailure(checkRes.error());
     }
 
     return uriRes;
@@ -565,14 +559,14 @@ namespace ao::library
 
     if (!rootRes)
     {
-      return std::unexpected{rootRes.error()};
+      return makeFailure(rootRes.error());
     }
 
     auto accessRootRes = utility::fileAccessPath(*rootRes);
 
     if (!accessRootRes)
     {
-      return std::unexpected{accessRootRes.error()};
+      return makeFailure(accessRootRes.error());
     }
 
     auto const relative = utility::pathFromUtf8(_value);
@@ -580,12 +574,12 @@ namespace ao::library
 
     if (!candidateRes)
     {
-      return std::unexpected{candidateRes.error()};
+      return makeFailure(candidateRes.error());
     }
 
     if (auto const symlinkRes = rejectUnresolvedSymlinks(*accessRootRes, relative, _value); !symlinkRes)
     {
-      return std::unexpected{symlinkRes.error()};
+      return makeFailure(symlinkRes.error());
     }
 
     auto ec = std::error_code{};
@@ -593,16 +587,14 @@ namespace ao::library
 
     if (ec)
     {
-      return makeError(
-        Error::Code::IoError, std::format("Failed to resolve library path '{}': {}", _value, ec.message()));
+      return makeFailure(Error::Code::IoError, "Failed to resolve library path '{}': {}", _value, ec.message());
     }
 
     auto const resolvedRelative = relativeToRoot(resolvedPath, *rootRes);
 
     if (isOutsideRoot(resolvedRelative))
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Library URI '{}' resolves outside the library root", _value));
+      return makeFailure(Error::Code::InvalidInput, "Library URI '{}' resolves outside the library root", _value);
     }
 
     return utility::fileAccessPath(resolvedPath);
@@ -623,7 +615,7 @@ namespace ao::library
 
       if (!nameRes)
       {
-        return std::unexpected{nameRes.error()};
+        return makeFailure(nameRes.error());
       }
 
       if (!*nameRes)
@@ -642,7 +634,7 @@ namespace ao::library
       // invalid root, an inaccessible ancestor, or a prior redirect outside.
       if (auto checkRes = validateBaselineDirectory(root); !checkRes)
       {
-        return std::unexpected{checkRes.error()};
+        return makeFailure(checkRes.error());
       }
 
       if (!prefix.empty())
@@ -651,24 +643,24 @@ namespace ao::library
 
         if (!rootRes)
         {
-          return std::unexpected{rootRes.error()};
+          return makeFailure(rootRes.error());
         }
 
         auto accessRes = utility::fileAccessPath(*rootRes);
 
         if (!accessRes)
         {
-          return std::unexpected{accessRes.error()};
+          return makeFailure(accessRes.error());
         }
 
         if (auto checkRes = rejectUnresolvedSymlinks(*accessRes, prefix, _value); !checkRes)
         {
-          return std::unexpected{checkRes.error()};
+          return makeFailure(checkRes.error());
         }
 
         if (auto checkRes = validateBaselineDirectory(*rootRes / prefix); !checkRes)
         {
-          return std::unexpected{checkRes.error()};
+          return makeFailure(checkRes.error());
         }
       }
 
@@ -679,7 +671,7 @@ namespace ao::library
 
     if (!pathRes)
     {
-      return std::unexpected{pathRes.error()};
+      return makeFailure(pathRes.error());
     }
 
     return std::optional{std::move(*pathRes)};

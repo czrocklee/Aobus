@@ -456,7 +456,7 @@ namespace ao::audio::backend::detail
   {
     if (std::isnan(volume))
     {
-      return makeError(Error::Code::InvalidInput, "ALSA mixer volume request must not be NaN");
+      return makeFailure(Error::Code::InvalidInput, "ALSA mixer volume request must not be NaN");
     }
 
     auto const lock = std::scoped_lock{_handleMutex};
@@ -473,9 +473,9 @@ namespace ao::audio::backend::detail
 
     if (!optSnapshot)
     {
-      return makeError(Error::Code::IoError,
-                       "ALSA mixer refresh or element relocation failed; no volume write was attempted; using unity "
-                       "software fallback");
+      return makeFailure(Error::Code::IoError,
+                         "ALSA mixer refresh or element relocation failed; no volume write was attempted; using unity "
+                         "software fallback");
     }
 
     // Allocate the failure record before touching hardware; discard it only after a successful write.
@@ -496,7 +496,7 @@ namespace ao::audio::backend::detail
     if (!written)
     {
       useSoftwareGainAfterHardwareUncertainty();
-      return makeError(
+      return makeFailure(
         Error::Code::IoError,
         "ALSA mixer volume write failed; hardware state may have changed partially; using unity software fallback");
     }

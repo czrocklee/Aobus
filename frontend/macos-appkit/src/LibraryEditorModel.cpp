@@ -31,7 +31,6 @@
 #include <algorithm>
 #include <bitset>
 #include <cstddef>
-#include <expected>
 #include <functional>
 #include <optional>
 #include <span>
@@ -102,7 +101,7 @@ namespace ao::appkit
 
       if (!sessionRes)
       {
-        return std::unexpected{sessionRes.error()};
+        return makeFailure(sessionRes.error());
       }
 
       optSession.emplace(std::move(*sessionRes));
@@ -137,7 +136,7 @@ namespace ao::appkit
 
     if (!session.isCurrent())
     {
-      return makeError(Error::Code::InvalidState, "The library changed while Track Properties was opening");
+      return makeFailure(Error::Code::InvalidState, "The library changed while Track Properties was opening");
     }
 
     auto state = LibraryEditorState{
@@ -171,8 +170,7 @@ namespace ao::appkit
 
       if (!optList)
       {
-        return std::unexpected{
-          Error{.code = Error::Code::InvalidInput, .message = "This saved list is no longer available."}};
+        return makeFailure(Error::Code::InvalidInput, "This saved list is no longer available.");
       }
 
       draft = {
@@ -223,7 +221,7 @@ namespace ao::appkit
 
     if (!sessionRes)
     {
-      return std::unexpected{sessionRes.error()};
+      return makeFailure(sessionRes.error());
     }
 
     _state = {
@@ -443,7 +441,7 @@ namespace ao::appkit
   {
     if (_state.kind != LibraryEditorKind::Properties || _state.busy || _state.stale || _closing || _state.completed)
     {
-      return makeError(Error::Code::InvalidState, "Credits editing requires current, idle Track Properties");
+      return makeFailure(Error::Code::InvalidState, "Credits editing requires current, idle Track Properties");
     }
 
     auto res = _form.beginCreditsEdit(kinds);
@@ -462,7 +460,7 @@ namespace ao::appkit
   {
     if (_state.busy || _state.stale || _closing)
     {
-      return makeError(Error::Code::InvalidState, "Credits editing requires current, idle Track Properties");
+      return makeFailure(Error::Code::InvalidState, "Credits editing requires current, idle Track Properties");
     }
 
     auto res = _form.acceptCreditsEdit();
@@ -572,7 +570,7 @@ namespace ao::appkit
   {
     if (_closing || _state.kind != LibraryEditorKind::None)
     {
-      return std::unexpected{Error{.code = Error::Code::InvalidInput, .message = "Finish the current edit first."}};
+      return makeFailure(Error::Code::InvalidInput, "Finish the current edit first.");
     }
 
     return {};

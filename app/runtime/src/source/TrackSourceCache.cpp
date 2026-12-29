@@ -31,8 +31,6 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
-#include <expected>
-#include <format>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -139,13 +137,13 @@ namespace ao::rt
 
     if (source.state() != TrackSourceState::Live)
     {
-      return makeError(Error::Code::InvalidState, "Track source is unavailable");
+      return makeFailure(Error::Code::InvalidState, "Track source is unavailable");
     }
 
     if (auto const optError = sourceError(lease); optError)
     {
-      return makeError(
-        Error::Code::InvalidState, std::format("{}; fix the filter before editing the saved order", optError->message));
+      return makeFailure(
+        Error::Code::InvalidState, "{}; fix the filter before editing the saved order", optError->message);
     }
 
     auto trackIds = std::vector<TrackId>{};
@@ -315,7 +313,7 @@ namespace ao::rt
 
     if (!baseRes)
     {
-      return std::unexpected{baseRes.error()};
+      return makeFailure(baseRes.error());
     }
 
     auto sourcePtr = std::make_shared<SmartListSource>(*baseRes, _smartEvaluator, spec.filterExpression);
@@ -444,7 +442,7 @@ namespace ao::rt
     {
       if (_allTracksPtr->state() != TrackSourceState::Live)
       {
-        return makeError(Error::Code::InvalidState, "All Tracks source is unavailable");
+        return makeFailure(Error::Code::InvalidState, "All Tracks source is unavailable");
       }
 
       return TrackSourceLease{_allTracksPtr};
@@ -452,12 +450,12 @@ namespace ao::rt
 
     if (listId == kInvalidListId)
     {
-      return makeError(Error::Code::InvalidInput, "Invalid list id cannot be acquired as a track source");
+      return makeFailure(Error::Code::InvalidInput, "Invalid list id cannot be acquired as a track source");
     }
 
     if (std::ranges::contains(ancestry, listId))
     {
-      return makeError(Error::Code::InvalidInput, "List source parent graph contains a cycle");
+      return makeFailure(Error::Code::InvalidInput, "List source parent graph contains a cycle");
     }
 
     if (auto const it = _sources.find(listId); it != _sources.end())
@@ -475,7 +473,7 @@ namespace ao::rt
 
     if (!optView)
     {
-      return makeError(Error::Code::NotFound, std::format("List {} does not exist", listId));
+      return makeFailure(Error::Code::NotFound, "List {} does not exist", listId);
     }
 
     ancestry.push_back(listId);
@@ -483,7 +481,7 @@ namespace ao::rt
 
     if (!parentRes)
     {
-      return std::unexpected{parentRes.error()};
+      return makeFailure(parentRes.error());
     }
 
     auto definition = definitionOf(listId, *optView);

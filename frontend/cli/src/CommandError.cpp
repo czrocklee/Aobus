@@ -23,7 +23,6 @@ namespace ao::cli
                                       std::string_view const message,
                                       std::source_location const loc)
   {
-    AO_EXCEPTION_CARRIER(CommandBoundary);
-    throw CommandError{code, std::string{message}, loc};
+    throwCommandError(makeError(code, std::string{message}, loc));
   }
 } // namespace ao::cli

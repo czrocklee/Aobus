@@ -10,7 +10,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <string>
 
 namespace ao::i18n::detail
@@ -21,7 +20,7 @@ namespace ao::i18n::detail
 
     if (locale == nullptr || locale[0] == '\0')
     {
-      return makeError(Error::Code::NotFound, "The operating system did not provide a UI locale");
+      return makeFailure(Error::Code::NotFound, "The operating system did not provide a UI locale");
     }
 
     auto output = std::array<char, ULOC_FULLNAME_CAPACITY>{};
@@ -31,9 +30,9 @@ namespace ao::i18n::detail
 
     if (U_FAILURE(status) != 0)
     {
-      return makeError(
-        Error::Code::InvalidInput,
-        std::format("The operating-system locale is not a strict language tag: {}", ::u_errorName(status)));
+      return makeFailure(Error::Code::InvalidInput,
+                         "The operating-system locale is not a strict language tag: {}",
+                         ::u_errorName(status));
     }
 
     return std::string{output.data(), static_cast<std::size_t>(length)};

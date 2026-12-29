@@ -15,8 +15,6 @@
 
 #include <array>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -58,20 +56,20 @@ namespace ao::uimodel
 
       if (auto const res = yaml::requireMap(node, kContext); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
       if (!versionRes)
       {
-        return std::unexpected{versionRes.error()};
+        return makeFailure(versionRes.error());
       }
 
       if (*versionRes != kListPresentationPreferenceVersion)
       {
-        return makeError(
-          Error::Code::NotSupported, std::format("Unsupported list presentation preference version {}", *versionRes));
+        return makeFailure(
+          Error::Code::NotSupported, "Unsupported list presentation preference version {}", *versionRes);
       }
 
       constexpr auto kKeys = std::to_array<std::string_view>({"version", "libraryId", "preferences"});
@@ -109,8 +107,8 @@ namespace ao::uimodel
   {
     if (document.version != kListPresentationPreferenceVersion)
     {
-      return makeError(Error::Code::NotSupported,
-                       std::format("Unsupported list presentation preference version {}", document.version));
+      return makeFailure(
+        Error::Code::NotSupported, "Unsupported list presentation preference version {}", document.version);
     }
 
     auto state = ListPresentations::Snapshot{};
@@ -121,20 +119,20 @@ namespace ao::uimodel
 
       if (listId == kInvalidListId)
       {
-        return makeError(Error::Code::FormatRejected, "List presentation preference uses the invalid list id");
+        return makeFailure(Error::Code::FormatRejected, "List presentation preference uses the invalid list id");
       }
 
       auto const optId = rt::parseTrackPresetId(preference.presentationId);
 
       if (!optId)
       {
-        return makeError(Error::Code::FormatRejected, "List presentation preference uses an invalid presentationId");
+        return makeFailure(Error::Code::FormatRejected, "List presentation preference uses an invalid presentationId");
       }
 
       if (!state.emplace(listId, *optId).second)
       {
-        return makeError(Error::Code::FormatRejected,
-                         std::format("List presentation preferences repeat list id {}", preference.listId));
+        return makeFailure(
+          Error::Code::FormatRejected, "List presentation preferences repeat list id {}", preference.listId);
       }
     }
 
@@ -148,7 +146,7 @@ namespace ao::uimodel
 
     if (!documentRes)
     {
-      return std::unexpected{documentRes.error()};
+      return makeFailure(documentRes.error());
     }
 
     return writeDocument(node, *documentRes);
@@ -162,7 +160,7 @@ namespace ao::uimodel
 
     if (!documentRes)
     {
-      return std::unexpected{documentRes.error()};
+      return makeFailure(documentRes.error());
     }
 
     auto stateRes = listPresentationPreferenceStateFromDocument(*documentRes);

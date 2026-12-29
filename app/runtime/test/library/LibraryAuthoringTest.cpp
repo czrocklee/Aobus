@@ -41,7 +41,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <new>
 #include <optional>
@@ -187,7 +186,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       co_return mutationRes->apply(std::move(operation));
@@ -201,7 +200,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       mutationRes->abort();
@@ -214,7 +213,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       mutationRes->abort();
@@ -359,7 +358,7 @@ namespace ao::rt::test
 
                                           if (!idRes)
                                           {
-                                            return std::unexpected{idRes.error()};
+                                            return makeFailure(idRes.error());
                                           }
 
                                           return {};
@@ -384,7 +383,7 @@ namespace ao::rt::test
     {
       auto failureRes = env.run(applyInteractiveAsync(env.writeLane().captureSubmission(),
                                                       [](library::LibraryWrite&) -> Result<>
-                                                      { return makeError(Error::Code::Conflict, "rejected"); }));
+                                                      { return makeFailure(Error::Code::Conflict, "rejected"); }));
 
       REQUIRE_FALSE(failureRes);
       CHECK(failureRes.error().code == Error::Code::Conflict);

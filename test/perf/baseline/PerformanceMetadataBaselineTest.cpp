@@ -31,7 +31,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <memory>
 #include <optional>
@@ -159,7 +158,7 @@ namespace ao::rt::test
             {
               INFO(std::format("Track {}: {}", index, createRes.error().message));
               REQUIRE(createRes);
-              return std::unexpected{createRes.error()};
+              return makeFailure(createRes.error());
             }
 
             fixture.ids.push_back(*createRes);

@@ -39,7 +39,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <stdexcept>
 #include <stop_token>
@@ -110,7 +109,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       mutationRes->abort();
@@ -123,7 +122,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       auto first = std::move(*mutationRes);
@@ -172,7 +171,7 @@ namespace ao::rt::test
 
       if (!mutationRes)
       {
-        co_return std::unexpected{mutationRes.error()};
+        co_return makeFailure(mutationRes.error());
       }
 
       mutationRes->abort();
@@ -208,7 +207,7 @@ namespace ao::rt::test
 
       if (!guardRes)
       {
-        co_return std::unexpected{guardRes.error()};
+        co_return makeFailure(guardRes.error());
       }
 
       auto guard = std::move(*guardRes);
@@ -218,7 +217,7 @@ namespace ao::rt::test
       {
         auto error = mutationRes.error();
         co_await guard.finishAsync();
-        co_return std::unexpected{std::move(error)};
+        co_return makeFailure(std::move(error));
       }
 
       auto executionRes =
@@ -394,7 +393,7 @@ namespace ao::rt::test
       auto executionRes =
         env.run(executeInteractiveMutationAsync(env.lane.captureSubmission(),
                                                 [](library::LibraryWrite&) -> Result<OperationOutcome<std::uint8_t>>
-                                                { return makeError(Error::Code::Conflict, "rejected"); }));
+                                                { return makeFailure(Error::Code::Conflict, "rejected"); }));
 
       REQUIRE_FALSE(executionRes);
       CHECK(executionRes.error().code == Error::Code::Conflict);

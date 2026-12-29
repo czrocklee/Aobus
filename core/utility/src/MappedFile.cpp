@@ -10,9 +10,7 @@
 #include <boost/interprocess/mapped_region.hpp>
 
 #include <cstddef>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <span>
 
@@ -48,7 +46,7 @@ namespace ao::utility
 
       if (!accessRes)
       {
-        return std::unexpected{accessRes.error()};
+        return makeFailure(accessRes.error());
       }
 
       _implPtr = std::make_unique<Impl>(*accessRes);
@@ -56,7 +54,7 @@ namespace ao::utility
     }
     catch (boost::interprocess::interprocess_exception const& e)
     {
-      return makeError(Error::Code::IoError, std::format("Failed to mmap file: {}", e.what()));
+      return makeFailure(Error::Code::IoError, "Failed to mmap file: {}", e.what());
     }
   }
 

@@ -32,7 +32,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -452,8 +451,8 @@ namespace ao::systemmedia
 
     if (auto const code = implPtr->attach(window, playback); FAILED(code))
     {
-      return makeError(Error::Code::InitFailed,
-                       std::format("Windows SMTC registration failed (0x{:08X})", static_cast<std::uint32_t>(code)));
+      return makeFailure(
+        Error::Code::InitFailed, "Windows SMTC registration failed (0x{:08X})", static_cast<std::uint32_t>(code));
     }
 
     return std::unique_ptr<SmtcBridge>{new SmtcBridge{std::move(implPtr)}};

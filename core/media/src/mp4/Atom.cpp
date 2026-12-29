@@ -11,7 +11,6 @@
 #include <boost/endian/buffers.hpp>
 
 #include <cstddef>
-#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -79,7 +78,7 @@ namespace ao::media::mp4
 
     if (_remaining.size() < kAtomHeaderSize)
     {
-      return makeError(Error::Code::CorruptData, "mp4 atom header is truncated");
+      return makeFailure(Error::Code::CorruptData, "mp4 atom header is truncated");
     }
 
     auto const* const layout = utility::layout::view<AtomLayout>(_remaining);
@@ -91,7 +90,7 @@ namespace ao::media::mp4
     {
       if (!_parentType.empty())
       {
-        return makeError(Error::Code::FormatRejected, "mp4 end-of-file atom size is only valid at file root");
+        return makeFailure(Error::Code::FormatRejected, "mp4 end-of-file atom size is only valid at file root");
       }
 
       length = _remaining.size();
@@ -100,7 +99,7 @@ namespace ao::media::mp4
     {
       if (_remaining.size() < sizeof(ExtendedAtomLayout))
       {
-        return makeError(Error::Code::CorruptData, "mp4 extended atom header is truncated");
+        return makeFailure(Error::Code::CorruptData, "mp4 extended atom header is truncated");
       }
 
       auto const* const extendedLayout = utility::layout::view<ExtendedAtomLayout>(_remaining);
@@ -108,12 +107,12 @@ namespace ao::media::mp4
 
       if (extendedLength < sizeof(ExtendedAtomLayout))
       {
-        return makeError(Error::Code::CorruptData, "mp4 extended atom length is smaller than its header");
+        return makeFailure(Error::Code::CorruptData, "mp4 extended atom length is smaller than its header");
       }
 
       if (extendedLength > _remaining.size())
       {
-        return makeError(Error::Code::CorruptData, "mp4 extended atom size exceeds its container boundary");
+        return makeFailure(Error::Code::CorruptData, "mp4 extended atom size exceeds its container boundary");
       }
 
       headerSize = sizeof(ExtendedAtomLayout);
@@ -126,12 +125,12 @@ namespace ao::media::mp4
 
     if (length < kAtomHeaderSize)
     {
-      return makeError(Error::Code::CorruptData, "mp4 atom length is smaller than its header");
+      return makeFailure(Error::Code::CorruptData, "mp4 atom length is smaller than its header");
     }
 
     if (length > _remaining.size())
     {
-      return makeError(Error::Code::CorruptData, "mp4 atom size exceeds its container boundary");
+      return makeFailure(Error::Code::CorruptData, "mp4 atom size exceeds its container boundary");
     }
 
     auto const atomBytes = _remaining.first(length);
@@ -168,7 +167,7 @@ namespace ao::media::mp4
 
       if (!childRes)
       {
-        return std::unexpected{childRes.error()};
+        return makeFailure(childRes.error());
       }
 
       if (!*childRes)
@@ -182,7 +181,7 @@ namespace ao::media::mp4
 
         if (!foundRes)
         {
-          return std::unexpected{foundRes.error()};
+          return makeFailure(foundRes.error());
         }
 
         if (*foundRes)

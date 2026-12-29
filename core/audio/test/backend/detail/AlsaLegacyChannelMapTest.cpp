@@ -681,7 +681,7 @@ namespace ao::audio::backend::detail::test
   {
     auto const mask = GENERATE(0U, 0x63FU, 0x80000001U);
     auto const failure = BackendOpenFailure{
-      .error = makeError(Error::Code::IoError, "independent channel-map reader fault").error(),
+      .error = makeError(Error::Code::IoError, "independent channel-map reader fault"),
       .cause = BackendOpenFailure::Cause::OutputFailure,
     };
     std::size_t calls = 0;

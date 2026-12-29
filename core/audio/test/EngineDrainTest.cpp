@@ -26,7 +26,6 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <filesystem>
 #include <future>
 #include <map>
@@ -82,7 +81,7 @@ namespace ao::audio::test
 
       Result<PropertyValue> property(PropertyId /*id*/) const override
       {
-        return std::unexpected(Error{.code = Error::Code::NotSupported});
+        return makeFailure(Error::Code::NotSupported);
       }
 
       PropertyInfo queryProperty(PropertyId /*id*/) const noexcept override { return {}; }

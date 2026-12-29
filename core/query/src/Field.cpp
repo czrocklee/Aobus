@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
 #include <format>
 #include <limits>
 #include <optional>
@@ -177,10 +176,10 @@ namespace ao::query::detail
 
     if (type == VariableType::Property || type == VariableType::Metadata)
     {
-      return std::unexpected{unknownFieldError(type, name)};
+      return makeFailure(unknownFieldError(type, name));
     }
 
-    return makeError(Error::Code::FormatRejected, std::format("unsupported variable type for '{}'", name));
+    return makeFailure(Error::Code::FormatRejected, "unsupported variable type for '{}'", name);
   }
 
   Result<Field> resolveVariableField(VariableExpression const& variable)

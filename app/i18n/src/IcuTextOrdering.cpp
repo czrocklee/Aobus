@@ -40,7 +40,7 @@ namespace ao::i18n
                                         Error::Code const fallback = Error::Code::InitFailed)
     {
       Error::Code const code = detail::collationErrorCode(status, fallback);
-      return makeError(code, std::format("{}: {}", operation, ::u_errorName(status)));
+      return makeFailure(code, "{}: {}", operation, ::u_errorName(status));
     }
 
     Result<std::string> strictLocaleId(std::string_view const tag)
@@ -48,7 +48,7 @@ namespace ao::i18n
       if (tag.empty() || tag.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()) ||
           tag.contains('\0'))
       {
-        return makeError(Error::Code::InvalidInput, "The collation locale must be one complete BCP 47 tag");
+        return makeFailure(Error::Code::InvalidInput, "The collation locale must be one complete BCP 47 tag");
       }
 
       auto localeId = std::array<char, ULOC_FULLNAME_CAPACITY>{};
@@ -87,7 +87,7 @@ namespace ao::i18n
       {
         if (text.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
         {
-          return makeError(Error::Code::ValueTooLarge, "Collation text exceeds ICU's 32-bit operation limit");
+          return makeFailure(Error::Code::ValueTooLarge, "Collation text exceeds ICU's 32-bit operation limit");
         }
 
         std::int32_t const length = static_cast<std::int32_t>(text.size());
@@ -96,7 +96,7 @@ namespace ao::i18n
 
         if (buffer == nullptr)
         {
-          return makeError(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
+          return makeFailure(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
         }
 
         for (std::int32_t index = 0; index < length; ++index)
@@ -113,7 +113,7 @@ namespace ao::i18n
 
       if (!foldedRes)
       {
-        return std::unexpected{foldedRes.error()};
+        return makeFailure(foldedRes.error());
       }
 
       auto folded =
@@ -121,7 +121,7 @@ namespace ao::i18n
 
       if (folded.isBogus() != 0)
       {
-        return makeError(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
+        return makeFailure(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
       }
 
       return folded;
@@ -148,7 +148,7 @@ namespace ao::i18n
 
         if (!foldedRes)
         {
-          return std::unexpected{foldedRes.error()};
+          return makeFailure(foldedRes.error());
         }
 
         std::int32_t requiredLength = 0;
@@ -183,7 +183,7 @@ namespace ao::i18n
         if (requiredLength <= 0)
         {
           output.clear();
-          return makeError(Error::Code::InitFailed, "ICU returned an invalid collation-key length");
+          return makeFailure(Error::Code::InitFailed, "ICU returned an invalid collation-key length");
         }
 
         if (std::cmp_less_equal(requiredLength, initialCapacity))
@@ -191,7 +191,7 @@ namespace ao::i18n
           if (!terminated)
           {
             output.clear();
-            return makeError(Error::Code::CorruptData, "ICU violated its collation-key terminator contract");
+            return makeFailure(Error::Code::CorruptData, "ICU violated its collation-key terminator contract");
           }
 
           return {};
@@ -204,7 +204,7 @@ namespace ao::i18n
         if (requiredLength != expectedLength || !terminated)
         {
           output.clear();
-          return makeError(Error::Code::CorruptData, "ICU violated its collation-key terminator contract");
+          return makeFailure(Error::Code::CorruptData, "ICU violated its collation-key terminator contract");
         }
 
         return {};
@@ -243,7 +243,7 @@ namespace ao::i18n
 
     if (!localeIdRes)
     {
-      return std::unexpected{localeIdRes.error()};
+      return makeFailure(localeIdRes.error());
     }
 
     auto const locale = icu::Locale{localeIdRes->c_str()};
@@ -264,7 +264,7 @@ namespace ao::i18n
     {
       if (!res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 

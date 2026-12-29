@@ -402,7 +402,7 @@ namespace ao::gtk::test
 
                                          if (persistShouldFail)
                                          {
-                                           return makeError(Error::Code::IoError, "disk full");
+                                           return makeFailure(Error::Code::IoError, "disk full");
                                          }
 
                                          return {};

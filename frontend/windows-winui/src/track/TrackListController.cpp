@@ -44,7 +44,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -520,14 +519,14 @@ namespace ao::winui
 
     if (!optField)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoResizableColumn"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoResizableColumn"));
     }
 
     auto const stateRes = _views.findTrackListState(_viewId);
 
     if (!stateRes || stateRes->listId == kInvalidListId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoListActive"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoListActive"));
     }
 
     auto const specs = visibleColumnSpecs(stateRes->presentation, _columnLayouts.layoutForList(stateRes->listId));
@@ -535,7 +534,7 @@ namespace ao::winui
 
     if (it == specs.end())
     {
-      return makeError(Error::Code::NotFound, resourceString("ColumnHidden"));
+      return makeFailure(Error::Code::NotFound, resourceString("ColumnHidden"));
     }
 
     auto const widths = uimodel::solveTrackColumnWidths(specs, _viewportWidth);
@@ -551,14 +550,14 @@ namespace ao::winui
 
     if (!optField || offset == 0)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoMovableColumn"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoMovableColumn"));
     }
 
     auto const stateRes = _views.findTrackListState(_viewId);
 
     if (!stateRes || stateRes->listId == kInvalidListId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoListActive"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoListActive"));
     }
 
     auto specs = visibleColumnSpecs(stateRes->presentation, _columnLayouts.layoutForList(stateRes->listId));
@@ -566,7 +565,7 @@ namespace ao::winui
 
     if (it == specs.end())
     {
-      return makeError(Error::Code::NotFound, resourceString("ColumnHidden"));
+      return makeFailure(Error::Code::NotFound, resourceString("ColumnHidden"));
     }
 
     auto const target = std::distance(specs.begin(), it) + static_cast<std::ptrdiff_t>(offset);
@@ -602,21 +601,21 @@ namespace ao::winui
 
     if (!optField || _viewId == rt::kInvalidViewId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoConfigurableColumn"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoConfigurableColumn"));
     }
 
     auto const stateRes = _views.findTrackListState(_viewId);
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     auto const& state = *stateRes;
 
     if (state.listId == kInvalidListId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoListActive"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoListActive"));
     }
 
     auto stored = _columnLayouts.layoutForList(state.listId);
@@ -625,7 +624,7 @@ namespace ao::winui
 
     if (choice == choices.end())
     {
-      return makeError(Error::Code::NotFound, resourceString("ColumnOutsidePresentation"));
+      return makeFailure(Error::Code::NotFound, resourceString("ColumnOutsidePresentation"));
     }
 
     if (choice->visible == visible)
@@ -635,7 +634,7 @@ namespace ao::winui
 
     if (!visible && std::ranges::count(choices, true, &uimodel::TrackColumnChoice::visible) <= 1)
     {
-      return makeError(Error::Code::InvalidState, resourceString("OneVisibleColumnRequired"));
+      return makeFailure(Error::Code::InvalidState, resourceString("OneVisibleColumnRequired"));
     }
 
     auto const visibility = visible ? uimodel::TrackColumnVisibility::Show : uimodel::TrackColumnVisibility::Hide;
@@ -713,7 +712,7 @@ namespace ao::winui
   {
     if (_viewId == rt::kInvalidViewId || trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoPlayableTrackRow"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoPlayableTrackRow"));
     }
 
     return playTrack(_viewId, trackId);
@@ -723,14 +722,14 @@ namespace ao::winui
   {
     if (_viewId == rt::kInvalidViewId)
     {
-      return makeError(Error::Code::InvalidState, resourceString("NoTrackViewActive"));
+      return makeFailure(Error::Code::InvalidState, resourceString("NoTrackViewActive"));
     }
 
     auto const stateRes = _views.findTrackListState(_viewId);
 
     if (!stateRes)
     {
-      return std::unexpected{stateRes.error()};
+      return makeFailure(stateRes.error());
     }
 
     return _views.setColumnSort(_viewId, stateRes->presentation.nextColumnSort(column));
@@ -751,7 +750,7 @@ namespace ao::winui
 
     if (!viewRes)
     {
-      return std::unexpected{viewRes.error()};
+      return makeFailure(viewRes.error());
     }
 
     if (_viewId != *viewRes)
@@ -811,7 +810,7 @@ namespace ao::winui
       {
         if (auto openedRes = navigateTo(preferredListId); !openedRes)
         {
-          return std::unexpected{openedRes.error()};
+          return makeFailure(openedRes.error());
         }
 
         targetViewId = _viewId;
@@ -822,7 +821,7 @@ namespace ao::winui
     {
       if (auto focusedRes = _workspace.focusView(targetViewId); !focusedRes)
       {
-        return std::unexpected{focusedRes.error()};
+        return makeFailure(focusedRes.error());
       }
     }
 
@@ -846,7 +845,7 @@ namespace ao::winui
 
     if (!viewRes)
     {
-      return std::unexpected{viewRes.error()};
+      return makeFailure(viewRes.error());
     }
 
     auto const targetViewId = *viewRes;

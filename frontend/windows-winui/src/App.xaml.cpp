@@ -28,9 +28,7 @@
 
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -165,14 +163,14 @@ namespace winrt::Aobus::implementation
   {
     if (_processPhase != ProcessPhase::Running || !_windowSessionPtr || !_windowSessionPtr->isActive())
     {
-      return ao::makeError(ao::Error::Code::ResourceBusy, "A WinUI process transition is already in progress");
+      return ao::makeFailure(ao::Error::Code::ResourceBusy, "A WinUI process transition is already in progress");
     }
 
     auto switchPlanRes = ao::desktop::planLibrarySwitch(_windowSessionPtr->musicRoot(), std::move(root), false);
 
     if (!switchPlanRes)
     {
-      return std::unexpected{switchPlanRes.error()};
+      return ao::makeFailure(switchPlanRes.error());
     }
 
     if (switchPlanRes->disposition == ao::desktop::LibrarySwitchDisposition::ReuseActive)
@@ -182,7 +180,7 @@ namespace winrt::Aobus::implementation
 
     if (!_dispatcher)
     {
-      return ao::makeError(ao::Error::Code::InvalidState, "The WinUI dispatcher is unavailable");
+      return ao::makeFailure(ao::Error::Code::InvalidState, "The WinUI dispatcher is unavailable");
     }
 
     _processPhase = ProcessPhase::RestartQueued;
@@ -202,15 +200,15 @@ namespace winrt::Aobus::implementation
       if (!queued)
       {
         _processPhase = ProcessPhase::Running;
-        return ao::makeError(
+        return ao::makeFailure(
           ao::Error::Code::ResourceBusy, "The WinUI dispatcher rejected the library restart request");
       }
     }
     catch (winrt::hresult_error const& error)
     {
       _processPhase = ProcessPhase::Running;
-      return ao::makeError(ao::Error::Code::InitFailed,
-                           std::format("Failed to queue the library restart: {}", winrt::to_string(error.message())));
+      return ao::makeFailure(
+        ao::Error::Code::InitFailed, "Failed to queue the library restart: {}", winrt::to_string(error.message()));
     }
 
     return {};
@@ -307,7 +305,7 @@ namespace winrt::Aobus::implementation
             return self->requestLibraryRestart(std::move(root));
           }
 
-          return ao::makeError(ao::Error::Code::InvalidState, "The WinUI application is shutting down");
+          return ao::makeFailure(ao::Error::Code::InvalidState, "The WinUI application is shutting down");
         },
         [weak] noexcept
         {

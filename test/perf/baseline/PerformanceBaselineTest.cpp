@@ -56,7 +56,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <functional>
 #include <memory>
@@ -2564,7 +2563,7 @@ namespace ao::rt::test
 
             if (auto res = writer.create(track, library::FileManifestBuilder::makeEmpty()); !res)
             {
-              return std::unexpected{res.error()};
+              return makeFailure(res.error());
             }
           }
 

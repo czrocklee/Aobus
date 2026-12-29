@@ -2430,7 +2430,7 @@ namespace ao::audio::test
           {.data = data, .endOfStream = false},
           {
             .endOfStream = false,
-            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}},
+            .res = makeFailure(Error::Code::IoError, "prepared decode failed"),
           },
         });
       }

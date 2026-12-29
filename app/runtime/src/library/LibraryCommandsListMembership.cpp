@@ -29,7 +29,6 @@
 
 #include <array>
 #include <cstddef>
-#include <expected>
 #include <format>
 #include <optional>
 #include <ranges>
@@ -72,9 +71,9 @@ namespace ao::rt
 
       if (!optTag)
       {
-        return makeError(
-          Error::Code::InvalidInput,
-          std::format("List {} membership is computed; its expression must be exactly one positive tag", listId));
+        return makeFailure(Error::Code::InvalidInput,
+                           "List {} membership is computed; its expression must be exactly one positive tag",
+                           listId);
       }
 
       return std::move(*optTag);
@@ -118,14 +117,14 @@ namespace ao::rt
 
           if (!expressionRes)
           {
-            return std::unexpected{storedParentFilterError(parentId, std::move(expressionRes).error())};
+            return makeFailure(storedParentFilterError(parentId, std::move(expressionRes).error()));
           }
 
           auto planRes = query::compileQuery(*expressionRes);
 
           if (!planRes)
           {
-            return std::unexpected{storedParentFilterError(parentId, std::move(planRes).error())};
+            return makeFailure(storedParentFilterError(parentId, std::move(planRes).error()));
           }
 
           plans.push_back(ParentFilterPlan{
@@ -151,7 +150,7 @@ namespace ao::rt
       {
         if (!reader.get(trackId, library::TrackStore::Reader::LoadMode::Hot))
         {
-          return makeError(Error::Code::NotFound, std::format("track not found: {}", trackId));
+          return makeFailure(Error::Code::NotFound, "track not found: {}", trackId);
         }
       }
 
@@ -168,7 +167,7 @@ namespace ao::rt
 
       if (!plansRes)
       {
-        return std::unexpected{plansRes.error()};
+        return makeFailure(plansRes.error());
       }
 
       auto& plans = *plansRes;
@@ -196,7 +195,7 @@ namespace ao::rt
 
         if (!optTrack)
         {
-          return makeError(Error::Code::NotFound, std::format("track not found: {}", trackId));
+          return makeFailure(Error::Code::NotFound, "track not found: {}", trackId);
         }
 
         for (std::size_t index = 0; index < plans.size(); ++index)
@@ -208,10 +207,11 @@ namespace ao::rt
 
           if (!evaluator.matches(bindings[index], *optTrack))
           {
-            return makeError(
-              Error::Code::InvalidInput,
-              std::format(
-                "Track {} is outside parent List {} of target List {}", trackId, plans[index].listId, targetListId));
+            return makeFailure(Error::Code::InvalidInput,
+                               "Track {} is outside parent List {} of target List {}",
+                               trackId,
+                               plans[index].listId,
+                               targetListId);
           }
         }
       }
@@ -237,20 +237,20 @@ namespace ao::rt
 
         if (!viewRes)
         {
-          return std::unexpected{viewRes.error()};
+          return makeFailure(viewRes.error());
         }
 
         auto tagRes = requireWritableListTag(*viewRes, listId);
 
         if (!tagRes)
         {
-          return std::unexpected{tagRes.error()};
+          return makeFailure(tagRes.error());
         }
 
         if (auto eligibilityRes = validateParentMembership(library, transaction, *viewRes, listId, targets);
             !eligibilityRes)
         {
-          return std::unexpected{eligibilityRes.error()};
+          return makeFailure(eligibilityRes.error());
         }
 
         listName = std::string{viewRes->name()};
@@ -262,7 +262,7 @@ namespace ao::rt
 
       if (!editRes)
       {
-        return std::unexpected{editRes.error()};
+        return makeFailure(editRes.error());
       }
 
       return AddTracksToListReply{
@@ -289,7 +289,7 @@ namespace ao::rt
 
       if (auto existenceRes = validateTracksExist(library, transaction, targets); !existenceRes)
       {
-        return std::unexpected{existenceRes.error()};
+        return makeFailure(existenceRes.error());
       }
 
       auto const selected = std::unordered_set<TrackId>{targets.begin(), targets.end()};
@@ -305,14 +305,14 @@ namespace ao::rt
 
         if (!viewRes)
         {
-          return std::unexpected{viewRes.error()};
+          return makeFailure(viewRes.error());
         }
 
         auto tagRes = requireWritableListTag(*viewRes, listId);
 
         if (!tagRes)
         {
-          return std::unexpected{tagRes.error()};
+          return makeFailure(tagRes.error());
         }
 
         listName = std::string{viewRes->name()};
@@ -344,7 +344,7 @@ namespace ao::rt
 
       if (!editRes)
       {
-        return std::unexpected{editRes.error()};
+        return makeFailure(editRes.error());
       }
 
       auto work = RemoveTracksFromListWork{
@@ -406,7 +406,7 @@ namespace ao::rt
 
         if (!replyRes)
         {
-          return std::unexpected{replyRes.error()};
+          return makeFailure(replyRes.error());
         }
 
         auto reply = std::move(*replyRes);
@@ -452,7 +452,7 @@ namespace ao::rt
 
         if (!workRes)
         {
-          return std::unexpected{workRes.error()};
+          return makeFailure(workRes.error());
         }
 
         auto work = std::move(*workRes);

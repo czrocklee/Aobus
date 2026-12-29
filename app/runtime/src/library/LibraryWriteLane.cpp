@@ -32,7 +32,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -424,21 +423,21 @@ namespace ao::rt
 
       if (lifetimeStatePtr == nullptr)
       {
-        co_return makeError(Error::Code::InvalidState, std::format("{} is unavailable", operation));
+        co_return makeFailure(Error::Code::InvalidState, "{} is unavailable", operation);
       }
 
       auto optOwnerPermit = lifetimeStatePtr->acquire();
 
       if (!optOwnerPermit)
       {
-        co_return makeError(Error::Code::InvalidState, std::format("{} is unavailable", operation));
+        co_return makeFailure(Error::Code::InvalidState, "{} is unavailable", operation);
       }
 
       auto requestRes = enqueueCommand(optOwnerPermit->owner());
 
       if (!requestRes)
       {
-        co_return std::unexpected{requestRes.error()};
+        co_return makeFailure(requestRes.error());
       }
 
       auto guard = CommandAdmissionGuard{std::move(*optOwnerPermit), std::move(*requestRes)};
@@ -661,7 +660,7 @@ namespace ao::rt
   {
     if (trackIds.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Cannot bind an empty track target set");
+      return makeFailure(Error::Code::InvalidInput, "Cannot bind an empty track target set");
     }
 
     auto const snapshot = LibrarySnapshot{_library};
@@ -673,12 +672,12 @@ namespace ao::rt
   {
     if (trackIds.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Cannot bind an empty track target set");
+      return makeFailure(Error::Code::InvalidInput, "Cannot bind an empty track target set");
     }
 
     if (!snapshot.isFor(_library))
     {
-      return makeError(Error::Code::InvalidInput, "Track authoring snapshot belongs to different library storage");
+      return makeFailure(Error::Code::InvalidInput, "Track authoring snapshot belongs to different library storage");
     }
 
     auto const revision = snapshot.revision();
@@ -688,7 +687,7 @@ namespace ao::rt
 
       if (_lifecycle != Lifecycle::Open || _state != LibraryAuthoringState::Available || revision != _availableRevision)
       {
-        return makeError(Error::Code::InvalidState, "Library authoring is unavailable");
+        return makeFailure(Error::Code::InvalidState, "Library authoring is unavailable");
       }
     }
 
@@ -696,7 +695,7 @@ namespace ao::rt
     {
       if (trackId == kInvalidTrackId || !snapshot.containsTrack(trackId))
       {
-        return makeError(Error::Code::NotFound, std::format("Track authoring target not found: {}", trackId));
+        return makeFailure(Error::Code::NotFound, "Track authoring target not found: {}", trackId);
       }
     }
 
@@ -720,18 +719,18 @@ namespace ao::rt
 
       if (_lifecycle != Lifecycle::Open || _state != LibraryAuthoringState::Available || revision != _availableRevision)
       {
-        return makeError(Error::Code::InvalidState, "Library authoring is unavailable");
+        return makeFailure(Error::Code::InvalidState, "Library authoring is unavailable");
       }
     }
 
     if (isVirtualListId(listId))
     {
-      return makeError(Error::Code::InvalidInput, "Manual order requires a saved List");
+      return makeFailure(Error::Code::InvalidInput, "Manual order requires a saved List");
     }
 
     if (!_library.lists().reader(transaction).get(listId))
     {
-      return makeError(Error::Code::NotFound, std::format("List order target not found: {}", listId));
+      return makeFailure(Error::Code::NotFound, "List order target not found: {}", listId);
     }
 
     auto remainingTrackIds = boost::unordered_flat_set<TrackId, std::hash<TrackId>>{};
@@ -741,7 +740,7 @@ namespace ao::rt
     {
       if (trackId == kInvalidTrackId || !remainingTrackIds.insert(trackId).second)
       {
-        return makeError(Error::Code::InvalidInput, std::format("Invalid effective List order track: {}", trackId));
+        return makeFailure(Error::Code::InvalidInput, "Invalid effective List order track: {}", trackId);
       }
     }
 
@@ -780,8 +779,7 @@ namespace ao::rt
     {
       auto const missingTrackId = *std::ranges::find_if(
         effectiveTrackIds, [&remainingTrackIds](TrackId const trackId) { return remainingTrackIds.contains(trackId); });
-      return makeError(
-        Error::Code::InvalidInput, std::format("Invalid effective List order track: {}", missingTrackId));
+      return makeFailure(Error::Code::InvalidInput, "Invalid effective List order track: {}", missingTrackId);
     }
 
     return BoundListOrder{_runtimeInstanceId, revision, listId, std::move(effectiveTrackIds)};
@@ -814,14 +812,14 @@ namespace ao::rt
 
       if (_lifecycle != Lifecycle::Open)
       {
-        return makeError(Error::Code::InvalidState, std::format("{} is unavailable while closing", operation));
+        return makeFailure(Error::Code::InvalidState, "{} is unavailable while closing", operation);
       }
 
       if (reentrant)
       {
-        return makeError(
-          Error::Code::InvalidState,
-          std::format("{} cannot start reentrantly during library publication or notification", operation));
+        return makeFailure(Error::Code::InvalidState,
+                           "{} cannot start reentrantly during library publication or notification",
+                           operation);
       }
 
       switch (kind)
@@ -829,13 +827,13 @@ namespace ao::rt
         case CommandKind::Interactive:
           if (_state != LibraryAuthoringState::Available || hasMaintenanceTransitionLocked())
           {
-            return makeError(Error::Code::InvalidState, std::format("{} is unavailable", operation));
+            return makeFailure(Error::Code::InvalidState, "{} is unavailable", operation);
           }
 
           if (hasOutstandingCommandLocked(CommandKind::Interactive) ||
               hasOutstandingCommandLocked(CommandKind::Background))
           {
-            return makeError(Error::Code::ResourceBusy, std::format("{} is busy", operation));
+            return makeFailure(Error::Code::ResourceBusy, "{} is busy", operation);
           }
 
           break;
@@ -843,31 +841,32 @@ namespace ao::rt
           if (_state != LibraryAuthoringState::Available || hasMaintenanceTransitionLocked() ||
               generation != _backgroundTaskGeneration || !_optBackgroundTaskKind)
           {
-            return makeError(Error::Code::InvalidState, "Library background task is no longer active");
+            return makeFailure(Error::Code::InvalidState, "Library background task is no longer active");
           }
 
           if (hasOutstandingCommandLocked(CommandKind::Background))
           {
-            return makeError(Error::Code::ResourceBusy, "Another library background mutation is already active");
+            return makeFailure(Error::Code::ResourceBusy, "Another library background mutation is already active");
           }
 
           break;
         case CommandKind::MaintenanceMutation:
           if (_state != LibraryAuthoringState::Maintenance || generation != _maintenanceGeneration)
           {
-            return makeError(Error::Code::InvalidState, "Library maintenance session is no longer active");
+            return makeFailure(Error::Code::InvalidState, "Library maintenance session is no longer active");
           }
 
           break;
         case CommandKind::MaintenanceEnter:
           if (_state != LibraryAuthoringState::Available || hasMaintenanceTransitionLocked())
           {
-            return makeError(Error::Code::InvalidState, "Library maintenance is unavailable");
+            return makeFailure(Error::Code::InvalidState, "Library maintenance is unavailable");
           }
 
           if (_optBackgroundTaskKind && *_optBackgroundTaskKind != BackgroundTaskKind::Import)
           {
-            return makeError(Error::Code::InvalidState, "Library maintenance conflicts with an active background task");
+            return makeFailure(
+              Error::Code::InvalidState, "Library maintenance conflicts with an active background task");
           }
 
           break;
@@ -875,7 +874,7 @@ namespace ao::rt
           if (_state != LibraryAuthoringState::Maintenance || generation != _maintenanceGeneration ||
               hasMaintenanceTransitionLocked())
           {
-            return makeError(Error::Code::InvalidState, "Library maintenance session is no longer active");
+            return makeFailure(Error::Code::InvalidState, "Library maintenance session is no longer active");
           }
 
           break;
@@ -917,7 +916,7 @@ namespace ao::rt
 
     if (!commandGuardRes)
     {
-      co_return std::unexpected{commandGuardRes.error()};
+      co_return makeFailure(commandGuardRes.error());
     }
 
     auto commandGuard = std::move(*commandGuardRes);
@@ -929,7 +928,7 @@ namespace ao::rt
 
       if (!preTransactionRes)
       {
-        co_return std::unexpected{preTransactionRes.error()};
+        co_return makeFailure(preTransactionRes.error());
       }
     }
 
@@ -1041,17 +1040,17 @@ namespace ao::rt
 
     if (_lifecycle != Lifecycle::Open)
     {
-      return makeError(Error::Code::InvalidState, "Library background task is unavailable while closing");
+      return makeFailure(Error::Code::InvalidState, "Library background task is unavailable while closing");
     }
 
     if (_state != LibraryAuthoringState::Available || hasMaintenanceTransitionLocked())
     {
-      return makeError(Error::Code::InvalidState, "Library background task is unavailable during maintenance");
+      return makeFailure(Error::Code::InvalidState, "Library background task is unavailable during maintenance");
     }
 
     if (_optBackgroundTaskKind)
     {
-      return makeError(Error::Code::ResourceBusy, "Another library background task is already active");
+      return makeFailure(Error::Code::ResourceBusy, "Another library background task is already active");
     }
 
     _optBackgroundTaskKind = kind;
@@ -1070,7 +1069,7 @@ namespace ao::rt
     if (lockedLeaseStatePtr == nullptr || lockedLeaseStatePtr != submissionStatePtr)
     {
       return async::makeReadyTaskAsync(
-        Result<Mutation>{makeError(Error::Code::InvalidState, "Library background task is no longer active")});
+        Result<Mutation>{makeFailure(Error::Code::InvalidState, "Library background task is no longer active")});
     }
 
     return beginMutationAsync(std::move(submission),
@@ -1148,7 +1147,7 @@ namespace ao::rt
     if (!commitRes)
     {
       mutation.abort();
-      return std::unexpected{commitRes.error()};
+      return makeFailure(commitRes.error());
     }
 
     {
@@ -1313,7 +1312,7 @@ namespace ao::rt
 
     if (!commandGuardRes)
     {
-      co_return std::unexpected{commandGuardRes.error()};
+      co_return makeFailure(commandGuardRes.error());
     }
 
     auto const commandGuard = std::move(*commandGuardRes);
@@ -1539,7 +1538,7 @@ namespace ao::rt
     if (lockedGuardStatePtr == nullptr || lockedGuardStatePtr != submissionStatePtr)
     {
       return async::makeReadyTaskAsync(
-        Result<Mutation>{makeError(Error::Code::InvalidState, "Library maintenance session is no longer active")});
+        Result<Mutation>{makeFailure(Error::Code::InvalidState, "Library maintenance session is no longer active")});
     }
 
     return beginMutationAsync(

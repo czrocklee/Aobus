@@ -310,7 +310,7 @@ namespace ao::winui::layout
       {
         if (!optSoulSchema)
         {
-          return makeError(Error::Code::NotSupported, "The playback.soulButton component schema is not registered");
+          return makeFailure(Error::Code::NotSupported, "The playback.soulButton component schema is not registered");
         }
 
         return makeSoulButton(ctx, node, *optSoulSchema, playback, playbackActions, textCatalog, windowActivityChanged);

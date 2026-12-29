@@ -377,7 +377,7 @@ namespace ao::gtk::test
                                             REQUIRE(publishedRes);
                                             REQUIRE(*publishedRes);
                                             CHECK((*publishedRes)->root.type == "spacer");
-                                            return makeError(Error::Code::IoError, "selection failed");
+                                            return makeFailure(Error::Code::IoError, "selection failed");
                                           });
     REQUIRE_FALSE(savedRes);
     CHECK(savedRes.error().message.contains("selection failed"));
@@ -406,7 +406,7 @@ namespace ao::gtk::test
                                               std::filesystem::create_directory(modern);
                                             }
 
-                                            return makeError(Error::Code::IoError, "selection failed");
+                                            return makeFailure(Error::Code::IoError, "selection failed");
                                           });
     REQUIRE_FALSE(savedRes);
     CHECK(savedRes.error().message.contains("selection failed"));

@@ -52,7 +52,6 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -102,9 +101,10 @@ namespace
 
     if (error)
     {
-      return ao::makeError(
-        ao::Error::Code::IoError,
-        std::format("Failed to create directory '{}': {}", ao::utility::pathToUtf8(path), error.message()));
+      return ao::makeFailure(ao::Error::Code::IoError,
+                             "Failed to create directory '{}': {}",
+                             ao::utility::pathToUtf8(path),
+                             error.message());
     }
 
     return {};

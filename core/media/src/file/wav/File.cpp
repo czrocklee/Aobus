@@ -20,7 +20,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <span>
 #include <string>
@@ -290,7 +289,7 @@ namespace ao::media::file::wav
 
     if (!parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     auto const& wave = *parsedRes;
@@ -332,7 +331,7 @@ namespace ao::media::file::wav
 
     if (!parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     return payloadRange(parsedRes->dataOffset, parsedRes->data.size());

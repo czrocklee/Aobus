@@ -82,7 +82,7 @@ namespace ao::winui
 
       if (!map)
       {
-        return makeError(Error::Code::InitFailed, "WinUI resources contain no Resources subtree");
+        return makeFailure(Error::Code::InitFailed, "WinUI resources contain no Resources subtree");
       }
 
       auto candidatePtr = std::make_shared<ResourceLookupState>(ResourceLookupState{
@@ -102,7 +102,7 @@ namespace ao::winui
           return {};
         }
 
-        return makeError(Error::Code::Conflict, "WinUI resource language was already configured");
+        return makeFailure(Error::Code::Conflict, "WinUI resource language was already configured");
       }
 
       holder.statePtr = std::move(candidatePtr);
@@ -110,8 +110,8 @@ namespace ao::winui
     }
     catch (winrt::hresult_error const& error)
     {
-      return makeError(Error::Code::InitFailed,
-                       "Could not configure the WinUI resource language: " + winrt::to_string(error.message()));
+      return makeFailure(Error::Code::InitFailed,
+                         "Could not configure the WinUI resource language: " + winrt::to_string(error.message()));
     }
   }
 

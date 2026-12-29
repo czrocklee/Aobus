@@ -25,7 +25,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -141,7 +140,7 @@ namespace ao::audio::test
         }
       }
 
-      return makeError(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
+      return makeFailure(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
     };
   }
 
@@ -224,7 +223,7 @@ namespace ao::audio::test
         }
       }
 
-      return makeError(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
+      return makeFailure(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
     };
   }
 
@@ -255,7 +254,7 @@ namespace ao::audio::test
         }
       }
 
-      return makeError(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
+      return makeFailure(Error::Code::NotSupported, "No scripted decoder is registered for the requested path");
     };
   }
 
@@ -267,13 +266,13 @@ namespace ao::audio::test
     if (!_release.try_acquire_for(std::chrono::seconds{10}))
     {
       _outcome.store(Outcome::TimedOut);
-      return makeError(Error::Code::InvalidState, "Seek test gate timed out");
+      return makeFailure(Error::Code::InvalidState, "Seek test gate timed out");
     }
 
     if (token.stop_requested())
     {
       _outcome.store(Outcome::Cancelled);
-      return makeError(Error::Code::Conflict, "Seek test gate cancelled");
+      return makeFailure(Error::Code::Conflict, "Seek test gate cancelled");
     }
 
     _outcome.store(Outcome::Released);
@@ -379,7 +378,7 @@ namespace ao::audio::test
       _failureGate->notifyReadEntered();
       _failureGate->waitForRelease();
       _failureReturned = true;
-      return std::unexpected{Error{.code = Error::Code::IoError, .message = "gated staged decode failure"}};
+      return makeFailure(Error::Code::IoError, "gated staged decode failure");
     }
 
     return PcmBlock{.endOfStream = true};

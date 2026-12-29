@@ -19,8 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
-#include <format>
 #include <span>
 #include <string_view>
 
@@ -50,7 +48,7 @@ namespace ao::library
   {
     if (rawKey.empty() || rawKey.size() % 4U != 0 || rawKey.size() > paddedUriSize(LibraryUri::kMaxLength))
     {
-      return makeError(Error::Code::CorruptData, "File manifest key has an invalid size");
+      return makeFailure(Error::Code::CorruptData, "File manifest key has an invalid size");
     }
 
     auto const key = utility::bytes::stringView(rawKey);
@@ -61,12 +59,12 @@ namespace ao::library
         (terminator != std::string_view::npos &&
          !std::ranges::all_of(key.substr(terminator), [](char const value) { return value == '\0'; })))
     {
-      return makeError(Error::Code::CorruptData, "File manifest key is not minimally zero padded");
+      return makeFailure(Error::Code::CorruptData, "File manifest key is not minimally zero padded");
     }
 
     if (!detail::isCanonicalLibraryUri(uri))
     {
-      return makeError(Error::Code::CorruptData, std::format("File manifest key '{}' is not canonical", uri));
+      return makeFailure(Error::Code::CorruptData, "File manifest key '{}' is not canonical", uri);
     }
 
     return uri;
@@ -77,23 +75,23 @@ namespace ao::library
     if (header.status != FileStatus::Available && header.status != FileStatus::Missing &&
         header.status != FileStatus::Error)
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload contains an invalid status");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload contains an invalid status");
     }
 
     if (header.hasMtime > 1U)
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload contains an invalid mtime presence flag");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload contains an invalid mtime presence flag");
     }
 
     if (header.hasMtime == 0U &&
         (header.mtimeSecondsLo != 0U || header.mtimeSecondsHi != 0U || header.mtimeNanoseconds != 0U))
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload contains a noncanonical absent mtime");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload contains a noncanonical absent mtime");
     }
 
     if (auto const optMtime = header.mtime(); optMtime && !optMtime->isNormalized())
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload contains malformed mtime nanoseconds");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload contains malformed mtime nanoseconds");
     }
 
     auto const lengthIsPending = header.audioPayloadLength() == 0;
@@ -101,7 +99,7 @@ namespace ao::library
 
     if (lengthIsPending != signatureIsPending)
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload contains an inconsistent audio identity");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload contains an inconsistent audio identity");
     }
 
     return {};
@@ -111,7 +109,7 @@ namespace ao::library
   {
     if (payload.size() < sizeof(FileManifestHeader))
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload has an invalid size");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload has an invalid size");
     }
 
     auto header = FileManifestHeader{};
@@ -123,7 +121,7 @@ namespace ao::library
     if (count > kMaxTrackSegmentOrdinal || payload.size() != expectedSize ||
         (count == 0 ? header.trackId == kInvalidTrackId : header.trackId != kInvalidTrackId))
     {
-      return makeError(Error::Code::CorruptData, "File manifest payload has invalid membership or size");
+      return makeFailure(Error::Code::CorruptData, "File manifest payload has invalid membership or size");
     }
 
     if (count != 0)
@@ -133,7 +131,7 @@ namespace ao::library
 
       if (totalFrames == 0)
       {
-        return makeError(Error::Code::CorruptData, "Carrier extent is zero");
+        return makeFailure(Error::Code::CorruptData, "Carrier extent is zero");
       }
 
       for (std::size_t index = 0; index < count; ++index)
@@ -143,7 +141,7 @@ namespace ao::library
 
         if (id == kInvalidTrackId)
         {
-          return makeError(Error::Code::CorruptData, "Carrier member id is zero");
+          return makeFailure(Error::Code::CorruptData, "Carrier member id is zero");
         }
       }
     }
@@ -158,12 +156,12 @@ namespace ao::library
 
     if (!uriRes)
     {
-      return std::unexpected{uriRes.error()};
+      return makeFailure(uriRes.error());
     }
 
     if (auto const validationRes = validateFileManifestPayload(payload); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return uriRes;

@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -604,12 +603,12 @@ namespace ao::tui
 
     if (!optEvent)
     {
-      return makeError(Error::Code::NotSupported, chord.toString());
+      return makeFailure(Error::Code::NotSupported, chord.toString());
     }
 
     if (isReservedRootEvent(*optEvent))
     {
-      return makeError(Error::Code::InvalidInput, chord.toString());
+      return makeFailure(Error::Code::InvalidInput, chord.toString());
     }
 
     for (auto const& descriptor : actionDescriptors())
@@ -623,7 +622,7 @@ namespace ao::tui
       {
         if (eventForChord(other) == *optEvent)
         {
-          return makeError(Error::Code::Conflict, descriptor.actionId);
+          return makeFailure(Error::Code::Conflict, descriptor.actionId);
         }
       }
     }
@@ -637,7 +636,7 @@ namespace ao::tui
     {
       if (auto const res = validateActionBinding(candidate, actionId, chord); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
     }
 

@@ -399,12 +399,13 @@ namespace ao::rt::test
     auto& jobs = runtimeFixture.jobs();
 
     auto const res = runQueuedTask(
-      runtime, executor, jobs.prepareLibraryImportAsync("/nonexistent_path_123.yaml", ImportMode::Restore));
+      runtime, executor, jobs.prepareLibraryImportAsync(libraryFixture.root() / "absent.yaml", ImportMode::Restore));
 
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::IoError);
-    CHECK(res.error().message.contains("Failed to read"));
-    CHECK(std::string_view{res.error().location.file_name()}.contains("LibraryYamlImporter.cpp"));
+    CHECK(res.error().message.starts_with("Failed to read '"));
+    CHECK(res.error().message.contains("absent.yaml': Failed to open file:"));
+    CHECK(std::string_view{res.error().location.file_name()}.ends_with("RymlAdapter.cpp"));
   }
 
   TEST_CASE("LibraryJobs - fixture unwinding retires a suspended import", "[concurrency]")

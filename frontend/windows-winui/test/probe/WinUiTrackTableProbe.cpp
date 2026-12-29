@@ -110,7 +110,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -592,14 +591,14 @@ namespace
 
       if (!libraryRes)
       {
-        return std::unexpected{libraryRes.error()};
+        return ao::makeFailure(libraryRes.error());
       }
 
       auto writableRes = ao::library::WritableMusicLibrary::acquire(*libraryRes);
 
       if (!writableRes)
       {
-        return std::unexpected{writableRes.error()};
+        return ao::makeFailure(writableRes.error());
       }
 
       {
@@ -619,7 +618,7 @@ namespace
                 if (auto const rowRes = write.tracks().create(builder, ao::library::FileManifestBuilder::makeEmpty());
                     !rowRes)
                 {
-                  return std::unexpected{rowRes.error()};
+                  return ao::makeFailure(rowRes.error());
                 }
               }
 
@@ -656,7 +655,7 @@ namespace
 
               if (!createRes)
               {
-                return std::unexpected{createRes.error()};
+                return ao::makeFailure(createRes.error());
               }
 
               _seededTrackIds.push_back(*createRes);
@@ -669,7 +668,7 @@ namespace
 
             if (!listRes)
             {
-              return std::unexpected{listRes.error()};
+              return ao::makeFailure(listRes.error());
             }
 
             _membershipListId = *listRes;
@@ -678,12 +677,12 @@ namespace
 
         if (!applyRes)
         {
-          return std::unexpected{applyRes.error()};
+          return ao::makeFailure(applyRes.error());
         }
 
         if (auto commitRes = transaction.commit(); !commitRes)
         {
-          return std::unexpected{commitRes.error()};
+          return ao::makeFailure(commitRes.error());
         }
       }
 
@@ -802,7 +801,7 @@ namespace
         *_registryPtr,
         *_trackListPtr,
         [](ao::rt::ViewId, TrackId) -> ao::Result<>
-        { return ao::makeError(ao::Error::Code::NotSupported, "the track table probe does not play"); },
+        { return ao::makeFailure(ao::Error::Code::NotSupported, "the track table probe does not play"); },
         {},
         {},
         {},

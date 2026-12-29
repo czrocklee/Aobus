@@ -46,7 +46,7 @@ namespace ao::utility
                                         UErrorCode const status,
                                         Error::Code const fallback = Error::Code::Generic)
     {
-      return makeError(errorCodeForIcu(status, fallback), std::format("{}: {}", operation, ::u_errorName(status)));
+      return makeFailure(errorCodeForIcu(status, fallback), "{}: {}", operation, ::u_errorName(status));
     }
 
     Result<icu::Normalizer2 const*> nfcNormalizer()
@@ -66,7 +66,7 @@ namespace ao::utility
     {
       if (text.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
       {
-        return makeError(Error::Code::ValueTooLarge, "UTF-8 text exceeds ICU's 32-bit operation limit");
+        return makeFailure(Error::Code::ValueTooLarge, "UTF-8 text exceeds ICU's 32-bit operation limit");
       }
 
       return static_cast<std::int32_t>(text.size());
@@ -100,7 +100,7 @@ namespace ao::utility
 
       if (!lengthRes)
       {
-        return std::unexpected{lengthRes.error()};
+        return makeFailure(lengthRes.error());
       }
 
       std::size_t index = 0;
@@ -118,7 +118,7 @@ namespace ao::utility
             message += " near " + quoteDiagnosticText(text.substr(byteOffset - before, before + 1 + after));
           }
 
-          return makeError(Error::Code::InvalidInput, std::move(message));
+          return makeFailure(Error::Code::InvalidInput, std::move(message));
         }
       }
 
@@ -136,7 +136,7 @@ namespace ao::utility
 
       if (!normalizerRes)
       {
-        return std::unexpected{normalizerRes.error()};
+        return makeFailure(normalizerRes.error());
       }
 
       UErrorCode status = U_ZERO_ERROR;
@@ -166,7 +166,7 @@ namespace ao::utility
       // the facade's 32-bit operation limit instead of rescanning its output.
       if (auto const resultLengthRes = checkedIcuLength(result); !resultLengthRes)
       {
-        return std::unexpected{resultLengthRes.error()};
+        return makeFailure(resultLengthRes.error());
       }
 
       return result;
@@ -269,15 +269,15 @@ namespace ao::utility
 
       if (!lengthRes)
       {
-        return std::unexpected{lengthRes.error()};
+        return makeFailure(lengthRes.error());
       }
 
       auto const length = static_cast<std::size_t>(*lengthRes);
 
       if (offset > length)
       {
-        return makeError(Error::Code::InvalidInput,
-                         std::format("Grapheme offset {} is past the end of {} UTF-8 bytes", offset, length));
+        return makeFailure(
+          Error::Code::InvalidInput, "Grapheme offset {} is past the end of {} UTF-8 bytes", offset, length);
       }
 
       // Both ends are answered without ICU: a search away from the text has no
@@ -291,7 +291,7 @@ namespace ao::utility
 
       if (auto const textRes = iterator.setText(text); !textRes)
       {
-        return std::unexpected{textRes.error()};
+        return makeFailure(textRes.error());
       }
 
       // ICU addresses the text by code point, so an offset inside a scalar is
@@ -326,7 +326,7 @@ namespace ao::utility
   {
     if (auto const lengthRes = validatedUtf8Length(text, diagnosticContextBytes); !lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     return {};
@@ -383,7 +383,7 @@ namespace ao::utility
 
     if (!lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     if (*lengthRes == 0)
@@ -395,7 +395,7 @@ namespace ao::utility
 
     if (!normalizerRes)
     {
-      return std::unexpected{normalizerRes.error()};
+      return makeFailure(normalizerRes.error());
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -416,7 +416,7 @@ namespace ao::utility
 
     if (!lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     return normalizeValidatedUtf8Nfc(text, *lengthRes);
@@ -429,7 +429,7 @@ namespace ao::utility
     // fails the same way instead of silently producing a key.
     if (auto const lengthRes = checkedIcuLength(text); !lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     // Pure-ASCII text is valid UTF-8 and already NFC, and default case folding
@@ -453,14 +453,14 @@ namespace ao::utility
 
     if (!lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     auto normalizedRes = normalizeValidatedUtf8Nfc(text, *lengthRes);
 
     if (!normalizedRes)
     {
-      return std::unexpected{normalizedRes.error()};
+      return makeFailure(normalizedRes.error());
     }
 
     // normalizeValidatedUtf8Nfc limits both the input and its normalized result to ICU's width.
@@ -481,7 +481,7 @@ namespace ao::utility
 
     if (!foldedLengthRes)
     {
-      return std::unexpected{foldedLengthRes.error()};
+      return makeFailure(foldedLengthRes.error());
     }
 
     return normalizeValidatedUtf8Nfc(folded, *foldedLengthRes);
@@ -491,13 +491,13 @@ namespace ao::utility
   {
     if (auto const lengthRes = validatedUtf8Length(text); !lengthRes)
     {
-      return std::unexpected{lengthRes.error()};
+      return makeFailure(lengthRes.error());
     }
 
     if (offset > text.size())
     {
-      return makeError(Error::Code::InvalidInput,
-                       std::format("Grapheme offset {} is past the end of {} UTF-8 bytes", offset, text.size()));
+      return makeFailure(
+        Error::Code::InvalidInput, "Grapheme offset {} is past the end of {} UTF-8 bytes", offset, text.size());
     }
 
     if (offset == 0 || offset == text.size())
@@ -514,7 +514,7 @@ namespace ao::utility
 
     if (auto const textRes = iterator.setText(text); !textRes)
     {
-      return std::unexpected{textRes.error()};
+      return makeFailure(textRes.error());
     }
 
     return ::ubrk_isBoundary(iterator.get(), static_cast<std::int32_t>(offset)) != 0;

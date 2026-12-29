@@ -88,7 +88,7 @@ namespace ao::audio
       return {};
     }
 
-    return std::unexpected(Error{.code = Error::Code::NotSupported});
+    return makeFailure(Error::Code::NotSupported);
   }
 
   Result<PropertyValue> NullBackend::property(PropertyId id) const
@@ -103,7 +103,7 @@ namespace ao::audio
       return _muted;
     }
 
-    return std::unexpected(Error{.code = Error::Code::NotSupported});
+    return makeFailure(Error::Code::NotSupported);
   }
 
   PropertyInfo NullBackend::queryProperty(PropertyId id) const noexcept

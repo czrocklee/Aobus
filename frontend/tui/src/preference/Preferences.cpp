@@ -21,8 +21,6 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <string_view>
 #include <utility>
 
@@ -39,12 +37,12 @@ namespace ao::tui
           value.wheelStep > kMaximumWheelStep || value.seekSeconds < 1 || value.seekSeconds > kMaximumSeekSeconds ||
           value.volumePercent < 1 || value.volumePercent > kMaximumVolumePercent)
       {
-        return makeError(Error::Code::InvalidInput, "Invalid TUI preference value");
+        return makeFailure(Error::Code::InvalidInput, "Invalid TUI preference value");
       }
 
       if (auto const formatRes = compileTerminalTitleFormat(value.terminalTitleFormat); !formatRes)
       {
-        return std::unexpected{formatRes.error()};
+        return makeFailure(formatRes.error());
       }
 
       return {};
@@ -86,14 +84,14 @@ namespace ao::tui
 
         if (auto const res = yaml::requireMap(node, kContext); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         auto const versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
         if (!versionRes)
         {
-          return std::unexpected{versionRes.error()};
+          return makeFailure(versionRes.error());
         }
 
         // Version 1 is the first version any release writes, and the store refuses a
@@ -103,8 +101,7 @@ namespace ao::tui
 
         if (*versionRes != kVersion)
         {
-          return makeError(
-            Error::Code::NotSupported, std::format("Unsupported TUI preferences version {}", *versionRes));
+          return makeFailure(Error::Code::NotSupported, "Unsupported TUI preferences version {}", *versionRes);
         }
 
         constexpr auto kKeys = std::to_array<std::string_view>({
@@ -147,7 +144,7 @@ namespace ao::tui
 
         if (auto const res = validatePreferences(*readRes); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         return readRes;
@@ -161,7 +158,7 @@ namespace ao::tui
 
     if (auto const res = store.load(kPreferencesConfigGroup, preferences, PreferencesSchema{}); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return preferences;
@@ -209,7 +206,7 @@ namespace ao::tui
   {
     if (!store.hasLocation())
     {
-      return makeError(Error::Code::NotFound, "No persistent TUI configuration location");
+      return makeFailure(Error::Code::NotFound, "No persistent TUI configuration location");
     }
 
     return store.save(kPreferencesConfigGroup, preferences, PreferencesSchema{});

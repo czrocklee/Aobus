@@ -141,17 +141,17 @@ namespace ao::uimodel
   {
     if (gapIndex > effectiveTrackIds.size())
     {
-      return makeError(Error::Code::InvalidInput, "List order drop gap is outside the effective sequence");
+      return makeFailure(Error::Code::InvalidInput, "List order drop gap is outside the effective sequence");
     }
 
     if (std::ranges::contains(effectiveTrackIds, kInvalidTrackId))
     {
-      return makeError(Error::Code::InvalidInput, "The effective List sequence contains an invalid track id");
+      return makeFailure(Error::Code::InvalidInput, "The effective List sequence contains an invalid track id");
     }
 
     if (std::ranges::contains(selectedTrackIds, kInvalidTrackId))
     {
-      return makeError(Error::Code::InvalidInput, "The dragged selection contains an invalid track id");
+      return makeFailure(Error::Code::InvalidInput, "The dragged selection contains an invalid track id");
     }
 
     auto const effective = std::unordered_set<TrackId>{effectiveTrackIds.begin(), effectiveTrackIds.end()};
@@ -159,14 +159,14 @@ namespace ao::uimodel
 
     if (selected.empty())
     {
-      return makeError(Error::Code::InvalidInput, "List order drop requires at least one selected track");
+      return makeFailure(Error::Code::InvalidInput, "List order drop requires at least one selected track");
     }
 
     for (auto const trackId : selected)
     {
       if (!effective.contains(trackId))
       {
-        return makeError(Error::Code::InvalidInput, "Every dragged track must belong to the effective List sequence");
+        return makeFailure(Error::Code::InvalidInput, "Every dragged track must belong to the effective List sequence");
       }
     }
 

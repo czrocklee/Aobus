@@ -35,9 +35,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -67,17 +65,17 @@ namespace ao::rt
       {
         if (ec)
         {
-          return makeError(Error::Code::IoError, "Failed to inspect file during scan revalidation: " + ec.message());
+          return makeFailure(Error::Code::IoError, "Failed to inspect file during scan revalidation: " + ec.message());
         }
 
-        return makeError(Error::Code::NotFound, "File is no longer a regular file during scan revalidation");
+        return makeFailure(Error::Code::NotFound, "File is no longer a regular file during scan revalidation");
       }
 
       auto const size = std::filesystem::file_size(path, ec);
 
       if (ec)
       {
-        return makeError(Error::Code::IoError, "Failed to read file size during scan revalidation: " + ec.message());
+        return makeFailure(Error::Code::IoError, "Failed to read file size during scan revalidation: " + ec.message());
       }
 
       auto const timestampRes = library::lastWriteTimestamp(path);
@@ -86,7 +84,7 @@ namespace ao::rt
       {
         auto error = timestampRes.error();
         error.message = "Failed to read modification time during scan revalidation: " + error.message;
-        return std::unexpected{std::move(error)};
+        return makeFailure(std::move(error));
       }
 
       return FileFacts{
@@ -324,7 +322,7 @@ namespace ao::rt
 
     if (!writableRes)
     {
-      return std::unexpected{writableRes.error()};
+      return makeFailure(writableRes.error());
     }
 
     auto revalidationRes = revalidatePreparedFiles(stopToken);
@@ -361,7 +359,7 @@ namespace ao::rt
 
     if (auto commitRes = transaction.commit(); !commitRes)
     {
-      return std::unexpected{commitRes.error()};
+      return makeFailure(commitRes.error());
     }
 
     return res;
@@ -373,7 +371,7 @@ namespace ao::rt
 
     if (auto const bindingRes = validatePlan(); !bindingRes)
     {
-      return std::unexpected{bindingRes.error()};
+      return makeFailure(bindingRes.error());
     }
 
     _preparedItems.resize(_plan.size());
@@ -390,7 +388,7 @@ namespace ao::rt
 
       if (auto itemRes = prepareItem(i, phase); !itemRes)
       {
-        return std::unexpected{itemRes.error()};
+        return makeFailure(itemRes.error());
       }
 
       // A relink consumes a pair. Never apply the rest of the batch if either
@@ -520,7 +518,7 @@ namespace ao::rt
 
     if (!snapshotRes)
     {
-      return std::unexpected{snapshotRes.error()};
+      return makeFailure(snapshotRes.error());
     }
 
     auto preparedPtr = std::make_unique<PreparedScanItem>();
@@ -529,7 +527,7 @@ namespace ao::rt
 
     if (auto membersRes = prepareCarrierMembers(itemIndex, *optMediaTrack, binding, *preparedPtr); !membersRes)
     {
-      return std::unexpected{membersRes.error()};
+      return makeFailure(membersRes.error());
     }
 
     if (!_skippedItems[itemIndex])
@@ -623,7 +621,7 @@ namespace ao::rt
 
       if (!segmentRes)
       {
-        return std::unexpected{segmentRes.error()};
+        return makeFailure(segmentRes.error());
       }
 
       prepared.segments.push_back(std::move(*segmentRes));
@@ -640,7 +638,7 @@ namespace ao::rt
 
     if (auto const header = _ml.metadataHeader(transaction); header.libraryId != _plan._libraryId)
     {
-      return makeError(Error::Code::InvalidInput, "Scan plan belongs to another library");
+      return makeFailure(Error::Code::InvalidInput, "Scan plan belongs to another library");
     }
 
     return {};
@@ -652,7 +650,7 @@ namespace ao::rt
 
     if (!uriRes)
     {
-      return std::unexpected{uriRes.error()};
+      return makeFailure(uriRes.error());
     }
 
     return uriRes->resolveFileUnder(_ml.rootPath());
@@ -1097,7 +1095,7 @@ namespace ao::rt
 
     if (auto const header = _ml.metadataHeader(write); header.libraryId != _plan._libraryId)
     {
-      return makeError(Error::Code::InvalidInput, "Scan plan belongs to another library");
+      return makeFailure(Error::Code::InvalidInput, "Scan plan belongs to another library");
     }
 
     auto trackWriter = write.tracks();
@@ -1124,7 +1122,7 @@ namespace ao::rt
 
         if (auto itemRes = applyScanItem(i, _preparedItems[i].get(), trackWriter); !itemRes)
         {
-          return std::unexpected{std::move(itemRes.error())};
+          return makeFailure(std::move(itemRes.error()));
         }
 
         if (_abortTransaction)
@@ -1693,7 +1691,7 @@ namespace ao::rt
 
     if (auto replaceRes = trackWriter.replace(item.trackId, merged, manifestBuilder); !replaceRes)
     {
-      return std::unexpected{std::move(replaceRes.error())};
+      return makeFailure(std::move(replaceRes.error()));
     }
 
     _result.mutatedIds.push_back(item.trackId);
@@ -1834,7 +1832,7 @@ namespace ao::rt
 
     if (!idsRes)
     {
-      return std::unexpected{idsRes.error()};
+      return makeFailure(idsRes.error());
     }
 
     _result.insertedIds.append_range(*idsRes);
@@ -1927,7 +1925,7 @@ namespace ao::rt
     {
       if (auto res = writer.update(member.trackId, mergeMember(member.trackId)); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       _result.mutatedIds.push_back(member.trackId);
@@ -1951,7 +1949,7 @@ namespace ao::rt
 
     if (!newTrackIdRes)
     {
-      return std::unexpected{std::move(newTrackIdRes.error())};
+      return makeFailure(std::move(newTrackIdRes.error()));
     }
 
     _result.insertedIds.push_back(*newTrackIdRes);

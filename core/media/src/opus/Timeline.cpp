@@ -129,7 +129,7 @@ namespace ao::media::opus
 
     if (!optGroup)
     {
-      return makeError(Error::Code::CorruptData, "ogg opus stream carries no audio packets");
+      return makeFailure(Error::Code::CorruptData, "ogg opus stream carries no audio packets");
     }
 
     // Everything this page completes from the first audio packet onward is what
@@ -143,12 +143,12 @@ namespace ao::media::opus
 
       if (!optSamples)
       {
-        return makeError(Error::Code::CorruptData, "opus packet declares an unusable table of contents");
+        return makeFailure(Error::Code::CorruptData, "opus packet declares an unusable table of contents");
       }
 
       if (*optSamples > std::numeric_limits<std::int64_t>::max() - pageSamples)
       {
-        return makeError(Error::Code::CorruptData, "opus audio before the first granule exceeds the timeline range");
+        return makeFailure(Error::Code::CorruptData, "opus audio before the first granule exceeds the timeline range");
       }
 
       pageSamples += *optSamples;
@@ -163,7 +163,7 @@ namespace ao::media::opus
       // the same shape cannot name a valid decode origin.
       if (!optGroup->endsOnEndOfStreamPage)
       {
-        return makeError(
+        return makeFailure(
           Error::Code::CorruptData, "first non-EOS opus audio page ends before the samples it completes");
       }
 
@@ -176,7 +176,7 @@ namespace ao::media::opus
 
     if (timeline.decodeStartGranule > std::numeric_limits<std::int64_t>::max() - head.preSkip)
     {
-      return makeError(Error::Code::CorruptData, "opus pre-skip exceeds the timeline range");
+      return makeFailure(Error::Code::CorruptData, "opus pre-skip exceeds the timeline range");
     }
 
     timeline.playbackStartGranule = timeline.decodeStartGranule + head.preSkip;
@@ -192,7 +192,7 @@ namespace ao::media::opus
 
     if (finalGranulePosition < timeline.playbackStartGranule)
     {
-      return makeError(Error::Code::CorruptData, "opus stream ends before its own pre-skip completes");
+      return makeFailure(Error::Code::CorruptData, "opus stream ends before its own pre-skip completes");
     }
 
     timeline.optTotalFrames = static_cast<std::uint64_t>(finalGranulePosition - timeline.playbackStartGranule);

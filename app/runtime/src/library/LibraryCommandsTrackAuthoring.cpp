@@ -24,7 +24,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <functional>
 #include <optional>
@@ -61,7 +60,7 @@ namespace ao::rt
 
         if (!keyRes)
         {
-          return std::unexpected{keyRes.error()};
+          return makeFailure(keyRes.error());
         }
 
         auto optNormalizedValue = std::optional<std::string>{};
@@ -71,14 +70,14 @@ namespace ao::rt
           // Deletion remains available to clean up an existing reserved custom key.
           if (isReservedCustomMetadataKey(*keyRes))
           {
-            return makeError(Error::Code::InvalidInput, std::format("Custom metadata key '{}' is reserved", *keyRes));
+            return makeFailure(Error::Code::InvalidInput, "Custom metadata key '{}' is reserved", *keyRes);
           }
 
           auto valueRes = detail::normalizeRuntimeText(*optValue, "Custom metadata value");
 
           if (!valueRes)
           {
-            return std::unexpected{valueRes.error()};
+            return makeFailure(valueRes.error());
           }
 
           optNormalizedValue = std::move(*valueRes);
@@ -86,7 +85,7 @@ namespace ao::rt
 
         if (!normalized.customUpdates.emplace(std::move(*keyRes), std::move(optNormalizedValue)).second)
         {
-          return makeError(Error::Code::InvalidInput, "Custom metadata keys must be unique after NFC normalization");
+          return makeFailure(Error::Code::InvalidInput, "Custom metadata keys must be unique after NFC normalization");
         }
       }
 
@@ -120,7 +119,7 @@ namespace ao::rt
 
         if (!valueRes)
         {
-          return std::unexpected{valueRes.error()};
+          return makeFailure(valueRes.error());
         }
 
         optValue = std::move(*valueRes);
@@ -128,7 +127,7 @@ namespace ao::rt
 
       if (normalized.optRecordingDate && !normalized.optRecordingDate->isValid())
       {
-        return makeError(Error::Code::InvalidInput, "Track recording date is not a valid partial date");
+        return makeFailure(Error::Code::InvalidInput, "Track recording date is not a valid partial date");
       }
 
       if (normalized.optCredits)
@@ -137,14 +136,14 @@ namespace ao::rt
 
         if (replacement.kinds.none())
         {
-          return makeError(Error::Code::InvalidInput, "Credits replacement requires a nonempty scope");
+          return makeFailure(Error::Code::InvalidInput, "Credits replacement requires a nonempty scope");
         }
 
         for (auto const& entry : replacement.entries)
         {
           if (!library::isValidCreditKind(entry.kind) || !replacement.kinds.test(static_cast<std::size_t>(entry.kind)))
           {
-            return makeError(Error::Code::InvalidInput, "Credit kind is invalid or outside the replacement scope");
+            return makeFailure(Error::Code::InvalidInput, "Credit kind is invalid or outside the replacement scope");
           }
         }
 
@@ -152,7 +151,7 @@ namespace ao::rt
 
         if (!creditsRes)
         {
-          return std::unexpected{creditsRes.error()};
+          return makeFailure(creditsRes.error());
         }
 
         replacement.entries = std::move(*creditsRes);
@@ -160,7 +159,7 @@ namespace ao::rt
 
       if (auto customRes = normalizeCustomMetadataUpdates(normalized); !customRes)
       {
-        return std::unexpected{customRes.error()};
+        return makeFailure(customRes.error());
       }
 
       return normalized;
@@ -638,7 +637,7 @@ namespace ao::rt
           return {};
         }
 
-        return std::unexpected{receiptRes.error()};
+        return makeFailure(receiptRes.error());
       }
 
       auto fields = std::vector<TrackFieldChange>{};
@@ -716,7 +715,7 @@ namespace ao::rt
 
         if (!wroteRes)
         {
-          return std::unexpected{wroteRes.error()};
+          return makeFailure(wroteRes.error());
         }
 
         if (!*wroteRes)
@@ -749,7 +748,7 @@ namespace ao::rt
 
       if (!normalizedPatchRes)
       {
-        return std::unexpected{normalizedPatchRes.error()};
+        return makeFailure(normalizedPatchRes.error());
       }
 
       auto replyRes =
@@ -757,7 +756,7 @@ namespace ao::rt
 
       if (!replyRes)
       {
-        return std::unexpected{replyRes.error()};
+        return makeFailure(replyRes.error());
       }
 
       return std::move(replyRes->metadata);
@@ -771,7 +770,7 @@ namespace ao::rt
 
       if (!normalizedRes)
       {
-        return std::unexpected{normalizedRes.error()};
+        return makeFailure(normalizedRes.error());
       }
 
       return applyNormalizedTrackPatch(transaction,
@@ -789,14 +788,14 @@ namespace ao::rt
 
     if (!metadataRes)
     {
-      return std::unexpected{metadataRes.error()};
+      return makeFailure(metadataRes.error());
     }
 
     auto tagsRes = detail::normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove);
 
     if (!tagsRes)
     {
-      return std::unexpected{tagsRes.error()};
+      return makeFailure(tagsRes.error());
     }
 
     return TrackPropertiesPatch{
@@ -833,7 +832,7 @@ namespace ao::rt
 
         if (!replyRes)
         {
-          return std::unexpected{replyRes.error()};
+          return makeFailure(replyRes.error());
         }
 
         auto reply = std::move(*replyRes);
@@ -883,7 +882,7 @@ namespace ao::rt
 
         if (!replyRes)
         {
-          return std::unexpected{replyRes.error()};
+          return makeFailure(replyRes.error());
         }
 
         auto reply = std::move(*replyRes);
@@ -918,7 +917,7 @@ namespace ao::rt
 
         if (!replyRes)
         {
-          return std::unexpected{replyRes.error()};
+          return makeFailure(replyRes.error());
         }
 
         auto reply = std::move(*replyRes);

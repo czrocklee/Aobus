@@ -38,9 +38,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <map>
 #include <memory>
 #include <optional>
@@ -337,11 +335,11 @@ namespace ao::rt
           // than write a document the importer must reject.
           if (isReservedCustomMetadataKey(key))
           {
-            return makeError(Error::Code::InvalidState,
-                             std::format("Track {} has custom metadata key '{}', which is reserved; delete that "
-                                         "custom key before exporting, because import rejects it",
-                                         id.raw(),
-                                         key));
+            return makeFailure(Error::Code::InvalidState,
+                               "Track {} has custom metadata key '{}', which is reserved; delete that "
+                               "custom key before exporting, because import rejects it",
+                               id.raw(),
+                               key);
           }
 
           auto const child = customNode.append_child();
@@ -575,10 +573,10 @@ namespace ao::rt
     {
       if (!utility::validateUtf8(uri))
       {
-        return makeError(Error::Code::InvalidState,
-                         std::format("Cannot export Track {} to YAML: its URI is not valid UTF-8: {}",
-                                     id.raw(),
-                                     utility::quoteDiagnosticText(uri)));
+        return makeFailure(Error::Code::InvalidState,
+                           "Cannot export Track {} to YAML: its URI is not valid UTF-8: {}",
+                           id.raw(),
+                           utility::quoteDiagnosticText(uri));
       }
 
       auto uriRes = library::LibraryUri::parse(uri);
@@ -640,7 +638,7 @@ namespace ao::rt
 
         if (!uriRes)
         {
-          return std::unexpected{uriRes.error()};
+          return makeFailure(uriRes.error());
         }
 
         auto refNode = orderNode.append_child();
@@ -741,8 +739,7 @@ namespace ao::rt
     if (auto const parent = path.parent_path();
         !parent.empty() && !std::filesystem::is_directory(parent, directoryError))
     {
-      return makeError(
-        Error::Code::IoError, std::format("Export directory does not exist: '{}'", utility::pathToUtf8(parent)));
+      return makeFailure(Error::Code::IoError, "Export directory does not exist: '{}'", utility::pathToUtf8(parent));
     }
 
     std::string const yaml = ryml::emitrs_yaml<std::string>(tree);
@@ -811,7 +808,7 @@ namespace ao::rt
 
     if (!uriRes)
     {
-      return std::unexpected{uriRes.error()};
+      return makeFailure(uriRes.error());
     }
 
     appendKeyValue(trackNode, "uri", uriRes->value());
@@ -847,7 +844,7 @@ namespace ao::rt
 
       if (!optFullPathRes)
       {
-        return std::unexpected{optFullPathRes.error()};
+        return makeFailure(optFullPathRes.error());
       }
 
       if (auto const& optFullPath = *optFullPathRes; optFullPath)
@@ -863,10 +860,10 @@ namespace ao::rt
         }
         else if (fileEc)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to inspect file '{}': {}",
-                                       utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
-                                       fileEc.message()));
+          return makeFailure(Error::Code::IoError,
+                             "Failed to inspect file '{}': {}",
+                             utility::pathToUtf8(utility::ordinaryFilePath(fullPath)),
+                             fileEc.message());
         }
       }
     }

@@ -8,7 +8,6 @@
 
 #include <cstddef>
 #include <expected>
-#include <format>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,10 +16,9 @@ namespace ao::library::detail
 {
   namespace
   {
-    std::unexpected<Error> contextualError(Error error, std::string_view const context)
+    std::unexpected<Error> contextualError(Error const& error, std::string_view const context)
     {
-      error.message = std::format("{}: {}", context, error.message);
-      return std::unexpected{std::move(error)};
+      return makeFailure(error, "{}: {}", context, error.message);
     }
 
     std::unexpected<Error> contextualPersistedError(Error error, std::string_view const context)
@@ -30,15 +28,15 @@ namespace ao::library::detail
         error.code = Error::Code::CorruptData;
       }
 
-      return contextualError(std::move(error), context);
+      return contextualError(error, context);
     }
   } // namespace
 
   Result<> validateLibraryText(std::string_view const text, std::string_view const context)
   {
-    if (auto validationRes = utility::validateUtf8(text); !validationRes)
+    if (auto const validationRes = utility::validateUtf8(text); !validationRes)
     {
-      return contextualError(std::move(validationRes.error()), context);
+      return contextualError(validationRes.error(), context);
     }
 
     return {};
@@ -46,11 +44,11 @@ namespace ao::library::detail
 
   Result<std::size_t> normalizedLibraryTextSize(std::string_view const text, std::string_view const context)
   {
-    auto nfcRes = utility::isUtf8Nfc(text);
+    auto const nfcRes = utility::isUtf8Nfc(text);
 
     if (!nfcRes)
     {
-      return contextualError(std::move(nfcRes.error()), context);
+      return contextualError(nfcRes.error(), context);
     }
 
     if (*nfcRes)
@@ -67,7 +65,7 @@ namespace ao::library::detail
 
     if (!normalizedRes)
     {
-      return contextualError(std::move(normalizedRes.error()), context);
+      return contextualError(normalizedRes.error(), context);
     }
 
     return std::move(*normalizedRes);
@@ -84,7 +82,7 @@ namespace ao::library::detail
 
     if (!*nfcRes)
     {
-      return makeError(Error::Code::CorruptData, std::format("{} is not NFC", context));
+      return makeFailure(Error::Code::CorruptData, "{} is not NFC", context);
     }
 
     return {};

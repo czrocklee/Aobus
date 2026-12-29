@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <filesystem>
 #include <limits>
 #include <span>
@@ -22,7 +21,7 @@ namespace ao::audio::detail
 
     if (auto const res = _mappedFile.map(filePath); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return {};
@@ -72,7 +71,7 @@ namespace ao::audio::detail
 
       if (magnitude > base)
       {
-        return makeError(Error::Code::SeekFailed, "Mapped file seek is out of bounds");
+        return makeFailure(Error::Code::SeekFailed, "Mapped file seek is out of bounds");
       }
 
       target = base - magnitude;
@@ -83,7 +82,7 @@ namespace ao::audio::detail
 
       if (positiveOffset > std::numeric_limits<std::uint64_t>::max() - base)
       {
-        return makeError(Error::Code::SeekFailed, "Mapped file seek overflowed");
+        return makeFailure(Error::Code::SeekFailed, "Mapped file seek overflowed");
       }
 
       target = base + positiveOffset;
@@ -91,7 +90,7 @@ namespace ao::audio::detail
 
     if (target > fileSize)
     {
-      return makeError(Error::Code::SeekFailed, "Mapped file seek is out of bounds");
+      return makeFailure(Error::Code::SeekFailed, "Mapped file seek is out of bounds");
     }
 
     _position = target;

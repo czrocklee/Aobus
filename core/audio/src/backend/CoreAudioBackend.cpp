@@ -1199,15 +1199,13 @@ namespace ao::audio::backend
       if (sourceFormat.sampleRate == 0U || sourceFormat.channels == 0U)
       {
         return std::unexpected{BackendOpenFailure{
-          .error =
-            makeError(Error::Code::InvalidInput, "Core Audio PCM formats require a sample rate and channels").error(),
+          .error = makeError(Error::Code::InvalidInput, "Core Audio PCM formats require a sample rate and channels"),
           .cause = BackendOpenFailure::Cause::OutputFailure,
         }};
       }
 
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::FormatRejected, "No lossless Core Audio client PCM encoding is available").error(),
+        .error = makeError(Error::Code::FormatRejected, "No lossless Core Audio client PCM encoding is available"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -1216,7 +1214,7 @@ namespace ao::audio::backend
     if (!detail::hasSupportedSourceSpeakerSet(sourceFormat))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "Core Audio cannot identify the source channel set").error(),
+        .error = makeError(Error::Code::FormatRejected, "Core Audio cannot identify the source channel set"),
         .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
       }};
     }
@@ -1242,7 +1240,7 @@ namespace ao::audio::backend
     if (component == nullptr)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "Core Audio HAL output component is unavailable").error(),
+        .error = makeError(Error::Code::InitFailed, "Core Audio HAL output component is unavailable"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -1289,7 +1287,7 @@ namespace ao::audio::backend
         static_cast<std::size_t>(maximumFrames) * bytesPerFrame > std::numeric_limits<::UInt32>::max())
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::ValueTooLarge, "Core Audio render staging buffer is too large").error(),
+        .error = makeError(Error::Code::ValueTooLarge, "Core Audio render staging buffer is too large"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -1351,7 +1349,7 @@ namespace ao::audio::backend
     if (!requestedClientRes || !detail::isSameCoreAudioPcmFormat(*requestedClientRes, initializedClient))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::InitFailed, "Core Audio initialized a different client PCM mode").error(),
+        .error = makeError(Error::Code::InitFailed, "Core Audio initialized a different client PCM mode"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       }};
     }
@@ -1854,7 +1852,7 @@ namespace ao::audio::backend
 
         if (requested == nullptr || !std::isfinite(*requested))
         {
-          return makeError(Error::Code::InvalidInput, "Core Audio volume must be a finite number");
+          return makeFailure(Error::Code::InvalidInput, "Core Audio volume must be a finite number");
         }
 
         auto const requestedValue = std::clamp(*requested, 0.0F, 1.0F);
@@ -1884,7 +1882,7 @@ namespace ao::audio::backend
 
         if (requested == nullptr)
         {
-          return makeError(Error::Code::InvalidInput, "Core Audio mute requires a boolean value");
+          return makeFailure(Error::Code::InvalidInput, "Core Audio mute requires a boolean value");
         }
 
         {
@@ -1909,7 +1907,7 @@ namespace ao::audio::backend
       }
       else
       {
-        return makeError(Error::Code::NotSupported);
+        return makeFailure(Error::Code::NotSupported);
       }
     }
 
@@ -1932,7 +1930,7 @@ namespace ao::audio::backend
       return statePtr->cachedMuted;
     }
 
-    return makeError(Error::Code::NotSupported);
+    return makeFailure(Error::Code::NotSupported);
   }
 
   PropertyInfo CoreAudioBackend::queryProperty(PropertyId const id) const noexcept

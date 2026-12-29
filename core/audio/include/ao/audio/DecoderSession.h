@@ -50,7 +50,7 @@ namespace ao::audio
     virtual bool supportsFrameSeek() const noexcept { return false; }
     virtual Result<> seekFrame(std::uint64_t /*frameIndex*/) noexcept
     {
-      return makeError(Error::Code::NotSupported, "Decoder does not support exact frame seeking");
+      return makeFailure(Error::Code::NotSupported, "Decoder does not support exact frame seeking");
     }
 
     virtual void flush() noexcept = 0;

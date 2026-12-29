@@ -20,7 +20,6 @@ namespace ao::audio::detail
 
   [[noreturn]] void throwDecoderError(Error::Code const code, std::string message, std::source_location const loc)
   {
-    AO_EXCEPTION_CARRIER(PrivateErrorTransport);
-    throw DecoderException{code, std::move(message), loc};
+    throwDecoderError(makeError(code, std::move(message), loc));
   }
 } // namespace ao::audio::detail

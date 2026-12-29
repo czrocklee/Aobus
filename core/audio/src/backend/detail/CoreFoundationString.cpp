@@ -22,7 +22,7 @@ namespace ao::audio::backend::detail
   {
     if (utf8.size() > static_cast<std::size_t>(std::numeric_limits<::CFIndex>::max()))
     {
-      return makeError(Error::Code::ValueTooLarge, "UTF-8 text is too large for Core Foundation");
+      return makeFailure(Error::Code::ValueTooLarge, "UTF-8 text is too large for Core Foundation");
     }
 
     auto const bytes = std::vector<::UInt8>{utf8.begin(), utf8.end()};
@@ -32,7 +32,7 @@ namespace ao::audio::backend::detail
 
     if (value == nullptr)
     {
-      return makeError(Error::Code::InvalidInput, "Core Foundation rejected invalid UTF-8 text");
+      return makeFailure(Error::Code::InvalidInput, "Core Foundation rejected invalid UTF-8 text");
     }
 
     return CoreFoundationPtr<::CFStringRef>{value};
@@ -42,7 +42,7 @@ namespace ao::audio::backend::detail
   {
     if (value == nullptr)
     {
-      return makeError(Error::Code::InvalidInput, "Cannot convert a null Core Foundation string");
+      return makeFailure(Error::Code::InvalidInput, "Cannot convert a null Core Foundation string");
     }
 
     auto const length = ::CFStringGetLength(value);
@@ -52,7 +52,7 @@ namespace ao::audio::backend::detail
 
     if (convertedCharacters != length || byteCount < 0)
     {
-      return makeError(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
+      return makeFailure(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
     }
 
     if (byteCount == 0)
@@ -75,7 +75,7 @@ namespace ao::audio::backend::detail
 
     if (text.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
+      return makeFailure(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
     }
 
     return text;

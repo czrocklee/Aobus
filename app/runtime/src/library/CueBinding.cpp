@@ -64,13 +64,12 @@ namespace ao::rt
 
     std::unexpected<Error> oversizedSheet()
     {
-      return makeError(
-        Error::Code::ValueTooLarge, std::format("CUE sheet exceeds the maximum of {} bytes", kMaxExternalCueBytes));
+      return makeFailure(Error::Code::ValueTooLarge, "CUE sheet exceeds the maximum of {} bytes", kMaxExternalCueBytes);
     }
 
     std::unexpected<Error> unreadableSheet()
     {
-      return makeError(Error::Code::IoError, "Cannot read CUE sheet; check permissions and file availability");
+      return makeFailure(Error::Code::IoError, "Cannot read CUE sheet; check permissions and file availability");
     }
 
     Result<std::string> readSheetBytes(std::filesystem::path const& path, std::uint64_t fileSize)
@@ -248,14 +247,14 @@ namespace ao::rt
 
     if (!rootRes)
     {
-      return std::unexpected{rootRes.error()};
+      return makeFailure(rootRes.error());
     }
 
     auto directoryRes = utility::weaklyCanonicalFilePath(directory);
 
     if (!directoryRes)
     {
-      return std::unexpected{directoryRes.error()};
+      return makeFailure(directoryRes.error());
     }
 
     auto const relative = directoryRes->lexically_relative(*rootRes);
@@ -263,14 +262,14 @@ namespace ao::rt
     if (relative.empty() || relative.is_absolute() ||
         std::ranges::any_of(relative, [](auto const& component) { return component == ".."; }))
     {
-      return makeError(Error::Code::InvalidInput, "CUE directory resolves outside the library root");
+      return makeFailure(Error::Code::InvalidInput, "CUE directory resolves outside the library root");
     }
 
     auto accessRes = utility::fileAccessPath(*directoryRes);
 
     if (!accessRes)
     {
-      return std::unexpected{accessRes.error()};
+      return makeFailure(accessRes.error());
     }
 
     auto sheets = std::vector<CueSheetSnapshot>{};
@@ -297,7 +296,7 @@ namespace ao::rt
 
     if (ec)
     {
-      return makeError(Error::Code::IoError, "Cannot list CUE directory: " + ec.message());
+      return makeFailure(Error::Code::IoError, "Cannot list CUE directory: " + ec.message());
     }
 
     std::ranges::sort(sheets, {}, [](auto const& sheet) { return sheet.evidence.name; });

@@ -19,7 +19,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <expected>
 #include <span>
 #include <string>
 #include <string_view>
@@ -101,31 +100,31 @@ namespace ao::media::file::opus
 
     if (!demuxerRes)
     {
-      return std::unexpected{demuxerRes.error()};
+      return makeFailure(demuxerRes.error());
     }
 
     if (demuxerRes->packetCount() <= kTagsPacketIndex)
     {
-      return makeError(Error::Code::CorruptData, "ogg file carries no opus header packets");
+      return makeFailure(Error::Code::CorruptData, "ogg file carries no opus header packets");
     }
 
     auto headRes = parseHead(demuxerRes->packet(kHeadPacketIndex).bytes);
 
     if (!headRes)
     {
-      return std::unexpected{headRes.error()};
+      return makeFailure(headRes.error());
     }
 
     if (demuxerRes->packetCount() <= kFirstAudioPacketIndex)
     {
-      return makeError(Error::Code::CorruptData, "opus file has no audio payload");
+      return makeFailure(Error::Code::CorruptData, "opus file has no audio payload");
     }
 
     auto timelineRes = deriveOggTimeline(*demuxerRes, *headRes);
 
     if (!timelineRes)
     {
-      return std::unexpected{timelineRes.error()};
+      return makeFailure(timelineRes.error());
     }
 
     // Identity starts at the first audio page. Retagging preserves it unless a
@@ -155,7 +154,7 @@ namespace ao::media::file::opus
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     auto const& head = indexRes->head;
@@ -187,7 +186,7 @@ namespace ao::media::file::opus
 
     if (!indexRes)
     {
-      return std::unexpected{indexRes.error()};
+      return makeFailure(indexRes.error());
     }
 
     return indexRes->payload;

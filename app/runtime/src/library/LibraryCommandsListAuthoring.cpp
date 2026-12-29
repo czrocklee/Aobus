@@ -47,14 +47,14 @@ namespace ao::rt
 
       if (!nameRes)
       {
-        return std::unexpected{nameRes.error()};
+        return makeFailure(nameRes.error());
       }
 
       auto descriptionRes = detail::normalizeRuntimeText(draft.description, "List description");
 
       if (!descriptionRes)
       {
-        return std::unexpected{descriptionRes.error()};
+        return makeFailure(descriptionRes.error());
       }
 
       normalized.name = std::move(*nameRes);
@@ -64,11 +64,7 @@ namespace ao::rt
 
     std::unexpected<Error> prefixError(char const* prefix, Error const& error)
     {
-      return std::unexpected{Error{
-        .code = error.code,
-        .message = std::format("{}: {}", prefix, error.message),
-        .location = error.location,
-      }};
+      return makeFailure(error, "{}: {}", prefix, error.message);
     }
 
     template<typename Reply, typename Operation>
@@ -94,7 +90,7 @@ namespace ao::rt
 
       if (!executionRes)
       {
-        co_return std::unexpected{executionRes.error()};
+        co_return makeFailure(executionRes.error());
       }
 
       result.reply = std::move(executionRes->value);
@@ -164,7 +160,7 @@ namespace ao::rt
 
       if (!normalizedDraftRes)
       {
-        return std::unexpected{normalizedDraftRes.error()};
+        return makeFailure(normalizedDraftRes.error());
       }
 
       auto const& normalizedDraft = *normalizedDraftRes;
@@ -173,7 +169,7 @@ namespace ao::rt
 
       if (auto res = validateListExpression(normalizedDraft.expression); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto res = listWriter.create(list);
@@ -192,7 +188,7 @@ namespace ao::rt
 
       if (!normalizedDraftRes)
       {
-        return std::unexpected{normalizedDraftRes.error()};
+        return makeFailure(normalizedDraftRes.error());
       }
 
       auto const& normalizedDraft = *normalizedDraftRes;
@@ -201,14 +197,14 @@ namespace ao::rt
 
       if (!optExisting)
       {
-        return makeError(Error::Code::NotFound, std::format("list not found: {}", normalizedDraft.listId));
+        return makeFailure(Error::Code::NotFound, "list not found: {}", normalizedDraft.listId);
       }
 
       auto const list = listForDraft(normalizedDraft, optExisting);
 
       if (auto res = validateListExpression(normalizedDraft.expression); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto reply = diffListUpdate(*optExisting, normalizedDraft);
@@ -251,7 +247,7 @@ namespace ao::rt
 
       if (!normalizedTagRes)
       {
-        return std::unexpected{normalizedTagRes.error()};
+        return makeFailure(normalizedTagRes.error());
       }
 
       auto work = DeleteListTagImpactWork{};
@@ -269,7 +265,7 @@ namespace ao::rt
 
         if (!referenceRes)
         {
-          return std::unexpected{referenceRes.error()};
+          return makeFailure(referenceRes.error());
         }
 
         if (*referenceRes)
@@ -300,8 +296,7 @@ namespace ao::rt
     {
       if (!optWork)
       {
-        return makeError(
-          Error::Code::InvalidInput, std::format("List {} does not have directly editable tag membership", listId));
+        return makeFailure(Error::Code::InvalidInput, "List {} does not have directly editable tag membership", listId);
       }
 
       auto const tags = std::array{optWork->impact.tag};
@@ -309,7 +304,7 @@ namespace ao::rt
 
       if (!tagEditRes)
       {
-        return std::unexpected{tagEditRes.error()};
+        return makeFailure(tagEditRes.error());
       }
 
       optWork->impact.removedFromTrackCount = tagEditRes->changes.size();
@@ -336,7 +331,7 @@ namespace ao::rt
 
       if (!records.contains(rootListId))
       {
-        return makeError(Error::Code::NotFound, std::format("list not found: {}", rootListId));
+        return makeFailure(Error::Code::NotFound, "list not found: {}", rootListId);
       }
 
       auto deletedLists = std::vector<DeleteListReply>{};
@@ -351,14 +346,14 @@ namespace ao::rt
 
         if (!visiting.insert(currentId).second)
         {
-          return makeError(Error::Code::InvalidState, "List cycle detected while previewing subtree deletion");
+          return makeFailure(Error::Code::InvalidState, "List cycle detected while previewing subtree deletion");
         }
 
         auto const record = records.find(currentId);
 
         if (record == records.end())
         {
-          return makeError(Error::Code::InvalidState, "List disappeared while previewing subtree deletion");
+          return makeFailure(Error::Code::InvalidState, "List disappeared while previewing subtree deletion");
         }
 
         deletedLists.push_back(record->second);
@@ -381,7 +376,7 @@ namespace ao::rt
 
       if (auto res = visit(rootListId); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return deletedLists;
@@ -408,8 +403,7 @@ namespace ao::rt
       {
         if (!effectiveMembership.contains(trackId))
         {
-          return makeError(
-            Error::Code::InvalidInput, std::format("List order selection is not in the bound source: {}", trackId));
+          return makeFailure(Error::Code::InvalidInput, "List order selection is not in the bound source: {}", trackId);
         }
 
         selectedMembership.insert(trackId);
@@ -418,7 +412,7 @@ namespace ao::rt
       if (optBeforeTrackId &&
           (!effectiveMembership.contains(*optBeforeTrackId) || selectedMembership.contains(*optBeforeTrackId)))
       {
-        return makeError(Error::Code::InvalidInput, "List order anchor must be an unselected bound source track");
+        return makeFailure(Error::Code::InvalidInput, "List order anchor must be an unselected bound source track");
       }
 
       auto desiredEffectiveTrackIds = std::vector<TrackId>{};
@@ -455,7 +449,7 @@ namespace ao::rt
 
       if (!viewRes)
       {
-        return std::unexpected{viewRes.error()};
+        return makeFailure(viewRes.error());
       }
 
       auto const& view = *viewRes;
@@ -509,7 +503,7 @@ namespace ao::rt
 
       if (!optView)
       {
-        return makeError(Error::Code::NotFound, std::format("list not found: {}", listId));
+        return makeFailure(Error::Code::NotFound, "list not found: {}", listId);
       }
 
       auto dependentDescriptions = std::string{};
@@ -529,8 +523,7 @@ namespace ao::rt
 
       if (!dependentDescriptions.empty())
       {
-        return makeError(
-          Error::Code::Conflict, std::format("List {} has dependent Lists: {}", listId, dependentDescriptions));
+        return makeFailure(Error::Code::Conflict, "List {} has dependent Lists: {}", listId, dependentDescriptions);
       }
 
       auto work = detail::ChangedWork<DeleteListReply>{
@@ -546,14 +539,14 @@ namespace ao::rt
 
       if (!impactRes)
       {
-        return std::unexpected{impactRes.error()};
+        return makeFailure(impactRes.error());
       }
 
       auto& optTagImpactWork = *impactRes;
 
       if (auto removeRes = listWriter.remove(listId); !removeRes)
       {
-        return std::unexpected{removeRes.error()};
+        return makeFailure(removeRes.error());
       }
 
       auto mutatedTrackIds = std::vector<TrackId>{};
@@ -564,7 +557,7 @@ namespace ao::rt
 
         if (!removedRes)
         {
-          return std::unexpected{removedRes.error()};
+          return makeFailure(removedRes.error());
         }
 
         mutatedTrackIds = std::move(*removedRes);
@@ -589,7 +582,7 @@ namespace ao::rt
 
       if (!deletedListsRes)
       {
-        return std::unexpected{deletedListsRes.error()};
+        return makeFailure(deletedListsRes.error());
       }
 
       auto work = detail::ChangedWork<DeleteListSubtreeReply>{
@@ -601,14 +594,14 @@ namespace ao::rt
 
       if (!optRootView)
       {
-        return makeError(Error::Code::NotFound, std::format("list not found: {}", listId));
+        return makeFailure(Error::Code::NotFound, "list not found: {}", listId);
       }
 
       auto impactRes = analyzeDeleteListTagImpact(library, transaction, *optRootView, deletedIds);
 
       if (!impactRes)
       {
-        return std::unexpected{impactRes.error()};
+        return makeFailure(impactRes.error());
       }
 
       auto& optTagImpactWork = *impactRes;
@@ -617,7 +610,7 @@ namespace ao::rt
 
       if (!removedIdsRes)
       {
-        return std::unexpected{removedIdsRes.error()};
+        return makeFailure(removedIdsRes.error());
       }
 
       AO_INVARIANT(std::ranges::is_permutation(*removedIdsRes, deletedIds),
@@ -631,7 +624,7 @@ namespace ao::rt
 
         if (!removedRes)
         {
-          return std::unexpected{removedRes.error()};
+          return makeFailure(removedRes.error());
         }
 
         mutatedTrackIds = std::move(*removedRes);
@@ -660,7 +653,7 @@ namespace ao::rt
 
         if (!listIdRes)
         {
-          return std::unexpected{listIdRes.error()};
+          return makeFailure(listIdRes.error());
         }
 
         auto const listId = *listIdRes;
@@ -672,7 +665,7 @@ namespace ao::rt
 
     if (!executionRes)
     {
-      co_return std::unexpected{executionRes.error()};
+      co_return makeFailure(executionRes.error());
     }
 
     AO_INVARIANT(executionRes->optCommittedRevision, "List creation did not commit its generated identity");
@@ -689,7 +682,7 @@ namespace ao::rt
 
     if (!listIdRes)
     {
-      co_return std::unexpected{listIdRes.error()};
+      co_return makeFailure(listIdRes.error());
     }
 
     co_return Result<>{};
@@ -707,7 +700,7 @@ namespace ao::rt
 
         if (!replyRes)
         {
-          return std::unexpected{replyRes.error()};
+          return makeFailure(replyRes.error());
         }
 
         auto reply = std::move(*replyRes);
@@ -725,7 +718,7 @@ namespace ao::rt
 
     if (!executionRes)
     {
-      co_return std::unexpected{executionRes.error()};
+      co_return makeFailure(executionRes.error());
     }
 
     co_return std::move(executionRes->value);
@@ -771,7 +764,7 @@ namespace ao::rt
 
         if (!viewRes)
         {
-          return std::unexpected{viewRes.error()};
+          return makeFailure(viewRes.error());
         }
 
         auto reply = ResetListOrderReply{.forgottenPositionCount = viewRes->orderTrackIds().size()};
@@ -817,7 +810,7 @@ namespace ao::rt
 
         if (!viewRes)
         {
-          return std::unexpected{viewRes.error()};
+          return makeFailure(viewRes.error());
         }
 
         auto const oldOrderTrackIds = detail::orderTrackIdsFrom(*viewRes);

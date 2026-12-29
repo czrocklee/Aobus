@@ -86,8 +86,7 @@ namespace ao::audio::backend::detail
                                             Error::Code const fallback,
                                             std::source_location const location)
   {
-    return makeError(coreAudioErrorCode(status, fallback),
-                     std::format("{} failed ({})", operation, coreAudioStatusText(status)),
-                     location);
+    return makeFailure(
+      coreAudioErrorCode(status, fallback), location, "{} failed ({})", operation, coreAudioStatusText(status));
   }
 } // namespace ao::audio::backend::detail

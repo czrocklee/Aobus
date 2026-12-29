@@ -18,7 +18,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -102,7 +101,7 @@ namespace ao::utility::test
     {
       if (state.failureStage == stage)
       {
-        return makeError(Error::Code::IoError, std::string{failureStageName(stage)} + " failure");
+        return makeFailure(Error::Code::IoError, std::string{failureStageName(stage)} + " failure");
       }
 
       return {};
@@ -190,7 +189,7 @@ namespace ao::utility::test
       {
         if (auto const res = scriptedResult(_state, FailureStage::Normalize); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         return targetPath;
@@ -205,7 +204,7 @@ namespace ao::utility::test
       {
         if (auto const res = scriptedResult(_state, FailureStage::Create); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         _state.temporaryExists = true;

@@ -53,7 +53,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <iterator>
 #include <optional>
@@ -564,7 +563,7 @@ namespace ao::winui
   {
     if (res && res->deletedLists.empty())
     {
-      res = makeError(Error::Code::InvalidState, "The list deletion preview returned no lists");
+      res = makeFailure(Error::Code::InvalidState, "The list deletion preview returned no lists");
     }
 
     if (!res)
@@ -720,7 +719,7 @@ namespace ao::winui
 
     if (!sessionRes)
     {
-      finishMembership(std::unexpected{std::move(sessionRes.error())});
+      finishMembership(makeFailure(std::move(sessionRes.error())));
       return;
     }
 

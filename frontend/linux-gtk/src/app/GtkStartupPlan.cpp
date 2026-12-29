@@ -10,7 +10,6 @@
 #include <CLI/CLI.hpp>
 
 #include <cstdint>
-#include <expected>
 #include <format>
 #include <map>
 #include <optional>
@@ -55,7 +54,7 @@ namespace ao::gtk
   {
     if (arguments.empty() || arguments.front().empty())
     {
-      return makeError(Error::Code::InvalidInput, "GTK startup arguments must include argv[0]");
+      return makeFailure(Error::Code::InvalidInput, "GTK startup arguments must include argv[0]");
     }
 
     auto plan = GtkStartupPlan{};
@@ -63,7 +62,7 @@ namespace ao::gtk
 
     if (!protocolRes)
     {
-      return std::unexpected{protocolRes.error()};
+      return makeFailure(protocolRes.error());
     }
 
     plan.optSuccessorRequest = std::move(protocolRes->optRequest);

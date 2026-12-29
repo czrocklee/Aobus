@@ -31,7 +31,6 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <limits>
 #include <memory>
@@ -447,7 +446,8 @@ namespace ao::audio
     {
       if (auto const res = fileCursor.seek(0, detail::SeekOrigin::Begin); !res)
       {
-        detail::throwDecoderError(Error::Code::DecodeFailed, "Failed to reset MP3 input: " + res.error().message);
+        detail::throwDecoderError(
+          Error::Code::DecodeFailed, res.error().location, "Failed to reset MP3 input: {}", res.error().message);
       }
 
       if (int const err = ::mpg123_open_handle(mh, this); err != MPG123_OK)
@@ -725,7 +725,7 @@ namespace ao::audio
     {
       if (impl->optTerminalError)
       {
-        return std::unexpected{*impl->optTerminalError};
+        return makeFailure(*impl->optTerminalError);
       }
 
       if (!impl->fileCursor.isOpen() || impl->eof)
@@ -831,7 +831,7 @@ namespace ao::audio
     catch (detail::DecoderException const& ex)
     {
       impl->optTerminalError = ex.error();
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -900,7 +900,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -912,20 +912,20 @@ namespace ao::audio
       {
         if (!_implPtr->fileCursor.isOpen())
         {
-          return makeError(Error::Code::SeekFailed, "MP3 decoder is not open");
+          return makeFailure(Error::Code::SeekFailed, "MP3 decoder is not open");
         }
 
         if (offset < std::chrono::milliseconds{0} ||
             (_implPtr->info.duration > std::chrono::milliseconds{0} && offset > _implPtr->info.duration))
         {
-          return makeError(Error::Code::SeekFailed, "Seek offset out of bounds");
+          return makeFailure(Error::Code::SeekFailed, "Seek offset out of bounds");
         }
 
         auto const sampleRate = _implPtr->info.sourceFormat.sampleRate;
 
         if (sampleRate == 0)
         {
-          return makeError(Error::Code::SeekFailed, "Sample rate is 0");
+          return makeFailure(Error::Code::SeekFailed, "Sample rate is 0");
         }
 
         auto const sampleOffset = static_cast<off_t>(durationToSamples(offset, sampleRate));
@@ -935,7 +935,8 @@ namespace ao::audio
 
         if (actualOffset < 0)
         {
-          return makeError(Error::Code::SeekFailed, "MP3 seek failed: " + mpg123ErrorMessage(_implPtr->mh, MPG123_ERR));
+          return makeFailure(
+            Error::Code::SeekFailed, "MP3 seek failed: " + mpg123ErrorMessage(_implPtr->mh, MPG123_ERR));
         }
 
         auto const firstFrame = lead != 0 ? std::max(sampleOffset, actualOffset) : actualOffset;

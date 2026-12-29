@@ -96,11 +96,47 @@ namespace ao::audio::test
     }
   }
 
-  TEST_CASE("DecoderException - exposes its Error through what()")
+  TEST_CASE("throwDecoderError - exposes the formatted failure at the call site")
   {
-    auto const ex = detail::DecoderException{Error::Code::SeekFailed, "seek boom"};
+    auto here = std::source_location{};
+    bool caught = false;
 
-    CHECK(ex.error().code == Error::Code::SeekFailed);
-    CHECK(std::string_view{ex.what()} == "seek boom");
+    try
+    {
+      here = std::source_location::current();
+      detail::throwDecoderError(Error::Code::SeekFailed, "cannot seek to frame {}", 42);
+    }
+    catch (detail::DecoderException const& ex)
+    {
+      caught = true;
+      CHECK(ex.error().code == Error::Code::SeekFailed);
+      CHECK(std::string_view{ex.what()} == "cannot seek to frame 42");
+      CHECK(std::string_view{ex.error().location.function_name()} == here.function_name());
+      CHECK(std::string_view{ex.error().location.file_name()} == here.file_name());
+      CHECK(ex.error().location.line() == here.line() + 1U);
+    }
+
+    REQUIRE(caught);
+  }
+
+  TEST_CASE("throwDecoderError - reports a deferred failure at the supplied location")
+  {
+    auto const origin = std::source_location::current();
+    bool caught = false;
+
+    try
+    {
+      detail::throwDecoderError(Error::Code::DecodeFailed, origin, "expected frame {}, got {}", 4, 6);
+    }
+    catch (detail::DecoderException const& ex)
+    {
+      caught = true;
+      CHECK(ex.error().code == Error::Code::DecodeFailed);
+      CHECK(ex.error().message == "expected frame 4, got 6");
+      CHECK(ex.error().location.line() == origin.line());
+      CHECK(std::string_view{ex.error().location.file_name()} == origin.file_name());
+    }
+
+    REQUIRE(caught);
   }
 } // namespace ao::audio::test

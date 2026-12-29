@@ -8,7 +8,6 @@
 #include <ao/utility/String.h>
 
 #include <cstddef>
-#include <format>
 
 namespace ao::library::detail
 {
@@ -23,8 +22,7 @@ namespace ao::library::detail
 
     if (!isValidCreditKind(trimmed.kind) || trimmed.name.empty())
     {
-      return makeError(
-        Error::Code::InvalidInput, std::format("Credit entry {} has an invalid kind or blank name", index));
+      return makeFailure(Error::Code::InvalidInput, "Credit entry {} has an invalid kind or blank name", index);
     }
 
     return trimmed;

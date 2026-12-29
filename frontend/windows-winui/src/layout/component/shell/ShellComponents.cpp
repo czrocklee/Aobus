@@ -29,7 +29,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -425,10 +424,10 @@ namespace ao::winui::layout
 
         if (!overlayFill)
         {
-          return makeError(Error::Code::NotFound,
-                           std::format("Node '{}' needs the window resource '{}', which the frame does not declare",
-                                       node.id,
-                                       kInspectorOverlayFillKey));
+          return makeFailure(Error::Code::NotFound,
+                             "Node '{}' needs the window resource '{}', which the frame does not declare",
+                             node.id,
+                             kInspectorOverlayFillKey);
         }
 
         return std::make_unique<InspectorPaneComponent>(ctx, overlayFill, paneSettings, shellStateChanged);
@@ -441,9 +440,8 @@ namespace ao::winui::layout
       {
         if (!menus.composeMenuBar)
         {
-          return makeError(
-            Error::Code::NotFound,
-            std::format("Node '{}' shows the application menu bar, which the shell does not offer", node.id));
+          return makeFailure(
+            Error::Code::NotFound, "Node '{}' shows the application menu bar, which the shell does not offer", node.id);
         }
 
         auto bar = MenuBar{};

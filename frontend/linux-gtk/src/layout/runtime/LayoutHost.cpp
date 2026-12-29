@@ -18,7 +18,6 @@
 #include <sigc++/adaptors/track_obj.h>
 
 #include <exception>
-#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -147,12 +146,12 @@ namespace ao::gtk::layout
     catch (std::exception const& ex)
     {
       AO_AUDITED_CATCH(DiagnosticFallback);
-      return makeError(Error::Code::InitFailed, std::format("Failed to build GTK layout candidate: {}", ex.what()));
+      return makeFailure(Error::Code::InitFailed, "Failed to build GTK layout candidate: {}", ex.what());
     }
 
     if (!rootComponentPtr)
     {
-      return makeError(Error::Code::InitFailed, "Layout component factory returned no root component");
+      return makeFailure(Error::Code::InitFailed, "Layout component factory returned no root component");
     }
 
     auto& activeWidget = rootComponentPtr->widget();

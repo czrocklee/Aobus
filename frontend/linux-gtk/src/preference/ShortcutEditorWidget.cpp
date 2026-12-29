@@ -31,7 +31,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -322,7 +321,7 @@ namespace ao::gtk
 
     if (_optPendingError)
     {
-      return std::unexpected{*_optPendingError};
+      return makeFailure(*_optPendingError);
     }
 
     return {};

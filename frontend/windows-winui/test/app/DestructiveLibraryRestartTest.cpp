@@ -61,7 +61,7 @@ namespace ao::winui::test
       .launchSuccessor = [&events] -> Result<>
       {
         events.add("launch");
-        return makeError(Error::Code::IoError, "CreateProcessW failed");
+        return makeFailure(Error::Code::IoError, "CreateProcessW failed");
       },
       .reportPreparationFailure = {},
       .reportLaunchFailure =
@@ -86,7 +86,7 @@ namespace ao::winui::test
       .prepareActiveGraph = [&events] -> Result<>
       {
         events.add("prepare");
-        return makeError(Error::Code::IoError, "playback removal failed");
+        return makeFailure(Error::Code::IoError, "playback removal failed");
       },
       .releaseActiveGraph = [&events] { events.add("release"); },
       .launchSuccessor = [&events] -> Result<>
@@ -142,7 +142,7 @@ namespace ao::winui::test
     auto const outcome = executeDestructiveLibraryRestart({
       .prepareActiveGraph = [] -> Result<> { return {}; },
       .releaseActiveGraph = [&released] { released = true; },
-      .launchSuccessor = [] -> Result<> { return makeError(Error::Code::IoError, "no successor"); },
+      .launchSuccessor = [] -> Result<> { return makeFailure(Error::Code::IoError, "no successor"); },
       .reportPreparationFailure = {},
       .reportLaunchFailure = {},
       .exitProcess = {},

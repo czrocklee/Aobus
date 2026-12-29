@@ -26,7 +26,6 @@
 #include <ao/rt/resource/ResourceByteMemoryCache.h>
 #include <ao/rt/source/TrackSourceCache.h>
 
-#include <expected>
 #include <memory>
 #include <stop_token>
 #include <utility>
@@ -123,12 +122,12 @@ namespace ao::rt
 
     if (dependencies.executorPtr == nullptr)
     {
-      return makeError(Error::Code::InvalidInput, "AppRuntime requires an executor");
+      return makeFailure(Error::Code::InvalidInput, "AppRuntime requires an executor");
     }
 
     if (dependencies.workspaceConfigStorePtr == nullptr)
     {
-      return makeError(Error::Code::InvalidInput, "AppRuntime requires a workspace config store");
+      return makeFailure(Error::Code::InvalidInput, "AppRuntime requires a workspace config store");
     }
 
     auto coreRes = CoreRuntime::create(std::move(dependencies.executorPtr),
@@ -145,7 +144,7 @@ namespace ao::rt
 
     if (!coreRes)
     {
-      return std::unexpected{coreRes.error()};
+      return makeFailure(coreRes.error());
     }
 
     return AppRuntimeOwner{std::make_unique<AppRuntime::Impl>(
@@ -266,7 +265,7 @@ namespace ao::rt
 
     if (!accepted)
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidState, "Cannot restore playback while another playback command is active or pending");
     }
 
@@ -299,19 +298,19 @@ namespace ao::rt
 
     if (focus.activeViewId == kInvalidViewId)
     {
-      return makeError(Error::Code::InvalidState, "No track view is focused");
+      return makeFailure(Error::Code::InvalidState, "No track view is focused");
     }
 
     auto const trackId = _impl.viewService.firstVisibleSelectedTrack(focus.activeViewId);
 
     if (trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::NotFound, "The focused track view has no playback target");
+      return makeFailure(Error::Code::NotFound, "The focused track view has no playback target");
     }
 
     if (auto const playedRes = _impl.playback.commands().startFromView(focus.activeViewId, trackId); !playedRes)
     {
-      return std::unexpected{playedRes.error()};
+      return makeFailure(playedRes.error());
     }
 
     return trackId;
@@ -321,7 +320,7 @@ namespace ao::rt
   {
     if (trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::InvalidInput, "Cannot reveal an invalid track id");
+      return makeFailure(Error::Code::InvalidInput, "Cannot reveal an invalid track id");
     }
 
     auto navigationRes = _impl.workspaceService.navigate(NavigationRequest{
@@ -335,7 +334,7 @@ namespace ao::rt
 
     if (!navigationRes)
     {
-      return std::unexpected{navigationRes.error()};
+      return makeFailure(navigationRes.error());
     }
 
     _impl.playback.commands().revealTrack(trackId, *navigationRes);

@@ -36,7 +36,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -192,7 +191,7 @@ namespace ao::library::test
           CHECK(library.manifest().reader(write).begin() == FileManifestStore::Reader::EndSentinel{});
           CHECK(library.dictionary().size() == 0);
           CHECK_FALSE(library.dictionary().findId("Must not be interned"));
-          return std::unexpected{createRes.error()};
+          return makeFailure(createRes.error());
         });
       REQUIRE_FALSE(rejectedRes);
       CHECK(rejectedRes.error().code == Error::Code::InvalidInput);

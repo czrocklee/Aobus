@@ -49,7 +49,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <span>
@@ -140,7 +139,7 @@ namespace ao::winui
 
     if (!_xamlRoot || !canPresentTrackProperties(_trackIds))
     {
-      return makeError(Error::Code::InvalidState, "Track Properties needs an active window and a track selection");
+      return makeFailure(Error::Code::InvalidState, "Track Properties needs an active window and a track selection");
     }
 
     auto const sessionRes = prepareSession();
@@ -206,7 +205,7 @@ namespace ao::winui
 
       if (!boundRes)
       {
-        return std::unexpected{boundRes.error()};
+        return makeFailure(boundRes.error());
       }
 
       tags = snapshot.selectionTags(boundRes->targetIds());
@@ -215,7 +214,7 @@ namespace ao::winui
 
     if (!sessionRes)
     {
-      return std::unexpected{sessionRes.error()};
+      return makeFailure(sessionRes.error());
     }
 
     auto session = std::move(*sessionRes);
@@ -225,14 +224,14 @@ namespace ao::winui
 
     if (detailSnapshot.libraryRevision != session.boundRevision())
     {
-      return makeError(Error::Code::InvalidState, "Track Properties detail data is not from the bound selection");
+      return makeFailure(Error::Code::InvalidState, "Track Properties detail data is not from the bound selection");
     }
 
     auto invalidatedSub = session.onInvalidated([this] { handleSessionInvalidated(); });
 
     if (!session.isCurrent())
     {
-      return makeError(Error::Code::InvalidState, "The library changed while Track Properties was opening");
+      return makeFailure(Error::Code::InvalidState, "The library changed while Track Properties was opening");
     }
 
     _optSession.reset();

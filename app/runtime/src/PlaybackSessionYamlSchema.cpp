@@ -20,8 +20,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -49,12 +47,12 @@ namespace ao::rt
 
       if (!reader.result())
       {
-        return std::unexpected{reader.result().error()};
+        return makeFailure(reader.result().error());
       }
 
       if (field < 0 || std::cmp_greater_equal(field, kTrackSortFieldCount))
       {
-        return makeError(Error::Code::CorruptData, "Playback session contains an invalid sort field");
+        return makeFailure(Error::Code::CorruptData, "Playback session contains an invalid sort field");
       }
 
       return TrackSortTerm{.field = static_cast<TrackSortField>(field), .ascending = ascending};
@@ -65,30 +63,31 @@ namespace ao::rt
       if (state.sourceListId == kInvalidListId || state.currentTrackId == kInvalidTrackId ||
           state.currentTrackOrdinal > library::kMaxTrackSegmentOrdinal)
       {
-        return makeError(Error::Code::CorruptData, "Playback session contains an invalid source or current track id");
+        return makeFailure(Error::Code::CorruptData, "Playback session contains an invalid source or current track id");
       }
 
       // A save records the URI of a library track, which is always canonical.
       if (auto const uriRes = library::LibraryUri::parse(state.currentTrackUri);
           !uriRes || uriRes->value() != state.currentTrackUri)
       {
-        return makeError(Error::Code::CorruptData, "Playback session current track URI is not a canonical library URI");
+        return makeFailure(
+          Error::Code::CorruptData, "Playback session current track URI is not a canonical library URI");
       }
 
       if (state.anchorIndex > static_cast<std::uint64_t>(std::numeric_limits<std::ptrdiff_t>::max()) ||
           state.positionMs > static_cast<std::uint64_t>(std::chrono::milliseconds::max().count()))
       {
-        return makeError(Error::Code::CorruptData, "Playback session anchor or position is out of range");
+        return makeFailure(Error::Code::CorruptData, "Playback session anchor or position is out of range");
       }
 
       if (!std::isfinite(state.volume) || state.volume < 0.0F || state.volume > 1.0F)
       {
-        return makeError(Error::Code::CorruptData, "Playback session contains invalid playback values");
+        return makeFailure(Error::Code::CorruptData, "Playback session contains invalid playback values");
       }
 
       if (state.sortBy.size() > kPlaybackSessionMaxSortTerms)
       {
-        return makeError(Error::Code::CorruptData, "Playback session contains too many sort terms");
+        return makeFailure(Error::Code::CorruptData, "Playback session contains too many sort terms");
       }
 
       auto seenFields = std::array<bool, kTrackSortFieldCount>{};
@@ -100,7 +99,7 @@ namespace ao::rt
 
         if (seenFields[index])
         {
-          return makeError(Error::Code::CorruptData, "Playback session contains duplicate sort fields");
+          return makeFailure(Error::Code::CorruptData, "Playback session contains duplicate sort fields");
         }
 
         seenFields[index] = true;
@@ -111,12 +110,12 @@ namespace ao::rt
 
       if (!parsedRes)
       {
-        return std::unexpected{parsedRes.error()};
+        return makeFailure(parsedRes.error());
       }
 
       if (auto compiledRes = query::compileQuery(*parsedRes); !compiledRes)
       {
-        return std::unexpected{compiledRes.error()};
+        return makeFailure(compiledRes.error());
       }
 
       return {};
@@ -150,20 +149,20 @@ namespace ao::rt
 
     if (auto const res = yaml::requireMap(node, kContext); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto schemaVersionRes = yaml::requireScalar<std::uint32_t>(node, "schemaVersion", kContext);
 
     if (!schemaVersionRes)
     {
-      return std::unexpected{schemaVersionRes.error()};
+      return makeFailure(schemaVersionRes.error());
     }
 
     if (*schemaVersionRes != kPlaybackSessionSchemaVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported playback session schema version {}", *schemaVersionRes));
+      return makeFailure(
+        Error::Code::NotSupported, "Unsupported playback session schema version {}", *schemaVersionRes);
     }
 
     constexpr auto kKeys = std::to_array<std::string_view>({
@@ -203,13 +202,13 @@ namespace ao::rt
 
     if (!reader.result())
     {
-      return std::unexpected{reader.result().error()};
+      return makeFailure(reader.result().error());
     }
 
     if (shuffleMode < 0 || std::cmp_greater(shuffleMode, std::to_underlying(ShuffleMode::On)) || repeatMode < 0 ||
         std::cmp_greater(repeatMode, std::to_underlying(RepeatMode::All)))
     {
-      return makeError(Error::Code::CorruptData, "Playback session contains invalid playback values");
+      return makeFailure(Error::Code::CorruptData, "Playback session contains invalid playback values");
     }
 
     state.shuffleMode = static_cast<ShuffleMode>(shuffleMode);
@@ -217,7 +216,7 @@ namespace ao::rt
 
     if (auto const res = validatePlaybackSessionState(state); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return state;

@@ -7,9 +7,7 @@
 #include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <ios>
 #include <system_error>
@@ -34,7 +32,7 @@ namespace ao::rt
   {
     if (databasePath.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Missing database path");
+      return makeFailure(Error::Code::InvalidInput, "Missing database path");
     }
 
     auto const dataPath = databasePath / utility::pathFromUtf8(kLmdbDataFileName);
@@ -42,7 +40,7 @@ namespace ao::rt
 
     if (!typeRes)
     {
-      return std::unexpected{typeRes.error()};
+      return makeFailure(typeRes.error());
     }
 
     if (*typeRes == std::filesystem::file_type::not_found)
@@ -52,12 +50,12 @@ namespace ao::rt
 
     if (*typeRes != std::filesystem::file_type::regular)
     {
-      return makeError(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(dataPath));
+      return makeFailure(Error::Code::IoError, "Not a regular file: " + utility::quoteDiagnosticPath(dataPath));
     }
 
     if (!std::ifstream{dataPath, std::ios::binary})
     {
-      return makeError(Error::Code::IoError, "Cannot read " + utility::quoteDiagnosticPath(dataPath));
+      return makeFailure(Error::Code::IoError, "Cannot read " + utility::quoteDiagnosticPath(dataPath));
     }
 
     auto error = std::error_code{};
@@ -65,8 +63,8 @@ namespace ao::rt
 
     if (error)
     {
-      return makeError(Error::Code::IoError,
-                       std::format("Cannot inspect {}: {}", utility::quoteDiagnosticPath(dataPath), error.message()));
+      return makeFailure(
+        Error::Code::IoError, "Cannot inspect {}: {}", utility::quoteDiagnosticPath(dataPath), error.message());
     }
 
     // Failed Windows preparation can leave an empty file before LMDB initializes the library.

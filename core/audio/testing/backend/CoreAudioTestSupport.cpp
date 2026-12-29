@@ -9,8 +9,6 @@
 #include <ao/audio/Device.h>
 
 #include <cstdlib>
-#include <expected>
-#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -27,7 +25,7 @@ namespace ao::audio::test
   {
     if (deviceUid.empty())
     {
-      return makeError(Error::Code::InvalidInput, "Core Audio test output UID is empty");
+      return makeFailure(Error::Code::InvalidInput, "Core Audio test output UID is empty");
     }
 
     Device const* selected = nullptr;
@@ -41,8 +39,7 @@ namespace ao::audio::test
 
       if (selected != nullptr)
       {
-        return makeError(
-          Error::Code::InvalidState, std::format("Core Audio test output UID '{}' is not unique", deviceUid));
+        return makeFailure(Error::Code::InvalidState, "Core Audio test output UID '{}' is not unique", deviceUid);
       }
 
       selected = &device;
@@ -50,8 +47,7 @@ namespace ao::audio::test
 
     if (selected == nullptr)
     {
-      return makeError(
-        Error::Code::DeviceNotFound, std::format("Core Audio test output UID '{}' was not found", deviceUid));
+      return makeFailure(Error::Code::DeviceNotFound, "Core Audio test output UID '{}' was not found", deviceUid);
     }
 
     return *selected;
@@ -72,7 +68,7 @@ namespace ao::audio::test
 
     if (!resolvedRes)
     {
-      return std::unexpected{resolvedRes.error()};
+      return makeFailure(resolvedRes.error());
     }
 
     return std::optional<Device>{*resolvedRes};
@@ -84,7 +80,7 @@ namespace ao::audio::test
 
     if (!requestedRes)
     {
-      return std::unexpected{requestedRes.error()};
+      return makeFailure(requestedRes.error());
     }
 
     if (auto const& optRequestedDevice = *requestedRes; optRequestedDevice)

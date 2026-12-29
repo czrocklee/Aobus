@@ -62,7 +62,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <deque>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <string>
@@ -1001,7 +1000,7 @@ namespace ao::gtk::layout
 
           if (!sessionRes)
           {
-            return std::unexpected{sessionRes.error()};
+            return makeFailure(sessionRes.error());
           }
 
           // Bind and read the undo PRE in one snapshot, never the possibly
@@ -1028,7 +1027,7 @@ namespace ao::gtk::layout
 
           if (!sessionRes->isCurrent())
           {
-            return makeError(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
+            return makeFailure(Error::Code::InvalidState, gtkText(_textCatalog, GtkMessageId::TrackEditStale));
           }
 
           return std::pair{std::move(*sessionRes), eligible ? std::move(optCommonValue) : std::nullopt};

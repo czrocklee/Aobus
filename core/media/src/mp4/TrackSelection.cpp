@@ -11,7 +11,6 @@
 
 #include <array>
 #include <cstddef>
-#include <expected>
 #include <span>
 #include <string>
 #include <string_view>
@@ -54,19 +53,19 @@ namespace ao::media::mp4
 
       if (!nodeRes)
       {
-        return std::unexpected{nodeRes.error()};
+        return makeFailure(nodeRes.error());
       }
 
       if (!*nodeRes)
       {
-        return makeError(Error::Code::NotFound, "MP4 track has no handler atom");
+        return makeFailure(Error::Code::NotFound, "MP4 track has no handler atom");
       }
 
       auto const payload = (*nodeRes)->payload();
 
       if (payload.size() < kHandlerTypeOffset + kHandlerTypeSize)
       {
-        return makeError(Error::Code::NotFound, "MP4 track handler has no handler type");
+        return makeFailure(Error::Code::NotFound, "MP4 track handler has no handler type");
       }
 
       return utility::bytes::stringView(payload.subspan(kHandlerTypeOffset, kHandlerTypeSize));
@@ -79,7 +78,7 @@ namespace ao::media::mp4
 
       if (stsdLayout == nullptr || stsdLayout->entryCount.value() != 1)
       {
-        return makeError(Error::Code::NotFound, "MP4 sample description has no single entry");
+        return makeFailure(Error::Code::NotFound, "MP4 sample description has no single entry");
       }
 
       auto cursor = stsdView.children();
@@ -87,12 +86,12 @@ namespace ao::media::mp4
 
       if (!entryRes)
       {
-        return std::unexpected{entryRes.error()};
+        return makeFailure(entryRes.error());
       }
 
       if (!*entryRes)
       {
-        return makeError(Error::Code::NotFound, "MP4 sample description entry is missing");
+        return makeFailure(Error::Code::NotFound, "MP4 sample description entry is missing");
       }
 
       return std::string{(**entryRes).type()};
@@ -111,43 +110,43 @@ namespace ao::media::mp4
 
       if (!stsdRes)
       {
-        return std::unexpected{stsdRes.error()};
+        return makeFailure(stsdRes.error());
       }
 
       if (!*stsdRes)
       {
-        return makeError(Error::Code::NotFound, "MP4 track has no sample description");
+        return makeFailure(Error::Code::NotFound, "MP4 track has no sample description");
       }
 
       auto sampleEntryTypeRes = firstSampleEntryType(**stsdRes);
 
       if (!sampleEntryTypeRes)
       {
-        return std::unexpected{sampleEntryTypeRes.error()};
+        return makeFailure(sampleEntryTypeRes.error());
       }
 
       auto sampleEntryType = std::move(*sampleEntryTypeRes);
 
       if (!targetSampleEntryType.empty() && sampleEntryType != targetSampleEntryType)
       {
-        return makeError(Error::Code::NotFound, "MP4 track sample entry does not match");
+        return makeFailure(Error::Code::NotFound, "MP4 track sample entry does not match");
       }
 
       if (auto handlerTypeRes = trackHandlerType(track); !handlerTypeRes)
       {
         if (handlerTypeRes.error().code != Error::Code::NotFound)
         {
-          return std::unexpected{handlerTypeRes.error()};
+          return makeFailure(handlerTypeRes.error());
         }
 
         if (!isSupportedAudioSampleEntry(sampleEntryType))
         {
-          return makeError(Error::Code::NotFound, "MP4 track is not recognizable as audio");
+          return makeFailure(Error::Code::NotFound, "MP4 track is not recognizable as audio");
         }
       }
       else if (*handlerTypeRes != "soun")
       {
-        return makeError(Error::Code::NotFound, "MP4 track handler is not audio");
+        return makeFailure(Error::Code::NotFound, "MP4 track handler is not audio");
       }
 
       return AudioTrackSelection{
@@ -168,12 +167,12 @@ namespace ao::media::mp4
 
         if (!trackRes)
         {
-          return std::unexpected{trackRes.error()};
+          return makeFailure(trackRes.error());
         }
 
         if (!*trackRes)
         {
-          return makeError(Error::Code::NotFound, "MP4 movie has no matching audio track");
+          return makeFailure(Error::Code::NotFound, "MP4 movie has no matching audio track");
         }
 
         auto const& track = **trackRes;
@@ -192,7 +191,7 @@ namespace ao::media::mp4
 
         if (selectionRes.error().code != Error::Code::NotFound)
         {
-          return std::unexpected{selectionRes.error()};
+          return makeFailure(selectionRes.error());
         }
       }
     }
@@ -208,12 +207,12 @@ namespace ao::media::mp4
 
       if (!movieRes)
       {
-        return std::unexpected{movieRes.error()};
+        return makeFailure(movieRes.error());
       }
 
       if (!*movieRes)
       {
-        return makeError(Error::Code::NotFound, "MP4 audio track was not found");
+        return makeFailure(Error::Code::NotFound, "MP4 audio track was not found");
       }
 
       auto const& movie = **movieRes;
@@ -232,7 +231,7 @@ namespace ao::media::mp4
 
       if (selectionRes.error().code != Error::Code::NotFound)
       {
-        return std::unexpected{selectionRes.error()};
+        return makeFailure(selectionRes.error());
       }
     }
   }

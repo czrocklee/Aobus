@@ -12,8 +12,6 @@
 
 #include <array>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <string_view>
 #include <utility>
 
@@ -52,14 +50,14 @@ namespace ao::rt
 
         if (auto const res = yaml::requireMap(node, kContext); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         auto const versionRes = yaml::requireScalar<std::uint32_t>(node, "version", kContext);
 
         if (!versionRes)
         {
-          return std::unexpected{versionRes.error()};
+          return makeFailure(versionRes.error());
         }
 
         // Version 1 is the first version any release writes, and the store refuses a
@@ -69,8 +67,7 @@ namespace ao::rt
 
         if (*versionRes != kVersion)
         {
-          return makeError(
-            Error::Code::NotSupported, std::format("Unsupported application preferences version {}", *versionRes));
+          return makeFailure(Error::Code::NotSupported, "Unsupported application preferences version {}", *versionRes);
         }
 
         constexpr auto kKeys = std::to_array<std::string_view>({

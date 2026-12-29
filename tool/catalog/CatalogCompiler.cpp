@@ -12,7 +12,6 @@
 #include <array>
 #include <cstddef>
 #include <exception>
-#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -79,12 +78,12 @@ namespace
       {
         if (singlePathOption->assigned)
         {
-          return ao::makeError(ao::Error::Code::InvalidInput, "Duplicate option: " + std::string{name});
+          return ao::makeFailure(ao::Error::Code::InvalidInput, "Duplicate option: " + std::string{name});
         }
 
         if (index + 1 >= args.size())
         {
-          return ao::makeError(ao::Error::Code::InvalidInput, "Missing value for " + std::string{name});
+          return ao::makeFailure(ao::Error::Code::InvalidInput, "Missing value for " + std::string{name});
         }
 
         options.*singlePathOption->destination = ao::utility::pathFromUtf8(args[index + 1]);
@@ -97,7 +96,7 @@ namespace
       {
         if (index + 2 >= args.size())
         {
-          return ao::makeError(ao::Error::Code::InvalidInput, std::string{kUsage});
+          return ao::makeFailure(ao::Error::Code::InvalidInput, std::string{kUsage});
         }
 
         auto resourcePath = ao::utility::pathFromUtf8(args[index + 1]);
@@ -110,12 +109,12 @@ namespace
         continue;
       }
 
-      return ao::makeError(ao::Error::Code::InvalidInput, std::string{"Unknown option: "} + std::string{name});
+      return ao::makeFailure(ao::Error::Code::InvalidInput, std::string{"Unknown option: "} + std::string{name});
     }
 
     if (!std::ranges::all_of(singlePathOptions, &SinglePathOption::assigned))
     {
-      return ao::makeError(ao::Error::Code::InvalidInput, std::string{kUsage});
+      return ao::makeFailure(ao::Error::Code::InvalidInput, std::string{kUsage});
     }
 
     return options;
@@ -135,13 +134,13 @@ namespace
 
     if (auto const duplicate = std::ranges::adjacent_find(expected); duplicate != expected.end())
     {
-      return ao::makeError(ao::Error::Code::FormatRejected,
-                           "The message inventories contain duplicate key '" + std::string{*duplicate} + "'");
+      return ao::makeFailure(ao::Error::Code::FormatRejected,
+                             "The message inventories contain duplicate key '" + std::string{*duplicate} + "'");
     }
 
     if (!std::ranges::equal(messages, expected, {}, &ao::i18n::detail::CatalogMessage::id))
     {
-      return ao::makeError(
+      return ao::makeFailure(
         ao::Error::Code::FormatRejected, "The root catalog ids do not match the message inventories");
     }
 
@@ -154,7 +153,7 @@ namespace
 
     if (!stream)
     {
-      return ao::makeError(
+      return ao::makeFailure(
         ao::Error::Code::IoError, "Could not open generated catalog output " + ao::utility::pathToUtf8(path));
     }
 
@@ -162,7 +161,7 @@ namespace
 
     if (!stream)
     {
-      return ao::makeError(
+      return ao::makeFailure(
         ao::Error::Code::IoError, "Could not write generated catalog output " + ao::utility::pathToUtf8(path));
     }
 
@@ -177,7 +176,7 @@ namespace
     {
       if (std::ranges::contains(messages, resource.resourceId, &ao::i18n::detail::CatalogMessage::id))
       {
-        return ao::makeError(
+        return ao::makeFailure(
           ao::Error::Code::FormatRejected,
           "WinUI English resource collides with generated resource id '" + std::string{resource.resourceId} + "'");
       }
@@ -197,7 +196,7 @@ namespace
 
       if (error)
       {
-        return ao::makeError(
+        return ao::makeFailure(
           ao::Error::Code::IoError,
           "Could not resolve catalog path " + ao::utility::pathToUtf8(path) + ": " + error.message());
       }
@@ -217,7 +216,7 @@ namespace
     {
       if (auto res = makeAbsolute(*path); !res)
       {
-        return std::unexpected{res.error()};
+        return ao::makeFailure(res.error());
       }
     }
 
@@ -232,7 +231,7 @@ namespace
       {
         if (auto res = makeAbsolute(*path); !res)
         {
-          return std::unexpected{res.error()};
+          return ao::makeFailure(res.error());
         }
       }
     }
@@ -243,7 +242,7 @@ namespace
     {
       if (std::ranges::contains(outputPaths, translation.reswFile))
       {
-        return ao::makeError(
+        return ao::makeFailure(
           ao::Error::Code::InvalidInput,
           "Catalog outputs resolve to the same path: " + ao::utility::pathToUtf8(translation.reswFile));
       }
@@ -260,7 +259,7 @@ namespace
 
     if (!absoluteRes)
     {
-      return std::unexpected{absoluteRes.error()};
+      return ao::makeFailure(absoluteRes.error());
     }
 
     auto const& paths = *absoluteRes;
@@ -271,7 +270,7 @@ namespace
 
     if (!rootRes)
     {
-      return std::unexpected{rootRes.error()};
+      return ao::makeFailure(rootRes.error());
     }
 
     if (auto rootIdsRes = validateRootIds(*rootRes); !rootIdsRes)
@@ -290,7 +289,7 @@ namespace
 
       if (!translationRes)
       {
-        return std::unexpected{translationRes.error()};
+        return ao::makeFailure(translationRes.error());
       }
 
       if (auto validationRes = ao::i18n::detail::validateTranslationCatalog(*rootRes, *translationRes); !validationRes)
@@ -303,7 +302,7 @@ namespace
 
       if (!translationMessagesRes)
       {
-        return std::unexpected{translationMessagesRes.error()};
+        return ao::makeFailure(translationMessagesRes.error());
       }
 
       generatedFiles.push_back({
@@ -321,8 +320,8 @@ namespace
 
       if (!patternRes)
       {
-        return ao::makeError(
-          patternRes.error().code, "Could not pseudo-localize '" + message.id + "': " + patternRes.error().message);
+        return ao::makeFailure(
+          patternRes.error(), "Could not pseudo-localize '{}': {}", message.id, patternRes.error().message);
       }
 
       pseudo.push_back({.id = message.id, .pattern = std::move(*patternRes)});
@@ -338,7 +337,7 @@ namespace
 
     if (!englishReswMessagesRes)
     {
-      return std::unexpected{englishReswMessagesRes.error()};
+      return ao::makeFailure(englishReswMessagesRes.error());
     }
 
     if (auto appendRes = appendWinUiEnglishResources(*englishReswMessagesRes); !appendRes)
@@ -351,7 +350,7 @@ namespace
 
     if (!pseudoReswMessagesRes)
     {
-      return std::unexpected{pseudoReswMessagesRes.error()};
+      return ao::makeFailure(pseudoReswMessagesRes.error());
     }
 
     generatedFiles.push_back({
@@ -374,9 +373,9 @@ namespace
 
       if (error)
       {
-        return ao::makeError(ao::Error::Code::IoError,
-                             "Could not create catalog output directory " +
-                               ao::utility::pathToUtf8(generatedFile.path.parent_path()) + ": " + error.message());
+        return ao::makeFailure(ao::Error::Code::IoError,
+                               "Could not create catalog output directory " +
+                                 ao::utility::pathToUtf8(generatedFile.path.parent_path()) + ": " + error.message());
       }
     }
 

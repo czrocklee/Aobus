@@ -19,7 +19,6 @@
 #include <ftxui/component/mouse.hpp>
 
 #include <cstdint>
-#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -37,7 +36,7 @@ namespace ao::tui::test
                {
                  if (fail)
                  {
-                   return makeError(Error::Code::InvalidInput, "save denied");
+                   return makeFailure(Error::Code::InvalidInput, "save denied");
                  }
 
                  preferences = candidate;
@@ -53,7 +52,7 @@ namespace ao::tui::test
                {
                  if (fail)
                  {
-                   return makeError(Error::Code::InvalidInput, "save denied");
+                   return makeFailure(Error::Code::InvalidInput, "save denied");
                  }
 
                  keymap = candidate;
@@ -67,7 +66,7 @@ namespace ao::tui::test
 
                  if (!planRes)
                  {
-                   return std::unexpected{planRes.error()};
+                   return makeFailure(planRes.error());
                  }
 
                  return *planRes ? std::optional{playingTitle} : std::nullopt;

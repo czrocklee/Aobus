@@ -56,9 +56,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <print>
@@ -127,7 +125,7 @@ namespace
 
     if (!startupRes)
     {
-      return std::unexpected{startupRes.error()};
+      return makeFailure(startupRes.error());
     }
 
     if (startupRes->source == desktop::LibraryStartupRootSource::EmptyLibraryFallback)
@@ -137,8 +135,7 @@ namespace
 
       if (error)
       {
-        return makeError(
-          Error::Code::IoError, std::format("Failed to create the empty library directory: {}", error.message()));
+        return makeFailure(Error::Code::IoError, "Failed to create the empty library directory: {}", error.message());
       }
     }
 
@@ -444,7 +441,7 @@ namespace
               return window->applyKeymap(keymap);
             }
 
-            return makeError(Error::Code::InvalidState, "No active application window can apply the keyboard map.");
+            return makeFailure(Error::Code::InvalidState, "No active application window can apply the keyboard map.");
           },
         });
     }

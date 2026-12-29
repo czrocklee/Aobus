@@ -20,7 +20,6 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/base.h>
 
-#include <format>
 #include <memory>
 #include <string>
 #include <utility>
@@ -154,9 +153,8 @@ namespace ao::winui::layout
 
         if (!flyout)
         {
-          return makeError(
-            Error::Code::NotFound,
-            std::format("Node '{}' presents the menu '{}', which the shell does not offer", node.id, menuId));
+          return makeFailure(
+            Error::Code::NotFound, "Node '{}' presents the menu '{}', which the shell does not offer", node.id, menuId);
         }
 
         return std::make_unique<MenuButtonComponent>(

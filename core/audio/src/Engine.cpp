@@ -37,7 +37,6 @@
 #include <cstdint>
 #include <deque>
 #include <exception>
-#include <expected>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -1721,7 +1720,7 @@ namespace ao::audio
 
       if (!preparedRes)
       {
-        return std::unexpected{preparedRes.error()};
+        return makeFailure(preparedRes.error());
       }
 
       auto session = activateTrack(std::move(*preparedRes), sourceGeneration, playbackGeneration);
@@ -1870,7 +1869,7 @@ namespace ao::audio
 
     if (!inspectionRes)
     {
-      return std::unexpected{inspectionRes.error()};
+      return makeFailure(inspectionRes.error());
     }
 
     _implPtr->optInspection.emplace(std::move(*inspectionRes));
@@ -1883,7 +1882,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return selectPrewarmFormatUnlocked(engine);
@@ -1907,7 +1906,7 @@ namespace ao::audio
 
     if (!matchesControlContext(engine, currentGeneration))
     {
-      return makeError(Error::Code::Conflict, "Playback or output route changed during track inspection");
+      return makeFailure(Error::Code::Conflict, "Playback or output route changed during track inspection");
     }
 
     auto const& sourceFormat = _implPtr->optInspection->info.sourceFormat;
@@ -1974,7 +1973,7 @@ namespace ao::audio
         return {};
       }
 
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     _implPtr->optPreparedTrack.emplace(std::move(*preparedRes));
@@ -2429,7 +2428,7 @@ namespace ao::audio
   {
     if (std::isnan(volume))
     {
-      return makeError(Error::Code::InvalidInput, "Engine volume request must not be NaN");
+      return makeFailure(Error::Code::InvalidInput, "Engine volume request must not be NaN");
     }
 
     // A valid requested value remains the engine's intent even when the backend
@@ -2573,7 +2572,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return captureUnlocked(engine, item, initialOffset, purpose);
@@ -2601,7 +2600,7 @@ namespace ao::audio
 
       if (!engine._implPtr->optCurrentStreamInfo)
       {
-        return makeError(Error::Code::InvalidState, "No active playback to prepare next track");
+        return makeFailure(Error::Code::InvalidState, "No active playback to prepare next track");
       }
 
       preparationImplPtr->optCurrentStreamInfo = engine._implPtr->optCurrentStreamInfo;
@@ -2619,7 +2618,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return std::move(*this).adoptStartUnlocked(engine);
@@ -2640,7 +2639,7 @@ namespace ao::audio
 
     if (!consumedPreparation.matchesControlContext(engine, currentGeneration))
     {
-      return makeError(Error::Code::Conflict, "Playback or output route changed during track preparation");
+      return makeFailure(Error::Code::Conflict, "Playback or output route changed during track preparation");
     }
 
     auto preparedImplPtr = std::make_unique<Engine::PreparedPlaybackStart::Impl>();
@@ -2660,7 +2659,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return std::move(*this).adoptNextUnlocked(engine);
@@ -2683,7 +2682,7 @@ namespace ao::audio
 
     if (!consumedPreparation.matchesControlContext(engine, currentGeneration) || !currentMatches)
     {
-      return makeError(Error::Code::Conflict, "Playback or output route changed during lookahead preparation");
+      return makeFailure(Error::Code::Conflict, "Playback or output route changed during lookahead preparation");
     }
 
     AO_INVARIANT((preparationImpl->logicalDrainFallback || preparationImpl->optPreparedTrack),
@@ -2720,7 +2719,7 @@ namespace ao::audio
 
     if (!engine._implPtr->tryReplacePreparedNext(std::move(nodePtr), preparationImpl->optCurrentStreamInfo))
     {
-      return makeError(Error::Code::Conflict, "Playback changed while adopting lookahead preparation");
+      return makeFailure(Error::Code::Conflict, "Playback changed while adopting lookahead preparation");
     }
 
     if (!capable)
@@ -2746,7 +2745,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     auto preparationRes = detail::TrackPreparation::captureUnlocked(
@@ -2754,22 +2753,22 @@ namespace ao::audio
 
     if (!preparationRes)
     {
-      return std::unexpected{preparationRes.error()};
+      return makeFailure(preparationRes.error());
     }
 
     if (auto inspectedRes = preparationRes->inspect(); !inspectedRes)
     {
-      return std::unexpected{inspectedRes.error()};
+      return makeFailure(inspectedRes.error());
     }
 
     if (auto selectedRes = preparationRes->selectPrewarmFormatUnlocked(*this); !selectedRes)
     {
-      return std::unexpected{selectedRes.error()};
+      return makeFailure(selectedRes.error());
     }
 
     if (auto preparedRes = preparationRes->prepare(); !preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     return std::move(*preparationRes).adoptStartUnlocked(*this);
@@ -2785,7 +2784,7 @@ namespace ao::audio
 
       if (!controlLock)
       {
-        return makeError(Error::Code::InvalidState, "Engine is shut down");
+        return makeFailure(Error::Code::InvalidState, "Engine is shut down");
       }
 
       auto* const preparedImpl = stagedStart._implPtr.get();
@@ -2798,7 +2797,7 @@ namespace ao::audio
       if (preparedImpl->baseGeneration != currentGeneration ||
           preparedImpl->outputRouteRevision != _implPtr->outputRouteRevision)
       {
-        return makeError(Error::Code::Conflict, "Playback changed after this start was staged");
+        return makeFailure(Error::Code::Conflict, "Playback changed after this start was staged");
       }
 
       auto const itemId = preparedImpl->item.id;
@@ -2981,7 +2980,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     // Settle a splice already claimed by render before capturing the current
@@ -2994,22 +2993,22 @@ namespace ao::audio
 
     if (!preparationRes)
     {
-      return std::unexpected{preparationRes.error()};
+      return makeFailure(preparationRes.error());
     }
 
     if (auto inspectedRes = preparationRes->inspect(); !inspectedRes)
     {
-      return std::unexpected{inspectedRes.error()};
+      return makeFailure(inspectedRes.error());
     }
 
     if (auto selectedRes = preparationRes->selectPrewarmFormatUnlocked(*this); !selectedRes)
     {
-      return std::unexpected{selectedRes.error()};
+      return makeFailure(selectedRes.error());
     }
 
     if (auto preparedRes = preparationRes->prepare(); !preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     return std::move(*preparationRes).adoptNextUnlocked(*this);
@@ -3099,7 +3098,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return _implPtr->setVolumeUnlocked(volume);
@@ -3117,7 +3116,7 @@ namespace ao::audio
 
     if (!controlLock)
     {
-      return makeError(Error::Code::InvalidState, "Engine is shut down");
+      return makeFailure(Error::Code::InvalidState, "Engine is shut down");
     }
 
     return _implPtr->setMutedUnlocked(muted);

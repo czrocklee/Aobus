@@ -44,7 +44,6 @@
 #include <concepts>
 #include <cstdint>
 #include <deque>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -283,14 +282,14 @@ namespace ao::rt
 
     if (!optView)
     {
-      return makeError(Error::Code::NotFound, "track not found");
+      return makeFailure(Error::Code::NotFound, "track not found");
     }
 
     auto const& view = *optView;
 
     if (!view.isHotValid() || !view.isColdValid())
     {
-      return makeError(Error::Code::CorruptData, std::format("track {} contains an invalid record", trackId.raw()));
+      return makeFailure(Error::Code::CorruptData, "track {} contains an invalid record", trackId.raw());
     }
 
     auto const metadata = view.metadata();
@@ -303,16 +302,18 @@ namespace ao::rt
 
       if (!uriRes)
       {
-        return makeError(
-          Error::Code::CorruptData,
-          std::format("track {} contains an invalid library URI: {}", trackId.raw(), uriRes.error().message));
+        return makeFailure(Error::Code::CorruptData,
+                           uriRes.error().location,
+                           "track {} contains an invalid library URI: {}",
+                           trackId.raw(),
+                           uriRes.error().message);
       }
 
       auto resolvedRes = uriRes->resolveUnder(library.rootPath());
 
       if (!resolvedRes)
       {
-        return std::unexpected{resolvedRes.error()};
+        return makeFailure(resolvedRes.error());
       }
 
       optFilePath = std::move(*resolvedRes);
@@ -353,7 +354,7 @@ namespace ao::rt
       if (!optManifest || optManifest->segmentCount() == 0 ||
           !std::ranges::contains(optManifest->segmentTrackIds(), trackId))
       {
-        return makeError(Error::Code::CorruptData, "Segment Track has no matching carrier manifest");
+        return makeFailure(Error::Code::CorruptData, "Segment Track has no matching carrier manifest");
       }
 
       request.input.optSegment = audio::PlaybackSegment{
@@ -810,7 +811,7 @@ namespace ao::rt
     {
       if (nextPreparedTokenValue == 0 || nextPreparedTokenValue == std::numeric_limits<std::uint64_t>::max())
       {
-        return makeError(Error::Code::InvalidState, "Prepared-next token space exhausted");
+        return makeFailure(Error::Code::InvalidState, "Prepared-next token space exhausted");
       }
 
       return PreparedNextToken{.value = nextPreparedTokenValue++, .issuedGeneration = issuedGeneration};
@@ -825,7 +826,7 @@ namespace ao::rt
       if (!tokenRes)
       {
         std::ignore = playerPtr->clearPreparedNext();
-        return std::unexpected{tokenRes.error()};
+        return makeFailure(tokenRes.error());
       }
 
       preparedRequests.push_back(PreparedPlaybackRequest{
@@ -938,12 +939,12 @@ namespace ao::rt
     {
       if (isClosing())
       {
-        return makeError(Error::Code::InvalidState, "Playback transport is closing during session restore");
+        return makeFailure(Error::Code::InvalidState, "Playback transport is closing during session restore");
       }
 
       if (auto const appliedRes = applySessionVolumeAndMute(session); !appliedRes)
       {
-        return std::unexpected{appliedRes.error()};
+        return makeFailure(appliedRes.error());
       }
 
       auto const audioBarrier = playerPtr->stopWithBarrier();
@@ -973,27 +974,27 @@ namespace ao::rt
       if (auto const volumeRes = playerPtr->setVolume(session.volume); !volumeRes)
       {
         refreshState();
-        return std::unexpected{volumeRes.error()};
+        return makeFailure(volumeRes.error());
       }
 
       refreshState();
 
       if (isClosing())
       {
-        return makeError(Error::Code::InvalidState, "Playback transport closed after restoring volume");
+        return makeFailure(Error::Code::InvalidState, "Playback transport closed after restoring volume");
       }
 
       if (auto const muteRes = playerPtr->setMuted(session.muted); !muteRes)
       {
         refreshState();
-        return std::unexpected{muteRes.error()};
+        return makeFailure(muteRes.error());
       }
 
       refreshState();
 
       if (isClosing())
       {
-        return makeError(Error::Code::InvalidState, "Playback transport closed after restoring mute");
+        return makeFailure(Error::Code::InvalidState, "Playback transport closed after restoring mute");
       }
 
       return {};
@@ -1842,7 +1843,7 @@ namespace ao::rt
 
     if (impl->isClosing())
     {
-      return makeError(Error::Code::InvalidState, "Playback transport is closing");
+      return makeFailure(Error::Code::InvalidState, "Playback transport is closing");
     }
 
     auto const item = impl->makePlaybackItem(request.input);
@@ -1872,7 +1873,7 @@ namespace ao::rt
         if (!preparedRes)
         {
           // Retire the failed candidate before a notification observer can start its replacement inline.
-          completion(std::unexpected{preparedRes.error()});
+          completion(makeFailure(preparedRes.error()));
 
           if (preparedRes.error().code != Error::Code::Conflict)
           {
@@ -1932,7 +1933,7 @@ namespace ao::rt
 
         if (!preparedRes)
         {
-          completion(std::unexpected{preparedRes.error()});
+          completion(makeFailure(preparedRes.error()));
           return;
         }
 
@@ -1996,7 +1997,7 @@ namespace ao::rt
 
     if (impl->isClosing())
     {
-      return makeError(Error::Code::InvalidState, "Playback transport closed during preparation");
+      return makeFailure(Error::Code::InvalidState, "Playback transport closed during preparation");
     }
 
     auto const item = impl->makePlaybackItem(request.input);
@@ -2014,12 +2015,12 @@ namespace ao::rt
         .recoverable = false,
         .title = request.item.title,
       });
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     if (impl->isClosing())
     {
-      return makeError(Error::Code::InvalidState, "Playback transport closed while staging playback");
+      return makeFailure(Error::Code::InvalidState, "Playback transport closed while staging playback");
     }
 
     return PreparedPlaybackStart{
@@ -2042,7 +2043,7 @@ namespace ao::rt
 
     if (impl->isClosing())
     {
-      return makeError(Error::Code::InvalidState, "Playback transport closed before playback commit");
+      return makeFailure(Error::Code::InvalidState, "Playback transport closed before playback commit");
     }
 
     auto consumedStart = std::move(preparedStart);
@@ -2064,7 +2065,7 @@ namespace ao::rt
         });
       }
 
-      return std::unexpected{commitRes.error()};
+      return makeFailure(commitRes.error());
     }
 
     auto const barrier = PreparedCancellationBarrier{
@@ -2095,7 +2096,7 @@ namespace ao::rt
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     return commitPlayback(std::move(*preparedRes));
@@ -2118,14 +2119,14 @@ namespace ao::rt
 
     if (!requestRes)
     {
-      return std::unexpected{requestRes.error()};
+      return makeFailure(requestRes.error());
     }
 
     auto preparedRes = stagePlayback(*requestRes, sourceListId);
 
     if (!preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     return commitStagedPlayback(std::move(*preparedRes), announce);
@@ -2144,13 +2145,13 @@ namespace ao::rt
 
     if (impl->isClosing())
     {
-      return makeError(Error::Code::InvalidState, "Playback transport closed while preparing next track");
+      return makeFailure(Error::Code::InvalidState, "Playback transport closed while preparing next track");
     }
 
     if (!res)
     {
       APP_LOG_WARN("Playback not prepared: {}", res.error().message);
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     return impl->installPreparedNext(request, sourceListId, *res);
@@ -2453,14 +2454,14 @@ namespace ao::rt
 
     if (normalizedSession.trackId == kInvalidTrackId)
     {
-      return makeError(Error::Code::NotFound, "No track available for playback session restore");
+      return makeFailure(Error::Code::NotFound, "No track available for playback session restore");
     }
 
     auto requestRes = playbackRequestForTrack(impl->library, normalizedSession.trackId);
 
     if (!requestRes)
     {
-      return std::unexpected{requestRes.error()};
+      return makeFailure(requestRes.error());
     }
 
     return impl->restoreDeferredPlayback(std::move(*requestRes), normalizedSession);

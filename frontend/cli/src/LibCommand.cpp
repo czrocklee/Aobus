@@ -47,7 +47,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <map>
@@ -995,12 +994,12 @@ namespace ao::cli
 
       if (!res)
       {
-        co_return std::unexpected{std::move(res.error())};
+        co_return makeFailure(std::move(res.error()));
       }
 
       if (res->failureCount != 0 || res->relinkedFileCount != 1)
       {
-        co_return makeError(
+        co_return makeFailure(
           Error::Code::IoError, firstFailure.empty() ? "relink did not update the library" : std::move(firstFailure));
       }
 

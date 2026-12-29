@@ -323,7 +323,7 @@ namespace ao::audio::backend::detail::test
     SECTION("a failed observation keeps its own error and cause")
     {
       auto const failure = BackendOpenFailure{
-        .error = makeError(Error::Code::IoError, "native observation stage: lost device").error(),
+        .error = makeError(Error::Code::IoError, "native observation stage: lost device"),
         .cause = BackendOpenFailure::Cause::OutputFailure,
       };
 
@@ -810,7 +810,7 @@ namespace ao::audio::backend::detail::test
     auto const cause =
       GENERATE(BackendOpenFailure::Cause::OutputFailure, BackendOpenFailure::Cause::TrackRouteIncompatible);
     auto const failure = BackendOpenFailure{
-      .error = makeError(Error::Code::IoError, "native observation stage: lost device").error(),
+      .error = makeError(Error::Code::IoError, "native observation stage: lost device"),
       .cause = cause,
     };
     auto const mapRes = prepareAlsaChannelMap(stereoFormat(),

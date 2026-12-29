@@ -8,7 +8,6 @@
 #include <ao/utility/ByteView.h>
 
 #include <cstddef>
-#include <expected>
 #include <functional>
 #include <optional>
 #include <span>
@@ -143,7 +142,7 @@ namespace ao::media::mp4
 
       if (!childRes)
       {
-        return std::unexpected{childRes.error()};
+        return makeFailure(childRes.error());
       }
 
       if (!*childRes)

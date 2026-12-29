@@ -171,7 +171,7 @@ namespace ao::audio::test
       return {};
     }
 
-    return std::unexpected(Error{.code = Error::Code::NotSupported});
+    return makeFailure(Error::Code::NotSupported);
   }
 
   Result<PropertyValue> FakeCapturingBackend::property(PropertyId id) const
@@ -180,7 +180,7 @@ namespace ao::audio::test
 
     if (_optPropError)
     {
-      return std::unexpected(Error{.code = *_optPropError});
+      return makeFailure(*_optPropError);
     }
 
     if (id == PropertyId::Volume)
@@ -193,7 +193,7 @@ namespace ao::audio::test
       return _muted;
     }
 
-    return std::unexpected(Error{.code = Error::Code::NotSupported});
+    return makeFailure(Error::Code::NotSupported);
   }
 
   PropertyInfo FakeCapturingBackend::queryProperty(PropertyId id) const noexcept

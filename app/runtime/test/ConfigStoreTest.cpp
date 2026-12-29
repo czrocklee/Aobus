@@ -135,12 +135,12 @@ unprotected:
     {
       Result<> serialize(ryml::NodeRef /*node*/, State const& /*state*/) const
       {
-        return makeError(Error::Code::InvalidState, "intentional schema rejection");
+        return makeFailure(Error::Code::InvalidState, "intentional schema rejection");
       }
 
       Result<State> deserialize(ryml::ConstNodeRef /*node*/, State const& /*seed*/) const
       {
-        return makeError(Error::Code::FormatRejected, "intentional schema rejection");
+        return makeFailure(Error::Code::FormatRejected, "intentional schema rejection");
       }
     };
 

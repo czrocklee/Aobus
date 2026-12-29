@@ -160,7 +160,7 @@ namespace ao::rt::test
 
       if (path == "candidate-failure.flac" && optOutputEncoding)
       {
-        return makeError(Error::Code::IoError, "final decoder setup failed");
+        return makeFailure(Error::Code::IoError, "final decoder setup failed");
       }
 
       return std::unique_ptr<audio::DecoderSession>{std::move(decoderPtr)};

@@ -21,9 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <limits>
 #include <optional>
 #include <span>
@@ -51,7 +49,7 @@ namespace ao::winui
 
       if (value.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
       {
-        return makeError(Error::Code::ValueTooLarge, "A WinUI startup argument is too long");
+        return makeFailure(Error::Code::ValueTooLarge, "A WinUI startup argument is too long");
       }
 
       std::int32_t const inputLength = static_cast<std::int32_t>(value.size());
@@ -68,8 +66,8 @@ namespace ao::winui
       if (required == 0)
       {
         auto const code = ::GetLastError();
-        return makeError(Error::Code::InvalidInput,
-                         std::format("Failed to decode a WinUI startup argument: {}", windowsErrorMessage(code)));
+        return makeFailure(
+          Error::Code::InvalidInput, "Failed to decode a WinUI startup argument: {}", windowsErrorMessage(code));
       }
 
       auto output = std::string(static_cast<std::size_t>(required), '\0');
@@ -84,8 +82,8 @@ namespace ao::winui
                                 nullptr) == 0)
       {
         auto const code = ::GetLastError();
-        return makeError(Error::Code::InvalidInput,
-                         std::format("Failed to decode a WinUI startup argument: {}", windowsErrorMessage(code)));
+        return makeFailure(
+          Error::Code::InvalidInput, "Failed to decode a WinUI startup argument: {}", windowsErrorMessage(code));
       }
 
       return output;
@@ -103,8 +101,8 @@ namespace ao::winui
         if (written == 0)
         {
           auto const code = ::GetLastError();
-          return makeError(Error::Code::NotFound,
-                           std::format("Failed to locate the running Aobus executable: {}", windowsErrorMessage(code)));
+          return makeFailure(
+            Error::Code::NotFound, "Failed to locate the running Aobus executable: {}", windowsErrorMessage(code));
         }
 
         if (written < buffer.size())
@@ -115,7 +113,7 @@ namespace ao::winui
 
         if (buffer.size() > static_cast<std::size_t>(std::numeric_limits<DWORD>::max()) / 2)
         {
-          return makeError(Error::Code::ValueTooLarge, "The running Aobus executable path is too long");
+          return makeFailure(Error::Code::ValueTooLarge, "The running Aobus executable path is too long");
         }
 
         buffer.resize(buffer.size() * 2);
@@ -131,8 +129,8 @@ namespace ao::winui
     if (arguments == nullptr || argumentCount < 1)
     {
       auto const code = ::GetLastError();
-      return makeError(Error::Code::InvalidInput,
-                       std::format("Failed to parse the WinUI process command line: {}", windowsErrorMessage(code)));
+      return makeFailure(
+        Error::Code::InvalidInput, "Failed to parse the WinUI process command line: {}", windowsErrorMessage(code));
     }
 
     auto const releaseArguments =
@@ -146,7 +144,7 @@ namespace ao::winui
 
       if (!convertedRes)
       {
-        return std::unexpected{convertedRes.error()};
+        return makeFailure(convertedRes.error());
       }
 
       storage.push_back(std::move(*convertedRes));
@@ -164,13 +162,13 @@ namespace ao::winui
 
     if (!parsedRes)
     {
-      return std::unexpected{parsedRes.error()};
+      return makeFailure(parsedRes.error());
     }
 
     if (!parsedRes->remainingArguments.empty())
     {
-      return makeError(Error::Code::InvalidInput,
-                       std::format("Unknown WinUI startup argument '{}'", parsedRes->remainingArguments.front()));
+      return makeFailure(
+        Error::Code::InvalidInput, "Unknown WinUI startup argument '{}'", parsedRes->remainingArguments.front());
     }
 
     return std::move(parsedRes->optRequest);
@@ -182,14 +180,14 @@ namespace ao::winui
 
     if (!argumentsRes)
     {
-      return std::unexpected{argumentsRes.error()};
+      return makeFailure(argumentsRes.error());
     }
 
     auto executableRes = currentExecutablePath();
 
     if (!executableRes)
     {
-      return std::unexpected{executableRes.error()};
+      return makeFailure(executableRes.error());
     }
 
     auto launchedRes =
@@ -197,8 +195,8 @@ namespace ao::winui
 
     if (!launchedRes)
     {
-      return makeError(launchedRes.error().code,
-                       std::format("Failed to launch the successor Aobus process: {}", launchedRes.error().message));
+      return makeFailure(
+        launchedRes.error(), "Failed to launch the successor Aobus process: {}", launchedRes.error().message);
     }
 
     return {};

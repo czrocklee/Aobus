@@ -21,7 +21,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <format>
 #include <limits>
 #include <memory>
@@ -50,7 +49,7 @@ namespace ao::library
       if (rawKey.size() != sizeof(std::uint32_t))
       {
         detail::throwLibraryError(
-          Error::Code::CorruptData, std::format("Dictionary database contains a {}-byte integer key", rawKey.size()));
+          Error::Code::CorruptData, "Dictionary database contains a {}-byte integer key", rawKey.size());
       }
 
       std::uint32_t rawId = 0;
@@ -58,9 +57,10 @@ namespace ao::library
 
       if (auto const expectedId = _texts.size() + 1U; static_cast<std::size_t>(rawId) != expectedId)
       {
-        detail::throwLibraryError(
-          Error::Code::CorruptData,
-          std::format("Dictionary ids are not the dense range 1..N: expected {}, found {}", expectedId, rawId));
+        detail::throwLibraryError(Error::Code::CorruptData,
+                                  "Dictionary ids are not the dense range 1..N: expected {}, found {}",
+                                  expectedId,
+                                  rawId);
       }
 
       auto const text = utility::bytes::stringView(buf);
@@ -319,7 +319,7 @@ namespace ao::library
 
       if (!normalizedRes)
       {
-        return std::unexpected{std::move(normalizedRes.error())};
+        return makeFailure(std::move(normalizedRes.error()));
       }
 
       if (*normalizedRes != value)
@@ -342,7 +342,7 @@ namespace ao::library
       if (nextId == 0)
       {
         overlay.erase(entry);
-        return makeError(Error::Code::ResourceExhausted, "Dictionary ID space exhausted");
+        return makeFailure(Error::Code::ResourceExhausted, "Dictionary ID space exhausted");
       }
 
       auto const id = DictionaryId{nextId};
@@ -370,7 +370,7 @@ namespace ao::library
       {
         delta.pop_back();
         overlay.erase(entry);
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       entry->second = id;

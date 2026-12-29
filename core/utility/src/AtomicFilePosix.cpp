@@ -15,7 +15,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <format>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -76,12 +75,12 @@ namespace ao::utility
               continue;
             }
 
-            return makeError(Error::Code::IoError, std::format("Failed to write temp file: {}", std::strerror(errno)));
+            return makeFailure(Error::Code::IoError, "Failed to write temp file: {}", std::strerror(errno));
           }
 
           if (bytesWritten == 0)
           {
-            return makeError(Error::Code::IoError, "Failed to write temp file: no bytes written");
+            return makeFailure(Error::Code::IoError, "Failed to write temp file: no bytes written");
           }
 
           written += static_cast<std::size_t>(bytesWritten);
@@ -94,8 +93,8 @@ namespace ao::utility
       {
         if (::fsync(_fd) != 0)
         {
-          return makeError(
-            Error::Code::IoError, std::format("Failed to fsync temp file {}: {}", _path.data(), std::strerror(errno)));
+          return makeFailure(
+            Error::Code::IoError, "Failed to fsync temp file {}: {}", _path.data(), std::strerror(errno));
         }
 
         return {};
@@ -105,8 +104,8 @@ namespace ao::utility
       {
         if (std::int32_t const fd = std::exchange(_fd, -1); ::close(fd) != 0)
         {
-          return makeError(
-            Error::Code::IoError, std::format("Failed to close temp file {}: {}", _path.data(), std::strerror(errno)));
+          return makeFailure(
+            Error::Code::IoError, "Failed to close temp file {}: {}", _path.data(), std::strerror(errno));
         }
 
         return {};
@@ -116,9 +115,8 @@ namespace ao::utility
       {
         if (::rename(_path.data(), targetPath.c_str()) != 0)
         {
-          return makeError(
-            Error::Code::IoError,
-            std::format("Failed to rename temp file to {}: {}", pathToUtf8(targetPath), std::strerror(errno)));
+          return makeFailure(
+            Error::Code::IoError, "Failed to rename temp file to {}: {}", pathToUtf8(targetPath), std::strerror(errno));
         }
 
         _path.clear();
@@ -137,7 +135,7 @@ namespace ao::utility
       {
         if (auto const name = targetPath.filename(); name.empty() || name == "." || name == "..")
         {
-          return makeError(Error::Code::IoError, "Atomic file target must name a file");
+          return makeFailure(Error::Code::IoError, "Atomic file target must name a file");
         }
 
         // Don't turn a usable relative path into a possibly unrepresentable absolute one.
@@ -151,8 +149,8 @@ namespace ao::utility
 
         if (ec)
         {
-          return makeError(Error::Code::IoError,
-                           std::format("Failed to create directory {}: {}", pathToUtf8(parentPath), ec.message()));
+          return makeFailure(
+            Error::Code::IoError, "Failed to create directory {}: {}", pathToUtf8(parentPath), ec.message());
         }
 
         return {};
@@ -168,7 +166,7 @@ namespace ao::utility
 
         if (fd < 0)
         {
-          return makeError(Error::Code::IoError, std::format("Failed to create temp file: {}", std::strerror(errno)));
+          return makeFailure(Error::Code::IoError, "Failed to create temp file: {}", std::strerror(errno));
         }
 
         auto temporaryFile = PosixTemporaryFile{std::move(tempPath), fd};
@@ -177,8 +175,7 @@ namespace ao::utility
         // NOLINTNEXTLINE(misc-include-cleaner)
         if (::fchmod(temporaryFile.nativeHandle(), S_IRUSR | S_IWUSR) != 0)
         {
-          return makeError(
-            Error::Code::IoError, std::format("Failed to set permissions on temp file: {}", std::strerror(errno)));
+          return makeFailure(Error::Code::IoError, "Failed to set permissions on temp file: {}", std::strerror(errno));
         }
 
         return temporaryFile;

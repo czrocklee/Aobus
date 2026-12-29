@@ -6,7 +6,6 @@
 #include <ao/Error.h>
 #include <ao/desktop/LibraryPath.h>
 
-#include <expected>
 #include <filesystem>
 #include <utility>
 
@@ -20,14 +19,14 @@ namespace ao::desktop
 
     if (!activeRes)
     {
-      return std::unexpected{activeRes.error()};
+      return makeFailure(activeRes.error());
     }
 
     auto requestedRes = normalizeExistingLibraryRoot(std::move(requestedRoot));
 
     if (!requestedRes)
     {
-      return std::unexpected{requestedRes.error()};
+      return makeFailure(requestedRes.error());
     }
 
     return LibrarySwitchPlan{

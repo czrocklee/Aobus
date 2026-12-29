@@ -121,7 +121,7 @@ Select outcome channels by contract as specified in [failure and reporting](../s
 
 | Situation                                                         | Channel                                              |
 | ----------------------------------------------------------------- | ---------------------------------------------------- |
-| Recoverable failure handled by the caller                         | `ao::Result<T>` (`ao::makeError(code, message)`)     |
+| Recoverable failure handled by the caller                         | `ao::Result<T>` (`ao::makeFailure(code, message)`)   |
 | Legitimate absence                                                | `std::optional<T>`                                   |
 | Caller precondition violation                                     | `AO_EXPECTS`                                         |
 | Postcondition violation on normal return                          | `AO_ENSURES`                                         |
@@ -129,7 +129,15 @@ Select outcome channels by contract as specified in [failure and reporting](../s
 | Unrecoverable infrastructure fault                                | `AO_FATAL`                                           |
 | Whitelisted transport or foreign mechanism                        | Exception contained at its named adapter boundary    |
 
-Return `{}` for `ao::Result<>` success and `std::unexpected(ao::Error{...})` for failure.
+Return the value for `ao::Result<T>` success or `{}` for `ao::Result<>` success. Return `makeFailure(...)` for failure. Use `makeError(...)` when you need an `ao::Error` value instead of `std::unexpected<Error>`.
+
+When migrating failure returns, replace `return makeError(...);` with `return makeFailure(...);` even if the old call compiles. For `Result<Error>`, returning a bare `Error` signals **success**.
+
+- For a new failure, pass the message directly: `makeFailure(code, message)`. Braces are literal without format arguments. Convert a `std::string_view` to `std::string{view}` for a plain message.
+- Pass a checked format string and its arguments directly to either factory or a module's `throw*Error` helper, as in `makeFailure(code, "Invalid track {}", id)`. Do not nest `std::format` calls. Use `ao::ErrorFormat<Args...>` in variadic helpers that capture the caller's location.
+- Propagate an error with `makeFailure(res.error())`. To add context, use `makeFailure(error, "Failed to load: {}", error.message)`. Both preserve the error code and original location.
+- When a boundary must change the code, pass the original location **after** a plain message (`makeFailure(code, error.message, error.location)`) or **before** a format string (`makeFailure(code, error.location, "Track {}: {}", id, error.message)`). The same argument order applies to `makeError`.
+
 Never use C `assert`, raw `gsl_Expects`/`gsl_Ensures`/`gsl_Assert`, `AO_EXPECTS(false, ...)`, or `std::unreachable()` in production (`static_assert` is fine), and never put side effects required for correctness inside AO contract macro arguments.
 Contain third-party exceptions at narrow adapter boundaries and project-private exception carriers (`AO_EXCEPTION_CARRIER`) inside their documented catch owners.
 

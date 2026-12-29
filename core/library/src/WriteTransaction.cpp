@@ -26,7 +26,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <expected>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -145,7 +144,7 @@ namespace ao::library
   {
     if (dictionary._identity != &identity)
     {
-      return makeError(Error::Code::InvalidState, "Dictionary store belongs to a different MusicLibrary");
+      return makeFailure(Error::Code::InvalidState, "Dictionary store belongs to a different MusicLibrary");
     }
 
     // Every library writer acquires the process gate before LMDB's writer lock.
@@ -155,7 +154,7 @@ namespace ao::library
 
     if (!transactionRes)
     {
-      return std::unexpected{transactionRes.error()};
+      return makeFailure(transactionRes.error());
     }
 
     auto metadataHeader = MetadataHeader{};
@@ -172,7 +171,7 @@ namespace ao::library
     }
     catch (lmdb::detail::TransactionFailure const& failure)
     {
-      return std::unexpected{failure.error()};
+      return makeFailure(failure.error());
     }
 
     AO_INVARIANT(revision < std::numeric_limits<std::uint64_t>::max() - 1U, "Library revision space is exhausted");
@@ -291,7 +290,7 @@ namespace ao::library
       if (!res)
       {
         abort();
-        return std::unexpected{std::move(res.error())};
+        return makeFailure(std::move(res.error()));
       }
 
       _implPtr->operationActive = false;
@@ -302,14 +301,14 @@ namespace ao::library
       AO_INVARIANT((_implPtr != nullptr && _implPtr->transaction.isActive()),
                    "Library write operation terminated its transaction");
       abort();
-      return std::unexpected{failure.error()};
+      return makeFailure(failure.error());
     }
     catch (detail::LibraryException const& failure)
     {
       AO_INVARIANT((_implPtr != nullptr && _implPtr->transaction.isActive()),
                    "Library write operation terminated its transaction");
       abort();
-      return std::unexpected{failure.error()};
+      return makeFailure(failure.error());
     }
     catch (...)
     {
@@ -354,7 +353,7 @@ namespace ao::library
       if (_implPtr->optInjectedCommitFailure)
       {
         _implPtr->transaction.abort();
-        res = std::unexpected{std::move(*_implPtr->optInjectedCommitFailure)};
+        res = makeFailure(std::move(*_implPtr->optInjectedCommitFailure));
       }
       else
       {
@@ -364,7 +363,7 @@ namespace ao::library
     catch (lmdb::detail::TransactionFailure const& failure)
     {
       _implPtr->finishFailure();
-      return std::unexpected{failure.error()};
+      return makeFailure(failure.error());
     }
     catch (...)
     {
@@ -376,7 +375,7 @@ namespace ao::library
     {
       auto error = std::move(res.error());
       _implPtr->finishFailure();
-      return std::unexpected{std::move(error)};
+      return makeFailure(std::move(error));
     }
 
     _implPtr->dictionaryWriter.publish();

@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstring>
-#include <expected>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -224,7 +223,7 @@ namespace ao::audio::backend::detail
 
     if (!uidRes)
     {
-      return std::unexpected{uidRes.error()};
+      return makeFailure(uidRes.error());
     }
 
     auto const* const uid = uidRes->get();
@@ -245,6 +244,6 @@ namespace ao::audio::backend::detail
       return deviceId;
     }
 
-    return makeError(Error::Code::DeviceNotFound, "Core Audio output device is no longer available");
+    return makeFailure(Error::Code::DeviceNotFound, "Core Audio output device is no longer available");
   }
 } // namespace ao::audio::backend::detail

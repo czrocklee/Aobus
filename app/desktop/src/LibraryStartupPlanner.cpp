@@ -6,7 +6,6 @@
 #include <ao/Error.h>
 #include <ao/desktop/LibraryPath.h>
 
-#include <expected>
 #include <utility>
 
 namespace ao::desktop
@@ -19,7 +18,7 @@ namespace ao::desktop
 
       if (!rootRes)
       {
-        return std::unexpected{rootRes.error()};
+        return makeFailure(rootRes.error());
       }
 
       return LibraryStartupPlan{
@@ -47,7 +46,7 @@ namespace ao::desktop
 
     if (!fallbackRes)
     {
-      return std::unexpected{fallbackRes.error()};
+      return makeFailure(fallbackRes.error());
     }
 
     return LibraryStartupPlan{

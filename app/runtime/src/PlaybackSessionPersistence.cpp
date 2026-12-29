@@ -29,7 +29,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <memory>
 #include <optional>
 #include <stop_token>
@@ -346,7 +345,7 @@ namespace ao::rt
   {
     if (_restoring)
     {
-      return makeError(Error::Code::InvalidState, "Playback session restore is in progress");
+      return makeFailure(Error::Code::InvalidState, "Playback session restore is in progress");
     }
 
     if (_sessionDiscarded)
@@ -399,7 +398,7 @@ namespace ao::rt
   {
     if (_restoring)
     {
-      return makeError(Error::Code::InvalidState, "Playback session restore is already in progress");
+      return makeFailure(Error::Code::InvalidState, "Playback session restore is already in progress");
     }
 
     ensureStarted();
@@ -408,7 +407,7 @@ namespace ao::rt
 
     if (!loadedSessionRes)
     {
-      return std::unexpected{loadedSessionRes.error()};
+      return makeFailure(loadedSessionRes.error());
     }
 
     if (!*loadedSessionRes)
@@ -455,7 +454,7 @@ namespace ao::rt
 
       if (!candidateRes)
       {
-        return std::unexpected{candidateRes.error()};
+        return makeFailure(candidateRes.error());
       }
 
       if (!*candidateRes)
@@ -482,7 +481,7 @@ namespace ao::rt
 
       if (!restoredElapsedRes)
       {
-        return std::unexpected{restoredElapsedRes.error()};
+        return makeFailure(restoredElapsedRes.error());
       }
 
       _restorePublicationPending = true;
@@ -497,7 +496,7 @@ namespace ao::rt
   {
     if (_restoring)
     {
-      return makeError(Error::Code::InvalidState, "Playback session restore is in progress");
+      return makeFailure(Error::Code::InvalidState, "Playback session restore is in progress");
     }
 
     ensureStarted();
@@ -505,7 +504,7 @@ namespace ao::rt
 
     if (auto const removedRes = _config.removeGroup(kPlaybackSessionConfigGroup); !removedRes)
     {
-      return std::unexpected{removedRes.error()};
+      return makeFailure(removedRes.error());
     }
 
     _succession.discardPlaybackSessionSnapshot();
@@ -523,17 +522,17 @@ namespace ao::rt
 
     if (_lifecycle == Lifecycle::Shutdown)
     {
-      return makeError(Error::Code::InvalidState, "Playback session persistence is already shut down");
+      return makeFailure(Error::Code::InvalidState, "Playback session persistence is already shut down");
     }
 
     if (_restoring)
     {
-      return makeError(Error::Code::InvalidState, "Playback session restore is in progress");
+      return makeFailure(Error::Code::InvalidState, "Playback session restore is in progress");
     }
 
     if (auto const removedRes = _config.removeGroup(kPlaybackSessionConfigGroup); !removedRes)
     {
-      return std::unexpected{removedRes.error()};
+      return makeFailure(removedRes.error());
     }
 
     _sessionDiscarded = true;

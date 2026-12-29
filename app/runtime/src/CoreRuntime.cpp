@@ -24,7 +24,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -144,7 +143,7 @@ namespace ao::rt
 
     if (executorPtr == nullptr)
     {
-      return makeError(Error::Code::InvalidInput, "CoreRuntime requires an executor");
+      return makeFailure(Error::Code::InvalidInput, "CoreRuntime requires an executor");
     }
 
     auto storageRes =
@@ -159,7 +158,7 @@ namespace ao::rt
 
     if (!storageRes)
     {
-      return std::unexpected{storageRes.error()};
+      return makeFailure(storageRes.error());
     }
 
     auto implPtr = std::make_unique<Impl>(
@@ -168,7 +167,7 @@ namespace ao::rt
 
     if (!writerRes)
     {
-      return std::unexpected{writerRes.error()};
+      return makeFailure(writerRes.error());
     }
 
     implPtr->optLibrarySession.emplace(

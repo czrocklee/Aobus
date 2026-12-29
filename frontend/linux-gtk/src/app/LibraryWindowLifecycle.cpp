@@ -21,7 +21,6 @@
 
 #include <gtkmm/application.h>
 
-#include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -85,7 +84,7 @@ namespace ao::gtk
 
     if (!runtimeRes)
     {
-      return makeError(runtimeRes.error().code, "Failed to open library: " + runtimeRes.error().message);
+      return makeFailure(runtimeRes.error(), "Failed to open library: {}", runtimeRes.error().message);
     }
 
     struct WindowOwner final
@@ -115,7 +114,7 @@ namespace ao::gtk
 
     if (auto const preparedRes = windowPtr->prepareSession(); !preparedRes)
     {
-      return std::unexpected{preparedRes.error()};
+      return makeFailure(preparedRes.error());
     }
 
     return windowPtr;
@@ -130,7 +129,7 @@ namespace ao::gtk
     if (auto const activatedRes = windowPtr->activateSession(restoreMode); !activatedRes)
     {
       app.remove_window(*windowPtr);
-      return std::unexpected{activatedRes.error()};
+      return makeFailure(activatedRes.error());
     }
 
     windowPtr->present();

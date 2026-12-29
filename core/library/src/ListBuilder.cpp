@@ -14,8 +14,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
-#include <format>
 #include <limits>
 #include <span>
 #include <utility>
@@ -129,19 +127,19 @@ namespace ao::library
 
     if (!nameRes)
     {
-      return std::unexpected{nameRes.error()};
+      return makeFailure(nameRes.error());
     }
 
     auto descriptionRes = detail::normalizeLibraryText(_description, "List description");
 
     if (!descriptionRes)
     {
-      return std::unexpected{descriptionRes.error()};
+      return makeFailure(descriptionRes.error());
     }
 
     if (auto expressionRes = detail::validateLibraryText(_filter, "List filter"); !expressionRes)
     {
-      return std::unexpected{expressionRes.error()};
+      return makeFailure(expressionRes.error());
     }
 
     auto const& name = *nameRes;
@@ -158,16 +156,16 @@ namespace ao::library
     if (orderTrackIds.size() > kMaxStoredCount ||
         orderTrackIds.size() > std::numeric_limits<std::size_t>::max() / sizeof(TrackId))
     {
-      return makeError(
-        Error::Code::ValueTooLarge,
-        std::format("List contains {} order track IDs; the count cannot be serialized", orderTrackIds.size()));
+      return makeFailure(Error::Code::ValueTooLarge,
+                         "List contains {} order track IDs; the count cannot be serialized",
+                         orderTrackIds.size());
     }
 
     auto const orderTrackIdsSize = orderTrackIds.size() * sizeof(TrackId);
 
     if (nameLength > kMaxTextLength || descLength > kMaxTextLength || filterLength > kMaxTextLength)
     {
-      return makeError(Error::Code::ValueTooLarge, "List text field exceeds the 65535-byte product limit");
+      return makeFailure(Error::Code::ValueTooLarge, "List text field exceeds the 65535-byte product limit");
     }
 
     std::size_t logicalSize = kListHeaderSize;
@@ -176,12 +174,12 @@ namespace ao::library
         !tryAdd(logicalSize, descLength) || !tryAdd(logicalSize, filterLength) ||
         logicalSize > std::numeric_limits<std::size_t>::max() - (kListHeaderAlignment - 1))
     {
-      return makeError(Error::Code::ValueTooLarge, "List record size overflows the host address space");
+      return makeFailure(Error::Code::ValueTooLarge, "List record size overflows the host address space");
     }
 
     if (std::ranges::contains(orderTrackIds, kInvalidTrackId))
     {
-      return makeError(Error::Code::CorruptData, "List record contains the reserved Track id zero");
+      return makeFailure(Error::Code::CorruptData, "List record contains the reserved Track id zero");
     }
 
     auto const payloadSize =

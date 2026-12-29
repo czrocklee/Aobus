@@ -13,7 +13,6 @@
 #include <charconv>
 #include <concepts>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <optional>
 #include <string>
@@ -99,7 +98,7 @@ namespace ao::uimodel
 
     if (ec != std::errc{} || ptr != end || parsed > std::numeric_limits<std::uint16_t>::max())
     {
-      return makeError(Error::Code::FormatRejected, "Enter a whole number from 0 to 65535.");
+      return makeFailure(Error::Code::FormatRejected, "Enter a whole number from 0 to 65535.");
     }
 
     return TrackFieldEditValue{std::in_place_type<std::uint16_t>, static_cast<std::uint16_t>(parsed)};
@@ -118,7 +117,7 @@ namespace ao::uimodel
 
     if (!dateRes)
     {
-      return std::unexpected{dateRes.error()};
+      return makeFailure(dateRes.error());
     }
 
     return TrackFieldEditValue{*dateRes};

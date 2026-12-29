@@ -486,7 +486,7 @@ namespace ao::rt::test
       {
         if (rejectInspection && !optEncoding)
         {
-          return makeError(Error::Code::IoError, "cannot reopen current track");
+          return makeFailure(Error::Code::IoError, "cannot reopen current track");
         }
 
         return audio::openDecoderSession(path, optEncoding);
@@ -609,7 +609,7 @@ namespace ao::rt::test
           // A device held by another application is a genuine output fault, so
           // the refusal keeps the conservative output-failure cause default.
           return std::unexpected{audio::BackendOpenFailure{
-            .error = makeError(Error::Code::ResourceBusy, "Device is in use by another application").error(),
+            .error = makeError(Error::Code::ResourceBusy, "Device is in use by another application"),
           }};
         });
 

@@ -20,9 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -87,17 +85,17 @@ namespace ao::media::file
 
     if (creator == nullptr)
     {
-      return makeError(Error::Code::NotSupported, std::format("Unsupported media file extension '{}'", extension));
+      return makeFailure(Error::Code::NotSupported, "Unsupported media file extension '{}'", extension);
     }
 
     auto implPtr = std::make_unique<Impl>();
 
     if (auto const mappedRes = implPtr->mappedFile.map(path); !mappedRes)
     {
-      auto error = mappedRes.error();
-      error.message = std::format(
-        "Failed to open media file '{}': {}", utility::pathToUtf8(utility::ordinaryFilePath(path)), error.message);
-      return std::unexpected{std::move(error)};
+      return makeFailure(mappedRes.error(),
+                         "Failed to open media file '{}': {}",
+                         utility::pathToUtf8(utility::ordinaryFilePath(path)),
+                         mappedRes.error().message);
     }
 
     implPtr->readerPtr = (*creator)(implPtr->mappedFile.bytes());
@@ -113,7 +111,7 @@ namespace ao::media::file
   {
     if (auto const payloadRes = audioPayload(); !payloadRes)
     {
-      return std::unexpected{payloadRes.error()};
+      return makeFailure(payloadRes.error());
     }
 
     if (!_implPtr->optContentResult)
@@ -123,7 +121,7 @@ namespace ao::media::file
 
     if (!*_implPtr->optContentResult)
     {
-      return std::unexpected{_implPtr->optContentResult->error()};
+      return makeFailure(_implPtr->optContentResult->error());
     }
 
     _implPtr->optContentResult->value().visit(visitor);

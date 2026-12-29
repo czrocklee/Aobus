@@ -10,9 +10,7 @@
 
 #include <windows.h>
 
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <ios>
 #include <iterator>
@@ -34,8 +32,8 @@ namespace ao::winui::layout
 
         if (written == 0)
         {
-          return makeError(Error::Code::NotFound,
-                           std::format("The running executable could not be located (error {})", ::GetLastError()));
+          return makeFailure(
+            Error::Code::NotFound, "The running executable could not be located (error {})", ::GetLastError());
         }
 
         if (written < buffer.size())
@@ -56,7 +54,7 @@ namespace ao::winui::layout
 
     if (!folderRes)
     {
-      return std::unexpected{folderRes.error()};
+      return makeFailure(folderRes.error());
     }
 
     auto const path = *folderRes / utility::pathFromUtf8(kShellPresetFolder) / utility::pathFromUtf8(resource);
@@ -64,18 +62,17 @@ namespace ao::winui::layout
 
     if (!stream)
     {
-      return makeError(
-        Error::Code::NotFound,
-        std::format(
-          "The shipped shell document '{}' is missing from {}", resource, utility::pathToUtf8(path.parent_path())));
+      return makeFailure(Error::Code::NotFound,
+                         "The shipped shell document '{}' is missing from {}",
+                         resource,
+                         utility::pathToUtf8(path.parent_path()));
     }
 
     auto yaml = std::string{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
 
     if (stream.bad())
     {
-      return makeError(
-        Error::Code::IoError, std::format("The shipped shell document '{}' could not be read", resource));
+      return makeFailure(Error::Code::IoError, "The shipped shell document '{}' could not be read", resource);
     }
 
     return yaml;
@@ -87,7 +84,7 @@ namespace ao::winui::layout
 
     if (!yamlRes)
     {
-      return std::unexpected{yamlRes.error()};
+      return makeFailure(yamlRes.error());
     }
 
     return prepareShellPresetDocument(*yamlRes, shellPresetResource(preset));

@@ -17,7 +17,7 @@ namespace ao::audio::backend::detail
         components.clientSampleRate == 0U || components.audioUnitLatencySeconds < 0.0 ||
         !std::isfinite(components.audioUnitLatencySeconds))
     {
-      return makeError(
+      return makeFailure(
         Error::Code::InvalidInput, "Core Audio latency requires finite non-negative values and sample rates");
     }
 

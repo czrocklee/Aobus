@@ -9,8 +9,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
-#include <format>
 #include <functional>
 #include <map>
 #include <string>
@@ -36,8 +34,8 @@ namespace ao::uimodel
       {
         if (depth > _limits.maxDepth)
         {
-          return makeError(Error::Code::ValueTooLarge,
-                           std::format("Layout {} depth {} exceeds limit {}", _stage, depth, _limits.maxDepth));
+          return makeFailure(
+            Error::Code::ValueTooLarge, "Layout {} depth {} exceeds limit {}", _stage, depth, _limits.maxDepth);
         }
 
         return {};
@@ -105,7 +103,7 @@ namespace ao::uimodel
       {
         if (node.type.empty())
         {
-          return makeError(Error::Code::FormatRejected, "Layout node type must not be empty");
+          return makeFailure(Error::Code::FormatRejected, "Layout node type must not be empty");
         }
 
         if (auto res = consumeEntries(1); !res)
@@ -136,8 +134,7 @@ namespace ao::uimodel
       {
         if (consumed > limit || count > limit - consumed)
         {
-          return makeError(
-            Error::Code::ValueTooLarge, std::format("Layout {} {} exceed limit {}", _stage, dimension, limit));
+          return makeFailure(Error::Code::ValueTooLarge, "Layout {} {} exceed limit {}", _stage, dimension, limit);
         }
 
         consumed += count;
@@ -236,7 +233,7 @@ namespace ao::uimodel
 
       if (auto res = meter.consumeNode(node); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return ExpandedNode{.node = std::move(node), .resolvedRootDepth = depth};
@@ -252,7 +249,7 @@ namespace ao::uimodel
     {
       if (auto res = meter.consumeDepth(depth); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto const expandDescendants = [&](LayoutNode& target, std::size_t const childDepth) -> Result<>
@@ -263,7 +260,7 @@ namespace ao::uimodel
 
           if (!expandedChildRes)
           {
-            return std::unexpected{std::move(expandedChildRes).error()};
+            return makeFailure(std::move(expandedChildRes).error());
           }
 
           target.children.push_back(std::move(expandedChildRes->node));
@@ -275,7 +272,7 @@ namespace ao::uimodel
 
           if (!expandedTooltipRes)
           {
-            return std::unexpected{std::move(expandedTooltipRes).error()};
+            return makeFailure(std::move(expandedTooltipRes).error());
           }
 
           target.optTooltip = BoxedLayoutNode{std::move(expandedTooltipRes->node)};
@@ -321,14 +318,14 @@ namespace ao::uimodel
 
         if (!expandedRes)
         {
-          return std::unexpected{expandedRes.error()};
+          return makeFailure(expandedRes.error());
         }
 
         if (!node.id.empty())
         {
           if (auto res = meter.consumeText(node.id); !res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           expandedRes->node.id = node.id;
@@ -336,7 +333,7 @@ namespace ao::uimodel
 
         if (auto res = meter.consumeValueMap(node.layout); !res)
         {
-          return std::unexpected{res.error()};
+          return makeFailure(res.error());
         }
 
         for (auto const& [key, value] : node.layout)
@@ -353,17 +350,17 @@ namespace ao::uimodel
 
           if (auto res = meter.consumeEntries(1); !res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           if (auto res = meter.consumeText(key); !res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           if (auto res = meter.consumeValue(value); !res)
           {
-            return std::unexpected{res.error()};
+            return makeFailure(res.error());
           }
 
           expandedRes->node.props[key] = value;
@@ -371,7 +368,7 @@ namespace ao::uimodel
 
         if (auto res = expandDescendants(expandedRes->node, expandedRes->resolvedRootDepth + 1); !res)
         {
-          return std::unexpected{std::move(res).error()};
+          return makeFailure(std::move(res).error());
         }
 
         return expandedRes;
@@ -379,7 +376,7 @@ namespace ao::uimodel
 
       if (auto res = meter.consumeNode(node); !res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       auto result = LayoutNode{.id = node.id, .type = node.type, .props = node.props, .layout = node.layout};
@@ -387,7 +384,7 @@ namespace ao::uimodel
 
       if (auto res = expandDescendants(result, depth + 1); !res)
       {
-        return std::unexpected{std::move(res).error()};
+        return makeFailure(std::move(res).error());
       }
 
       return ExpandedNode{.node = std::move(result), .resolvedRootDepth = depth};
@@ -398,15 +395,14 @@ namespace ao::uimodel
   {
     if (document.version != kLayoutDocumentVersion)
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("Unsupported layout document version {}", document.version));
+      return makeFailure(Error::Code::NotSupported, "Unsupported layout document version {}", document.version);
     }
 
     auto authoredMeter = TreeBudgetMeter{limits.authored, "authored"};
 
     if (auto res = measureAuthoredDocument(document, authoredMeter); !res)
     {
-      return std::unexpected{res.error()};
+      return makeFailure(res.error());
     }
 
     auto effectiveMeter = TreeBudgetMeter{limits.effective, "effective"};
@@ -415,7 +411,7 @@ namespace ao::uimodel
 
     if (!effectiveRootRes)
     {
-      return std::unexpected{effectiveRootRes.error()};
+      return makeFailure(effectiveRootRes.error());
     }
 
     return PreparedLayout{std::move(effectiveRootRes->node)};

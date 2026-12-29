@@ -80,7 +80,7 @@ namespace ao::systemmedia::test
 
       if (failNextPtr->exchange(false))
       {
-        co_return makeError(Error::Code::IoError, "injected MPRIS resource read failure");
+        co_return makeFailure(Error::Code::IoError, "injected MPRIS resource read failure");
       }
 
       co_return std::optional<std::vector<std::byte>>{};

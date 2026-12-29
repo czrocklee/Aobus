@@ -6,30 +6,20 @@
 #include <ao/Error.h>
 
 #include <exception>
+#include <format>
 #include <source_location>
 #include <string>
 #include <utility>
 
 namespace ao::audio::detail
 {
-  // Short-range control-flow exception internal to the decoder/source layer. It
-  // carries a recoverable Error that is raised with throwDecoderError and caught
-  // once at the subsystem's Result boundary, replacing repeated
-  // `if (!result) return std::unexpected{...}` plumbing. It is an implementation
-  // detail (hence detail/ and ao::audio::detail): never catch it outside the
-  // audio subsystem, and keep the boundary catch narrow to this leaf type so a
-  // non-domain fault (e.g. std::bad_alloc) fail-fast terminates rather than being
-  // laundered into a recoverable decode error.
+  // Catch only this leaf type at the decoder's Result boundary. Unrelated
+  // exceptions such as std::bad_alloc must not become recoverable decode errors.
   class DecoderException final : public std::exception
   {
   public:
     explicit DecoderException(Error error)
       : _error{std::move(error)}
-    {
-    }
-
-    DecoderException(Error::Code code, std::string message, std::source_location loc = std::source_location::current())
-      : _error{.code = code, .message = std::move(message), .location = loc}
     {
     }
 
@@ -40,13 +30,27 @@ namespace ao::audio::detail
     Error _error;
   };
 
-  // Re-throws an already-constructed Error, preserving its original source
-  // location. Use this when propagating an Error obtained from an inner Result;
-  // the (code, message) overload below instead captures the call site, which is
-  // what you want when originating a fresh failure.
+  // Preserve the original location when propagating an error from an inner Result.
   [[noreturn]] void throwDecoderError(Error error);
 
   [[noreturn]] void throwDecoderError(Error::Code code,
                                       std::string message,
                                       std::source_location loc = std::source_location::current());
+
+  template<typename... Args>
+    requires(sizeof...(Args) > 0)
+  [[noreturn]] inline void throwDecoderError(Error::Code code, ErrorFormat<Args...> fmt, Args&&... args)
+  {
+    throwDecoderError(makeError(code, fmt, std::forward<Args>(args)...));
+  }
+
+  template<typename... Args>
+    requires(sizeof...(Args) > 0)
+  [[noreturn]] inline void throwDecoderError(Error::Code code,
+                                             std::source_location loc,
+                                             std::format_string<Args...> fmt,
+                                             Args&&... args)
+  {
+    throwDecoderError(makeError(code, loc, fmt, std::forward<Args>(args)...));
+  }
 } // namespace ao::audio::detail

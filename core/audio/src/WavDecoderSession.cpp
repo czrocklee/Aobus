@@ -22,9 +22,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <optional>
 #include <span>
@@ -64,10 +62,10 @@ namespace ao::audio
           };
         }
 
-        return makeError(Error::Code::NotSupported,
-                         std::format("WAV channel layout: {} channels with {} has no supported fallback",
-                                     format.channels,
-                                     optDeclaration ? "explicit mask 0x00000000" : "no mask declaration"));
+        return makeFailure(Error::Code::NotSupported,
+                           "WAV channel layout: {} channels with {} has no supported fallback",
+                           format.channels,
+                           optDeclaration ? "explicit mask 0x00000000" : "no mask declaration");
       }
 
       auto const declaration = *optDeclaration;
@@ -75,18 +73,18 @@ namespace ao::audio
       // ALL is a wildcard policy flag, not an excess assigned position.
       if ((declaration & kAllSpeakers) != 0)
       {
-        return makeError(
-          Error::Code::NotSupported,
-          std::format(
-            "WAV channel layout: mask 0x{:08X} for {} channels contains a wildcard", declaration, format.channels));
+        return makeFailure(Error::Code::NotSupported,
+                           "WAV channel layout: mask 0x{:08X} for {} channels contains a wildcard",
+                           declaration,
+                           format.channels);
       }
 
       if (std::popcount(declaration) < format.channels)
       {
-        return makeError(
-          Error::Code::NotSupported,
-          std::format(
-            "WAV channel layout: mask 0x{:08X} only partially assigns {} channels", declaration, format.channels));
+        return makeFailure(Error::Code::NotSupported,
+                           "WAV channel layout: mask 0x{:08X} only partially assigns {} channels",
+                           declaration,
+                           format.channels);
       }
 
       auto effectiveMask = declaration;
@@ -100,12 +98,12 @@ namespace ao::audio
 
       if (!isCompleteWaveSpeakerMask(effectiveMask, format.channels))
       {
-        return makeError(Error::Code::NotSupported,
-                         std::format("WAV channel layout: mask 0x{:08X} for {} channels activates reserved positions "
-                                     "(effective mask 0x{:08X})",
-                                     declaration,
-                                     format.channels,
-                                     effectiveMask));
+        return makeFailure(Error::Code::NotSupported,
+                           "WAV channel layout: mask 0x{:08X} for {} channels activates reserved positions "
+                           "(effective mask 0x{:08X})",
+                           declaration,
+                           format.channels,
+                           effectiveMask);
       }
 
       return WavChannelLayout{
@@ -228,7 +226,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      return std::unexpected{ex.error()};
+      return makeFailure(ex.error());
     }
   }
 
@@ -238,12 +236,12 @@ namespace ao::audio
   {
     if (!_implPtr->file.isMapped())
     {
-      return makeError(Error::Code::SeekFailed, "WAV decoder is not open");
+      return makeFailure(Error::Code::SeekFailed, "WAV decoder is not open");
     }
 
     if (offset > _implPtr->info.duration)
     {
-      return makeError(Error::Code::SeekFailed, "Seek offset out of bounds");
+      return makeFailure(Error::Code::SeekFailed, "Seek offset out of bounds");
     }
 
     return seekFrame(durationToSamples(offset, _implPtr->info.sourceFormat.sampleRate));
@@ -253,12 +251,12 @@ namespace ao::audio
   {
     if (!_implPtr->file.isMapped())
     {
-      return makeError(Error::Code::SeekFailed, "WAV decoder is not open");
+      return makeFailure(Error::Code::SeekFailed, "WAV decoder is not open");
     }
 
     if (frameIndex > _implPtr->totalFrames)
     {
-      return makeError(Error::Code::SeekFailed, "Seek offset out of bounds");
+      return makeFailure(Error::Code::SeekFailed, "Seek offset out of bounds");
     }
 
     _implPtr->nextFrameIndex = frameIndex;
@@ -309,7 +307,7 @@ namespace ao::audio
 
     if (!convertedRes)
     {
-      return std::unexpected{convertedRes.error()};
+      return makeFailure(convertedRes.error());
     }
 
     _implPtr->nextFrameIndex += frames;

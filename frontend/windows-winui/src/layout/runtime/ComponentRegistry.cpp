@@ -18,8 +18,6 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/base.h>
 
-#include <expected>
-#include <format>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -46,20 +44,20 @@ namespace ao::winui::layout
 
     if (!optKind || !optComponentSchema || it == _factories.end())
     {
-      return makeError(
-        Error::Code::NotSupported, std::format("No Windows component construction is registered for '{}'", node.type));
+      return makeFailure(
+        Error::Code::NotSupported, "No Windows component construction is registered for '{}'", node.type);
     }
 
     auto componentPtrRes = it->second(ctx, node);
 
     if (!componentPtrRes)
     {
-      return std::unexpected{componentPtrRes.error()};
+      return makeFailure(componentPtrRes.error());
     }
 
     if (!*componentPtrRes)
     {
-      return makeError(Error::Code::InitFailed, std::format("Windows component '{}' produced no element", node.type));
+      return makeFailure(Error::Code::InitFailed, "Windows component '{}' produced no element", node.type);
     }
 
     if (!node.children.empty())
@@ -68,8 +66,7 @@ namespace ao::winui::layout
 
       if (container == nullptr)
       {
-        return makeError(
-          Error::Code::InvalidState, std::format("Windows component '{}' cannot host children", node.type));
+        return makeFailure(Error::Code::InvalidState, "Windows component '{}' cannot host children", node.type);
       }
 
       auto children = std::vector<PlacedChild>{};
@@ -81,7 +78,7 @@ namespace ao::winui::layout
 
         if (!builtRes)
         {
-          return std::unexpected{builtRes.error()};
+          return makeFailure(builtRes.error());
         }
 
         children.push_back(std::move(*builtRes));
@@ -105,7 +102,7 @@ namespace ao::winui::layout
 
     if (!appliedRes)
     {
-      return std::unexpected{appliedRes.error()};
+      return makeFailure(appliedRes.error());
     }
 
     // Interaction is bound centrally because the slot policy is a schema fact:
@@ -114,7 +111,7 @@ namespace ao::winui::layout
 
     if (!boundRes)
     {
-      return std::unexpected{boundRes.error()};
+      return makeFailure(boundRes.error());
     }
 
     return PlacedChild{.componentPtr = std::move(*componentPtrRes), .placement = placement};

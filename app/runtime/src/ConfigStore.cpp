@@ -17,7 +17,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -84,9 +83,9 @@ namespace ao::rt
   {
     if (std::ranges::contains(_preservedGroups, group))
     {
-      return makeError(
-        Error::Code::InvalidState,
-        std::format("Config group '{}' could not be restored; it is kept unchanged", yaml::boundedErrorContext(group)));
+      return makeFailure(Error::Code::InvalidState,
+                         "Config group '{}' could not be restored; it is kept unchanged",
+                         yaml::boundedErrorContext(group));
     }
 
     return {};
@@ -96,7 +95,7 @@ namespace ao::rt
   {
     if (auto const loadedRes = ensureLoaded(); !loadedRes)
     {
-      return std::unexpected{loadedRes.error()};
+      return makeFailure(loadedRes.error());
     }
 
     return _root.rootref()[yaml::toCsubstr(group)].readable();
@@ -108,14 +107,14 @@ namespace ao::rt
 
     if (!candidateRes)
     {
-      return std::unexpected{candidateRes.error()};
+      return makeFailure(candidateRes.error());
     }
 
     if (hasNewerGroup(group))
     {
-      return makeError(Error::Code::NotSupported,
-                       std::format("Config group '{}' was written by a newer version of Aobus; it is kept unchanged",
-                                   yaml::boundedErrorContext(group)));
+      return makeFailure(Error::Code::NotSupported,
+                         "Config group '{}' was written by a newer version of Aobus; it is kept unchanged",
+                         yaml::boundedErrorContext(group));
     }
 
     auto candidate = std::move(*candidateRes);
@@ -157,12 +156,12 @@ namespace ao::rt
       _newerGroups.emplace_back(group);
     }
 
-    return makeError(Error::Code::NotSupported,
-                     std::format("Config group '{}' has version {}, which a newer version of Aobus wrote (this build "
-                                 "writes version {}); it is kept unchanged",
-                                 yaml::boundedErrorContext(group),
-                                 *versionRes,
-                                 currentVersion));
+    return makeFailure(Error::Code::NotSupported,
+                       "Config group '{}' has version {}, which a newer version of Aobus wrote (this build "
+                       "writes version {}); it is kept unchanged",
+                       yaml::boundedErrorContext(group),
+                       *versionRes,
+                       currentVersion);
   }
 
   Error ConfigStore::withGroupContext(Error error, std::string_view operation, std::string_view group)
@@ -195,17 +194,17 @@ namespace ao::rt
 
     if (fileEc)
     {
-      return makeError(
-        Error::Code::IoError,
-        std::format("Failed to inspect config file '{}': {}", utility::pathToUtf8(_filePath), fileEc.message()));
+      return makeFailure(Error::Code::IoError,
+                         "Failed to inspect config file '{}': {}",
+                         utility::pathToUtf8(_filePath),
+                         fileEc.message());
     }
 
     if (!fileExists)
     {
       if (_mode == OpenMode::ReadOnly)
       {
-        return makeError(
-          Error::Code::NotFound, std::format("Config file not found: {}", utility::pathToUtf8(_filePath)));
+        return makeFailure(Error::Code::NotFound, "Config file not found: {}", utility::pathToUtf8(_filePath));
       }
 
       _root.set_map(0);
@@ -217,7 +216,7 @@ namespace ao::rt
 
     if (!bufferRes)
     {
-      return std::unexpected{bufferRes.error()};
+      return makeFailure(bufferRes.error());
     }
 
     auto inputBuffer = std::move(*bufferRes);
@@ -225,16 +224,17 @@ namespace ao::rt
 
     if (auto const parsedRes = yaml::parseInPlace(root, inputBuffer, _yamlErrorState); !parsedRes)
     {
-      return makeError(
-        Error::Code::FormatRejected,
-        std::format("Failed to parse config file '{}': {}", utility::pathToUtf8(_filePath), parsedRes.error().message));
+      return makeFailure(parsedRes.error(),
+                         "Failed to parse config file '{}': {}",
+                         utility::pathToUtf8(_filePath),
+                         parsedRes.error().message);
     }
 
     if (!root.is_map(0))
     {
-      return makeError(
-        Error::Code::FormatRejected,
-        std::format("Config file '{}' does not contain a top-level mapping", utility::pathToUtf8(_filePath)));
+      return makeFailure(Error::Code::FormatRejected,
+                         "Config file '{}' does not contain a top-level mapping",
+                         utility::pathToUtf8(_filePath));
     }
 
     constexpr auto kNoFixedGroups = std::array<std::string_view, 0>{};
@@ -243,8 +243,7 @@ namespace ao::rt
           yaml::validateMapKeys(root.rootref(), kNoFixedGroups, "config document", yaml::UnknownKeyPolicy::Allow);
         !res)
     {
-      return makeError(Error::Code::FormatRejected,
-                       std::format("Config file '{}': {}", utility::pathToUtf8(_filePath), res.error().message));
+      return makeFailure(res.error(), "Config file '{}': {}", utility::pathToUtf8(_filePath), res.error().message);
     }
 
     _inputBuffer = std::move(inputBuffer);
@@ -259,7 +258,7 @@ namespace ao::rt
 
     if (auto const loadedRes = ensureLoaded(); !loadedRes)
     {
-      return std::unexpected{loadedRes.error()};
+      return makeFailure(loadedRes.error());
     }
 
     AO_INVARIANT(_root.is_map(0), "Successful ConfigStore initialization must establish a top-level mapping");
@@ -274,21 +273,21 @@ namespace ao::rt
     // over-depth tree before RapidYAML would invoke its fatal tree-error callback.
     if (!isWithinEmissionDepth(candidate.rootref(), 0))
     {
-      return makeError(
-        Error::Code::ValueTooLarge,
-        std::format(
-          "Config file '{}' exceeds the YAML depth limit of {}", utility::pathToUtf8(_filePath), kMaxConfigYamlDepth));
+      return makeFailure(Error::Code::ValueTooLarge,
+                         "Config file '{}' exceeds the YAML depth limit of {}",
+                         utility::pathToUtf8(_filePath),
+                         kMaxConfigYamlDepth);
     }
 
     auto yaml = ryml::emitrs_yaml<std::string>(candidate, ryml::EmitOptions{}.max_depth(kMaxConfigYamlDepth));
 
     if (_optMaxFileBytes && yaml.size() > *_optMaxFileBytes)
     {
-      return makeError(Error::Code::ValueTooLarge,
-                       std::format("Serialized config file '{}' is {} bytes; maximum allowed is {}",
-                                   utility::pathToUtf8(_filePath),
-                                   yaml.size(),
-                                   *_optMaxFileBytes));
+      return makeFailure(Error::Code::ValueTooLarge,
+                         "Serialized config file '{}' is {} bytes; maximum allowed is {}",
+                         utility::pathToUtf8(_filePath),
+                         yaml.size(),
+                         *_optMaxFileBytes);
     }
 
     return yaml;
@@ -312,7 +311,7 @@ namespace ao::rt
 
     if (!bytesRes)
     {
-      return std::unexpected{bytesRes.error()};
+      return makeFailure(bytesRes.error());
     }
 
     if (auto const writtenRes = utility::writeAtomically(_filePath, *bytesRes); !writtenRes)

@@ -19,9 +19,7 @@
 #include <winrt/base.h>
 
 #include <exception>
-#include <expected>
 #include <filesystem>
-#include <format>
 #include <memory>
 #include <new>
 #include <optional>
@@ -36,10 +34,7 @@ namespace ao::winui
 
     Error hresultError(std::string_view const operation, winrt::hresult_error const& error)
     {
-      return Error{
-        .code = Error::Code::InitFailed,
-        .message = std::format("{}: {}", operation, winrt::to_string(error.message())),
-      };
+      return makeError(Error::Code::InitFailed, "{}: {}", operation, winrt::to_string(error.message()));
     }
   } // namespace
 
@@ -75,7 +70,7 @@ namespace ao::winui
   {
     if (_started)
     {
-      return makeError(Error::Code::InvalidState, "The WinUI library window session has already been started");
+      return makeFailure(Error::Code::InvalidState, "The WinUI library window session has already been started");
     }
 
     _started = true;
@@ -93,7 +88,7 @@ namespace ao::winui
       if (!sessionRes)
       {
         retire();
-        return std::unexpected{sessionRes.error()};
+        return makeFailure(sessionRes.error());
       }
 
       _sessionPtr = std::move(*sessionRes);
@@ -105,7 +100,7 @@ namespace ao::winui
       if (!_window || !_sessionPtr)
       {
         retire();
-        return makeError(Error::Code::InvalidState, "The WinUI library window closed during startup");
+        return makeFailure(Error::Code::InvalidState, "The WinUI library window closed during startup");
       }
 
       if (auto activatedRes = activateMainWindowAdapters(); !activatedRes)
@@ -136,7 +131,7 @@ namespace ao::winui
     catch (winrt::hresult_error const& error)
     {
       retire();
-      return std::unexpected{hresultError("Failed to start the WinUI library window session", error)};
+      return makeFailure(hresultError("Failed to start the WinUI library window session", error));
     }
   }
 
@@ -161,7 +156,7 @@ namespace ao::winui
 
     if (!_window || !_sessionPtr)
     {
-      return makeError(Error::Code::InvalidState, "The WinUI library window session is only partially retired");
+      return makeFailure(Error::Code::InvalidState, "The WinUI library window session is only partially retired");
     }
 
     return prepareMainWindowForLibraryRestart();

@@ -29,7 +29,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <expected>
 #include <format>
 #include <functional>
 #include <limits>
@@ -61,7 +60,7 @@ namespace ao::library
     {
       if (value > kU16Max)
       {
-        detail::throwLibraryError(Error::Code::ValueTooLarge, std::format("{} {} exceeds uint16_t", label, value));
+        detail::throwLibraryError(Error::Code::ValueTooLarge, "{} {} exceeds uint16_t", label, value);
       }
 
       return static_cast<std::uint16_t>(value);
@@ -71,7 +70,7 @@ namespace ao::library
     {
       if (count > std::numeric_limits<std::uint16_t>::max() / elementSize)
       {
-        detail::throwLibraryError(Error::Code::ValueTooLarge, std::format("{} exceeds uint16_t", label));
+        detail::throwLibraryError(Error::Code::ValueTooLarge, "{} exceeds uint16_t", label);
       }
 
       return count * elementSize;
@@ -79,10 +78,10 @@ namespace ao::library
 
     [[noreturn]] void throwColdRecordTooLarge(std::string_view component)
     {
-      detail::throwLibraryError(
-        Error::Code::ValueTooLarge,
-        std::format(
-          "{} would make the padded cold Track record exceed {} bytes", component, kTrackColdRecordSizeLimit));
+      detail::throwLibraryError(Error::Code::ValueTooLarge,
+                                "{} would make the padded cold Track record exceed {} bytes",
+                                component,
+                                kTrackColdRecordSizeLimit);
     }
 
     // The size of a fixed prefix followed by count entries, when it fits a cold record.
@@ -105,12 +104,12 @@ namespace ao::library
 
       if (!uriRes)
       {
-        return std::unexpected{uriRes.error()};
+        return makeFailure(uriRes.error());
       }
 
       if (uriRes->value() != property.uri())
       {
-        return makeError(Error::Code::InvalidInput, "Track URI is not canonical");
+        return makeFailure(Error::Code::InvalidInput, "Track URI is not canonical");
       }
 
       if (auto const optSegment = property.segment(); optSegment)
@@ -119,18 +118,18 @@ namespace ao::library
             optSegment->startFrame > std::numeric_limits<std::uint64_t>::max() - optSegment->frameCount ||
             !segmentDuration(optSegment->frameCount, property.sampleRate()))
         {
-          return makeError(Error::Code::InvalidInput, "Invalid segment range, ordinal, sample rate, or duration");
+          return makeFailure(Error::Code::InvalidInput, "Invalid segment range, ordinal, sample rate, or duration");
         }
       }
 
       if (property.duration() < std::chrono::milliseconds::zero())
       {
-        return makeError(Error::Code::InvalidInput, "Track duration must not be negative");
+        return makeFailure(Error::Code::InvalidInput, "Track duration must not be negative");
       }
 
       if (property.duration() > TrackDuration::max())
       {
-        return makeError(Error::Code::ValueTooLarge, "Track duration exceeds the signed 32-bit millisecond range");
+        return makeFailure(Error::Code::ValueTooLarge, "Track duration exceeds the signed 32-bit millisecond range");
       }
 
       return {};
@@ -145,7 +144,7 @@ namespace ao::library
 
         if (!shapeRes)
         {
-          return std::unexpected{shapeRes.error()};
+          return makeFailure(shapeRes.error());
         }
 
         if (auto textRes = detail::validateLibraryText(shapeRes->name, std::format("Credit entry {} name", index));
@@ -203,8 +202,7 @@ namespace ao::library
 
       if (!optText)
       {
-        detail::throwLibraryError(
-          Error::Code::InvalidInput, std::format("Track references unpublished dictionary ID {}", id.raw()));
+        detail::throwLibraryError(Error::Code::InvalidInput, "Track references unpublished dictionary ID {}", id.raw());
       }
 
       return *optText;
@@ -216,7 +214,7 @@ namespace ao::library
     }
     catch (detail::LibraryException const& error)
     {
-      return std::unexpected{error.error()};
+      return makeFailure(error.error());
     }
   }
 
@@ -643,7 +641,7 @@ namespace ao::library
 
       if (!titleLengthRes)
       {
-        return std::unexpected{titleLengthRes.error()};
+        return makeFailure(titleLengthRes.error());
       }
 
       checkedUint16(*titleLengthRes, "Hot title length");
@@ -671,7 +669,7 @@ namespace ao::library
 
         if (!normalizedRes)
         {
-          return std::unexpected{normalizedRes.error()};
+          return makeFailure(normalizedRes.error());
         }
 
         normalizedTags.insert(std::move(*normalizedRes));
@@ -682,7 +680,7 @@ namespace ao::library
     }
     catch (detail::LibraryException const& error)
     {
-      return std::unexpected{error.error()};
+      return makeFailure(error.error());
     }
   }
 
@@ -692,14 +690,14 @@ namespace ao::library
 
     if (auto propertyRes = validateColdProperties(_propertyBuilder); !propertyRes)
     {
-      return std::unexpected{propertyRes.error()};
+      return makeFailure(propertyRes.error());
     }
 
     auto const& metadata = _metadataBuilder;
 
     if (!metadata._recordingDate.isValid())
     {
-      return makeError(Error::Code::InvalidInput, "Track recording date is invalid");
+      return makeFailure(Error::Code::InvalidInput, "Track recording date is invalid");
     }
 
     for (auto const& [value, context] : {
@@ -709,7 +707,7 @@ namespace ao::library
     {
       if (auto textRes = detail::validateLibraryText(value, context); !textRes)
       {
-        return std::unexpected{textRes.error()};
+        return makeFailure(textRes.error());
       }
     }
 
@@ -728,19 +726,19 @@ namespace ao::library
 
       if (!normalizedKeyRes)
       {
-        return std::unexpected{normalizedKeyRes.error()};
+        return makeFailure(normalizedKeyRes.error());
       }
 
       if (!normalizedKeys.insert(std::move(*normalizedKeyRes)).second)
       {
-        return makeError(Error::Code::InvalidInput, "Custom metadata keys must be unique after NFC normalization");
+        return makeFailure(Error::Code::InvalidInput, "Custom metadata keys must be unique after NFC normalization");
       }
 
       auto const valueLengthRes = detail::normalizedLibraryTextSize(value, "Custom metadata value");
 
       if (!valueLengthRes)
       {
-        return std::unexpected{valueLengthRes.error()};
+        return makeFailure(valueLengthRes.error());
       }
 
       customValueSize += *valueLengthRes;
@@ -811,7 +809,7 @@ namespace ao::library
     }
     catch (detail::LibraryException const& error)
     {
-      return std::unexpected{error.error()};
+      return makeFailure(error.error());
     }
   }
 
@@ -1161,12 +1159,12 @@ namespace ao::library
   {
     if (auto validationRes = validateHotSerializable(); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     if (auto validationRes = validateColdSerializable(); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return detail::TrackPreparation::stageValidated(*this, transaction, resources).finish();
@@ -1176,7 +1174,7 @@ namespace ao::library
   {
     if (auto validationRes = validateHotSerializable(); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return detail::TrackPreparation::stageHotValidated(*this, transaction).finish();
@@ -1187,7 +1185,7 @@ namespace ao::library
   {
     if (auto validationRes = validateColdSerializable(); !validationRes)
     {
-      return std::unexpected{validationRes.error()};
+      return makeFailure(validationRes.error());
     }
 
     return detail::TrackPreparation::stageColdValidated(*this, transaction, resources).finish();

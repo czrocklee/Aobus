@@ -8,7 +8,6 @@
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 
-#include <expected>
 #include <utility>
 
 namespace ao::winui
@@ -34,7 +33,7 @@ namespace ao::winui
 
     if (!bridgeRes)
     {
-      return std::unexpected{std::move(bridgeRes.error())};
+      return makeFailure(std::move(bridgeRes.error()));
     }
 
     _smtcPtr = std::move(*bridgeRes);

@@ -36,7 +36,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <limits>
 #include <ranges>
 #include <span>
@@ -392,7 +391,7 @@ namespace ao::library::test
 
       if (!res)
       {
-        return std::unexpected{res.error()};
+        return makeFailure(res.error());
       }
 
       return std::move(res->second);
