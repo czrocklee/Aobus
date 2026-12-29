@@ -18,6 +18,16 @@ On Windows, the music root must be an ordinary local drive path such as `C:\Musi
 
 Specify exactly one complete command, such as `list create` or `list.create`. Put dotted options after the command (`list create --list.create.name=Alpha`). Both `--list.create.name=Alpha` and `list --create.name=Alpha` are usage errors. Selecting multiple commands in one invocation is also a usage error, even with `++` between them. In either case, the CLI rejects the invocation before running any command.
 
+## Opening and creating a library
+
+Only `init` without `--dry-run` creates a library. It initializes empty storage at `<root>/.aobus/library` without scanning the music folder. Repeating `init` preserves the library ID and contents. Run `scan` separately to index the folder, `track create` to add individual files, or `lib import` to load a backup.
+
+`init --dry-run` checks whether initialization is needed and whether a writer is active, without creating the music folder or initializing storage. If another session holds the writer lease, both `init` and `init --dry-run` exit `1` without a status report, even for an existing library.
+
+A preview does not reserve the destination or guarantee that creation will succeed. If resolving `..` would require creating a missing directory first, use a direct path instead. Opening nonempty data can create or update [lock files](../library/storage/database.md#environment), even during a preview.
+
+All other library operations, including scans, imports, queries, verification, edits, exports and previews, require an existing schema. A missing database, zero-length data file or empty catalog causes exit `1` with no payload. Export leaves its destination untouched in these cases. An initialized library with no Tracks is valid and can replace a backup. Help and version do not open storage.
+
 ## Command inventory
 
 | Command                    | Arguments and options                                                                                                             |
@@ -122,6 +132,7 @@ Mutation and administrative document shapes:
 
 | Command                          | Top-level fields                                                                                                                                                                               |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init`                           | `action` (`init`), `dryRun`, `status` (`would-initialize`, `initialized` or `already-initialized`)                                                                                             |
 | `scan`                           | `dryRun, new, changed, missingSegments, moved, missing, unchanged, errors, warnings, spellingChanged`; dry-run adds `items[{type, uri, oldUri?, message?}]`                                    |
 | `track create`                   | `action, dryRun, trackId?, trackIds, uri, title, artist`                                                                                                                                       |
 | `track update`                   | `dryRun, matched, updated, trackIds, changes, tagChanges?`                                                                                                                                     |
@@ -163,14 +174,16 @@ Field-level notes for structured reports:
 
 ### Plain scan/status text
 
-`scan` and `init` emit the summary line:
+`init` prints `Library initialized.` on creation. A preview that would create a library prints `Would initialize library.` On success, both modes print `Library already initialized.` for an existing library.
+
+`scan` emits the summary line:
 
 ```text
 new N  changed C  moved R  missing M  unchanged U  errors E  missing-segments S  warnings W  spelling-changed P
 ```
 
 - Plain `scan --dry-run` prints one line per non-unchanged item (and any `unchanged` item carrying a diagnostic), formatting relinks as `moved {oldUri} -> {uri}` or `spelling-changed {oldUri} -> {uri}` followed by any diagnostic message. Structured dry-run items populate `oldUri` only when `type` is `moved` or `spelling-changed`. See [scan and identity](../../system/library/scan-and-identity.md) for filename and directory spelling classification.
-- Non-dry-run `scan` and `init` write `warning: {uri}: {message}` to stderr for each notice in both plain and structured modes; warnings alone keep exit status `0`. Plain mode appends post-apply counts (`Skipped ...`, `Relinked N files` combining moves and spelling updates, `N missing files need review`, `N items failed to apply`, and the deferred-fingerprinting reminder when `--defer-fingerprint` is set), while structured output emits only the plan document before apply. Any apply failure writes `scan apply failed: ...` to stderr and normally exits `1` (see [output failures](#streams-and-exit-codes)).
+- Non-dry-run `scan` writes `warning: {uri}: {message}` to stderr for each notice in both plain and structured modes; warnings alone keep exit status `0`. Plain mode appends post-apply counts (`Skipped ...`, `Relinked N files` combining moves and spelling updates, `N missing files need review`, `N items failed to apply`, and the deferred-fingerprinting reminder when `--defer-fingerprint` is set), while structured output emits only the plan document before apply. Any apply failure writes `scan apply failed: ...` to stderr and normally exits `1` (see [output failures](#streams-and-exit-codes)).
 - `lib fingerprint --pending` prints `fingerprinted N  skipped N  failed N`. `--verify` prints status and URI, stored identity (when present), observed identity, and either `confirmation: <token>` on an actionable preview or ` (updated)` on the status line after a confirmed write.
 - `tag list` sorts by descending frequency then ascending name; `tag show` returns the tag intersection across selected tracks. Both include the empty-name tag when present. Plain `tag list`, `tag show`, non-raw `track dump`, and tag-edit receipts from `tag add`, `tag remove`, and `track update` render tag names with the [shared tag display format](../../system/presentation/authoring.md) (`#""` for the empty tag).
 - Plain `lib import` states whether the run is a preview and prints payload version, payload mode, target scope, track/list create-update-delete counts, ignored dangling references, and kept invalid filters (including zero counts).
@@ -190,7 +203,7 @@ Command-specific exit codes assume the CLI can encode the result, write it to st
 
 JSON and YAML require UTF-8. The CLI rejects an unencodable document rather than substituting bytes in a path. The diagnostic gives the byte offset and a short escaped excerpt, not a literal filename. For JSON Lines, the CLI stops at the first unencodable record and flushes any earlier records before reporting the error. Check the exit code before using the result.
 
-Exit `1` does not guarantee rollback. Besides partial scans, an export may already have replaced its destination before stdout fails. Exports do not advance the library revision.
+Exit `1` does not guarantee rollback. Before stdout fails, `init` may already have created the library or an export may already have replaced its destination. Neither operation advances the library revision.
 
 ## Validation rules
 
@@ -199,10 +212,10 @@ Exit `1` does not guarantee rollback. Besides partial scans, an export may alrea
 - `list add` and `list remove` require a List whose complete local filter is one positive tag predicate; compound, negated, or non-tag filters fail. `list remove` removes the global tag from target tracks and forgets their saved positions in that List.
 - `list order` subcommands (`move`, `reset`, `forget-hidden`) reject `--dry-run` as a parse error, fail with `InvalidState` (exit `1`) while the List's own or any ancestor's stored filter is invalid, and map runtime `Stale` to `Conflict` and `Unavailable`/`Busy` to `InvalidState` without emitting a success document or advancing library revision. `move` preserves selected relative order before `--before` (or moves to the bottom when omitted); `reset` forgets all saved positions in the List (`selectedTrackIds: []`); `forget-hidden` forgets only positions outside current effective membership (`selectedTrackIds: []`). `status` is `applied` or `no-op`.
 - `lib verify` lists `Changed`, `MissingSegments`, `Moved`, `SpellingChanged`, `Missing`, `Error`, `Notice`, and any item with a diagnostic, but exits `1` only for `Missing` or `Error`.
-- `lib fingerprint --verify` requires an existing library (never initializes one). If the library is missing, first run `aobus -C . scan` from the music root. Previews exit `0` even on `mismatch` or `pending`; stale or inapplicable confirmations (including confirming an already matching file) exit `1` without a success document. See [scan and identity](../../system/library/scan-and-identity.md) for adoption rules.
+- `lib fingerprint --verify` previews exit `0` even on `mismatch` or `pending`; stale or inapplicable confirmations (including confirming an already matching file) exit `1` without a success document. See [scan and identity](../../system/library/scan-and-identity.md) for adoption rules.
 - `lib relink` lists only unresolved missing/new audio-identity candidates (excluding `spelling-changed` and already matched `moved` items, which `scan` applies). Committed `lib relink` writes item warnings to stderr and exits `0`. If a scan already imported the destination as a separate Track, `lib relink` cannot merge the two records. Without a stored signature, identify the audio independently before restoring the old path. A scan covers the whole root and may import other moved files as new Tracks. Follow the [recovery steps](../../user/manage-library.md#recover-a-move-without-a-stored-fingerprint) before scanning or recording fingerprints.
 - `lib resource export` resolves cover bytes without the interactive size ceiling, creates no parent directories, and replaces an existing destination atomically only after full content is available. A missing or unavailable resource or a pre-replacement I/O error leaves the destination unchanged.
-- Committing `lib import --mode restore` requires `--confirm-destructive-restore` (`--dry-run` and `merge` do not). Import apply fails if the YAML file or target library identity/revision changed after preview preparation. Preview and apply warn on stderr about [legacy non-UTF-8 Track paths](../library/format/yaml.md#library-uri) in imported Tracks or resolved `list-only` order entries. Ignored dangling references do not trigger this warning.
+- Committing `lib import --mode restore` requires `--confirm-destructive-restore` (`--dry-run` and `merge` do not). A committed import prepares its own plan and rejects changes to the YAML file or the target library identity or revision between preparation and application within that invocation. Preview and apply warn on stderr about [legacy non-UTF-8 Track paths](../library/format/yaml.md#library-uri) in imported Tracks or resolved `list-only` order entries. Ignored dangling references do not trigger this warning.
 
 ## Compatibility and versioning
 

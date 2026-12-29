@@ -1215,7 +1215,7 @@ namespace ao::cli
       }
 
       auto const res =
-        cli.runTask(cli.existingLibraryJobs().verifyAudioFingerprintAsync(std::move(uri), std::move(optConfirmation)));
+        cli.runTask(cli.core().libraryJobs().verifyAudioFingerprintAsync(std::move(uri), std::move(optConfirmation)));
 
       if (!res)
       {

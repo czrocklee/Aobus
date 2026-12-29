@@ -25,11 +25,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"tag", "add", "fav", "1"});
+    auto result = fixture.run({"tag", "add", "fav", "1"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "added tag: fav to 1 track(s)"));
 
@@ -63,11 +61,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"tag", "add", "fav", "1", "2"});
+    auto result = fixture.run({"tag", "add", "fav", "1", "2"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "added tag: fav to 2 track(s)"));
 
@@ -225,11 +221,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"-O", "json", "tag", "add", "--dry-run", "Favorite", "1"});
+    auto result = fixture.run({"-O", "json", "tag", "add", "--dry-run", "Favorite", "1"});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     CHECK(yaml::scalarView(tree.rootref()["dryRun"]) == "true");
@@ -273,11 +267,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"-O", "json", "tag", "add", "fav", "--filter", "$title ~ \"Test\""});
+    auto result = fixture.run({"-O", "json", "tag", "add", "fav", "--filter", "$title ~ \"Test\""});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     REQUIRE(tree.rootref()["trackIds"].num_children() == 1);
@@ -317,13 +309,11 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.initializeAndScan();
 
     auto const noMatch = std::string{"$year > 2030"};
 
-    result = fixture.run({"tag", "add", "fav", "--filter", noMatch});
+    auto result = fixture.run({"tag", "add", "fav", "--filter", noMatch});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "added tag: fav to 0 track(s)"));

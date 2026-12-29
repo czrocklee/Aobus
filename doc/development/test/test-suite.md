@@ -37,8 +37,8 @@ bazel test --config=release //:tests
   `//frontend/macos-appkit:appkit_cli_test` headlessly on macOS. The
   [AppKit GUI scenarios](../macos.md#appkit-smoke-scenarios) are opt-in.
 - **Frontend and system-media tests** cover `//frontend/cli:cli_test`, `//frontend/tui:tui_test`,
-  `//frontend/cli:output_process_test` (broken pipes, POSIX descriptors and file size limits,
-  and non-UTF-8 paths on Linux), and
+  `//frontend/cli:output_process_test` (JSON initialization receipts, broken pipes,
+  POSIX descriptors, file locks and file size limits, and non-UTF-8 paths on Linux), and
   `//frontend/tui:library_startup_test` (real processes, with interactive PTY cases on POSIX).
   `//app/systemmedia:systemmedia_test` runs MPRIS adapter contracts and real-TUI PTY/private-bus
   cases together in one Linux wrapper, normally, under ASan, and under TSan.

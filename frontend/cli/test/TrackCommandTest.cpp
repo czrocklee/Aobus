@@ -104,11 +104,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({
+    auto result = fixture.run({
       "track",
       "show",
       "--filter",
@@ -252,15 +250,24 @@ namespace ao::cli::test
     checkPage(kMax, 0, {}, "");
   }
 
+  TEST_CASE("CLI - track create and its preview leave a fresh root uninitialized")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "track.flac");
+
+    checkDomainFailure(fixture.run({"track", "create", "track.flac", "--dry-run"}), "no existing library");
+    REQUIRE_FALSE(std::filesystem::exists(fixture.root() / ".aobus"));
+    checkDomainFailure(fixture.run({"track", "create", "track.flac"}), "no existing library");
+    CHECK_FALSE(std::filesystem::exists(fixture.root() / ".aobus"));
+  }
+
   TEST_CASE("CLI - track create imports one file")
   {
     auto const fixture = CliFixture{};
-
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.initialize();
 
     fixture.copyAudio("basic_metadata.flac", "created.flac");
-    result = fixture.run({"track", "create", (fixture.root() / "created.flac").string()});
+    auto result = fixture.run({"track", "create", (fixture.root() / "created.flac").string()});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "added track:"));
@@ -273,7 +280,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - track create reports every CUE segment id and show retains sparse ordinals")
   {
     auto const fixture = CliFixture{};
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initialize();
     fixture.copyAudio("basic_metadata.flac", "image.flac");
 
     {
@@ -333,11 +340,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"track", "delete", "1"});
+    auto result = fixture.run({"track", "delete", "1"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "deleted track: 1"));
 
@@ -358,11 +363,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"track", "update", "1", "--title", "Renamed"});
+    auto result = fixture.run({"track", "update", "1", "--title", "Renamed"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
@@ -524,11 +527,10 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"-O", "json", "track", "update", "--filter", "$title ~ \"Title\"", "--artist", "Unified"});
+    auto result =
+      fixture.run({"-O", "json", "track", "update", "--filter", "$title ~ \"Title\"", "--artist", "Unified"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     requireJsonLineParses(result.out);
@@ -696,11 +698,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"track", "update", "1", "--set", "mood=bright", "--set", "energy=high"});
+    auto result = fixture.run({"track", "update", "1", "--set", "mood=bright", "--set", "energy=high"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
@@ -1083,6 +1083,7 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
+    fixture.initialize();
 
     auto result = fixture.run({"-O", "json", "track", "create", "--dry-run", "track.flac"});
     REQUIRE(result.status == 0);
@@ -1171,10 +1172,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - missing track dump id reports an error for every dump format")
   {
     auto const fixture = CliFixture{};
-    fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto const result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.addTrack(library::test::TrackSpec{.uri = "track.flac"});
 
     checkDomainFailure(fixture.run({"track", "dump", "--id", "999"}), "track not found: 999");
     checkDomainFailure(fixture.run({"track", "dump", "--id", "999", "--raw"}), "track not found: 999");
@@ -1216,10 +1214,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - track domain failures use stderr and exit non-zero")
   {
     auto const fixture = CliFixture{};
-    fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto const result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.addTrack(library::test::TrackSpec{.uri = "track.flac"});
 
     checkDomainFailure(fixture.run({"track", "show", "--filter", "("}), "filter error:");
     checkDomainFailure(fixture.run({"track", "show", "--filter", "$missingField = 1"}), "filter error:");

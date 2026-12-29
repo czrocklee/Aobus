@@ -78,6 +78,12 @@ namespace ao::cli::test
       std::string_view{"Windows namespace paths are not supported for the library root"};
     constexpr auto kInvalidRootError = std::string_view{"invalid library root"};
 
+    void checkRejectedRoot(CliFixture const& fixture, std::string const& root, std::string_view error)
+    {
+      checkDomainFailure(runArgs({"aobus", "-C", root, "init"}, fixture.cacheDirectory()), error);
+      checkDomainFailure(runArgs({"aobus", "-C", root, "lib", "show"}, fixture.cacheDirectory()), error);
+    }
+
     void requireVolumeGuidLookup(BOOL success, char const* operation)
     {
       if (success == FALSE)
@@ -251,7 +257,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - an immediate stdout write failure is not a successful query")
   {
     auto const fixture = CliFixture{};
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initialize();
     auto readOnly = std::stringbuf{std::ios::in};
     auto const result = fixture.run({"-Oyaml", "lib", "stats"}, &readOnly);
     CHECK(result.status == 1);
@@ -259,11 +265,27 @@ namespace ao::cli::test
     CHECK(contains(result.err, "stdout"));
   }
 
+  TEST_CASE("CLI - init leaves a valid empty library when stdout flush fails")
+  {
+    auto const fixture = CliFixture{};
+    auto const result = runWithFailedFlush(fixture, {"init"});
+    CHECK_FALSE(result.out.empty());
+    CHECK(result.status == 1);
+    CHECK(contains(result.err, "stdout"));
+    CHECK_FALSE(contains(result.err, "committed"));
+
+    auto const stats = fixture.run({"lib", "stats"});
+    REQUIRE(stats.status == 0);
+    CHECK(contains(stats.out, "tracks: 0"));
+    CHECK(contains(stats.out, "lists: 0"));
+    CHECK(storedRevision(fixture) == 0);
+  }
+
   TEST_CASE("CLI - a failed stdout flush distinguishes a committed edit from a preview or no-op")
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
     auto const before = storedRevision(fixture);
     REQUIRE(before != 0);
 
@@ -295,6 +317,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - lib export replaces the backup without a library commit when stdout flush fails")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
     auto const path = fixture.root() / "backup.yaml";
     auto const created = fixture.run({"list", "create", "--name", "Original"});
     REQUIRE(created.status == 0);
@@ -337,7 +360,7 @@ namespace ao::cli::test
     };
 
     auto buffer = EditOnFlush{};
-    REQUIRE(buffer.fixture.run({"init"}).status == 0);
+    buffer.fixture.initialize();
     auto const result = buffer.fixture.run({"list", "create", "--name", "First"}, &buffer);
     REQUIRE(buffer.optEdit);
     REQUIRE(buffer.optEdit->status == 0);
@@ -355,6 +378,7 @@ namespace ao::cli::test
     {
       CAPTURE(output == &readOnly);
       auto const fixture = CliFixture{};
+      fixture.initialize();
       fixture.copyAudio("basic_metadata.flac", "good.flac");
       std::ofstream{fixture.root() / "bad.flac"} << "not FLAC";
       auto const result = fixture.run({"-Ojson", "scan"}, output);
@@ -415,6 +439,7 @@ namespace ao::cli::test
     SECTION("An argument after the literal boundary remains an import path")
     {
       auto const fixture = CliFixture{};
+      fixture.initialize();
       auto const literal = fixture.run({"lib", "import", "--", "--help-all"});
       CHECK(literal.status != 0);
       CHECK(contains(literal.err, "Failed to read '--help-all'"));
@@ -437,7 +462,7 @@ namespace ao::cli::test
     for (auto const* const group : {"track", "list", "tag", "lib"})
     {
       auto const result = fixture.run({group});
-      CHECK(result.status != 0);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::RequiredError));
       CHECK(result.out.empty());
     }
   }
@@ -547,6 +572,7 @@ namespace ao::cli::test
     }
 
     CHECK(fs::is_empty(fixture.root()));
+    fixture.initialize();
     REQUIRE(fixture.run({"list.create", "/list.create.name:A:B", "/create.d:A=B"}).status == 0);
     checkOnlyList(fixture, "A:B", "A=B");
   }
@@ -576,6 +602,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - short options keep a literal equals sign alongside dotted aliases")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
     REQUIRE(fixture.run({"list.create", "--list.create.n=Alias", "-d="}).status == 0);
     checkOnlyList(fixture, "Alias", "=");
   }
@@ -624,20 +651,40 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.initializeAndScan();
 
     auto const other = ao::test::TempDir{};
     auto const currentPath = CurrentPathGuard{other.path()};
 
-    result = runArgs({"aobus", "track", "show", "--root", fixture.root().string()}, fixture.cacheDirectory());
+    auto const result =
+      runArgs({"aobus", "track", "show", "--root", fixture.root().string()}, fixture.cacheDirectory());
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "Test Title"));
   }
 
-  TEST_CASE("CLI - rejects an empty root flag without initializing storage")
+  TEST_CASE("CLI - missing library diagnostics identify the selected music root")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", fs::path{"Old Music"}};
+    auto const result = runArgs({"aobus", "lib", "show"}, fixture.cacheDirectory());
+    checkDomainFailure(result, "no existing library");
+    CHECK(contains(result.err, fixture.root().filename().string()));
+    CHECK(contains(result.err, "Old Music\""));
+    CHECK(contains(result.err, "-C or AOBUS_ROOT"));
+
+#ifndef _WIN32
+    auto const explicitRoot = runArgs({"aobus", "-C", "New\nMusic", "lib", "show"}, fixture.cacheDirectory());
+    checkDomainFailure(explicitRoot, "no existing library");
+    CHECK(contains(explicitRoot.err, R"(New\nMusic)"));
+    CHECK_FALSE(contains(explicitRoot.err, "Old Music"));
+#endif
+
+    CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - an empty root flag never falls back to the current directory or environment")
   {
     auto const fixture = CliFixture{};
     auto const envFixture = CliFixture{};
@@ -656,8 +703,18 @@ namespace ao::cli::test
     auto const env = EnvVarGuard{"AOBUS_ROOT", optEnvRoot};
     auto const result = runArgs({"aobus", "-C", "", "init"}, fixture.cacheDirectory());
     checkDomainFailure(result, "the library root must not be empty");
-    CHECK(fs::is_empty(fixture.root()));
-    CHECK(fs::is_empty(envFixture.root()));
+    REQUIRE(fs::is_empty(fixture.root()));
+    REQUIRE(fs::is_empty(envFixture.root()));
+
+    fixture.initialize();
+
+    if (optEnvRoot)
+    {
+      envFixture.initialize();
+    }
+
+    checkDomainFailure(
+      runArgs({"aobus", "-C", "", "lib", "show"}, fixture.cacheDirectory()), "the library root must not be empty");
   }
 
   TEST_CASE("CLI - uses the current directory without a nonempty environment root")
@@ -719,15 +776,17 @@ namespace ao::cli::test
       rejectedRoot = fs::path{LR"(\\.\)" + root.native()};
     }
 
-    auto const result = runArgs({"aobus", "-C", utility::pathToUtf8(rejectedRoot), "init"}, fixture.cacheDirectory());
-    checkDomainFailure(result, kNamespaceRootError);
+    checkRejectedRoot(fixture, utility::pathToUtf8(rejectedRoot), kNamespaceRootError);
     CHECK(fs::is_empty(root));
 
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     auto const ordinary = runArgs({"aobus", "-C", utility::pathToUtf8(root), "init"}, fixture.cacheDirectory());
     REQUIRE(ordinary.status == 0);
     CHECK(ordinary.err.empty());
-    CHECK(contains(ordinary.out, "new 1"));
+    auto const scanned = runArgs({"aobus", "-C", utility::pathToUtf8(root), "scan"}, fixture.cacheDirectory());
+    REQUIRE(scanned.status == 0);
+    CHECK(scanned.err.empty());
+    CHECK(contains(scanned.out, "new 1"));
   }
 
   TEST_CASE("CLI - rejects relative Windows library roots from a namespace current directory")
@@ -752,7 +811,7 @@ namespace ao::cli::test
     REQUIRE(fs::current_path().native() == cwd.native());
     auto const noRoot = EnvVarGuard{"AOBUS_ROOT", std::nullopt};
 
-    checkDomainFailure(runArgs({"aobus", "-C", ".", "init"}, fixture.cacheDirectory()), kNamespaceRootError);
+    checkRejectedRoot(fixture, ".", kNamespaceRootError);
     REQUIRE(fs::is_empty(root));
     checkDomainFailure(runArgs({"aobus", "init"}, fixture.cacheDirectory()), kNamespaceRootError);
     REQUIRE(fs::is_empty(root));
@@ -781,9 +840,7 @@ namespace ao::cli::test
       auto const driveRelative = fs::path{root.root_name().native() + L"library"};
       // If admission regresses, even this drive-relative input must stay in the fixture.
       REQUIRE(fs::equivalent(fs::absolute(driveRelative), library));
-      auto const result =
-        runArgs({"aobus", "-C", utility::pathToUtf8(driveRelative), "init"}, fixture.cacheDirectory());
-      checkDomainFailure(result, kInvalidRootError);
+      checkRejectedRoot(fixture, utility::pathToUtf8(driveRelative), kInvalidRootError);
     }
 
     SECTION("A root with an ambiguous final component")
@@ -791,8 +848,7 @@ namespace ao::cli::test
       for (auto const* supplied : {"library.", "library "})
       {
         CAPTURE(supplied);
-        auto const result = runArgs({"aobus", "-C", supplied, "init"}, fixture.cacheDirectory());
-        checkDomainFailure(result, kInvalidRootError);
+        checkRejectedRoot(fixture, supplied, kInvalidRootError);
         REQUIRE(fs::is_empty(library));
         REQUIRE(std::distance(fs::directory_iterator{root}, fs::directory_iterator{}) == 1);
       }
@@ -812,6 +868,7 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const& root = fixture.root();
     requireDosFixture(root);
+    fixture.initialize();
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     auto const media = fs::path{LR"(\\?\)" + (root / "track.flac").native()};
     auto const rootText = utility::pathToUtf8(root);
@@ -837,6 +894,7 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const& root = fixture.root();
+    fixture.initialize();
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     auto media = fs::path{};
     auto error = std::string_view{};
@@ -871,17 +929,15 @@ namespace ao::cli::test
   {
     auto const envFixture = CliFixture{};
     envFixture.copyAudio("basic_metadata.flac", "env.flac");
-    auto result = envFixture.run({"init"});
-    REQUIRE(result.status == 0);
+    envFixture.initializeAndScan();
 
     auto const flagFixture = CliFixture{};
     flagFixture.copyAudio("hires.flac", "flag.flac");
-    result = flagFixture.run({"init"});
-    REQUIRE(result.status == 0);
+    flagFixture.initializeAndScan();
 
     auto const env = EnvVarGuard{"AOBUS_ROOT", envFixture.root()};
 
-    result = runArgs({"aobus", "track", "show"}, envFixture.cacheDirectory());
+    auto result = runArgs({"aobus", "track", "show"}, envFixture.cacheDirectory());
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Test Title"));
     CHECK_FALSE(contains(result.out, "HiRes Title"));

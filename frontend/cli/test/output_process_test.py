@@ -1,4 +1,4 @@
-"""Exercise CLI delivery failures that require real process descriptors and signals."""
+"""Exercise CLI JSON receipts and failures involving process descriptors, locks and signals."""
 
 import json
 import os
@@ -13,6 +13,7 @@ from pathlib import Path
 from python.runfiles import runfiles
 
 if os.name == "posix":
+    import fcntl
     import resource
 
 
@@ -25,18 +26,19 @@ class OutputProcessTest(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=os.environ["TEST_TMPDIR"]))).resolve()
         cache = str(self.root / "cache")
         self.env = dict(os.environ, XDG_CACHE_HOME=cache, LOCALAPPDATA=cache)
-        self.command = [binary, "-C", str(self.root), "-Ojson"]
+        self.binary = binary
         self.cli("init").check_returncode()
 
     def cli(
         self,
         *args: str,
+        root: Path | None = None,
         stdout: int = subprocess.PIPE,
         stderr: int = subprocess.PIPE,
         before_exec: Callable[[], None] | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(
-            [*self.command, *args],
+            [self.binary, "-C", str(root or self.root), "-Ojson", *args],
             stdout=stdout,
             stderr=stderr,
             env=self.env,
@@ -44,18 +46,24 @@ class OutputProcessTest(unittest.TestCase):
             timeout=10,
         )
 
-    def assert_committed(self, result: subprocess.CompletedProcess[bytes]) -> None:
+    def assert_committed(self, result: subprocess.CompletedProcess[bytes], *, root: Path | None = None) -> None:
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn(b"committed through revision 1", result.stderr)
-        stored = self.cli("list", "show")
+        stored = self.cli("list", "show", root=root)
         stored.check_returncode()
         self.assertEqual([row["name"] for row in json.loads(stored.stdout)["lists"]], ["Recorded"])
 
-    def test_broken_pipe_after_commit(self) -> None:
+    def test_broken_pipe_distinguishes_initialization_from_a_committed_edit(self) -> None:
+        root = self.root / "new"
         reader, writer = os.pipe()
         os.close(reader)
         with os.fdopen(writer, "wb") as pipe:
-            self.assert_committed(self.cli("list", "create", "--name", "Recorded", stdout=pipe.fileno()))
+            result = self.cli("init", root=root, stdout=pipe.fileno())
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn(b"stdout", result.stderr)
+            self.assertNotIn(b"committed", result.stderr)
+            edit = self.cli("list", "create", "--name", "Recorded", root=root, stdout=pipe.fileno())
+            self.assert_committed(edit, root=root)
 
     @unittest.skipUnless(os.name == "posix", "POSIX file size limit")
     def test_stdout_file_limit_after_commit(self) -> None:
@@ -72,6 +80,64 @@ class OutputProcessTest(unittest.TestCase):
                 before_exec=lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit)),
             )
         self.assert_committed(result)
+
+    def test_init_json_receipts_for_a_missing_root(self) -> None:
+        root = self.root / "new music"
+
+        def check(status: str, *, dry_run: bool) -> None:
+            result = self.cli("init", "--dry-run", root=root) if dry_run else self.cli("init", root=root)
+            result.check_returncode()
+            self.assertEqual(result.stderr, b"")
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt, {"action": "init", "dryRun": dry_run, "status": status})
+            self.assertIs(receipt["dryRun"], dry_run)
+
+        check("would-initialize", dry_run=True)
+        self.assertFalse(root.exists())
+        check("initialized", dry_run=False)
+        check("already-initialized", dry_run=True)
+        check("already-initialized", dry_run=False)
+        self.cli("lib", "show", root=root).check_returncode()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file locks")
+    def test_init_respects_a_writer_even_before_schema_creation(self) -> None:
+        root = self.root / "new"
+        database = root / ".aobus" / "library"
+        database.mkdir(parents=True)
+        with (database / ".aobus-writer.lock").open("wb") as writer:
+            fcntl.flock(writer, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            for args in (("init", "--dry-run"), ("init",)):
+                with self.subTest(args=args):
+                    result = self.cli(*args, root=root)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(b"already has a writable process", result.stderr)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertFalse((database / "data.mdb").exists())
+        retry = self.cli("init", root=root)
+        retry.check_returncode()
+        self.assertEqual(json.loads(retry.stdout), {"action": "init", "dryRun": False, "status": "initialized"})
+
+    @unittest.skipUnless(os.name == "posix", "POSIX file locks")
+    def test_replacement_does_not_trigger_missing_library_advice(self) -> None:
+        database = self.root / ".aobus" / "library"
+        data = database / "data.mdb"
+        with (database / ".aobus-open.lock").open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            saved = data.rename(self.root / "saved.mdb")
+            for args in (("init", "--dry-run"), ("init",), ("scan", "--dry-run")):
+                with self.subTest(args=args):
+                    result = self.cli(*args)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(b"being upgraded or rolled back", result.stderr)
+                    self.assertNotIn(b"aobus -C . init", result.stderr)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertFalse(data.exists())
+            saved.rename(data)
+        preview = self.cli("init", "--dry-run")
+        preview.check_returncode()
+        self.assertEqual(
+            json.loads(preview.stdout), {"action": "init", "dryRun": True, "status": "already-initialized"}
+        )
 
     def legacy_backup(self) -> Path:
         backup = self.root / "legacy.yaml"

@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <initializer_list>
 #include <set>
 #include <string>
@@ -74,10 +75,20 @@ namespace ao::cli::test
     CHECK(unavailableRes.error().message == "Library is busy");
   }
 
+  TEST_CASE("CLI - list create and its preview leave a fresh root uninitialized")
+  {
+    auto const fixture = CliFixture{};
+
+    checkDomainFailure(fixture.run({"list", "create", "--name", "Playlist", "--dry-run"}), "no existing library");
+    REQUIRE(std::filesystem::is_empty(fixture.root()));
+    checkDomainFailure(fixture.run({"list", "create", "--name", "Playlist"}), "no existing library");
+    CHECK(std::filesystem::is_empty(fixture.root()));
+  }
+
   TEST_CASE("CLI - list create runs once for plain and dotted spellings")
   {
     auto const fixture = CliFixture{};
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initialize();
 
     auto const checkCreate = [](CliResult const& result, std::string_view name, bool dryRun)
     {
@@ -116,7 +127,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - conflicting command paths fail before any list is saved")
   {
     auto const fixture = CliFixture{};
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initialize();
 
     auto const checkRejected = [&fixture](std::initializer_list<std::string_view> args)
     {
@@ -139,11 +150,9 @@ namespace ao::cli::test
   TEST_CASE("CLI - list create and delete round-trip through the library")
   {
     auto const fixture = CliFixture{};
+    fixture.initialize();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"list", "create", "--name", "My List"});
+    auto result = fixture.run({"list", "create", "--name", "My List"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "add list:"));
     CHECK(contains(result.out, "My List"));
@@ -196,11 +205,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
+    auto result = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
     REQUIRE(result.status == 0);
     auto const listId = parseCreatedListId(result.out);
 
@@ -267,7 +274,7 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
 
     auto const created = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
     REQUIRE(created.status == 0);
@@ -319,11 +326,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"list", "create", "--name", "Smart", "--filter", "$title ~ \"Test\""});
+    auto result = fixture.run({"list", "create", "--name", "Smart", "--filter", "$title ~ \"Test\""});
     REQUIRE(result.status == 0);
     auto const listId = parseCreatedListId(result.out);
 
@@ -350,11 +355,9 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
+    auto result = fixture.run({"list", "create", "--name", "Playlist", "--filter", "#playlist"});
     REQUIRE(result.status == 0);
     auto const listId = parseCreatedListId(result.out);
 
@@ -390,11 +393,9 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"track", "show", "--filter", "$title ~ \"Test\""});
+    auto result = fixture.run({"track", "show", "--filter", "$title ~ \"Test\""});
     REQUIRE(result.status == 0);
     auto const testTrackId = parseFirstTrackId(result.out);
 
@@ -421,11 +422,10 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
+    fixture.initializeAndScan();
 
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
-
-    result = fixture.run({"-O", "json", "list", "create", "--dry-run", "--name", "Playlist", "--filter", "#pinned"});
+    auto result =
+      fixture.run({"-O", "json", "list", "create", "--dry-run", "--name", "Playlist", "--filter", "#pinned"});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     CHECK(yaml::scalarView(tree.rootref()["dryRun"]) == "true");
@@ -522,10 +522,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - list domain failures use stderr and exit non-zero")
   {
     auto const fixture = CliFixture{};
-    fixture.copyAudio("basic_metadata.flac", "track.flac");
-
-    auto result = fixture.run({"init"});
-    REQUIRE(result.status == 0);
+    fixture.initialize();
 
     checkDomainFailure(fixture.run({"list", "delete", "999"}), "list not found: 999");
     checkDomainFailure(fixture.run({"list", "update", "999", "--name", "Missing"}), "list not found: 999");
@@ -533,7 +530,7 @@ namespace ao::cli::test
     checkDomainFailure(
       fixture.run({"list", "create", "--name", "Bad Parent", "--parent", "999"}), "list parent not found");
 
-    result = fixture.run({"list", "create", "--name", "Parent"});
+    auto const result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);
     auto const parentId = parseCreatedListId(result.out);
     checkDomainFailure(fixture.run({"list", "update", std::to_string(parentId), "--parent", std::to_string(parentId)}),

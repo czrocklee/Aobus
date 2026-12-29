@@ -195,7 +195,7 @@ namespace ao::cli::test
       isAmbiguous = true;
     }
 
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
     auto const before = fixture.run({"-O", "json", "track", "show"});
     REQUIRE(before.status == 0);
     auto const manifestBefore = fixture.run({"-O", "json", "lib", "dump", "--manifest"});
@@ -244,7 +244,7 @@ namespace ao::cli::test
     fixture.copyAudio("basic_metadata.wav", "old.wav");
     fixture.copyAudio("basic_metadata.wav", "duplicate.wav");
     writeCue(fixture.root() / "old.cue");
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
     auto const original = fixture.run({"-O", "yaml", "track", "show"});
     REQUIRE(original.status == 0);
     auto originalTree = parseYaml(original.out);
@@ -293,7 +293,7 @@ namespace ao::cli::test
     fixture.copyAudio("basic_metadata.wav", "duplicate.wav");
     fixture.copyAudio("basic_metadata.flac", "keeper.flac");
     writeCue(fixture.root() / "disc.cue");
-    REQUIRE(fixture.run({"init"}).status == 0);
+    fixture.initializeAndScan();
     auto const original = fixture.run({"-O", "yaml", "track", "show"});
     REQUIRE(original.status == 0);
     auto originalTree = parseYaml(original.out);
