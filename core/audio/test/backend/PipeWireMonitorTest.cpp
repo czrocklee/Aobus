@@ -451,9 +451,10 @@ namespace ao::audio::backend::test
       });
 
     callbackPtr->subscriptionReturned.release();
-    CHECK(graphSub);
+    REQUIRE(graphSub);
     REQUIRE(callbackPtr->afterProviderReset.entered.try_acquire_for(kWaitTimeout));
     CHECK_FALSE(callbackPtr->providerPtr);
+    CHECK_FALSE(monitorExited.load());
     CHECK_FALSE(stateDestroyed.load());
     resumeOnExit.reset();
     REQUIRE(monitorExited.tryWaitUntil(true, kWaitTimeout));
