@@ -10,16 +10,11 @@
 #include <ao/Error.h>
 
 #include <catch2/catch_test_macros.hpp>
-#ifndef _WIN32
-#include <gsl-lite/gsl-lite.hpp>
-
-#include <string>
-#include <system_error>
-#endif
 
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <string>
 
 namespace ao::rt::test
 {
@@ -118,7 +113,30 @@ namespace ao::rt::test
     CHECK_FALSE(inspectLibraryDatabase(alias / "child"));
   }
 
+  TEST_CASE("LibraryPaths - an embedded NUL cannot turn a nonempty file into a database marker")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto path = tempDir.path() / "file";
+    REQUIRE(std::ofstream{path}.put('x'));
+    path += std::filesystem::path::value_type{};
+    path += "suffix";
+
+    CHECK_FALSE(LibraryPaths{path}.hasExistingDatabase());
+    auto const markerRes = inspectLibraryDatabase(path);
+    REQUIRE_FALSE(markerRes);
+    CHECK(markerRes.error().code == Error::Code::InvalidInput);
+  }
+
 #ifdef _WIN32
+  TEST_CASE("LibraryPaths - Windows rejects an unpaired UTF-16 surrogate in a database path")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const markerRes = inspectLibraryDatabase(tempDir.path() / std::wstring(1, static_cast<wchar_t>(0xD800)));
+    CHECK(std::filesystem::is_empty(tempDir.path()));
+    REQUIRE_FALSE(markerRes);
+    CHECK(markerRes.error().code == Error::Code::InvalidInput);
+  }
+
   TEST_CASE("LibraryPaths - Windows distinguishes invalid directory names from missing paths")
   {
     auto const tempDir = ao::test::TempDir{};
@@ -241,22 +259,8 @@ namespace ao::rt::test
     {
       REQUIRE(std::filesystem::create_directory(databasePath));
       REQUIRE(std::ofstream{dataPath});
-      REQUIRE(std::ifstream{dataPath});
-      auto const original = std::filesystem::status(dataPath).permissions();
-      auto const restore = gsl_lite::finally(
-        [&]
-        {
-          auto error = std::error_code{};
-          std::filesystem::permissions(dataPath, original, error);
-        });
-      std::filesystem::permissions(dataPath, std::filesystem::perms::none);
+      auto const restore = ao::test::denyFileAccess(dataPath);
       REQUIRE(std::filesystem::file_size(dataPath) == 0);
-
-      if (std::ifstream{dataPath})
-      {
-        SKIP("The current process can bypass file access restrictions");
-      }
-
       checkError();
     }
 #endif

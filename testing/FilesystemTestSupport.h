@@ -3,6 +3,10 @@
 
 #pragma once
 
+#ifndef _WIN32
+#include <ao/utility/ScopedRegistration.h>
+#endif
+
 #include <catch2/catch_tostring.hpp>
 
 #include <chrono>
@@ -76,6 +80,9 @@ namespace ao::test
   private:
     std::filesystem::path _link;
   };
+#else
+  /// Restores the original permissions on scope exit. Skips if the process can bypass the restriction.
+  utility::ScopedRegistration denyFileAccess(std::filesystem::path const& path);
 #endif
 
   /**
