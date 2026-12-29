@@ -23,6 +23,7 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
+#include <ao/uimodel/library/track/TrackNavigation.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/playback/output/VolumeViewModel.h>
@@ -68,6 +69,7 @@ namespace ao::tui
   class OutputDeviceController;
   class SettingsEditor;
   class TrackEditController;
+  struct GoToMetadata;
   struct QuickFilterPanelState;
   enum class ListEditorMode : std::uint8_t;
   enum class ListOrderCommand : std::uint8_t;
@@ -137,6 +139,7 @@ namespace ao::tui
     std::optional<PanelDivider> keyboardResizeDivider() const noexcept;
     HoveredButton hoveredButton() const noexcept { return _hoveredButton; }
     GoToMenuState goToMenuState() const;
+    std::string commandNavigationHint() const;
     NotificationCenterPanel& notificationCenter() noexcept { return _notificationCenter; }
     bool tryHandleEvent(ftxui::Event const& event);
     QuickFilterPanelState quickFilterPanelState() const;
@@ -181,9 +184,10 @@ namespace ao::tui
     void selectOutputDevice();
     void finishPresentationSelection(PresentationSelectionResult res);
     void revealCurrentTrack();
-    void activateGoTo(CommandAction action);
+    void activateGoTo(CommandAction action, GoToMenuState const* painted = nullptr);
     bool tryHandleGoToEvent(ftxui::Event const& event);
-    void navigateCurrentMetadata(bool album);
+    uimodel::TrackNavigationSubject metadataSubject(GoToMetadata target) const;
+    void navigateMetadata(GoToMetadata target, uimodel::TrackNavigationSubject const& subject);
     bool tryPlaySelectedTrack();
     void reportPlaybackControlUnavailable();
     void applyListOrderCommand(ListOrderCommand command);
@@ -300,6 +304,7 @@ namespace ao::tui
     std::variant<std::monostate, TrackColumnResizeDrag, TrackScrollbarDrag, SeekRailDrag, PanelResizeInteraction>
       _workspaceGesture{};
     uimodel::SeekInteraction _seekSlider{};
+    GoToMenuState _goTo{};
     NotificationCenterPanel _notificationCenter{};
     uimodel::ActivityStatusViewModel& _activityStatusViewModel;
     rt::NotificationService& _notifications;

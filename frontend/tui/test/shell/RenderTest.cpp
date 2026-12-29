@@ -142,6 +142,66 @@ namespace ao::tui::test
     CHECK(text.contains("{ / }"));
   }
 
+  TEST_CASE("Render - help pane distinguishes playing and focused paths with a rebound or absent Go to key")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    auto const checkPaths = [&](std::string_view playing, std::string_view focused)
+    {
+      auto const text = renderElement(helpPane(catalog, KeymapPlan{model}, 120), 120, 80).text;
+      REQUIRE(text.contains(playing));
+      REQUIRE(text.contains(focused));
+      CHECK(lineIndexContaining(text, playing) ==
+            lineIndexContaining(text, i18n::requiredText(catalog, i18n::TuiMessageId::GoToComposer)));
+      CHECK(lineIndexContaining(text, focused) ==
+            lineIndexContaining(text, i18n::requiredText(catalog, i18n::TuiMessageId::GoToFocusedComposer)));
+    };
+    model.applyOverrides({{"tui.navigation.openGoTo", {"Z"}}});
+    checkPaths("z c", "z C");
+    model.applyOverrides({{"tui.navigation.openGoTo", {}}});
+    checkPaths(":composer", ":focused composer");
+  }
+
+  TEST_CASE("Render - narrow Help distinguishes focused fields with and without a Go to key")
+  {
+    using namespace ftxui;
+
+    for (auto const columns : {32, 40, 50})
+    {
+      CAPTURE(columns);
+      auto model = uimodel::KeymapModel{defaultKeymap()};
+
+      if (columns == 32)
+      {
+        model.applyOverrides({{"tui.navigation.openGoTo", {}}});
+      }
+
+      auto regions = PanelMouseRegions{};
+      auto const rendered = renderElement(
+        centerPopover(helpPane(ao::test::englishMessageCatalog(), KeymapPlan{model}, columns - 4, &regions, 0) |
+                      size(HEIGHT, LESS_THAN, 20)),
+        columns,
+        24);
+      INFO(rendered.text);
+      auto remaining = std::string_view{rendered.text};
+
+      for (auto const& [shortcut, field] : std::to_array<std::pair<std::string_view, std::string_view>>({
+             {"g A", "Artist"},
+             {"g B", "Album"},
+             {"g C", "Composer"},
+             {"g W", "Work"},
+           }))
+      {
+        auto const start = remaining.find(columns == 32 ? ":focused " : shortcut);
+        REQUIRE(start != std::string_view::npos);
+        auto const end = remaining.find('\n', start);
+        REQUIRE(end != std::string_view::npos);
+        CHECK(remaining.substr(start, end - start).contains(field));
+        remaining.remove_prefix(end + 1);
+      }
+    }
+  }
+
   TEST_CASE("Render - help pane aligns localized descriptions after effective shortcuts")
   {
     auto const checkAligned =

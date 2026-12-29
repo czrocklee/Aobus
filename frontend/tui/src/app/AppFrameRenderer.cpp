@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 
 namespace ao::tui::detail
@@ -59,6 +60,7 @@ namespace ao::tui::detail
     ftxui::Element commandPalettePopover(i18n::MessageCatalog const& textCatalog,
                                          ShellInteractionModel const& shell,
                                          KeymapPlan const& keymapPlan,
+                                         std::string_view const navigationHint,
                                          std::int32_t const terminalColumns,
                                          std::int32_t const terminalRows,
                                          HitRegions& hitRegions)
@@ -72,8 +74,9 @@ namespace ao::tui::detail
       auto const panelRows = commandPalettePanelRows(terminalRows);
 
       return centerPopover(
-        mousePanel(commandPalettePanel(textCatalog, shell, keymapPlan, panelColumns, &hitRegions.completion),
-                   hitRegions.inputPanel) |
+        mousePanel(
+          commandPalettePanel(textCatalog, shell, keymapPlan, panelColumns, &hitRegions.completion, navigationHint),
+          hitRegions.inputPanel) |
         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, panelRows));
     }
 
@@ -456,7 +459,8 @@ namespace ao::tui::detail
 
     if (auto composedPtr = composeOverlay(
           rootPtr,
-          commandPalettePopover(textCatalog, shell, keymapPlan, terminalColumns, terminalRows, hitRegions),
+          commandPalettePopover(
+            textCatalog, shell, keymapPlan, events.commandNavigationHint(), terminalColumns, terminalRows, hitRegions),
           modalBackdrop);
         composedPtr != nullptr)
     {
@@ -476,7 +480,12 @@ namespace ao::tui::detail
     {
       auto const columns = std::clamp(terminalColumns - 4, 1, 60);
       auto const rows = std::max(1, terminalRows - 4);
-      auto menuPtr = goToMenu(textCatalog, goToState, shell.overlayScroll(), columns, &hitRegions.goToMenu);
+      auto menuPtr = goToMenu(textCatalog,
+                              goToState,
+                              keymapPlan.shortcutFor(KeyAction::OpenGoTo),
+                              shell.overlayScroll(),
+                              columns,
+                              &hitRegions.goToMenu);
       auto panelPtr = mousePanel(std::move(menuPtr), hitRegions.overlayPanel) | size(HEIGHT, LESS_THAN, rows);
       return composeOverlay(
         rootPtr, vbox({centerPopover(std::move(panelPtr)) | flex, std::move(statusPtr)}), modalBackdrop);

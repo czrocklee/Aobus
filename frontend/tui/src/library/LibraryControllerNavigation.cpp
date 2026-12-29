@@ -10,7 +10,6 @@
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
-#include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
@@ -21,7 +20,7 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
-#include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/uimodel/library/track/TrackNavigation.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -183,24 +182,26 @@ namespace ao::tui
       return res;
     }
 
-    commitVisualSelection();
-    auto const attachedRes = attachView(_workspace.snapshot().activeViewId);
+    return finishNavigation(_workspace.snapshot().activeViewId);
+  }
 
-    if (attachedRes)
-    {
-      publishSelection();
-    }
+  uimodel::TrackNavigationSubject LibraryController::focusedNavigationSubject() const
+  {
+    return uimodel::trackNavigationSubject(_library.snapshot(), focusedTrackId());
+  }
 
-    return attachedRes;
+  uimodel::TrackNavigationSubject LibraryController::navigationSubject(rt::NowPlayingInfo const& playing) const
+  {
+    return uimodel::trackNavigationSubject(_library.snapshot(), playing);
   }
 
   Result<> LibraryController::navigateToArtist(std::string_view const artist)
   {
-    auto expression = uimodel::trackFieldTextEqualityFilter(rt::TrackField::Artist, artist);
+    auto expression = uimodel::artistNavigationFilter(artist);
 
     if (expression.empty())
     {
-      return makeFailure(Error::Code::InvalidInput, "Cannot navigate to an empty artist");
+      return makeFailure(Error::Code::InvalidInput, "Cannot build a valid artist filter");
     }
 
     return navigateFromActiveView({
@@ -208,34 +209,23 @@ namespace ao::tui
     });
   }
 
-  Result<> LibraryController::revealAlbum(TrackId const trackId)
+  Result<> LibraryController::revealTrackGroup(TrackId const trackId, rt::BuiltinPreset const preset)
   {
     if (trackId == kInvalidTrackId || !_library.snapshot().containsTrack(trackId))
     {
-      return makeFailure(Error::Code::NotFound, "Cannot reveal an unavailable track's album");
+      return makeFailure(Error::Code::NotFound, "Cannot reveal an unavailable track's group");
     }
 
-    auto res = navigateFromActiveView({
-      .target = rt::GlobalViewKind::AllTracks,
-      .optPresentation =
-        rt::NavigationPresentation{
-          .mode = rt::NavigationPresentationMode::Override,
-          .spec = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums).spec,
-        },
-    });
-
-    if (!res)
-    {
-      return res;
-    }
-
-    if (!trySetSelectedTrackById(trackId))
-    {
-      return makeFailure(Error::Code::NotFound, "Cannot locate the track in the albums view");
-    }
-
-    afterFocusMove();
-    return {};
+    return navigateFromActiveView(
+      {
+        .target = rt::GlobalViewKind::AllTracks,
+        .optPresentation =
+          rt::NavigationPresentation{
+            .mode = rt::NavigationPresentationMode::Override,
+            .spec = rt::builtinTrackPresentationPreset(preset).spec,
+          },
+      },
+      trackId);
   }
 
   Result<bool> LibraryController::openList(ListId const id)
@@ -374,7 +364,7 @@ namespace ao::tui
     return {};
   }
 
-  Result<> LibraryController::navigateFromActiveView(rt::NavigationRequest const& request)
+  Result<> LibraryController::navigateFromActiveView(rt::NavigationRequest const& request, TrackId const target)
   {
     auto const navigationRes = _workspace.navigate(request);
 
@@ -383,14 +373,26 @@ namespace ao::tui
       return makeFailure(navigationRes.error());
     }
 
-    commitVisualSelection();
-    auto const attachedRes = attachView(*navigationRes);
+    return finishNavigation(*navigationRes, target);
+  }
 
-    if (attachedRes)
+  Result<> LibraryController::finishNavigation(rt::ViewId const viewId, TrackId const target)
+  {
+    endVisualSelection();
+
+    if (auto const attachedRes = attachView(viewId); !attachedRes)
     {
-      publishSelection();
+      return attachedRes;
     }
 
-    return attachedRes;
+    auto const found = target == kInvalidTrackId || trySetSelectedTrackById(target);
+    publishSelection();
+
+    if (!found)
+    {
+      return makeFailure(Error::Code::NotFound, "Cannot locate the track in the grouped view");
+    }
+
+    return {};
   }
 } // namespace ao::tui

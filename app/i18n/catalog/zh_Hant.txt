@@ -56,10 +56,22 @@ zh_Hant:table {
     tui_go_to_title { "跳轉" }
     tui_go_to_status { "跳轉" }
     tui_go_to_now_playing { "目前播放" }
+    tui_go_to_focused_track { "焦點曲目" }
     tui_go_to_history { "瀏覽歷史" }
+    tui_go_to_unavailable { "跳轉目標無法使用" }
+    tui_go_to_track_missing { "曲目不在音樂庫中" }
+    tui_go_to_no_artist { "缺少藝人，無法跳轉" }
+    tui_go_to_no_composer { "缺少作曲家，無法跳轉" }
+    tui_go_to_no_work { "缺少作品，無法跳轉" }
     tui_go_to_hint { "↑/↓ 選擇 · Enter 開啟 · Esc 取消" }
     tui_go_to_artist { "跳轉到目前播放藝人" }
     tui_go_to_album { "跳轉到目前播放專輯" }
+    tui_go_to_composer { "跳轉到目前播放曲目的作曲家" }
+    tui_go_to_work { "跳轉到目前播放曲目所屬的作品" }
+    tui_go_to_focused_artist { "跳轉到焦點曲目的藝人" }
+    tui_go_to_focused_album { "跳轉到焦點曲目的專輯" }
+    tui_go_to_focused_composer { "跳轉到焦點曲目的作曲家" }
+    tui_go_to_focused_work { "跳轉到焦點曲目所屬的作品" }
     tui_key_group_navigation { "跳轉" }
     tui_key_group_browse { "瀏覽" }
     tui_key_group_playback { "播放" }

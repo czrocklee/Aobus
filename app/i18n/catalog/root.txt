@@ -56,10 +56,22 @@ root:table {
     tui_go_to_title { "Go to" }
     tui_go_to_status { "go to" }
     tui_go_to_now_playing { "Now playing" }
+    tui_go_to_focused_track { "Focused track" }
     tui_go_to_history { "View history" }
+    tui_go_to_unavailable { "Navigation target unavailable" }
+    tui_go_to_track_missing { "Track not in library" }
+    tui_go_to_no_artist { "No artist to open" }
+    tui_go_to_no_composer { "No composer to open" }
+    tui_go_to_no_work { "No work to open" }
     tui_go_to_hint { "↑/↓ choose · Enter open · Esc cancel" }
     tui_go_to_artist { "Go to playing artist" }
     tui_go_to_album { "Go to playing album" }
+    tui_go_to_composer { "Go to playing track’s composer" }
+    tui_go_to_work { "Go to playing track’s work" }
+    tui_go_to_focused_artist { "Go to focused track’s artist" }
+    tui_go_to_focused_album { "Go to focused track’s album" }
+    tui_go_to_focused_composer { "Go to focused track’s composer" }
+    tui_go_to_focused_work { "Go to focused track’s work" }
     tui_key_group_navigation { "Navigation" }
     tui_key_group_browse { "Browsing" }
     tui_key_group_playback { "Playback" }

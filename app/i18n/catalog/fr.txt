@@ -56,10 +56,22 @@ fr:table {
     tui_go_to_title { "Aller à" }
     tui_go_to_status { "Aller à" }
     tui_go_to_now_playing { "Lecture en cours" }
+    tui_go_to_focused_track { "Morceau focalisé" }
     tui_go_to_history { "Historique des vues" }
+    tui_go_to_unavailable { "Destination de navigation indisponible" }
+    tui_go_to_track_missing { "Morceau absent de la bibliothèque" }
+    tui_go_to_no_artist { "Aucun artiste à ouvrir" }
+    tui_go_to_no_composer { "Aucun compositeur à ouvrir" }
+    tui_go_to_no_work { "Aucune œuvre à ouvrir" }
     tui_go_to_hint { "↑/↓ choisir · Enter ouvrir · Esc annuler" }
     tui_go_to_artist { "Aller à l’artiste en cours" }
     tui_go_to_album { "Aller à l’album en cours" }
+    tui_go_to_composer { "Aller au compositeur du morceau en cours" }
+    tui_go_to_work { "Aller à l’œuvre du morceau en cours" }
+    tui_go_to_focused_artist { "Aller à l’artiste du morceau focalisé" }
+    tui_go_to_focused_album { "Aller à l’album du morceau focalisé" }
+    tui_go_to_focused_composer { "Aller au compositeur du morceau focalisé" }
+    tui_go_to_focused_work { "Aller à l’œuvre du morceau focalisé" }
     tui_key_group_navigation { "Navigation" }
     tui_key_group_browse { "Parcours" }
     tui_key_group_playback { "Lecture" }

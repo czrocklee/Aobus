@@ -350,7 +350,8 @@ namespace ao::tui
       return false;
     }
 
-    if (_shell.overlay() == Overlay::GoTo && tryHandleGoToPress(mouse, _hitRegions.goToStatus))
+    if (_shell.overlay() == Overlay::GoTo &&
+        (tryHandleGoToPress(mouse, _hitRegions.goToStatus) || _hitRegions.overlayPanel.box.IsEmpty()))
     {
       return true;
     }

@@ -50,11 +50,25 @@ namespace ao::tui
 
   GoToMenuState EventController::goToMenuState() const
   {
-    return {
-      .nowPlaying = _playback.snapshot().transport.nowPlaying,
-      .canGoBack = _library.canNavigateBack(),
-      .canGoForward = _library.canNavigateForward(),
-    };
+    auto state = _goTo;
+
+    if (auto const& transport = _playback.snapshot().transport;
+        state.occurrenceId != transport.occurrenceId || state.nowPlaying.trackId != transport.nowPlaying.trackId ||
+        state.sourceListId != transport.nowPlaying.sourceListId)
+    {
+      state.nowPlaying = {};
+      state.nowPlayingStale = true;
+    }
+
+    if (state.focused.trackId != _library.focusedTrackId())
+    {
+      state.focused = {};
+      state.focusedStale = true;
+    }
+
+    state.canGoBack = _library.canNavigateBack();
+    state.canGoForward = _library.canNavigateForward();
+    return state;
   }
 
   void EventController::toggleQualityPanel()
@@ -141,10 +155,27 @@ namespace ao::tui
     }
   }
 
-  void EventController::activateGoTo(CommandAction const action)
+  void EventController::activateGoTo(CommandAction const action, GoToMenuState const* const painted)
   {
-    if (!canActivateGoTo(goToMenuState(), action))
+    if (auto const state = goToMenuState();
+        (painted != nullptr && *painted != state) || !canActivateGoTo(state, action))
     {
+      return;
+    }
+
+    if (auto const optMetadata = goToMetadata(action); optMetadata)
+    {
+      auto& captured = optMetadata->focused ? _goTo.focused : _goTo.nowPlaying;
+      auto const subject = metadataSubject(*optMetadata);
+
+      if (captured != subject)
+      {
+        captured = {};
+        return;
+      }
+
+      closeOverlay();
+      navigateMetadata(*optMetadata, subject);
       return;
     }
 
@@ -282,11 +313,7 @@ namespace ao::tui
       return false;
     }
 
-    if (hitRegions.state == goToMenuState())
-    {
-      activateGoTo(hit->action);
-    }
-
+    activateGoTo(hit->action, &hitRegions.state);
     return true;
   }
 
@@ -590,6 +617,18 @@ namespace ao::tui
     _lastClickedTrack = kInvalidTrackId;
     _qualityHoverVisible = false;
     _hoveredButton = HoveredButton::None;
+
+    if (overlay == Overlay::GoTo)
+    {
+      auto const& transport = _playback.snapshot().transport;
+      _goTo.occurrenceId = transport.occurrenceId;
+      _goTo.sourceListId = transport.nowPlaying.sourceListId;
+      _goTo.nowPlaying = _library.navigationSubject(transport.nowPlaying);
+      _goTo.focused = _goTo.nowPlaying.canRevealTrack() && _goTo.nowPlaying.trackId == _library.focusedTrackId()
+                        ? _goTo.nowPlaying
+                        : _library.focusedNavigationSubject();
+    }
+
     _shell.openOverlay(overlay);
   }
 

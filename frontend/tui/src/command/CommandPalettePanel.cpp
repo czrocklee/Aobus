@@ -6,6 +6,7 @@
 #include "tui/command/Command.h"
 #include "tui/command/CommandCompletionResult.h"
 #include "tui/command/CompletionHitRegions.h"
+#include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/SelectableList.h"
 #include "tui/common/Style.h"
@@ -27,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,6 +54,7 @@ namespace ao::tui
     struct CommandPaletteEntryDescriptor final
     {
       std::string_view category{};
+      std::optional<CommandAction> optAction{};
       std::string trailing{};
     };
 
@@ -84,6 +87,7 @@ namespace ao::tui
       {
         auto const& spec = alias->get();
         descriptor.category = i18n::requiredText(textCatalog, spec.category);
+        descriptor.optAction = spec.action;
         descriptor.trailing = commandShortcut(keymapPlan, spec.action);
       }
 
@@ -152,7 +156,9 @@ namespace ao::tui
           cells.push_back(text("  "));
         }
 
-        cells.push_back(fixedText(item.completion.displayText, labelColumns) | flex);
+        auto const label =
+          commandLabelForWidth(textCatalog, descriptor.optAction, item.completion.displayText, labelColumns);
+        cells.push_back(fixedText(label, labelColumns) | flex);
 
         if (trailingColumns > 0)
         {
@@ -293,7 +299,8 @@ namespace ao::tui
                                      ShellInteractionModel const& shell,
                                      KeymapPlan const& keymapPlan,
                                      std::int32_t columns,
-                                     CompletionHitRegions* hitRegions)
+                                     CompletionHitRegions* hitRegions,
+                                     std::string_view const navigationHint)
   {
     using namespace ftxui;
 
@@ -319,8 +326,9 @@ namespace ao::tui
                                              {{"completeKey", "Tab"}, {"runKey", "Enter"}, {"cancelKey", "Esc"}});
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(style::panelFooterHint(footer)));
-    rows.push_back(
-      style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::TuiMessageId::InputHistoryHint))));
+    auto const hint =
+      navigationHint.empty() ? i18n::requiredText(textCatalog, i18n::TuiMessageId::InputHistoryHint) : navigationHint;
+    rows.push_back(style::panelBody(style::panelFooterHint(ellipsizeToCellWidth(hint, contentColumns))));
 
     return style::titledPanel(
              chromeText(textCatalog, i18n::TuiMessageId::ShellCommandPaletteTitle), vbox(std::move(rows))) |

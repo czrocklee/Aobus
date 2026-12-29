@@ -5,7 +5,9 @@
 
 #include "tui/command/Command.h"
 #include "tui/common/MouseBindings.h"
+#include <ao/CoreIds.h>
 #include <ao/rt/PlaybackState.h>
+#include <ao/uimodel/library/track/TrackNavigation.h>
 
 #include <ftxui/screen/box.hpp>
 
@@ -15,7 +17,12 @@ namespace ao::tui
 {
   struct GoToMenuState final
   {
-    rt::NowPlayingInfo nowPlaying{};
+    rt::PlaybackOccurrenceId occurrenceId{};
+    ListId sourceListId = kInvalidListId;
+    uimodel::TrackNavigationSubject nowPlaying{};
+    uimodel::TrackNavigationSubject focused{};
+    bool nowPlayingStale = false;
+    bool focusedStale = false;
     bool canGoBack = false;
     bool canGoForward = false;
 

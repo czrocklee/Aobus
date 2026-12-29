@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "tui/command/Command.h"
+#include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
 #include "tui/common/TextCell.h"
@@ -63,6 +64,12 @@ namespace ao::tui
       {.descriptionId = i18n::TuiMessageId::ShellHelpCurrentTrack, .usage = ":current"},
       {.descriptionId = i18n::SharedMessageId::GoToArtist, .usage = ":artist"},
       {.descriptionId = i18n::SharedMessageId::GoToAlbum, .usage = ":album"},
+      {.descriptionId = i18n::TuiMessageId::GoToComposer, .usage = ":composer"},
+      {.descriptionId = i18n::TuiMessageId::GoToWork, .usage = ":work"},
+      {.descriptionId = i18n::TuiMessageId::GoToFocusedArtist, .usage = ":focused artist"},
+      {.descriptionId = i18n::TuiMessageId::GoToFocusedAlbum, .usage = ":focused album"},
+      {.descriptionId = i18n::TuiMessageId::GoToFocusedComposer, .usage = ":focused composer"},
+      {.descriptionId = i18n::TuiMessageId::GoToFocusedWork, .usage = ":focused work"},
       {.descriptionId = i18n::SharedMessageId::WorkspaceBack, .usage = ":back"},
       {.descriptionId = i18n::SharedMessageId::WorkspaceForward, .usage = ":forward"},
       {
@@ -149,7 +156,8 @@ namespace ao::tui
     {
       std::string group{};
       std::string shortcut{};
-      std::string description{};
+      std::string_view description{};
+      std::optional<CommandAction> optAction{};
     };
 
     struct ResolvedHelpPane final
@@ -167,19 +175,11 @@ namespace ao::tui
       std::int32_t gap = 0;
     };
 
-    std::string helpShortcut(KeymapPlan const& keymapPlan, HelpPaneRowSpec const& spec)
+    std::string helpShortcut(KeymapPlan const& keymapPlan, std::span<KeyAction const> actions)
     {
-      if (auto const optCommand = parseCommand(spec.usage); optCommand)
-      {
-        if (auto shortcut = commandShortcut(keymapPlan, optCommand->action); !shortcut.empty())
-        {
-          return shortcut;
-        }
-      }
-
       auto result = std::string{};
 
-      for (auto const action : spec.actions)
+      for (auto const action : actions)
       {
         auto const shortcut = keymapPlan.shortcutFor(action);
 
@@ -213,7 +213,16 @@ namespace ao::tui
           row.group = i18n::requiredText(textCatalog, *spec.optGroupId);
         }
 
-        row.shortcut = helpShortcut(keymapPlan, spec);
+        if (auto const optCommand = parseCommand(spec.usage); optCommand)
+        {
+          row.optAction = optCommand->action;
+          row.shortcut = commandShortcut(keymapPlan, optCommand->action);
+        }
+
+        if (row.shortcut.empty())
+        {
+          row.shortcut = helpShortcut(keymapPlan, spec.actions);
+        }
 
         if (row.shortcut.empty())
         {
@@ -258,7 +267,9 @@ namespace ao::tui
              ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
     }
 
-    ftxui::Element helpPaneRow(ResolvedHelpPaneRow const& row, HelpPaneColumnWidths const widths)
+    ftxui::Element helpPaneRow(i18n::MessageCatalog const& catalog,
+                               ResolvedHelpPaneRow const& row,
+                               HelpPaneColumnWidths const widths)
     {
       auto cells = ftxui::Elements{};
 
@@ -268,7 +279,8 @@ namespace ao::tui
         cells.push_back(ftxui::text(std::string(static_cast<std::size_t>(widths.gap), ' ')));
       }
 
-      cells.push_back(fixedHelpText(row.description, widths.description) | ftxui::flex);
+      auto const description = commandLabelForWidth(catalog, row.optAction, row.description, widths.description);
+      cells.push_back(fixedHelpText(description, widths.description) | ftxui::flex);
       return ftxui::hbox(std::move(cells));
     }
   } // namespace
@@ -301,7 +313,7 @@ namespace ao::tui
         rows.push_back(text(ellipsizeToCellWidth(row.group, style::popupPanelBodyColumns(columns))) | style::accent());
       }
 
-      rows.push_back(helpPaneRow(row, widths));
+      rows.push_back(helpPaneRow(textCatalog, row, widths));
     }
 
     auto bodyPtr = vbox(std::move(rows));

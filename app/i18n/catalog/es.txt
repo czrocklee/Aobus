@@ -56,10 +56,22 @@ es:table {
     tui_go_to_title { "Ir a" }
     tui_go_to_status { "Ir a" }
     tui_go_to_now_playing { "En reproducción" }
+    tui_go_to_focused_track { "Pista enfocada" }
     tui_go_to_history { "Historial de vistas" }
+    tui_go_to_unavailable { "Destino de navegación no disponible" }
+    tui_go_to_track_missing { "La pista no está en la biblioteca" }
+    tui_go_to_no_artist { "No hay artista al que ir" }
+    tui_go_to_no_composer { "No hay compositor al que ir" }
+    tui_go_to_no_work { "No hay obra a la que ir" }
     tui_go_to_hint { "↑/↓ elegir · Enter abrir · Esc cancelar" }
     tui_go_to_artist { "Ir al artista en reproducción" }
     tui_go_to_album { "Ir al álbum en reproducción" }
+    tui_go_to_composer { "Ir al compositor de la pista en reproducción" }
+    tui_go_to_work { "Ir a la obra de la pista en reproducción" }
+    tui_go_to_focused_artist { "Ir al artista de la pista enfocada" }
+    tui_go_to_focused_album { "Ir al álbum de la pista enfocada" }
+    tui_go_to_focused_composer { "Ir al compositor de la pista enfocada" }
+    tui_go_to_focused_work { "Ir a la obra de la pista enfocada" }
     tui_key_group_navigation { "Navegación" }
     tui_key_group_browse { "Exploración" }
     tui_key_group_playback { "Reproducción" }

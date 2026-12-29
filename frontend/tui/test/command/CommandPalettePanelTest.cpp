@@ -300,12 +300,65 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"tui.navigation.openGoTo", {"Z"}}});
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "artist"});
-    shell.updateCommandCompletion(
-      completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));
+    auto const [alias, path] = GENERATE(Catch::Generators::table<std::string, std::string>({
+      {"artist", "z a"},
+      {"album", "z b"},
+      {"composer", "z c"},
+      {"work", "z w"},
+      {"focused artist", "z A"},
+      {"focused album", "z B"},
+      {"focused composer", "z C"},
+      {"focused work", "z W"},
+    }));
+    CAPTURE(alias);
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = alias});
+    shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    REQUIRE(shell.commandCompletion());
+    auto const& first = shell.commandCompletion()->items.front().completion;
+    REQUIRE(first.insertText == alias);
 
     auto const rendered = renderText(commandPalettePanel(catalog, shell, KeymapPlan{model}, 72), 72);
-    CHECK(rendered.contains("z a"));
+    REQUIRE(rendered.contains(path));
+    CHECK(lineIndexContaining(rendered, first.displayText) == lineIndexContaining(rendered, path));
+  }
+
+  TEST_CASE("Render - narrow command palette distinguishes Go to targets without a prefix binding")
+  {
+    auto const columns = GENERATE(37, 40);
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"tui.navigation.openGoTo", {}}});
+    auto const render = [&](i18n::MessageCatalog const& catalog, std::string draft)
+    {
+      auto shell = ShellInteractionModel{};
+      shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = std::move(draft)});
+      shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+      return renderText(commandPalettePanel(catalog, shell, KeymapPlan{model}, columns), columns);
+    };
+
+    SECTION("Focused actions name each field in menu order")
+    {
+      auto const* locale = GENERATE("en", "de");
+      auto const catalog = ao::test::messageCatalog(locale);
+      auto const rendered = render(catalog, "focused");
+      INFO(rendered);
+      using enum i18n::SharedMessageId;
+      std::int32_t previous = -1;
+
+      for (auto const field : {TrackFieldArtist, TrackFieldAlbum, TrackFieldComposer, TrackFieldWork})
+      {
+        auto const row = lineIndexContaining(rendered, i18n::requiredText(catalog, field));
+        REQUIRE(row > previous);
+        previous = row;
+      }
+    }
+
+    SECTION("A mixed search distinguishes the playing and focused composer")
+    {
+      auto const rendered = render(ao::test::messageCatalog("zh-Hans"), "composer");
+      INFO(rendered);
+      CHECK(rendered.contains("播放  作曲家"));
+      CHECK(rendered.contains("曲目  作曲家"));
+    }
   }
 
   TEST_CASE("Render - command palette keeps fallback details on the selected non-command row")

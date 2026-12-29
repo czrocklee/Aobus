@@ -56,10 +56,22 @@ zh_Hans:table {
     tui_go_to_title { "跳转" }
     tui_go_to_status { "跳转" }
     tui_go_to_now_playing { "当前播放" }
+    tui_go_to_focused_track { "焦点曲目" }
     tui_go_to_history { "浏览历史" }
+    tui_go_to_unavailable { "跳转目标不可用" }
+    tui_go_to_track_missing { "曲目不在音乐库中" }
+    tui_go_to_no_artist { "缺少艺人，无法跳转" }
+    tui_go_to_no_composer { "缺少作曲家，无法跳转" }
+    tui_go_to_no_work { "缺少作品，无法跳转" }
     tui_go_to_hint { "↑/↓ 选择 · Enter 打开 · Esc 取消" }
     tui_go_to_artist { "跳转到当前播放艺人" }
     tui_go_to_album { "跳转到当前播放专辑" }
+    tui_go_to_composer { "跳转到当前播放曲目的作曲家" }
+    tui_go_to_work { "跳转到当前播放曲目所属的作品" }
+    tui_go_to_focused_artist { "跳转到焦点曲目的艺人" }
+    tui_go_to_focused_album { "跳转到焦点曲目的专辑" }
+    tui_go_to_focused_composer { "跳转到焦点曲目的作曲家" }
+    tui_go_to_focused_work { "跳转到焦点曲目所属的作品" }
     tui_key_group_navigation { "跳转" }
     tui_key_group_browse { "浏览" }
     tui_key_group_playback { "播放" }

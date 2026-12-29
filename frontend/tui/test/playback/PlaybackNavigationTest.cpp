@@ -6,6 +6,7 @@
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "tui/command/GoToMenu.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
 #include "tui/library/LibraryController.h"
@@ -31,11 +32,13 @@
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/playback/PlaybackCommands.h>
+#include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
 
@@ -129,7 +132,7 @@ namespace ao::tui::test
     auto const previousView = library.activeViewId();
     auto const previousFilter = fixture.runtime.views().trackListState(previousView).filterExpression;
 
-    REQUIRE(library.revealAlbum(target));
+    REQUIRE(library.revealTrackGroup(target, rt::BuiltinPreset::Albums));
 
     CHECK(library.currentListId() == rt::kAllTracksListId);
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Albums));
@@ -154,8 +157,8 @@ namespace ao::tui::test
     auto const marks = library.markedIds();
 
     CHECK_FALSE(library.navigateToArtist(""));
-    CHECK_FALSE(library.revealAlbum(kInvalidTrackId));
-    CHECK_FALSE(library.revealAlbum(TrackId{999999}));
+    CHECK_FALSE(library.revealTrackGroup(kInvalidTrackId, rt::BuiltinPreset::Albums));
+    CHECK_FALSE(library.revealTrackGroup(TrackId{999999}, rt::BuiltinPreset::Albums));
 
     CHECK(fixture.runtime.workspace().snapshot() == workspace);
     CHECK(library.isVisualSelectionActive());
@@ -398,6 +401,62 @@ namespace ao::tui::test
     CHECK(library.activeViewId() == previousView);
     CHECK(library.filterDraft() == "Second");
     CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
+  }
+
+  TEST_CASE("EventController - queued g t reveals the playback source after pause but not after stop")
+  {
+    auto const stopFirst = GENERATE(false, true);
+    auto fixture = EventControllerFixture{};
+    auto const source = fixture.addList("Source");
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    openList(library, source);
+    prepareSeekablePlayback(fixture, library);
+    auto& playback = fixture.runtime.playback();
+    auto const occurrence = playback.snapshot().transport.occurrenceId;
+    auto const target = playback.snapshot().transport.nowPlaying.trackId;
+    REQUIRE(occurrence.value != 0);
+    openList(library, rt::kAllTracksListId);
+    auto reveals = std::vector<rt::PlaybackRevealTrackRequest>{};
+    auto const revealSub = playback.events().onRevealTrackRequested(
+      [&reveals](rt::PlaybackRevealTrackRequest const& request) { reveals.push_back(request); });
+
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Character('g')));
+    {
+      auto const snapshotSub = playback.events().onSnapshot(
+        [&](rt::PlaybackSnapshot const&)
+        {
+          if (stopFirst)
+          {
+            playback.commands().stop();
+          }
+          else
+          {
+            playback.commands().pause();
+          }
+        });
+      playback.commands().setVolume(0.5F);
+    }
+    REQUIRE(playback.snapshot().transport.occurrenceId == occurrence);
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Character('t')));
+    REQUIRE(fixture.shell.overlay() == Overlay::None);
+    REQUIRE(reveals.empty());
+    fixture.executor->drain();
+
+    if (stopFirst)
+    {
+      REQUIRE(playback.snapshot().transport.nowPlaying.trackId == kInvalidTrackId);
+      CHECK(reveals.empty());
+      CHECK(library.currentListId() == rt::kAllTracksListId);
+    }
+    else
+    {
+      REQUIRE(reveals.size() == 1);
+      CHECK(reveals.front().fromPlaybackSource);
+      CHECK(reveals.front().trackId == target);
+      CHECK(reveals.front().preferredListId == source);
+      CHECK(library.currentListId() == source);
+    }
   }
 
   TEST_CASE("EventController - current returns to the playback list even when the track is visible elsewhere")
@@ -716,6 +775,141 @@ namespace ao::tui::test
 
     CHECK(rows[0].title == "Edited");
     CHECK(rows[1].title == "Edited");
+  }
+
+  TEST_CASE("EventController - a deleted focused row is not an empty selection before publication")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeFilterEvents(library, {});
+    auto const target = library.focusedTrackId();
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(target),
+                                       [&]
+                                       {
+                                         REQUIRE(library.focusedTrackId() == target);
+                                         press(events, 'g');
+                                         auto const menu = renderText(
+                                           goToMenu(library.textCatalog(), events.goToMenuState(), "g", 0, 60), 60);
+                                         CHECK(menu.contains("Focused track · Track not in library"));
+                                         press(events, 'B');
+                                         REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+                                         REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+                                         typeCommand(events, "focused album");
+                                         CHECK(events.commandNavigationHint() == "Track not in library");
+                                         REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
+                                         CHECK(lastNotification(fixture) == "Track not in library");
+                                         CHECK_FALSE(library.canNavigateBack());
+                                       });
+  }
+
+  TEST_CASE("EventController - playing metadata navigation respects the displayed values across edits and deletion")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    fixture.addReadyAudioProvider();
+    auto& playback = fixture.runtime.playback();
+    auto const target = library.tracks().front().id;
+    REQUIRE(playback.commands().startFromView(library.activeViewId(), target));
+    REQUIRE(fixture.tryWaitForPlayback(target));
+    auto& hit = fixture.hitRegions.playbackMetadata;
+    auto& commands = fixture.runtimeOwnerPtr->libraryCommands();
+
+    SECTION("An unpublished edit cannot redirect a click to an artist or album that has not been painted")
+    {
+      enterQuickFilter(events, "Second");
+      auto const rendered = renderPlaybackMetadata(playback.snapshot().transport, hit, 140);
+      REQUIRE(rendered.text.contains("Artist"));
+      REQUIRE(rendered.text.contains("Album"));
+      auto const bindingRes = fixture.runtime.library().bindTrackTargets(std::array{target});
+      REQUIRE(bindingRes);
+      auto const before = fixture.runtime.workspace().snapshot();
+      rt::test::inspectBeforePublication(
+        fixture.runtime,
+        *fixture.executor,
+        commands.updateMetadataAsync(
+          *bindingRes, rt::MetadataPatch{.optArtist = "Replacement", .optAlbum = "New Album"}),
+        [&]
+        {
+          auto const optRow = fixture.runtime.library().snapshot().trackRow(target);
+          REQUIRE(optRow);
+          REQUIRE(optRow->artist == "Replacement");
+          REQUIRE(optRow->album == "New Album");
+          REQUIRE(playback.snapshot().transport.nowPlaying == hit.nowPlaying);
+
+          for (auto const& box : {hit.artist, hit.album})
+          {
+            REQUIRE_FALSE(box.IsEmpty());
+            REQUIRE(events.tryHandleEvent(clickBox(box)));
+            CHECK(fixture.runtime.workspace().snapshot() == before);
+          }
+        });
+
+      CHECK(library.filterDraft() == "Second");
+      REQUIRE(renderPlaybackMetadata(playback.snapshot().transport, hit, 140).text.contains("Replacement"));
+      REQUIRE(events.tryHandleEvent(clickBox(hit.artist)));
+      CHECK(library.filterDraft() == "$artist = \"Replacement\"");
+      REQUIRE(library.tracks().size() == 1);
+      CHECK(library.tracks().front().id == target);
+    }
+
+    SECTION("An artist command uses the latest library value without waiting for a playback repaint")
+    {
+      auto const bindingRes = fixture.runtime.library().bindTrackTargets(std::array{target});
+      REQUIRE(bindingRes);
+      rt::test::inspectBeforePublication(
+        fixture.runtime,
+        *fixture.executor,
+        commands.updateMetadataAsync(*bindingRes, rt::MetadataPatch{.optArtist = "Replacement"}),
+        [&]
+        {
+          REQUIRE(playback.snapshot().transport.nowPlaying.artist == "Artist");
+          submitNavigation(events, "artist");
+          CHECK(library.filterDraft() == "$artist = \"Replacement\"");
+        });
+      REQUIRE(library.tracks().size() == 1);
+      CHECK(library.tracks().front().id == target);
+    }
+
+    SECTION("A deleted playing track can still lead to other recordings by its artist")
+    {
+      auto const remaining = library.tracks().back().id;
+      enterQuickFilter(events, "First");
+      REQUIRE(rt::test::runRuntimeTask(fixture.runtime, commands.deleteTrackAsync(target)));
+      fixture.executor->drain();
+      REQUIRE_FALSE(fixture.runtime.library().snapshot().containsTrack(target));
+      REQUIRE(library.tracks().empty());
+      REQUIRE(playback.snapshot().transport.nowPlaying.trackId == target);
+      REQUIRE(playback.snapshot().transport.nowPlaying.artist == "Artist");
+
+      SECTION("Go to menu")
+      {
+        REQUIRE(events.tryHandleEvent(ftxui::Event::Character('g')));
+        REQUIRE(events.tryHandleEvent(ftxui::Event::Character('t')));
+        REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+        REQUIRE(events.tryHandleEvent(ftxui::Event::Character('b')));
+        REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+        REQUIRE(events.tryHandleEvent(ftxui::Event::Character('a')));
+      }
+
+      SECTION("Command palette")
+      {
+        submitNavigation(events, "artist");
+      }
+
+      SECTION("Playback bar")
+      {
+        REQUIRE(renderPlaybackMetadata(playback.snapshot().transport, hit, 140).text.contains("Artist"));
+        REQUIRE(events.tryHandleEvent(clickBox(hit.artist)));
+      }
+
+      CHECK(fixture.shell.overlay() == Overlay::None);
+      CHECK(library.filterDraft() == "$artist = \"Artist\"");
+      REQUIRE(library.tracks().size() == 1);
+      CHECK(library.tracks().front().id == remaining);
+    }
   }
 
   TEST_CASE("EventController - stale playback identity or metadata cannot navigate")

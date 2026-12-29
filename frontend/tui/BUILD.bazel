@@ -530,6 +530,7 @@ cc_test(
         "test/command/CommandPalettePanelTest.cpp",
         "test/command/CommandTest.cpp",
         "test/command/GoToMenuTest.cpp",
+        "test/command/RecordingNavigationTest.cpp",
         "test/common/AnchoredOverlayTest.cpp",
         "test/common/ListSearchTest.cpp",
         "test/common/MouseBindingsTest.cpp",

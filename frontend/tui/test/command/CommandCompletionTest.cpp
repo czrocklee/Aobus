@@ -98,6 +98,32 @@ namespace ao::tui::test
     CHECK(shell.inputField().cursor() == 6);
   }
 
+  TEST_CASE("CommandCompletion - recording commands preserve the default matches for fo and co")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const optForward = completeDraft(catalog, "fo", {}, 1);
+    auto const optSettings = completeDraft(catalog, "co", {}, 1);
+    REQUIRE(optForward);
+    REQUIRE(optSettings);
+    CHECK(insertTexts(*optForward) == std::vector<std::string>{"forward"});
+    CHECK(insertTexts(*optSettings) == std::vector<std::string>{"settings"});
+  }
+
+  TEST_CASE("CommandCompletion - focused commands follow Go to menu order before detail matches")
+  {
+    auto const optResult = completeDraft(ao::test::englishMessageCatalog(), "focused", {}, 4);
+    REQUIRE(optResult);
+    CHECK(insertTexts(*optResult) ==
+          std::vector<std::string>{"focused artist", "focused album", "focused composer", "focused work"});
+  }
+
+  TEST_CASE("CommandCompletion - German artist field finds playing and focused commands")
+  {
+    auto const optResult = completeDraft(ao::test::messageCatalog("de-DE"), "Interpret");
+    REQUIRE(optResult);
+    CHECK(insertTexts(*optResult) == std::vector<std::string>{"artist", "focused artist"});
+  }
+
   TEST_CASE("CommandCompletion - discovers sort and inserts stable ids for localized column names")
   {
     auto const catalog = ao::test::messageCatalog("de-DE");

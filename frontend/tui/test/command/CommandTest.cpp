@@ -30,6 +30,14 @@ namespace ao::tui::test
     CHECK(requiredCommand(":goto").action == CommandAction::OpenGoTo);
     CHECK(requiredCommand(":artist").action == CommandAction::OpenCurrentArtist);
     CHECK(requiredCommand(":album").action == CommandAction::OpenCurrentAlbum);
+    CHECK(requiredCommand(":composer").action == CommandAction::OpenCurrentComposer);
+    CHECK(requiredCommand(":work").action == CommandAction::OpenCurrentWork);
+    CHECK(requiredCommand(":focused artist").action == CommandAction::OpenFocusedArtist);
+    CHECK(requiredCommand(":focused album").action == CommandAction::OpenFocusedAlbum);
+    CHECK(requiredCommand(":focused composer").action == CommandAction::OpenFocusedComposer);
+    CHECK(requiredCommand(":focused work").action == CommandAction::OpenFocusedWork);
+    CHECK_FALSE(parseCommand(":focused"));
+    CHECK_FALSE(parseCommand(":focused track"));
     CHECK(requiredCommand(":detail").action == CommandAction::OpenDetail);
     CHECK(requiredCommand("details").action == CommandAction::OpenDetail);
     CHECK(requiredCommand(":quality").action == CommandAction::OpenQuality);
@@ -156,6 +164,12 @@ namespace ao::tui::test
       CHECK(commandActionForKeyAction(key) == command);
     }
 
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenCurrentComposer));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenCurrentWork));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenFocusedArtist));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenFocusedAlbum));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenFocusedComposer));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::OpenFocusedWork));
     CHECK_FALSE(shortcutActionForCommand(CommandAction::QuickFilter));
     CHECK_FALSE(shortcutActionForCommand(CommandAction::CloseOverlay));
     CHECK_FALSE(shortcutActionForCommand(CommandAction::SetPresentation));
