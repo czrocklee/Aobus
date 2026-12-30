@@ -647,6 +647,147 @@ namespace ao::cli::test
     CHECK(fs::is_empty(fixture.root()));
   }
 
+  TEST_CASE("CLI - doubled brackets in YAML paths neither overwrite nor import the other backup")
+  {
+    auto const source = CliFixture{};
+    auto const target = CliFixture{};
+    auto const cwd = CurrentPathGuard{source.root()};
+    source.initialize();
+    target.initialize();
+    REQUIRE(source.run({"list", "create", "--name", "Saved"}).status == 0);
+    REQUIRE(target.run({"lib", "export", "./[ab]"}).status == 0);
+    auto const peer = ao::test::readFile("[ab]");
+    REQUIRE_FALSE(peer.empty());
+
+    SECTION("export")
+    {
+      auto const exported = source.run({"-Ojson", "lib", "export", "[[aabb]]"});
+      REQUIRE(exported.status == 0);
+      auto const receipt = parseYaml(exported.out);
+      CHECK(yaml::scalarView(receipt.rootref()["path"]) == "[[aabb]]");
+      CHECK(contains(ao::test::readFile("[[aabb]]"), "Saved"));
+    }
+
+    SECTION("import")
+    {
+      REQUIRE(source.run({"lib", "export", "./[[aabb]]"}).status == 0);
+      auto const imported = target.run({"-Ojson", "lib", "import", "--input=[[aabb]]"});
+      REQUIRE(imported.status == 0);
+      auto const receipt = parseYaml(imported.out);
+      CHECK(yaml::scalarView(receipt.rootref()["path"]) == "[[aabb]]");
+      checkOnlyList(target, "Saved", "");
+    }
+
+    SECTION("confirmed restore")
+    {
+      REQUIRE(source.run({"lib", "export", "./[[aabb]]"}).status == 0);
+      REQUIRE(target.run({"list", "create", "--name", "Replaced"}).status == 0);
+      auto const restored =
+        target.run({"lib", "import", "--mode", "restore", "--confirm-destructive-restore", "[[aabb]]"});
+      REQUIRE(restored.status == 0);
+      checkOnlyList(target, "Saved", "");
+    }
+
+    CHECK((ao::test::readFile("[ab]") == peer));
+  }
+
+  TEST_CASE("CLI - cover export replaces the literal doubled-bracket filename")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    fixture.copyAudio("with_cover.flac", "song.flac");
+    fixture.initializeAndScan();
+    auto const listing = fixture.run({"-Ojson", "lib", "resource", "list"});
+    REQUIRE(listing.status == 0);
+    auto const tree = parseYaml(listing.out);
+    auto const resource = tree.rootref()["resources"][0];
+    auto const id = yaml::scalarView(resource["id"]);
+    REQUIRE(std::ofstream{"[[aabb]]"} << "old");
+    REQUIRE(std::ofstream{"[ab]"} << "keep");
+
+    auto const exported = fixture.run({"-Ojson", "lib", "resource", "export", id, "-o", "[[aabb]]"});
+    REQUIRE(exported.status == 0);
+    auto const receipt = parseYaml(exported.out);
+    CHECK(yaml::scalarView(receipt.rootref()["output"]) == "[[aabb]]");
+    CHECK((ao::test::readFile("[ab]") == "keep"));
+    CHECK(std::to_string(ao::test::readFile("[[aabb]]").size()) == yaml::scalarView(resource["size"]));
+  }
+
+  TEST_CASE("CLI - a missing root cannot consume help or preview flags and write to default storage")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const cache = fixture.cacheDirectory();
+
+    for (auto const* flag : {
+           "--dry-run",
+           "--dry-run=true",
+           "--init.dry-run",
+           "-h",
+           "-hh",
+           "-hOjson",
+           "--help",
+           "--help-all",
+           "--version",
+           "--init.h",
+         })
+    {
+      CAPTURE(flag);
+      checkDomainFailure(runArgs({"aobus", "init", "--root", flag}, cache), "--root received");
+    }
+
+    REQUIRE(fs::is_empty(fixture.root()));
+    REQUIRE(runArgs({"aobus", "-C", "./--dry-run", "init"}, cache).status == 0);
+    auto const env = EnvVarGuard{"AOBUS_ROOT", fs::path{"--dry-run"}};
+    auto const created = runArgs({"aobus", "list.create", "--name", "Keep"}, cache);
+    REQUIRE(created.status == 0);
+    auto const id = std::to_string(parseCreatedListId(created.out));
+
+    for (auto const* flag : {"--dry-run", "--list.delete.dry-run", "--delete.help", "--list.help-all"})
+    {
+      CAPTURE(flag);
+      checkDomainFailure(runArgs({"aobus", "list.delete", id, "-C", flag}, cache), "--root received");
+    }
+
+    CHECK(contains(runArgs({"aobus", "list.show"}, cache).out, "Keep"));
+  }
+
+  TEST_CASE("CLI - explicit dash-prefixed roots require a path prefix even with default storage")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+
+    checkDomainFailure(runArgs({"aobus", "--root=-music", "init"}, fixture.cacheDirectory()), "--root received");
+
+    for (auto const* path : {"--music/album.dry-run", "--archive.help", "--tmp.backup.dry-run", "-music"})
+    {
+      CAPTURE(path);
+      checkDomainFailure(runArgs({"aobus", "-C", path, "init"}, fixture.cacheDirectory()), "--root received");
+      CHECK_FALSE(fs::exists(path));
+      REQUIRE(runArgs({"aobus", "--root=./" + std::string{path}, "init"}, fixture.cacheDirectory()).status == 0);
+      CHECK(fs::is_regular_file(fs::path{path} / ".aobus/library/data.mdb"));
+    }
+  }
+
+  TEST_CASE("CLI - literal container markers cannot bypass duplicate path rejection")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const rejected = [](CliResult const& result)
+    {
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+    };
+
+    rejected(runArgs({"aobus", "-C", "{}", "--root", "%%", "init"}, fixture.cacheDirectory()));
+    REQUIRE(fs::is_empty(fixture.root()));
+    fixture.initialize();
+    rejected(fixture.run({"lib", "export", "-o", "{}", "--output-file", "%%"}));
+    CHECK_FALSE(fs::exists("{}"));
+    REQUIRE(fixture.run({"lib", "export", "{}"}).status == 0);
+    CHECK(fs::is_regular_file("{}"));
+  }
+
   TEST_CASE("CLI - root option works outside the music root")
   {
     auto const fixture = CliFixture{};

@@ -59,6 +59,20 @@ class LibraryStartupTest(unittest.TestCase):
         self.assertNotIn(b"[y/N]", output)
         self.assertNotIn(b"\x1b[?1049h", output)
 
+    def test_empty_path_options_neither_consume_the_next_option_nor_use_defaults(self) -> None:
+        before = self.prepare_english_diagnostics()
+        for option in ("--library", "--database", "--config"):
+            following = "--database=db" if option == "--library" else "--library=music"
+            for args, status in (([option + "=", following], 114), ([option, "", following], 1)):
+                with self.subTest(args=args):
+                    result = subprocess.run(
+                        [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    self.assertIn(option.encode(), result.stderr)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertEqual(set(self.root.rglob("*")), before)
+
     def test_piped_consent_cannot_create_a_library(self) -> None:
         before = self.prepare_english_diagnostics()
         result = subprocess.run(self.tui, input=b"yes\n", capture_output=True, cwd=self.root, env=self.env, timeout=10)
@@ -394,6 +408,17 @@ class LibraryStartupTest(unittest.TestCase):
             self.assertIn(b"\x1b[?1049h", screen)
             os.write(self.master, b"Q")
             self.assertNotIn(b"[y/N]", screen + self.finish(0))
+
+        def test_double_brackets_are_literal_in_path_options(self) -> None:
+            self.launch("--library", "[[aabb]]", "--database", "[[ccdd]]", "--config", "[[eeff]]")
+            self.receive(b"[y/N]")
+            os.write(self.master, b"y\n")
+            self.receive(b"[y/N]")
+            os.write(self.master, b"n\n")
+            self.quit_empty_library_without_prompts()
+            self.assertTrue((self.root / "[[aabb]]").is_dir())
+            self.assertTrue((self.root / "[[ccdd]]/data.mdb").is_file())
+            self.assertTrue((self.root / "[[eeff]]").is_file())
 
         @unittest.skipUnless(sys.platform == "linux", "Linux writer lease and non-UTF-8 path")
         def test_writer_conflict_after_creation_does_not_suggest_a_fresh_database(self) -> None:

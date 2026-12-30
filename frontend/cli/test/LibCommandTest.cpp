@@ -3,6 +3,7 @@
 
 #include "cli/test/CliTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
@@ -23,10 +24,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-
-#ifndef _WIN32
-#include "library/testing/TrackTestSupport.h"
-#endif
 
 #include <array>
 #include <chrono>
@@ -819,6 +816,15 @@ library:
     checkDomainFailure(fixture.run({"lib", "relink", "--from", absolute, "--to", "../new.flac", "--dry-run"}),
                        "invalid library URI '../new.flac'");
     CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - doubled brackets in fingerprint and relink URIs select the literal manifest row")
+  {
+    auto const fixture = CliFixture{};
+    fixture.addTrack(library::test::makeEmptyTrackSpec("[[aabb]]"));
+    checkDomainFailure(fixture.run({"lib", "fingerprint", "--verify", "[[aabb]]"}), "with a recorded mtime");
+    checkDomainFailure(
+      fixture.run({"lib", "relink", "--from", "[[aabb]]", "--to=[[ccdd]]"}), "new file is not unresolved: [[ccdd]]");
   }
 
   TEST_CASE("CLI - lib relink rejects invalid bindings")

@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <print>
 #include <ranges>
@@ -35,12 +36,6 @@ namespace
 {
   void resolvePaths(ao::tui::AppOptions& options)
   {
-    if (options.libraryRoot.empty())
-    {
-      std::println(stderr, "--library requires a nonempty path");
-      std::exit(1);
-    }
-
     options.libraryRoot = std::filesystem::absolute(options.libraryRoot).lexically_normal();
     auto const libraryPaths = ao::rt::LibraryPaths{options.libraryRoot};
     options.databasePath = options.databasePath.empty()
@@ -69,11 +64,17 @@ namespace
                         "explicit --library or --database path."};
     auto systemMedia = std::string{"auto"};
 
-    app.add_option("-l,--library",
-                   options.libraryRoot,
-                   "Music folder (default: working directory; empty paths are invalid; ignores AOBUS_ROOT)");
-    app.add_option("--database", options.databasePath, "Aobus library database path");
-    app.add_option("--config", options.configPath, "TUI workspace config path");
+    app.strict_attached_values();
+    auto const* library =
+      app
+        .add_option("-l,--library",
+                    options.libraryRoot,
+                    "Music folder (default: working directory; empty paths are invalid; ignores AOBUS_ROOT)")
+        ->disable_vector_escape();
+    auto const* database =
+      app.add_option("--database", options.databasePath, "Aobus library database path")->disable_vector_escape();
+    auto const* config =
+      app.add_option("--config", options.configPath, "TUI workspace config path")->disable_vector_escape();
     app
       .add_option(
         "--cover-art-mode",
@@ -109,6 +110,16 @@ namespace
     try
     {
       app.parse(static_cast<std::int32_t>(args.size()), args.data());
+
+      for (auto const* option : {library, database, config})
+      {
+        if (option->count() != 0 && option->results().front().empty())
+        {
+          std::println(stderr, "{} requires a nonempty path", option->get_name());
+          std::exit(1);
+        }
+      }
+
       resolvePaths(options);
     }
     catch (CLI::ParseError const& e)

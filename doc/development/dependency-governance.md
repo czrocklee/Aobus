@@ -80,7 +80,9 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
 
 - **`config/vcpkg/ports/cli11`:** Both providers patch CLI11 2.7.2. Retire each
   patch when `//frontend/cli:cli_test` verifies its contract without it on both
-  providers. Remove the overlay and SDK revision check with the last patch.
+  providers. For patches used by the TUI, also verify the path cases in
+  `//frontend/tui:library_startup_test` on Linux and macOS. Remove the overlay
+  and SDK revision check with the last patch.
   - `dotted-option-selection.patch` applies the fix proposed in
     [CLI11 #1527](https://github.com/CLIUtils/CLI11/pull/1527) to prevent repeated
     command callbacks and duplicate writes. On upgrade, verify that
@@ -90,10 +92,16 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
     consume `--dry-run` ([CLI11 #1531](https://github.com/CLIUtils/CLI11/issues/1531)).
     It also rejects mixed Windows separators so dotted options cannot store
     a rewritten value or consume the next argument in an immediate callback.
-    GTK and TUI keep CLI11's default. An upstream change that accepts `--title=`
-    as an empty string would clear titles on previously invalid invocations;
+    The TUI opts in so `--library=` cannot consume `--database`. GTK keeps
+    CLI11's default. Accepting `--title=` as an empty string would clear
+    titles on previously invalid invocations;
     preserve the [CLI rejection rule](../reference/cli/command.md#command-inventory)
     when replacing the patch.
+  - `disable-vector-escape.patch` keeps CLI and TUI paths and CLI manifest
+    URIs literal. On upgrade, verify that `[[aabb]]` selects that name, not
+    `[ab]`, for positional, attached and separate arguments and `AOBUS_ROOT`.
+    A single `{}` or `%%` is a valid path, but a duplicate path option with
+    those two values must fail rather than pass as an empty vector.
 - **`config/vcpkg/ports/stb`:** Replaces `stb_image_resize2.h` v2.10 (which
   triggers UBSan in vertical edge-region math) with the hash-verified v2.18
   header already pinned in `shell.nix` while freezing other `stb` headers at the

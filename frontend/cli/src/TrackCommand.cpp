@@ -1189,7 +1189,7 @@ namespace ao::cli
     void configureTrackCreateCommand(CLI::App& track, CliRuntime& cli)
     {
       auto* create = track.add_subcommand("create", "Create a track from a file");
-      auto const* path = create->add_option("path", "audio file path")->required();
+      auto const* path = create->add_option("path", "audio file path")->disable_vector_escape()->required();
       auto const* dryRun = addDryRunFlag(*create);
       create->callback(
         [&cli, path, dryRun]

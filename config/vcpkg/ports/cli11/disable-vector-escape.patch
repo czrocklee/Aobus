@@ -1,0 +1,46 @@
+Aobus policy for CLI11 2.7.2. A scalar path such as [[aabb]] must not
+select [ab]. The escape is decoded before validators and callbacks see
+argv or environment values. Let path options opt out at that boundary
+and reject duplicate operands even when they spell the empty-vector
+marker pair {} and %%.
+
+diff --git a/include/CLI/Option.hpp b/include/CLI/Option.hpp
+--- a/include/CLI/Option.hpp
++++ b/include/CLI/Option.hpp
+@@ -368,4 +368,5 @@ class Option : public OptionBase<Option> {
+     /// flag indicating that the option should trigger the validation and callback chain on each result when loaded
+     bool trigger_on_result_{false};
++    bool disable_vector_escape_{false};
+     /// flag indicating that the option should force the callback regardless if any results present
+     bool force_callback_{false};
+@@ -415,4 +416,9 @@ class Option : public OptionBase<Option> {
+     /// Get the current value of allow extra args
+     CLI11_NODISCARD bool get_allow_extra_args() const { return allow_extra_args_; }
++    /// Keep doubled brackets and their contents literal, including for values supplied by the environment.
++    Option *disable_vector_escape(bool value = true) {
++        disable_vector_escape_ = value;
++        return this;
++    }
+     /// Set the value of trigger_on_parse which specifies that the option callback should be triggered on every parse
+     Option *trigger_on_parse(bool value = true) {
+diff --git a/include/CLI/impl/Option_inl.hpp b/include/CLI/impl/Option_inl.hpp
+--- a/include/CLI/impl/Option_inl.hpp
++++ b/include/CLI/impl/Option_inl.hpp
+@@ -705,7 +705,7 @@ CLI11_INLINE void Option::_reduce_results(results_t &out, const results_t &original) const {
+             throw ArgumentMismatch::AtLeast(get_name(), static_cast<int>(num_min), original.size());
+         }
+         if(original.size() > num_max) {
+-            if(original.size() == 2 && num_max == 1 && original[1] == "%%" && original[0] == "{}") {
++            if(!disable_vector_escape_ && original.size() == 2 && num_max == 1 && original[1] == "%%" && original[0] == "{}") {
+                 // this condition is a trap for the following empty indicator check on config files, it may not be used
+                 // anymore
+                 out = original;  // LCOV_EXCL_LINE
+@@ -756,6 +756,6 @@ CLI11_INLINE int Option::_add_result(std::string &&result, std::vector<std::string> &res) const {
+     // Handle the vector escape possibility all characters duplicated and starting with [[ ending with ]]
+     // this is always a single result
+-    if(result.size() >= 4 && result[0] == '[' && result[1] == '[' && result.back() == ']' &&
+-       (*(result.end() - 2) == ']')) {
++    if(!disable_vector_escape_ && result.size() >= 4 && result[0] == '[' && result[1] == '[' &&
++       result.back() == ']' && (*(result.end() - 2) == ']')) {
+         // this is an escape clause for odd strings
+         std::string nstrs{'['};

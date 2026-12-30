@@ -1,7 +1,7 @@
 Aobus policy for CLI11 2.7.2, not an upstream backport.
 https://github.com/CLIUtils/CLI11/issues/1531
 
-Only the CLI opts in. Dotted rewriting can drop an empty value or turn
+The CLI and TUI opt in. Dotted rewriting can drop an empty value or turn
 /list.create.name=A:B into --name=A=B. Preserve the original spelling
 issue until an option matches, before it can consume the next argument
 or invoke a callback. Keep the three-argument _parse_arg entry point

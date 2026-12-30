@@ -1642,8 +1642,8 @@ namespace ao::cli
       ->callback([&cli] { verifyLibrary(cli.musicLibrary(), cli.io()); });
 
     auto* relinkCmd = lib->add_subcommand("relink", "List or apply explicit file relinks");
-    auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path");
-    auto const* relinkTo = relinkCmd->add_option("--to", "new file URI or path");
+    auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path")->disable_vector_escape();
+    auto const* relinkTo = relinkCmd->add_option("--to", "new file URI or path")->disable_vector_escape();
     auto const* relinkDryRun = addDryRunFlag(*relinkCmd);
     relinkCmd->callback(
       [&cli, relinkFrom, relinkTo, relinkDryRun]
@@ -1672,6 +1672,7 @@ namespace ao::cli
       addBooleanFlag(*fingerprintCmd, "--verbose", "print --pending fingerprint progress to stderr");
     auto const* fingerprintVerify =
       fingerprintCmd->add_option("--verify", "verify one manifest audio identity by root-relative URI")
+        ->disable_vector_escape()
         ->type_name("URI");
     auto const* fingerprintConfirm =
       fingerprintCmd->add_option("--confirm", "adopt the observed identity using a token from --verify")
@@ -1711,14 +1712,16 @@ namespace ao::cli
       });
 
     auto* exportCmd = lib->add_subcommand("export", "Export library to YAML");
-    auto const* exportPath = exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->required();
+    auto const* exportPath =
+      exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->disable_vector_escape()->required();
     auto const* exportMode =
       exportCmd->add_option("-m,--mode", "Export mode (delta, metadata, full, list-only)")->default_val("full");
     exportCmd->callback([&cli, exportPath, exportMode]
                         { exportLib(cli, exportPath->as<std::string>(), exportMode->as<std::string>()); });
 
     auto* importCmd = lib->add_subcommand("import", "Import library from YAML");
-    auto const* importPath = importCmd->add_option("input,-i,--input", "Input YAML file path")->required();
+    auto const* importPath =
+      importCmd->add_option("input,-i,--input", "Input YAML file path")->disable_vector_escape()->required();
     auto const* importMode = importCmd->add_option("-m,--mode", "Import mode (restore, merge)")->default_val("merge");
     auto const* importDryRun = addDryRunFlag(*importCmd);
     auto const* importConfirmRestore =
@@ -1769,7 +1772,8 @@ namespace ao::cli
 
     auto* resourceExport = resource->add_subcommand("export", "Export a resource to a file");
     auto const* resourceExportId = resourceExport->add_option("id", "resource id")->required();
-    auto const* resourceExportPath = resourceExport->add_option("-o,--output-file", "output file path")->required();
+    auto const* resourceExportPath =
+      resourceExport->add_option("-o,--output-file", "output file path")->disable_vector_escape()->required();
     resourceExport->callback(
       [&cli, resourceExportId, resourceExportPath]
       {

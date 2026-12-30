@@ -10,16 +10,21 @@
 #include "cli/Output.h"
 #include <ao/AppVersion.h>
 #include <ao/Contract.h>
+#include <ao/Error.h>
+#include <ao/utility/FilesystemInspection.h>
 
 #include <CLI/CLI.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <ostream>
 #include <print>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -58,6 +63,14 @@ namespace ao::cli
       }
     }
 
+    [[noreturn]] void rejectOptionAsPath(std::string_view option, std::filesystem::path const& path)
+    {
+      throwCommandError(Error::Code::InvalidInput,
+                        "{} received {} as its path; supply the missing path or prefix a literal name with './'",
+                        option,
+                        utility::quoteDiagnosticPath(path));
+    }
+
     void writeHelpTree(CLI::App const& app, std::string const& commandPath, std::ostream& out)
     {
       out << app.get_formatter()->make_help(&app, commandPath, CLI::AppFormatMode::Normal);
@@ -81,7 +94,8 @@ namespace ao::cli
       app.require_subcommand(1);
       app.fallthrough();
       app.strict_attached_values();
-      app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT");
+      auto const* const root =
+        app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT")->disable_vector_escape();
       auto const outputMapping = std::map<std::string, OutputFormat>{
         {"plain", OutputFormat::Plain},
         {"yaml", OutputFormat::Yaml},
@@ -109,7 +123,18 @@ namespace ao::cli
         configureTagCommand(app, cli);
         configureLibCommand(app, cli);
         bindBooleanFlagChecks(app, args, originalArgs);
-        app.parse_complete_callback([&app] { validateCommandPath(app); });
+        app.parse_complete_callback(
+          [&app, &cli, root]
+          {
+            validateCommandPath(app);
+            auto const& options = cli.options();
+
+            // Only an explicit -C can consume the next argument. AOBUS_ROOT cannot.
+            if (options.root.native().starts_with('-') && std::ranges::contains(app.parse_order(), root))
+            {
+              rejectOptionAsPath("--root", options.root);
+            }
+          });
 
         app.parse(args);
       }

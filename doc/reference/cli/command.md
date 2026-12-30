@@ -12,7 +12,9 @@ The command surface and output shapes are unversioned; execution behavior belong
 | `--help-all`                           | Recursive complete command help                                                                         |
 | `--version`                            | Application version                                                                                     |
 
-An unset or empty `AOBUS_ROOT` falls back to the current directory when `-C` is omitted. An explicitly empty `-C ""` is rejected before opening or creating the database, even when `AOBUS_ROOT` is set.
+An unset or empty `AOBUS_ROOT` falls back to the current directory when `-C` is omitted. An explicitly empty `-C ""` is rejected before opening or creating the database, even when `AOBUS_ROOT` is set. The CLI treats brackets literally in all filesystem paths and manifest URIs, including `AOBUS_ROOT`. Quote these arguments to prevent shell expansion: `aobus lib export '[[aabb]]'` writes `[[aabb]]`, not `[ab]`.
+
+For `-C` and `--root`, prefix any path starting with `-` with `./`, even when attached (`--root=./-music`). `AOBUS_ROOT` needs no such prefix.
 
 On Windows, the music root must be an ordinary local drive path such as `C:\Music`. Namespace-prefixed roots (`\\?\C:\Music`, `\\?\Volume{…}\Music`, or a relative root resolved against a namespace-prefixed working directory) are rejected before opening or creating the database; the [database storage requirements](../library/storage/database.md) also apply. Individual media path arguments may use extended DOS paths (`\\?\C:\Music\track.flac`) subject to library-root and file checks, while volume GUID paths and `\\.\` device namespace paths are rejected.
 

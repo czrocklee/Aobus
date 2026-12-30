@@ -29,7 +29,9 @@ Selecting `kitty`, `blocks`, or `off` in Settings or on the command line bypasse
 
 A nonempty `NO_COLOR` environment variable (including `0`) selects monochrome mode without changing the cover renderer. `kitty` displays a grayscale image, `blocks` uses shaded characters in the terminal's default colors, and `off` still hides covers. In `blocks` mode, brighter pixels use denser characters, so the image looks inverted on a light background. The saved preference and system media artwork are unaffected. Unset `NO_COLOR` or leave it empty for normal color output.
 
-The TUI normalizes all three paths to absolute paths. Relative overrides resolve against the working directory, not the music folder. `--database` and `--config` are independent.
+Omit `--library`, `--database` or `--config` to use its default. Each rejects an empty value, whether passed separately or attached with `=`. The TUI resolves relative paths against the working directory, not the music folder, and normalizes all three to absolute paths. Brackets are literal: `--database '[[aabb]]'` selects `[[aabb]]`, not `[ab]`.
+
+`--database` and `--config` are independent. Use a dedicated database directory. LMDB can overwrite an unrelated file named [`lock.mdb`](../library/storage/database.md#environment) even if opening the database fails.
 
 If the database or `data.mdb` is missing, or `data.mdb` is empty, the TUI shows the music folder and database paths and asks before creating a library, even with explicit paths. Only `y` or `yes` (ASCII case-insensitive) followed by `Enter` confirms. Any other complete answer exits without writing.
 
