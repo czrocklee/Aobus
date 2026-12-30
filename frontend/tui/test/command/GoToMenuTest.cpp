@@ -5,8 +5,12 @@
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "tui/command/Command.h"
 #include "tui/command/GoToMenuHitRegions.h"
+#include "tui/common/MouseBindings.h"
+#include "tui/common/Style.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
 #include "tui/input/Keymap.h"
@@ -23,12 +27,14 @@
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
+#include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
 
@@ -39,14 +45,6 @@
 
 namespace ao::tui::test
 {
-  namespace
-  {
-    void press(EventController& events, char const key)
-    {
-      REQUIRE(events.tryHandleEvent(ftxui::Event::Character(key)));
-    }
-  } // namespace
-
   TEST_CASE("GoToMenu - prefix navigation preserves playback and traverses view history")
   {
     auto fixture = EventControllerFixture{};
@@ -92,7 +90,7 @@ namespace ao::tui::test
     }
 
     CHECK(fixture.shell.overlay() == Overlay::None);
-    CHECK(events.goToMenuState().nowPlaying.trackId == target);
+    CHECK(playback.snapshot().transport.nowPlaying.trackId == target);
     auto const destination = library.activeViewId();
     press(events, 'g');
     press(events, '[');
@@ -138,6 +136,171 @@ namespace ao::tui::test
     CHECK_FALSE(library.isVisualSelectionActive());
   }
 
+  TEST_CASE("GoToMenu - changing the playing track cannot retarget a suffix or Enter across a redraw")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    fixture.addReadyAudioProvider();
+    auto const first = library.tracks().front().id;
+    auto const next = library.tracks().back().id;
+    auto& playback = fixture.runtime.playback();
+    REQUIRE(playback.commands().startFromView(library.activeViewId(), first));
+    REQUIRE(fixture.tryWaitForPlayback(first));
+    press(events, 'g');
+    auto& hit = fixture.hitRegions.goToMenu;
+    auto const initial =
+      renderElement(goToMenu(ao::test::englishMessageCatalog(), events.goToMenuState(), "g", 0, 60, &hit), 60, 20);
+    REQUIRE(initial.text.contains("Now playing · First"));
+    REQUIRE(playback.commands().startFromView(library.activeViewId(), next));
+    REQUIRE(fixture.tryWaitForPlayback(next));
+
+    SECTION("Returning to the same track does not revive the old occurrence")
+    {
+      REQUIRE(playback.commands().startFromView(library.activeViewId(), first));
+      REQUIRE(fixture.tryWaitForPlayback(first));
+      REQUIRE(playback.snapshot().transport.occurrenceId != hit.state.occurrenceId);
+      press(events, 'a');
+    }
+
+    SECTION("An artist suffix before repaint does not follow playback")
+    {
+      press(events, 'a');
+    }
+
+    SECTION("Enter after repaint does not reveal the new track")
+    {
+      auto const state = events.goToMenuState();
+      CHECK_FALSE(canActivateGoTo(state, CommandAction::RevealCurrentTrack));
+      auto const stale = renderElement(goToMenu(ao::test::englishMessageCatalog(), state, "g", 0, 60, &hit), 60, 20);
+      CHECK(stale.text.contains("Now playing · Navigation target unavailable"));
+      REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
+    }
+
+    CHECK(fixture.shell.overlay() == Overlay::GoTo);
+    CHECK(library.focusedTrackId() == first);
+    CHECK(library.filterDraft().empty());
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+    press(events, 'g');
+    press(events, 'b');
+    CHECK(fixture.shell.overlay() == Overlay::None);
+    CHECK(library.focusedTrackId() == playback.snapshot().transport.nowPlaying.trackId);
+  }
+
+  TEST_CASE("GoToMenu - a press before the first layout cannot open Views underneath")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    auto& views = fixture.hitRegions.presentationButtonBox;
+    renderElement(
+      style::titledPanel("", ftxui::text("Tracks"), {.leftFooter = {.label = "view", .value = "Songs", .box = &views}}),
+      60,
+      5);
+    press(events, 'g');
+    REQUIRE(fixture.hitRegions.overlayPanel.box.IsEmpty());
+    REQUIRE(events.tryHandleEvent(clickBox(views)));
+    REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+    REQUIRE(events.tryHandleEvent(clickBox(views)));
+    CHECK(fixture.shell.overlay() == Overlay::PresentationPanel);
+  }
+
+  TEST_CASE("GoToMenu - reopened focused artist rows and chips require a repaint before switching tracks")
+  {
+    auto const footer = GENERATE(false, true);
+    CAPTURE(footer);
+    auto fixture = EventControllerFixture{};
+    auto const first = fixture.addTrack({.title = "Old", .artist = "First artist"});
+    auto const next = fixture.addTrack({.title = "New", .artist = "Second artist"});
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    auto& regions = fixture.hitRegions;
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const paintArtist = [&]
+    {
+      auto const state = events.goToMenuState();
+      auto const frame =
+        renderElement(ftxui::vbox({
+                        mousePanel(goToMenu(catalog, state, "g", 0, 60, &regions.goToMenu), regions.overlayPanel),
+                        goToHintBar(catalog, state, 60, &regions.goToStatus),
+                      }),
+                      60,
+                      21);
+      auto const& rows = footer ? regions.goToStatus.rows : regions.goToMenu.rows;
+      auto const artist = std::ranges::find(rows, CommandAction::OpenFocusedArtist, &GoToMenuRowHitRegion::action);
+      REQUIRE(artist != rows.end());
+      REQUIRE_FALSE(artist->box.IsEmpty());
+      auto const& key = frame.screen.PixelAt(artist->box.x_min, artist->box.y_min);
+      REQUIRE(key.character == "A");
+      REQUIRE_FALSE(key.dim);
+      return artist->box;
+    };
+
+    REQUIRE(library.revealTrack(first));
+    press(events, 'g');
+    REQUIRE(events.goToMenuState().focused.artist == "First artist");
+    auto const oldBox = paintArtist();
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+    REQUIRE(library.revealTrack(next));
+    press(events, 'g');
+    REQUIRE(events.goToMenuState().focused.artist == "Second artist");
+    REQUIRE(events.tryHandleEvent(clickBox(oldBox)));
+    REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+    CHECK(library.filterDraft().empty());
+    CHECK_FALSE(library.canNavigateBack());
+
+    auto const newBox = paintArtist();
+    REQUIRE(events.tryHandleEvent(clickBox(newBox)));
+    CHECK(fixture.shell.overlay() == Overlay::None);
+    CHECK(library.filterDraft() == "$artist = \"Second artist\"");
+  }
+
+  TEST_CASE("GoToMenu - a changed cursor invalidates both keyboard and painted focused actions")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    press(events, 'g');
+    auto& hit = fixture.hitRegions.goToMenu;
+    renderElement(goToMenu(ao::test::englishMessageCatalog(), events.goToMenuState(), "g", 0, 60, &hit), 60, 20);
+    fixture.hitRegions.overlayPanel.box = {.x_min = 0, .x_max = 59, .y_min = 0, .y_max = 19};
+    auto const album = std::ranges::find(hit.rows, CommandAction::OpenFocusedAlbum, &GoToMenuRowHitRegion::action);
+    REQUIRE(album != hit.rows.end());
+    REQUIRE(canActivateGoTo(hit.state, album->action));
+    library.moveTrackSelection(1);
+    REQUIRE(library.focusedTrackId() != hit.state.focused.trackId);
+    REQUIRE(events.tryHandleEvent(clickBox(album->box)));
+    REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
+    press(events, 'B');
+    CHECK(fixture.shell.overlay() == Overlay::GoTo);
+    CHECK_FALSE(library.canNavigateBack());
+  }
+
+  TEST_CASE("GoToMenu - an edit to the same track cannot replace a displayed artist")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    auto const id = library.focusedTrackId();
+    press(events, 'g');
+    REQUIRE(events.goToMenuState().focused.artist == "Artist");
+    rt::test::updateRuntimeTrack(
+      *fixture.runtimeOwnerPtr,
+      id,
+      [](library::test::TrackSpec& spec) { spec.artist = "Replacement"; },
+      [&] { fixture.executor->drain(); });
+    REQUIRE(library.focusedTrackId() == id);
+    press(events, 'A');
+    CHECK(fixture.shell.overlay() == Overlay::GoTo);
+    CHECK_FALSE(canActivateGoTo(events.goToMenuState(), CommandAction::OpenFocusedArtist));
+    CHECK(library.filterDraft().empty());
+    REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
+    press(events, 'g');
+    press(events, 'A');
+    CHECK(library.filterDraft() == "$artist = \"Replacement\"");
+  }
+
   TEST_CASE("GoToMenu - text input retains printable prefix keys")
   {
     auto fixture = EventControllerFixture{};
@@ -178,91 +341,61 @@ namespace ao::tui::test
     CHECK(commandShortcut(legacyPlan, CommandAction::OpenCurrentArtist).empty());
   }
 
-  TEST_CASE("GoToMenu - status hints follow state and retain suffixes at narrow widths")
+  TEST_CASE("GoToMenu - focused work remains visible in a short localized menu with no prefix binding")
   {
-    for (auto const* locale : {"en", "zh-Hans", "ja", "de", "fr", "es", "zh-Hant"})
-    {
-      auto const catalog = ao::test::messageCatalog(locale);
-
-      for (std::int32_t const columns : {140, 80, 48, 40, 35, 24})
-      {
-        CAPTURE(locale, columns);
-        auto shell = ShellInteractionModel{};
-        auto hit = GoToMenuHitRegions{};
-        shell.openOverlay(Overlay::GoTo);
-        auto const rendered = renderElement(
-          statusBar(
-            catalog, {.terminalColumns = columns, .shell = &shell, .goToHitRegions = &hit}, defaultKeymapPlan()),
-          columns,
-          1);
-        INFO(rendered.text);
-        REQUIRE(hit.rows.size() == 5);
-
-        auto const suffixes = std::string{"tab[]"};
-        std::size_t suffixIndex = 0;
-        std::int32_t previousEnd = -1;
-        REQUIRE_FALSE(hit.cancelBox.IsEmpty());
-        REQUIRE(hit.cancelBox.x_min >= 0);
-        REQUIRE(hit.cancelBox.x_max < columns);
-        REQUIRE(hit.cancelBox.x_max - hit.cancelBox.x_min + 1 >= 3);
-        CHECK(hit.cancelBox.x_max == columns - 1);
-
-        for (auto const& row : hit.rows)
-        {
-          REQUIRE_FALSE(row.box.IsEmpty());
-          REQUIRE(row.box.x_min >= 0);
-          REQUIRE(row.box.x_max < columns);
-          CHECK(row.box.x_min > previousEnd);
-          CHECK(row.box.x_max < hit.cancelBox.x_min);
-          CHECK(rendered.screen.PixelAt(row.box.x_min, row.box.y_min).character ==
-                std::string(1, suffixes[suffixIndex++]));
-          CHECK_FALSE(canActivateGoTo(hit.state, row.action));
-          previousEnd = row.box.x_max;
-        }
-
-        CHECK(rendered.text.contains("Esc"));
-        CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min, hit.cancelBox.y_min).character == "E");
-        CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min + 1, hit.cancelBox.y_min).character == "s");
-        CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min + 2, hit.cancelBox.y_min).character == "c");
-        shell.closeOverlay();
-        renderElement(
-          statusBar(
-            catalog, {.terminalColumns = columns, .shell = &shell, .goToHitRegions = &hit}, defaultKeymapPlan()),
-          columns,
-          1);
-        CHECK(hit.rows.empty());
-        CHECK(hit.cancelBox.IsEmpty());
-      }
-    }
+    auto const* locale = GENERATE("en", "zh-Hans", "zh-Hant", "ja", "de", "fr", "es");
+    auto const catalog = ao::test::messageCatalog(locale);
+    auto const state = GoToMenuState{.focused = {.trackId = TrackId{8}, .title = "曲目", .work = "Mass"}};
+    auto hit = GoToMenuHitRegions{};
+    auto const menu = renderElement(goToMenu(catalog, state, {}, 8, 32, &hit), 32, 9);
+    INFO(menu.text);
+    CHECK(menu.text.contains(":goto"));
+    CHECK(menu.text.contains("Mass"));
+    auto const work = std::ranges::find(hit.rows, CommandAction::OpenFocusedWork, &GoToMenuRowHitRegion::action);
+    REQUIRE(work != hit.rows.end());
+    REQUIRE(work->box.y_min > 0);
+    REQUIRE(work->box.y_min < 8);
+    CHECK(menu.screen.PixelAt(work->box.x_min, work->box.y_min).character == "W");
   }
 
-  TEST_CASE("GoToMenu - constrained status hints paint only whole targets")
+  TEST_CASE("GoToMenu - idle headings distinguish missing playback and selection")
   {
-    auto const [columns, expectedRows] = GENERATE(Catch::Generators::table<std::int32_t, std::size_t>({{1, 0},
-                                                                                                       {2, 0},
-                                                                                                       {3, 0},
-                                                                                                       {6, 0},
-                                                                                                       {7, 1},
-                                                                                                       {10, 1},
-                                                                                                       {11, 2},
-                                                                                                       {14, 2},
-                                                                                                       {15, 3},
-                                                                                                       {18, 3},
-                                                                                                       {19, 4},
-                                                                                                       {22, 4},
-                                                                                                       {23, 5}}));
+    auto const menu = renderText(goToMenu(ao::test::englishMessageCatalog(), {}, "g", 0, 60), 60);
+    CHECK(menu.contains("Now playing · No current track"));
+    CHECK(menu.contains("Focused track · No track selected"));
+    CHECK_FALSE(menu.contains("Navigation target unavailable"));
+  }
+
+  TEST_CASE("GoToMenu - footer separates subjects without clipping their labels")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const compact = renderText(goToHintBar(catalog, {}, 100), 100);
+    CHECK(compact.contains("Now playing: t · a · b · c · w │ Focused track: A · B · C · W │ [ · ]"));
+    CHECK_FALSE(compact.contains("…"));
+    auto const wide = renderText(goToHintBar(catalog, {}, 164), 164);
+    CHECK(wide.contains("Now playing: t track · a Artist"));
+    CHECK(wide.contains("│ Focused track: A Artist · B Album · C Composer · W Work │"));
+  }
+
+  TEST_CASE("GoToMenu - status hints paint only whole targets")
+  {
+    auto const [columns, expectedRows] = GENERATE(Catch::Generators::table<std::int32_t, std::size_t>({
+      {1, 0},  {2, 0},  {3, 0},  {6, 0},  {7, 1},  {10, 1},  {11, 2},  {14, 2},  {15, 3},  {18, 3},   {19, 4},
+      {22, 4}, {23, 5}, {24, 5}, {35, 8}, {40, 9}, {46, 10}, {47, 11}, {48, 11}, {80, 11}, {120, 11}, {140, 11},
+    }));
     auto const* locale = GENERATE("en", "zh-Hans", "ja", "de", "fr", "es", "zh-Hant");
     CAPTURE(locale, columns);
+    auto const catalog = ao::test::messageCatalog(locale);
     auto shell = ShellInteractionModel{};
     auto hit = GoToMenuHitRegions{};
     shell.openOverlay(Overlay::GoTo);
-    auto const rendered = renderElement(statusBar(ao::test::messageCatalog(locale),
-                                                  {.terminalColumns = columns, .shell = &shell, .goToHitRegions = &hit},
-                                                  defaultKeymapPlan()),
-                                        columns,
-                                        1);
+    auto const rendered = renderElement(
+      statusBar(catalog, {.terminalColumns = columns, .shell = &shell, .goToHitRegions = &hit}, defaultKeymapPlan()),
+      columns,
+      1);
     INFO(rendered.text);
     REQUIRE(hit.rows.size() == expectedRows);
+    CHECK_FALSE(rendered.text.contains("…"));
 
     if (columns < 3)
     {
@@ -275,11 +408,11 @@ namespace ao::tui::test
       REQUIRE(hit.cancelBox.x_min >= 0);
       REQUIRE(hit.cancelBox.x_max < columns);
       CHECK(hit.cancelBox.x_max == columns - 1);
-      CHECK(hit.cancelBox.x_max - hit.cancelBox.x_min + 1 >= 3);
+      REQUIRE(hit.cancelBox.x_max - hit.cancelBox.x_min + 1 >= 3);
       CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min, 0).character == "E");
       CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min + 1, 0).character == "s");
       CHECK(rendered.screen.PixelAt(hit.cancelBox.x_min + 2, 0).character == "c");
-      auto const suffixes = std::string{"tab[]"};
+      auto const suffixes = std::string{"tabcwABCW[]"};
       std::int32_t previousEnd = -1;
       std::size_t suffixIndex = 0;
 
@@ -290,7 +423,12 @@ namespace ao::tui::test
         REQUIRE(row.box.x_max < columns);
         CHECK(row.box.x_min > previousEnd);
         CHECK(row.box.x_max < hit.cancelBox.x_min);
-        CHECK(row.box.x_min == row.box.x_max);
+
+        if (expectedRows < suffixes.size())
+        {
+          CHECK(row.box.x_min == row.box.x_max);
+        }
+
         CHECK(rendered.screen.PixelAt(row.box.x_min, 0).character == std::string(1, suffixes[suffixIndex++]));
         CHECK(rendered.screen.PixelAt(row.box.x_min, 0).dim);
         CHECK_FALSE(canActivateGoTo(hit.state, row.action));
@@ -311,7 +449,7 @@ namespace ao::tui::test
     fixture.hitRegions.overlayPanel.box = {.x_min = 0, .x_max = 19, .y_min = 1, .y_max = 4};
     auto& hit = fixture.hitRegions.goToStatus;
     renderElement(goToHintBar(ao::test::englishMessageCatalog(), events.goToMenuState(), 80, &hit), 80, 1);
-    REQUIRE(hit.rows.size() == 5);
+    REQUIRE(hit.rows.size() == 11);
     auto const narrow =
       renderElement(goToHintBar(ao::test::englishMessageCatalog(), events.goToMenuState(), 20, &hit), 20, 1);
     INFO(narrow.text);
@@ -378,11 +516,19 @@ namespace ao::tui::test
       CHECK(fixture.shell.overlay() == Overlay::None);
     }
 
-    SECTION("Cancel footer chip closes without navigating")
+    SECTION("Cancel closes without navigating and the next frame retires all chips")
     {
+      REQUIRE_FALSE(hit.cancelBox.IsEmpty());
       REQUIRE(events.tryHandleEvent(clickBox(hit.cancelBox)));
       CHECK(library.activeViewId() == previous);
-      CHECK(fixture.shell.overlay() == Overlay::None);
+      REQUIRE(fixture.shell.overlay() == Overlay::None);
+      renderElement(statusBar(library.textCatalog(),
+                              {.terminalColumns = 80, .shell = &fixture.shell, .goToHitRegions = &hit},
+                              defaultKeymapPlan()),
+                    80,
+                    1);
+      CHECK(hit.rows.empty());
+      CHECK(hit.cancelBox.IsEmpty());
     }
 
     SECTION("Changed rendered state cannot activate a stale chip")
@@ -406,11 +552,15 @@ namespace ao::tui::test
     auto& menuHit = fixture.hitRegions.goToMenu;
     auto& footerHit = fixture.hitRegions.goToStatus;
     auto const footer = renderElement(goToHintBar(ao::test::englishMessageCatalog(), state, 80, &footerHit), 80, 1);
-    auto const menu = renderElement(goToMenu(ao::test::englishMessageCatalog(), state, 3, 60, &menuHit), 60, 16);
+    auto const menu = renderElement(goToMenu(ao::test::englishMessageCatalog(), state, "z", 9, 60, &menuHit), 60, 20);
     INFO(menu.text);
+    CHECK(menu.text.contains("Go to ─ z"));
     CHECK(menu.text.contains("reveal current track"));
-    REQUIRE(menuHit.rows.size() == 5);
-    REQUIRE(footerHit.rows.size() == 5);
+    CHECK(menu.text.contains("Focused track · First"));
+    CHECK(menu.text.contains("A  Artist · Artist"));
+    CHECK(menu.text.contains("W – Work · Unknown Work"));
+    REQUIRE(menuHit.rows.size() == 11);
+    REQUIRE(footerHit.rows.size() == 11);
 
     for (auto const& row : menuHit.rows)
     {
@@ -420,7 +570,7 @@ namespace ao::tui::test
 
     auto const back = std::ranges::find(menuHit.rows, CommandAction::Back, &GoToMenuRowHitRegion::action);
     REQUIRE(back != menuHit.rows.end());
-    fixture.hitRegions.overlayPanel.box = {.x_min = 0, .x_max = 59, .y_min = 0, .y_max = 15};
+    fixture.hitRegions.overlayPanel.box = {.x_min = 0, .x_max = 59, .y_min = 0, .y_max = 19};
     REQUIRE(events.tryHandleEvent(clickBox(back->box)));
     CHECK(library.activeViewId() != previous);
     CHECK(fixture.shell.overlay() == Overlay::None);

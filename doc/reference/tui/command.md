@@ -88,10 +88,12 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `notifications`, `notification`          | Toggle the Notifications popover                                                               |
 | `close`, `hide`, `esc`                   | Close the active overlay                                                                       |
 | `help`                                   | Toggle Help                                                                                    |
-| `goto`                                   | Open the Go to navigation menu                                                                 |
+| `goto`                                   | Open the [Go to menu](#go-to-menu)                                                             |
 | `current`, `now`, `reveal`               | Reveal the playing track in its [playback source](../../system/workspace.md)                   |
-| `artist`                                 | Open All Tracks filtered by the playing track's exact artist metadata                          |
-| `album`                                  | Open All Tracks with the `albums` presentation and reveal the playing track                    |
+| `artist`, `focused artist`               | Filter All Tracks by the playing or focused track's exact artist                               |
+| `album`, `focused album`                 | Reveal the playing or focused track in `albums`                                                |
+| `composer`, `focused composer`           | Reveal the playing or focused track in `classical-composers`                                   |
+| `work`, `focused work`                   | Reveal the playing or focused track in `classical-works`                                       |
 | `filter`                                 | Edit the current Quick Filter                                                                  |
 | `clear`                                  | Clear Quick Filter                                                                             |
 | `reload`, `refresh`                      | Reload the active List                                                                         |
@@ -146,7 +148,7 @@ Rows not marked **fixed protocol** are configurable via their stable action ids 
 | `l` / `L` (`Shift+L`)                 | Focus docked Lists or toggle chooser (`l`); toggle pinned Lists sidebar (`L`)                                | Configurable                                          |
 | `d` / `D` (`Shift+D`)                 | Toggle Detail sidebar (`d`); show and focus Detail (`D`)                                                     | Configurable                                          |
 | `Ctrl+K`, `1`–`9` (in Detail)         | Open Credits editor for all kinds (`Ctrl+K`) or one of the first nine kinds (`Conductor` through `Engineer`) | Fixed protocol inside Detail                          |
-| `g`                                   | Open Go to menu (`t` track, `a` artist, `b` album, `[` back, `]` forward, `Escape` cancel)                   | Configurable entry; fixed keys inside menu            |
+| `g`                                   | Open the [Go to menu](#go-to-menu)                                                                           | Configurable entry; fixed keys inside menu            |
 | `Ctrl+W`                              | Enter panel resize mode (`Tab` selects divider, `Left`/`Right` resizes, `Enter` commits, `Escape` cancels)   | Configurable entry; fixed protocol inside resize mode |
 | `Shift+Left` / `Shift+Right`          | Resize focused Lists or Detail sidebar                                                                       | Fixed protocol                                        |
 | `a`, `o`, `p`, `n`                    | Toggle Audio Pipeline (`a`), Output (`o`), Views (`p`), or Notifications (`n`) popover                       | Configurable                                          |
@@ -166,6 +168,26 @@ Rows not marked **fixed protocol** are configurable via their stable action ids 
 | `Escape`                              | Close overlay, cancel active input, or cancel running visual selection                                       | Fixed protocol                                        |
 
 Playback shortcuts remain active in browse panels after panel-local navigation/activation. Active panel search, Quick Filter, Command Palette, Settings, and modal editors consume input exclusively.
+
+### Go to menu
+
+Press `g` or run `:goto`, then press a case-sensitive key below. You can also choose with `Up`/`Down` or `k`/`j` and press `Enter`. `Escape` cancels. The menu has no timeout.
+
+| Target                             | Keys                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| Now playing                        | `t` track in its playback source, `a` artist, `b` album, `c` composer, `w` work |
+| Focused track, regardless of marks | `A` artist, `B` album, `C` composer, `W` work                                   |
+| View history                       | `[` back, `]` forward                                                           |
+
+The [commands](#command-aliases) without `focused` use the playing track. Artist applies an exact, case-sensitive filter. Album, Composer and Work open unfiltered **All Tracks** and reveal the track in its group. After a successful metadata jump, **Tracks** has keyboard focus and an open **Detail** sidebar stays visible. Use `{` and `}` for neighboring groups. These jumps leave playback and saved presentation preferences unchanged.
+
+Artist, Composer and Work require the corresponding field. Work groups use both composer and work, ignoring case. Tracks with a work but no composer form a separate group for that work.
+
+A dash marks an unavailable action. The Command Palette explains missing tracks and fields when you highlight a metadata command. The TUI checks the Artist filter when you run the command, not during preview. If the filter is too long, the view stays unchanged.
+
+The menu captures both tracks when it opens. When you choose a track action, its target must match the captured track. For playback, the source list and playback occurrence must also match. Replaying the same track starts a new occurrence. Metadata actions check the captured fields too, but `t` can locate a renamed track. Reopen the menu to refresh a stale target.
+
+On narrow screens, the Command Palette may show only the field name. If the category and shortcut are both clipped, type the full command, for example `:composer` for playback or `:focused composer` for the cursor.
 
 ### Quick Filter and Command Palette keys
 

@@ -258,6 +258,11 @@ namespace ao::tui::test
     return settled && runtime.playback().snapshot().transport.nowPlaying.trackId == trackId;
   }
 
+  void press(EventController& controller, char const key)
+  {
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(key)));
+  }
+
   void typeCommand(EventController& controller, std::string_view text)
   {
     CHECK(controller.tryHandleEvent(ftxui::Event::Character(":")));

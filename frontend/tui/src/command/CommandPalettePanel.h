@@ -42,7 +42,8 @@ namespace ao::tui
                                      ShellInteractionModel const& shell,
                                      KeymapPlan const& keymapPlan,
                                      std::int32_t columns = 0,
-                                     CompletionHitRegions* hitRegions = nullptr);
+                                     CompletionHitRegions* hitRegions = nullptr,
+                                     std::string_view navigationHint = {});
   ftxui::Element quickFilterCompletionPanel(i18n::MessageCatalog const& textCatalog,
                                             ShellInteractionModel const& shell,
                                             KeymapPlan const& keymapPlan,

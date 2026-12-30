@@ -29,6 +29,7 @@
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackEvents.h>
@@ -264,6 +265,93 @@ namespace ao::rt::test
 
     REQUIRE(fixture.tryWaitForTrack(fixture.secondTrackId));
     CHECK(fixture.playback().snapshot().succession.currentTrackId == fixture.secondTrackId);
+  }
+
+  TEST_CASE("PlaybackCommands - published reveal cannot follow an unpublished replacement")
+  {
+    auto fixture = PlaybackServiceFixture<>{};
+    fixture.buildThreeTrackManualView();
+    auto& transport = fixture.application.playbackTransport;
+    REQUIRE(transport.playTrack(fixture.firstTrackId, fixture.listId));
+    fixture.application.executor.drain();
+    auto const captured = fixture.playback().snapshot().transport.occurrenceId;
+    REQUIRE(captured.value != 0);
+    auto reveals = std::vector<PlaybackRevealTrackRequest>{};
+    auto const revealSubscription = fixture.playback().events().onRevealTrackRequested(
+      [&reveals](PlaybackRevealTrackRequest const& request) noexcept { reveals.push_back(request); });
+
+    auto const queueReveal = [&](float const volume)
+    {
+      bool queued = false;
+      auto const snapshotSubscription = fixture.playback().events().onSnapshot(
+        [&](PlaybackSnapshot const&) noexcept
+        {
+          queued = true;
+          fixture.commands().revealPublishedTrack();
+        });
+      fixture.commands().setVolume(volume);
+      REQUIRE(queued);
+      REQUIRE(reveals.empty());
+    };
+    auto replacementTrackId = kInvalidTrackId;
+    auto replacementListId = fixture.listId;
+
+    SECTION("transport has moved but the published snapshot still matches")
+    {
+      replacementTrackId = fixture.secondTrackId;
+      REQUIRE(transport.playTrack(replacementTrackId, fixture.listId));
+      REQUIRE(transport.state().occurrenceId != captured);
+      REQUIRE(fixture.playback().snapshot().transport.occurrenceId == captured);
+      fixture.commands().revealPublishedTrack();
+    }
+
+    SECTION("retained subjects have no active occurrence")
+    {
+      transport.seek(transport.state().duration);
+      fixture.application.executor.drain();
+      auto const& published = fixture.playback().snapshot().transport;
+      REQUIRE(published.occurrenceId.value == 0);
+      REQUIRE(published.nowPlaying.trackId == fixture.firstTrackId);
+
+      SECTION("a different track in the same source")
+      {
+        replacementTrackId = fixture.secondTrackId;
+      }
+
+      SECTION("the same track in a different source")
+      {
+        replacementTrackId = fixture.firstTrackId;
+        replacementListId = kAllTracksListId;
+      }
+
+      REQUIRE(transport.playTrack(replacementTrackId, replacementListId));
+      transport.seek(transport.state().duration);
+      REQUIRE(transport.state().occurrenceId.value == 0);
+      REQUIRE(transport.state().nowPlaying.trackId == replacementTrackId);
+      REQUIRE(transport.state().nowPlaying.sourceListId == replacementListId);
+      REQUIRE(published.nowPlaying.trackId == fixture.firstTrackId);
+      REQUIRE(published.nowPlaying.sourceListId == fixture.listId);
+      fixture.commands().revealPublishedTrack();
+    }
+
+    SECTION("a same-track replay overtakes an observer-queued reveal")
+    {
+      queueReveal(0.5F);
+      replacementTrackId = fixture.firstTrackId;
+      REQUIRE(transport.playTrack(replacementTrackId, fixture.listId));
+    }
+
+    fixture.application.executor.drain();
+    CHECK(reveals.empty());
+    auto const& current = fixture.playback().snapshot().transport;
+    REQUIRE(current.nowPlaying.trackId == replacementTrackId);
+    REQUIRE(current.occurrenceId != captured);
+    queueReveal(0.25F);
+    fixture.application.executor.drain();
+    REQUIRE(reveals.size() == 1);
+    CHECK(reveals.front().trackId == replacementTrackId);
+    CHECK(reveals.front().preferredListId == replacementListId);
+    CHECK(reveals.front().fromPlaybackSource);
   }
 
   TEST_CASE("PlaybackCommands guarded seek - queued same-track replay retires stale preview and final")

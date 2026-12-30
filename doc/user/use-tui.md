@@ -53,6 +53,12 @@ Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/
 - `:scan` runs an eager scan that indexes audio identity immediately; `:scan cancel` requests cancellation without reporting an error or queuing a follow-up scan.
 - Common commands include `:lists`, `:detail`, `:quality`, `:output`, `:views`, `:notifications`, `:settings`, `:edit`, `:tags`, `:current`, `:back`, `:forward`, and `:quit`.
 
+## Find another recording
+
+Focus a track and press `g` then `Shift+W` (or run `:focused work`). **All Tracks** opens at that work, with recordings by the same composer grouped together. Press `d` to open **Detail** and compare credits as you move between tracks. Use `g` then `Shift+C` to browse the composer's other works.
+
+To start from what you're listening to instead, press `g` then lowercase `w` or `c`. [Go to](../reference/tui/command.md#go-to-menu) ignores marks and leaves playback alone. Press `g` then `[` to return to your previous view and filter.
+
 ## Select and edit tracks
 
 Track Properties, Credits, and quick tags edit marked tracks, or the focused track if none are marked. Check the [target shown in the editor](../reference/tui/command.md#quick-tag-popover-and-track-properties-editor-keys) before saving, especially after moving away from a marked row.
@@ -73,7 +79,7 @@ Track Properties, Credits, and quick tags edit marked tracks, or the focused tra
 | `o`             | Open **Output Devices**                                                                                      |
 | `p`             | Open **Views** (presentations)                                                                               |
 | `n`             | Open **Notifications**                                                                                       |
-| `g`             | Open **Go to** (playing track, artist, album, or view history)                                               |
+| `g`             | Open **Go to** for the playing track, the focused track, or view history                                     |
 | `c`             | Reveal playing track in its source List (`:back` returns with filter intact)                                 |
 
 - **Notifications:** Use `j`/`k` or `Down`/`Up` to choose a dismissible row, then `x` to hide it. Hiding the compact status leaves any details available. Scrolling with `PageUp`/`PageDown` or the wheel keeps your selection. If it scrolls out of view, `x` does nothing until it is visible again. Press `Escape` to close the panel.

@@ -24,6 +24,7 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/uimodel/library/track/TrackNavigation.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +44,7 @@ namespace ao::rt
   class ViewService;
   class WorkspaceService;
   struct NavigationRequest;
+  struct NowPlayingInfo;
   struct TrackListViewState;
 } // namespace ao::rt
 
@@ -107,6 +109,7 @@ namespace ao::tui
     /// Whether a track is focused, without reading its row data. Agrees with
     /// signalTrackCursorAvailable().
     bool hasFocusedTrack() const noexcept { return focusedTrackId() != kInvalidTrackId; }
+    TrackId focusedTrackId() const noexcept;
     async::Signal<bool>& signalTrackCursorAvailable() noexcept { return _trackCursorAvailableSignal; }
 
     /// Borrowed owning credit sections for the focused track. Valid only for synchronous use
@@ -133,6 +136,7 @@ namespace ao::tui
 
     std::string jumpToAdjacentSection(std::int32_t delta);
     std::string selectSection(std::int32_t sectionIndex);
+    bool isTrackInLibrary(TrackId trackId) const;
     Result<std::string> revealTrack(TrackId trackId,
                                     rt::ViewId preferredViewId = rt::kInvalidViewId,
                                     ListId preferredListId = kInvalidListId);
@@ -140,8 +144,10 @@ namespace ao::tui
     bool canNavigateBack() const;
     bool canNavigateForward() const;
     Result<> navigateHistory(bool forward);
+    uimodel::TrackNavigationSubject focusedNavigationSubject() const;
+    uimodel::TrackNavigationSubject navigationSubject(rt::NowPlayingInfo const& playing) const;
     Result<> navigateToArtist(std::string_view artist);
-    Result<> revealAlbum(TrackId trackId);
+    Result<> revealTrackGroup(TrackId trackId, rt::BuiltinPreset preset);
     PresentationSelectionResult setPresentation(rt::TrackPresetId id);
     PresentationSelectionResult setPresentationKey(std::string_view key);
     PresentationSelectionResult selectSelectedPresentation();
@@ -162,7 +168,6 @@ namespace ao::tui
   private:
     Result<std::string> revealLoadedTrack(TrackId trackId);
     bool trySetSelectedTrackById(TrackId trackId);
-    TrackId focusedTrackId() const noexcept;
     void invalidateFocusedCredits() noexcept;
     std::optional<std::size_t> rowIndexOf(TrackId trackId) const;
     // @p projection is the loaded projection already locked by a caller that
@@ -207,7 +212,8 @@ namespace ao::tui
     Result<bool> attachActiveWorkspaceView();
     rt::TrackPresentationSpec presentationForList(ListId listId) const;
     Result<> navigateToList(ListId listId);
-    Result<> navigateFromActiveView(rt::NavigationRequest const& request);
+    Result<> navigateFromActiveView(rt::NavigationRequest const& request, TrackId target = kInvalidTrackId);
+    Result<> finishNavigation(rt::ViewId viewId, TrackId target = kInvalidTrackId);
 
     rt::Library const& _library;
     rt::ViewService& _views;

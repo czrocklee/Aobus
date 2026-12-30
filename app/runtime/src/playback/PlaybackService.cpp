@@ -414,6 +414,25 @@ namespace ao::rt
       submitVoid([this] { transport.revealPlayingTrack(); }, false);
     }
 
+    void revealPublishedTrack() override
+    {
+      auto const& published = snapshot().transport;
+      submitVoid(
+        [this,
+         occurrenceId = published.occurrenceId,
+         trackId = published.nowPlaying.trackId,
+         sourceListId = published.nowPlaying.sourceListId]
+        {
+          if (auto const& live = transport.state(); live.occurrenceId == occurrenceId &&
+                                                    live.nowPlaying.trackId == trackId &&
+                                                    live.nowPlaying.sourceListId == sourceListId)
+          {
+            transport.revealPlayingTrack();
+          }
+        },
+        false);
+    }
+
     void revealTrack(TrackId const trackId, ViewId const preferredViewId, ListId const preferredListId) override
     {
       submitVoid([this, trackId, preferredViewId, preferredListId]

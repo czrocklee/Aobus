@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "tui/command/Command.h"
+#include "tui/command/CommandCompletionResult.h"
+#include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
 #include "tui/library/LibraryController.h"
 #include "tui/playback/PlaybackPanel.h"
-#include <ao/CoreIds.h>
+#include "tui/shell/ShellInteractionModel.h"
+#include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/PlaybackMode.h>
+#include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
+#include <ao/uimodel/library/track/TrackNavigation.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/playback/seek/PlaybackPositionInteraction.h>
 
@@ -23,39 +31,83 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace ao::tui
 {
   void EventController::revealCurrentTrack()
   {
-    _playback.commands().revealPlayingTrack();
+    _playback.commands().revealPublishedTrack();
   }
 
-  void EventController::navigateCurrentMetadata(bool const album)
+  std::string EventController::commandNavigationHint() const
   {
-    auto const& track = _playback.snapshot().transport.nowPlaying;
+    auto const& completion = _shell.commandCompletion();
 
-    if (track.trackId == kInvalidTrackId || (!album && track.artist.empty()))
+    if (_shell.inputMode() != ShellInputMode::Command || !completion)
     {
+      return {};
+    }
+
+    auto const& item = completion->items[static_cast<std::size_t>(_shell.commandCompletionSelection())];
+    auto const* alias = std::get_if<std::reference_wrapper<CommandAliasSpec const>>(&item.command);
+
+    if (alias == nullptr)
+    {
+      return {};
+    }
+
+    if (auto const optAction = goToMetadata(alias->get().action); optAction)
+    {
+      if (auto const subject = metadataSubject(*optAction);
+          std::holds_alternative<std::monostate>(subject.target(optAction->field)))
+      {
+        return optAction->unavailableReason(_library.textCatalog(), subject);
+      }
+    }
+
+    return {};
+  }
+
+  uimodel::TrackNavigationSubject EventController::metadataSubject(GoToMetadata const target) const
+  {
+    return target.focused ? _library.focusedNavigationSubject()
+                          : _library.navigationSubject(_playback.snapshot().transport.nowPlaying);
+  }
+
+  void EventController::navigateMetadata(GoToMetadata const target, uimodel::TrackNavigationSubject const& subject)
+  {
+    auto const& catalog = _library.textCatalog();
+    auto const destination = subject.target(target.field);
+
+    if (std::holds_alternative<std::monostate>(destination))
+    {
+      postActivityNotification(rt::NotificationSeverity::Info, target.unavailableReason(catalog, subject));
       return;
     }
 
-    auto const res = album ? _library.revealAlbum(track.trackId) : _library.navigateToArtist(track.artist);
+    auto const byArtist = std::holds_alternative<uimodel::FilterByArtist>(destination);
+    auto const res = byArtist ? _library.navigateToArtist(subject.artist)
+                              : _library.revealTrackGroup(subject.trackId, std::get<rt::BuiltinPreset>(destination));
 
     if (!res)
     {
-      APP_LOG_ERROR("Failed to navigate TUI playback metadata: {}", res.error().message);
-      postActivityNotification(
-        rt::NotificationSeverity::Warning,
-        std::string{i18n::requiredText(_library.textCatalog(), i18n::SharedMessageId::LibraryCurrentTrackNotInView)});
+      APP_LOG_ERROR("Failed to navigate TUI track metadata: {}", res.error().message);
+      auto const reason = byArtist && res.error().code == Error::Code::FormatRejected
+                            ? i18n::TuiMessageId::GoToArtistFilterFailed
+                            : i18n::TuiMessageId::GoToUnavailable;
+      postActivityNotification(rt::NotificationSeverity::Warning, std::string{i18n::requiredText(catalog, reason)});
       return;
     }
 
     leaveNavigation();
+    _shell.focusTracks();
   }
 
   bool EventController::tryPlaySelectedTrack()
@@ -137,26 +189,33 @@ namespace ao::tui
     auto const& metadata = _hitRegions.playbackMetadata;
     auto const titleHit = containsMouse(metadata.title, mouse);
     auto const artistHit = containsMouse(metadata.artist, mouse);
+    auto const albumHit = containsMouse(metadata.album, mouse);
 
-    if (auto const albumHit = containsMouse(metadata.album, mouse); titleHit || artistHit || albumHit)
+    if (!titleHit && !artistHit && !albumHit)
     {
-      // A playback update must repaint before its new subject owns these cells.
-      if (metadata.nowPlaying == _playback.snapshot().transport.nowPlaying)
-      {
-        if (titleHit)
-        {
-          revealCurrentTrack();
-        }
-        else
-        {
-          navigateCurrentMetadata(albumHit);
-        }
-      }
+      return false;
+    }
 
+    // A playback update must repaint before its new subject owns these cells.
+    if (metadata.nowPlaying != _playback.snapshot().transport.nowPlaying)
+    {
       return true;
     }
 
-    return false;
+    if (titleHit)
+    {
+      revealCurrentTrack();
+      return true;
+    }
+
+    auto const subject = _library.navigationSubject(metadata.nowPlaying);
+
+    if (albumHit ? subject.album == metadata.nowPlaying.album : subject.artist == metadata.nowPlaying.artist)
+    {
+      navigateMetadata({.field = albumHit ? rt::TrackField::Album : rt::TrackField::Artist, .focused = false}, subject);
+    }
+
+    return true;
   }
 
   bool EventController::tryHandlePlaybackModePress(ftxui::Mouse const& mouse)

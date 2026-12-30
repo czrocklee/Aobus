@@ -133,6 +133,7 @@ namespace ao::tui::test
     rt::PlaybackPositionRevision observedPositionRevision{};
   };
 
+  void press(EventController& controller, char key);
   void typeCommand(EventController& controller, std::string_view text);
   void enterCommand(EventController& controller, std::string_view text);
   void enterQuickFilter(EventController& controller, std::string_view text);

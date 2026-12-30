@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "tui/command/Command.h"
+#include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
@@ -213,8 +214,20 @@ namespace ao::tui
       case CommandAction::ShowHelp: openOverlay(Overlay::Help); break;
       case CommandAction::OpenGoTo: openOverlay(Overlay::GoTo); break;
       case CommandAction::RevealCurrentTrack: revealCurrentTrack(); break;
-      case CommandAction::OpenCurrentArtist: navigateCurrentMetadata(false); break;
-      case CommandAction::OpenCurrentAlbum: navigateCurrentMetadata(true); break;
+      case CommandAction::OpenCurrentArtist:
+      case CommandAction::OpenCurrentAlbum:
+      case CommandAction::OpenCurrentComposer:
+      case CommandAction::OpenCurrentWork:
+      case CommandAction::OpenFocusedArtist:
+      case CommandAction::OpenFocusedAlbum:
+      case CommandAction::OpenFocusedComposer:
+      case CommandAction::OpenFocusedWork:
+      {
+        auto const optMetadata = goToMetadata(command.action);
+        AO_INVARIANT(optMetadata, "A metadata command must identify its subject and field");
+        navigateMetadata(*optMetadata, metadataSubject(*optMetadata));
+        break;
+      }
       case CommandAction::SetPresentation:
         finishPresentationSelection(_library.setPresentationKey(command.argument));
         break;

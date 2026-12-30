@@ -230,7 +230,11 @@ after snapshot settlement, and an escaping observer exception aborts at the sign
 
 `revealPlayingTrack()` emits `PlaybackRevealTrackRequest` with `fromPlaybackSource = true`
 so GTK, TUI, and WinUI navigate to the playback source list before revealing the row
-([workspace](../workspace.md)); AppKit does not consume playback reveal events. Explicit
+([workspace](../workspace.md)); AppKit does not consume playback reveal events.
+`revealPublishedTrack()` captures the published occurrence, track and source list when
+called. It emits the same request only if all three still match the live transport when
+the command executes. This guards against unpublished track changes and queued commands,
+even when a retained track has no active occurrence. Explicit
 `revealTrack(trackId, preferredViewId, preferredListId)` prefers `preferredViewId`, falls
 back to `preferredListId`, and never weakens an active filter to expose a hidden row.
 **Known limitation:** GTK uses `preferredListId` only when `preferredViewId` is invalid; if

@@ -116,7 +116,7 @@ TUI defines an independent terminal keymap (where canonical `C` means unmodified
 | `playback.cycleRepeat`                | `R`                |
 | `workspace.revealCurrentTrack`        | `C`                |
 
-- **Go to menu (`tui.navigation.openGoTo` / `:goto`):** Opens a modal menu with fixed single-key suffixes (`t` playing track, `a` artist, `b` album, `[` back, `]` forward; arrows/`j`/`k` + `Enter` also select, `Escape` cancels, no timeout). Direct bindings on `tui.navigation.*` take precedence in Help and Command Palette hints over `<prefix> + <suffix>`.
+- **Go to menu (`tui.navigation.openGoTo` / `:goto`):** Only the entry key is configurable. The [menu keys](../tui/command.md#go-to-menu) are fixed and case-sensitive, independent of workspace bindings. Direct bindings on `tui.navigation.*` take precedence in Help and Command Palette hints over `<prefix> + <suffix>`.
 - **Play vs Play/Pause:** `tui.library.playSelection` starts playback from the cursor row; `playback.playPause` follows primary Play/Pause policy ([playback application commit](../../system/playback/application-commit.md)).
 - **Contextual TUI keys:** `Shift+Left` and `Shift+Right` nudge the focused Lists or Detail divider without being rebindable actions; `tui.workspace.beginPanelResize` (`Ctrl+W`) enters modal divider adjustment ([TUI commands and keys](../tui/command.md#workspace-keys)), while `Ctrl+W` inside text inputs still deletes a word.
 

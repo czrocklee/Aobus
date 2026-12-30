@@ -425,6 +425,48 @@ namespace ao::tui
         .detail = i18n::TuiMessageId::ShellDetailQuit,
         .category = i18n::TuiMessageId::ShellCategoryApp,
       },
+      {
+        .alias = "composer",
+        .goToKey = "c",
+        .action = CommandAction::OpenCurrentComposer,
+        .detail = i18n::TuiMessageId::GoToComposer,
+        .category = i18n::TuiMessageId::ShellCategoryPlayback,
+      },
+      {
+        .alias = "work",
+        .goToKey = "w",
+        .action = CommandAction::OpenCurrentWork,
+        .detail = i18n::TuiMessageId::GoToWork,
+        .category = i18n::TuiMessageId::ShellCategoryPlayback,
+      },
+      {
+        .alias = "focused artist",
+        .goToKey = "A",
+        .action = CommandAction::OpenFocusedArtist,
+        .detail = i18n::TuiMessageId::GoToFocusedArtist,
+        .category = i18n::TuiMessageId::ShellCategoryTrack,
+      },
+      {
+        .alias = "focused album",
+        .goToKey = "B",
+        .action = CommandAction::OpenFocusedAlbum,
+        .detail = i18n::TuiMessageId::GoToFocusedAlbum,
+        .category = i18n::TuiMessageId::ShellCategoryTrack,
+      },
+      {
+        .alias = "focused composer",
+        .goToKey = "C",
+        .action = CommandAction::OpenFocusedComposer,
+        .detail = i18n::TuiMessageId::GoToFocusedComposer,
+        .category = i18n::TuiMessageId::ShellCategoryTrack,
+      },
+      {
+        .alias = "focused work",
+        .goToKey = "W",
+        .action = CommandAction::OpenFocusedWork,
+        .detail = i18n::TuiMessageId::GoToFocusedWork,
+        .category = i18n::TuiMessageId::ShellCategoryTrack,
+      },
     });
 
     struct CommandKeyAction final
