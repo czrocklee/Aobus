@@ -6,11 +6,18 @@
 #include "tui/input/Keymap.h"
 #include <ao/i18n/MessageRef.h>
 
+#include <ftxui/component/event.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+
+namespace ao::i18n
+{
+  class MessageCatalog;
+}
 
 namespace ao::tui
 {
@@ -55,6 +62,7 @@ namespace ao::tui
     EditProperties,
     EditTags,
     CreateList,
+    CreateListFromFilter,
     EditList,
     DeleteList,
     OpenSettings,
@@ -107,5 +115,9 @@ namespace ao::tui
   std::optional<CommandAction> commandActionForKeyAction(KeyAction action) noexcept;
   /// Effective direct shortcut, or the Go to menu path when no direct key is bound.
   std::string commandShortcut(KeymapPlan const& keymapPlan, CommandAction action);
+  std::optional<CommandAction> listCreationAction(KeymapPlan const& keymapPlan, ftxui::Event const& event);
+  std::string listCreationHint(i18n::MessageCatalog const& catalog,
+                               KeymapPlan const& keymapPlan,
+                               std::int32_t columns = 0);
   std::optional<Command> parseCommand(std::string_view input);
 } // namespace ao::tui

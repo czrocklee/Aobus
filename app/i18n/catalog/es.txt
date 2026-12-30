@@ -566,6 +566,11 @@ es:table {
     tui_layout_save_failed { "No se pudo guardar la disposición: {detail}" }
     tui_navigation_open_failed { "No se pudo abrir la lista: {detail}" }
     tui_navigation_sync_failed { "No se pudo mostrar la lista activa: {detail}" }
+    list_based_on { "Basada en" }
+    list_parent_unavailable { "Elige otra lista base." }
+    tui_list_filter_required { "Aplica un filtro rápido válido." }
+    tui_list_new_hint { "Nueva" }
+    tui_list_from_filter_hint { "De filtro" }
     tui_list_search_hint { "/ buscar · Esc borrar" }
     tui_list_search_empty { "Sin coincidencias" }
     list_field_expression { "Expresión de filtro" }

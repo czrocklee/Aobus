@@ -96,10 +96,30 @@ namespace ao::tui
       return keymapPlan.shortcutFor(action);
     }
 
+    std::int32_t workspaceInputColumns(i18n::MessageCatalog const& textCatalog, KeymapPlan const& keymapPlan)
+    {
+      auto const filterKey = keymapPlan.shortcutFor(KeyAction::OpenQuickFilter);
+      auto const key = filterKey.empty() ? keymapPlan.shortcutFor(KeyAction::OpenCommandPalette) : filterKey;
+      auto const label = i18n::requiredText(
+        textCatalog, filterKey.empty() ? i18n::TuiMessageId::ShellStatusCommand : i18n::TuiMessageId::ShellFilterLabel);
+      return key.empty() ? 0 : cellWidth(key) + 1 + cellWidth(label);
+    }
+
+    std::int32_t reservedInputColumns(KeyAction const action,
+                                      KeymapPlan const& keymapPlan,
+                                      std::int32_t const inputColumns)
+    {
+      auto const beforeInput =
+        action == KeyAction::PlaySelection ||
+        (action == KeyAction::SwitchWorkspaceFocus && keymapPlan.shortcutFor(KeyAction::OpenQuickFilter).empty());
+      return beforeInput && inputColumns > 0 ? inputColumns + 3 : 0;
+    }
+
     ftxui::Element workspaceShortcuts(i18n::MessageCatalog const& textCatalog,
                                       StatusBarViewState const& state,
                                       KeymapPlan const& keymapPlan,
-                                      std::int32_t availableColumns)
+                                      std::int32_t availableColumns,
+                                      std::int32_t const inputColumns)
     {
       using namespace ftxui;
       auto parts = Elements{};
@@ -122,7 +142,7 @@ namespace ao::tui
 
         auto const columns = cellWidth(key) + 1 + cellWidth(label) + (parts.empty() ? 0 : 3);
 
-        if (columns > availableColumns)
+        if (columns + reservedInputColumns(action, keymapPlan, inputColumns) > availableColumns)
         {
           return;
         }
@@ -322,6 +342,20 @@ namespace ao::tui
       return slotPtr;
     }
 
+    bool isWarningOrError(uimodel::ActivityStatusKind const kind)
+    {
+      return kind == uimodel::ActivityStatusKind::Warning || kind == uimodel::ActivityStatusKind::Error;
+    }
+
+    std::int32_t warningSlotColumns(ftxui::Element const& slotPtr,
+                                    std::int32_t const available,
+                                    std::int32_t const fallback)
+    {
+      slotPtr->ComputeRequirement();
+      auto const width = slotPtr->requirement().min_x;
+      return width <= available ? std::max(width, fallback) : fallback;
+    }
+
     ftxui::Element workspaceStatus(i18n::MessageCatalog const& textCatalog,
                                    StatusBarViewState const& state,
                                    KeymapPlan const& keymapPlan)
@@ -333,6 +367,7 @@ namespace ao::tui
       auto const workspaceColumns = std::max(0, state.terminalColumns - entryPointsPtr->requirement().min_x - 4);
       auto activityPtr = ftxui::Element{};
       std::int32_t activityColumns = 0;
+      std::int32_t inputColumns = 0;
 
       if (hasVisibleActivity(state.activityStatus))
       {
@@ -341,7 +376,15 @@ namespace ao::tui
         if (!narrowFilter && workspaceColumns >= kMinimumActivityColumns)
         {
           activityColumns = std::clamp(workspaceColumns / 3, kMinimumActivityColumns, kMaximumActivityColumns);
-          activityPtr = activityStatusSlot(state, activityColumns) | size(WIDTH, EQUAL, activityColumns);
+          activityPtr = activityStatusSlot(state, activityColumns);
+
+          if (state.filterDraft.empty() && isWarningOrError(state.activityStatus->compact.kind))
+          {
+            inputColumns = workspaceInputColumns(textCatalog, keymapPlan);
+            activityColumns = warningSlotColumns(activityPtr, workspaceColumns - inputColumns, activityColumns);
+          }
+
+          activityPtr = std::move(activityPtr) | size(WIDTH, EQUAL, activityColumns);
         }
         else if (auto const marker = narrowActivityMarker(state.activityStatus->compact.kind);
                  !marker.empty() && workspaceColumns >= 16)
@@ -374,7 +417,8 @@ namespace ao::tui
       }
 
       parts.push_back(text(" "));
-      parts.push_back(workspaceShortcuts(textCatalog, state, keymapPlan, workspaceColumns - activityColumns) | flex);
+      parts.push_back(
+        workspaceShortcuts(textCatalog, state, keymapPlan, workspaceColumns - activityColumns, inputColumns) | flex);
       parts.push_back(style::mutedSeparator());
       parts.push_back(std::move(entryPointsPtr));
       return hbox(std::move(parts));
@@ -509,8 +553,7 @@ namespace ao::tui
       using namespace ftxui;
       auto hints = Elements{};
       auto const title = i18n::requiredText(catalog, i18n::TuiMessageId::ShellOverlayLists);
-      auto availableColumns = std::max(
-        0, state.terminalColumns - cellWidth(title) - 2 - (hasActivity ? style::kClassicStatusSlotColumns : 0));
+      auto availableColumns = std::max(0, state.terminalColumns - cellWidth(title) - 2);
 
       auto const unavailable = std::to_array({
         Event::ArrowLeft,
@@ -581,9 +624,19 @@ namespace ao::tui
           {{"edit", editKey.empty() ? std::string_view{"none"} : std::string_view{"shown"}}, {"editKey", editKey}});
       }
 
+      auto activityPtr = hasActivity ? activityStatusSlot(state) : filler();
+
+      if (hasActivity)
+      {
+        auto const reserved = state.navigationSearching || !isWarningOrError(state.activityStatus->compact.kind)
+                                ? style::kClassicStatusSlotColumns
+                                : warningSlotColumns(activityPtr, availableColumns, style::kClassicStatusSlotColumns);
+        availableColumns = std::max(0, availableColumns - reserved);
+      }
+
       hints.push_back(text(ellipsizeToCellWidth(keys, availableColumns)));
       return hbox({
-        hasActivity ? activityStatusSlot(state) | xflex : filler() | xflex,
+        std::move(activityPtr) | xflex,
         text(title) | style::accent(),
         text("  "),
         hbox(std::move(hints)),

@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "tui/command/Command.h"
+#include "tui/command/CommandCompletionResult.h"
 #include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/input/EventController.h"
@@ -10,8 +11,8 @@
 #include "tui/library/LibraryController.h"
 #include "tui/library/LibraryScanController.h"
 #include "tui/list/ListAuthoringController.h"
+#include "tui/list/ListChooserRows.h"
 #include "tui/list/ListOrderController.h"
-#include "tui/list/SmartListEditor.h"
 #include "tui/preference/SettingsEditor.h"
 #include "tui/shell/ShellInputDraft.h"
 #include "tui/shell/ShellInteractionModel.h"
@@ -23,24 +24,64 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/i18n/TuiMessageId.h>
+#include <ao/rt/NotificationIds.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
+#include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace ao::tui
 {
+  std::string EventController::commandHint() const
+  {
+    auto const* item = _shell.selectedCommandCompletion();
+
+    if (_shell.inputMode() != ShellInputMode::Command || item == nullptr)
+    {
+      return {};
+    }
+
+    auto const* alias = std::get_if<std::reference_wrapper<CommandAliasSpec const>>(&item->command);
+
+    if (alias == nullptr)
+    {
+      return {};
+    }
+
+    if (auto const action = alias->get().action; action == CommandAction::CreateListFromFilter)
+    {
+      if (auto filterRes = _library.filterForNewList(); !filterRes)
+      {
+        return std::move(filterRes.error().message);
+      }
+    }
+    else if (auto const optMetadata = goToMetadata(action); optMetadata)
+    {
+      if (auto const subject = metadataSubject(*optMetadata);
+          std::holds_alternative<std::monostate>(subject.target(optMetadata->field)))
+      {
+        return optMetadata->unavailableReason(_library.textCatalog(), subject);
+      }
+    }
+
+    return {};
+  }
+
   void EventController::handOffInputToModal()
   {
     cancelTransientInteractions();
@@ -57,12 +98,24 @@ namespace ao::tui
     }
   }
 
+  bool EventController::tryHandleListCreation(ftxui::Event const& event)
+  {
+    if (auto const optAction = listCreationAction(_keymapPlan, event); optAction)
+    {
+      runCommand({.action = *optAction});
+      return true;
+    }
+
+    return false;
+  }
+
   ListId EventController::listAuthoringTargetId() const
   {
-    // The docked Lists pane names its own cursor while it owns focus; every
-    // other focus drafts against the List the workspace is actually showing.
-    // The chooser overlay is modal, so no list command can run while it is
-    // open, and its highlighted entry is not the docked tree's cursor anyway.
+    if (_shell.overlay() == Overlay::ListChooser && !_library.chooserRows().entries().empty())
+    {
+      return _library.chooserRows().entries()[_library.selectedList()].id;
+    }
+
     if (_shell.isNavigationFocused())
     {
       return _library.navigation().cursor();
@@ -71,13 +124,22 @@ namespace ao::tui
     return _library.currentListId();
   }
 
-  void EventController::openListAuthoring(ListEditorMode const mode)
+  void EventController::createList(ListId const targetId, std::string_view const expression)
   {
-    auto const targetId = listAuthoringTargetId();
-    auto const opened =
-      mode == ListEditorMode::New ? _listAuthoring.tryOpenNew(targetId) : _listAuthoring.tryOpenEdit(targetId);
+    if (_listAuthoring.tryOpenNew(targetId, std::string{expression}))
+    {
+      handOffInputToModal();
 
-    if (opened)
+      if (_shell.overlay() == Overlay::ListChooser)
+      {
+        closeOverlay();
+      }
+    }
+  }
+
+  void EventController::editList()
+  {
+    if (_listAuthoring.tryOpenEdit(listAuthoringTargetId()))
     {
       handOffInputToModal();
     }
@@ -247,8 +309,26 @@ namespace ao::tui
       case CommandAction::OrderReset: applyListOrderCommand(ListOrderCommand::Reset); break;
       case CommandAction::EditProperties: editSelectedTrackProperties(TrackEditorMode::Properties); break;
       case CommandAction::EditTags: editSelectedTrackProperties(TrackEditorMode::Tags); break;
-      case CommandAction::CreateList: openListAuthoring(ListEditorMode::New); break;
-      case CommandAction::EditList: openListAuthoring(ListEditorMode::Edit); break;
+      case CommandAction::CreateList: createList(listAuthoringTargetId()); break;
+      case CommandAction::CreateListFromFilter:
+      {
+        if (auto filterRes = _library.filterForNewList(); filterRes)
+        {
+          createList(_library.currentListId(), *filterRes);
+        }
+        else
+        {
+          _notifications.createOrUpdate(rt::NotificationReportKey{"tui.list.from-filter"},
+                                        {
+                                          .severity = rt::NotificationSeverity::Warning,
+                                          .message = std::move(filterRes.error().message),
+                                          .lifetime = rt::NotificationLifetime::transient(),
+                                        });
+        }
+
+        break;
+      }
+      case CommandAction::EditList: editList(); break;
       case CommandAction::DeleteList: deleteList(); break;
       case CommandAction::OpenSettings:
         handOffInputToModal();

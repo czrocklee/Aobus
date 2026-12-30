@@ -60,7 +60,7 @@ namespace ao::tui::detail
     ftxui::Element commandPalettePopover(i18n::MessageCatalog const& textCatalog,
                                          ShellInteractionModel const& shell,
                                          KeymapPlan const& keymapPlan,
-                                         std::string_view const navigationHint,
+                                         std::string_view const actionHint,
                                          std::int32_t const terminalColumns,
                                          std::int32_t const terminalRows,
                                          HitRegions& hitRegions)
@@ -75,7 +75,7 @@ namespace ao::tui::detail
 
       return centerPopover(
         mousePanel(
-          commandPalettePanel(textCatalog, shell, keymapPlan, panelColumns, &hitRegions.completion, navigationHint),
+          commandPalettePanel(textCatalog, shell, keymapPlan, panelColumns, &hitRegions.completion, actionHint),
           hitRegions.inputPanel) |
         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, panelRows));
     }
@@ -124,7 +124,7 @@ namespace ao::tui::detail
       auto const& chooserRows = library.chooserRows();
       auto const columns = listChooserPaneColumns(textCatalog, chooserRows.labels(), keymapPlan, terminalColumns);
       auto const rows =
-        std::min(kListChooserRows, std::max(1, static_cast<std::int32_t>(chooserRows.entries().size())) + 5);
+        std::min(kListChooserRows, std::max(1, static_cast<std::int32_t>(chooserRows.entries().size())) + 6);
       return followingAnchoredOverlay(mousePanel(listChooserPane(textCatalog,
                                                                  chooserRows,
                                                                  library.selectedList(),
@@ -460,7 +460,7 @@ namespace ao::tui::detail
     if (auto composedPtr = composeOverlay(
           rootPtr,
           commandPalettePopover(
-            textCatalog, shell, keymapPlan, events.commandNavigationHint(), terminalColumns, terminalRows, hitRegions),
+            textCatalog, shell, keymapPlan, events.commandHint(), terminalColumns, terminalRows, hitRegions),
           modalBackdrop);
         composedPtr != nullptr)
     {

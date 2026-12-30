@@ -7,6 +7,7 @@
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
@@ -44,6 +45,24 @@ namespace ao::tui
 
     auto const currentProjectionRes = _views.findTrackListProjection(_activeViewId);
     return currentProjectionRes && *currentProjectionRes == projectionPtr;
+  }
+
+  Result<std::string_view> LibraryController::filterForNewList() const
+  {
+    if (!_filterDraftPending && isFilterTargetCurrent(_loadedProjectionPtr))
+    {
+      if (!_filterError.empty())
+      {
+        return makeFailure(Error::Code::InvalidState, _filterError);
+      }
+
+      if (!_committedFilter.empty())
+      {
+        return _committedFilter;
+      }
+    }
+
+    return makeFailure(Error::Code::InvalidState, chromeText(_textCatalog, i18n::TuiMessageId::ListFilterRequired));
   }
 
   Result<ShellInputDraft> LibraryController::beginFilterEdit()
@@ -157,6 +176,7 @@ namespace ao::tui
       return;
     }
 
+    _committedFilter = state.filterExpression;
     _filterError.clear();
 
     if (state.optFilterError)

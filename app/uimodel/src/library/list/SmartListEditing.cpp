@@ -7,19 +7,26 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/ListNode.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WritableTagList.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <map>
 #include <optional>
+#include <ranges>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace ao::uimodel
 {
@@ -117,6 +124,84 @@ namespace ao::uimodel
     }
 
     return std::format("({}) and ({})", parent, local);
+  }
+
+  std::vector<ListId> smartListParentIds(std::span<rt::ListNode const> lists, ListId editListId)
+  {
+    auto parents = std::map<ListId, ListId>{};
+
+    for (auto const& node : lists)
+    {
+      if (!rt::isVirtualListId(node.id) && node.id != editListId)
+      {
+        parents.emplace(node.id, node.parentId);
+      }
+    }
+
+    auto children = std::map<ListId, std::vector<ListId>>{};
+
+    for (auto const& [id, parentId] : parents)
+    {
+      children[parentId].push_back(id);
+    }
+
+    auto ids = std::vector<ListId>{};
+    auto pending = std::vector{kInvalidListId};
+
+    while (!pending.empty())
+    {
+      auto const id = pending.back();
+      pending.pop_back();
+      ids.push_back(id);
+
+      if (auto const it = children.find(id); it != children.end())
+      {
+        pending.append_range(it->second | std::views::reverse);
+      }
+    }
+
+    return ids;
+  }
+
+  std::optional<SmartListParent> smartListParent(rt::LibrarySnapshot const& snapshot,
+                                                 ListId parentId,
+                                                 ListId editListId)
+  {
+    auto parent = SmartListParent{};
+    auto visited = std::set<ListId>{};
+    auto expressions = std::vector<std::string>{};
+
+    auto id = parentId;
+
+    while (id != kInvalidListId)
+    {
+      if (id == editListId || rt::isVirtualListId(id) || !visited.insert(id).second)
+      {
+        return std::nullopt;
+      }
+
+      auto optNode = snapshot.listNode(id);
+
+      if (!optNode)
+      {
+        return std::nullopt;
+      }
+
+      if (id == parentId)
+      {
+        parent.name = std::move(optNode->name);
+      }
+
+      expressions.push_back(std::move(optNode->expression));
+      id = optNode->parentId;
+    }
+
+    for (auto const& expression : expressions | std::views::reverse)
+    {
+      parent.expression = combineSmartListEffectiveExpression(parent.expression, expression);
+    }
+
+    return parent;
   }
 
   std::string formatSmartListPreviewTrackLabel(i18n::MessageCatalog const& textCatalog,

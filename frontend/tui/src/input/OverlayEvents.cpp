@@ -528,6 +528,11 @@ namespace ao::tui
       }
     }
 
+    if (_shell.overlay() == Overlay::ListChooser && !_shell.listSearch().isActive() && tryHandleListCreation(event))
+    {
+      return true;
+    }
+
     if (_shell.overlay() == Overlay::Notifications && event == ftxui::Event::Character("x"))
     {
       _notificationCenter.dismissFocused(_activityStatusViewModel);

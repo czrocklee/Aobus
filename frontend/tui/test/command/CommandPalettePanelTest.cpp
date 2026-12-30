@@ -270,6 +270,24 @@ namespace ao::tui::test
     CHECK(rendered.contains("Tab complete"));
   }
 
+  TEST_CASE("Render - minimum width command palette shortens the description before the command")
+  {
+    auto const columns = commandPalettePanelColumns(80);
+    REQUIRE(columns == 56);
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "list "});
+    shell.updateCommandCompletion(
+      completeCommandDraft(ao::test::englishMessageCatalog(), shell.inputDraft(), shell.inputField().cursor(), {}));
+
+    auto const rendered = renderElement(commandPalettePanel(shell, columns), columns, commandPalettePanelRows(24));
+    auto const label = rendered.text.find("Create List");
+    auto const command = rendered.text.find(":list from-filter");
+    REQUIRE(label != std::string::npos);
+    REQUIRE(command != std::string::npos);
+    CHECK(rendered.text.find("…", label) < command);
+    CHECK(rendered.text.find('\n', label) > command);
+  }
+
   TEST_CASE("Render - command palette shows the rebound shortcut on the canonical presentation row")
   {
     auto const& catalog = ao::test::englishMessageCatalog();

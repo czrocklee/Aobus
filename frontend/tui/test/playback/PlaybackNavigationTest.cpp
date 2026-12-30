@@ -889,7 +889,7 @@ namespace ao::tui::test
                                          REQUIRE(fixture.shell.overlay() == Overlay::GoTo);
                                          REQUIRE(events.tryHandleEvent(ftxui::Event::Escape));
                                          typeCommand(events, "focused album");
-                                         CHECK(events.commandNavigationHint() == "Track not in library");
+                                         CHECK(events.commandHint() == "Track not in library");
                                          REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
                                          CHECK(lastNotification(fixture) == "Track not in library");
                                          CHECK_FALSE(library.canNavigateBack());

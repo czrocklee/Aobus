@@ -95,6 +95,7 @@ namespace ao::tui
     std::string_view filterErrorFor(std::string_view text, uimodel::TrackFilterSyntax syntax) const;
     std::weak_ptr<rt::TrackListProjection const> filterProjectionPtr() const noexcept { return _loadedProjectionPtr; }
     bool isFilterTargetCurrent(std::weak_ptr<rt::TrackListProjection const> const& targetPtr) const;
+    Result<std::string_view> filterForNewList() const;
     i18n::MessageCatalog const& textCatalog() const noexcept { return _textCatalog; }
 
     std::string emptyStateText() const;
@@ -250,6 +251,7 @@ namespace ao::tui
       std::weak_ptr<rt::TrackListProjection const> projectionPtr;
     };
     std::unordered_map<rt::ViewId, FilterInput> _filterInputs{};
+    std::string _committedFilter{};
     ShellInputDraft _filterDraft{};
     bool _filterDraftPending = false;
     std::string _filterError{};

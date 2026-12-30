@@ -4,10 +4,14 @@
 #include "async/testing/ExecutorTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "testing/TestFixtureSupport.h"
+#include "tui/command/Command.h"
+#include "tui/common/ListSearch.h"
 #include "tui/input/EventController.h"
 #include "tui/input/HitRegions.h"
+#include "tui/input/Keymap.h"
 #include "tui/library/LibraryController.h"
 #include "tui/list/ListAuthoringController.h"
+#include "tui/list/ListNavigationModel.h"
 #include "tui/list/SmartListEditor.h"
 #include "tui/preference/Preferences.h"
 #include "tui/preference/SettingsEditor.h"
@@ -17,16 +21,26 @@
 #include "tui/track/edit/TrackEditController.h"
 #include "tui/track/edit/TrackPropertiesEditor.h"
 #include <ao/CoreIds.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
+#include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/TrackMutation.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
+#include <ao/rt/ViewService.h>
+#include <ao/rt/ViewState.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/input/KeymapModel.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -34,6 +48,8 @@
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
 
+#include <cstddef>
+#include <span>
 #include <string>
 #include <tuple>
 #include <unordered_set>
@@ -392,6 +408,232 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.listAuthoringPtr->isActive());
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("m")));
     CHECK(library.markedIds().size() == 1);
+  }
+
+  TEST_CASE("EventController - a filtered All Tracks preview waits for membership to catch up with metadata")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    enterCommand(controller, R"(filter $title = "First")");
+    REQUIRE(library.tracks().size() == 1);
+    auto const edited = library.tracks()[0].id;
+    auto const bindingRes = fixture.runtime.library().bindTrackTargets(std::span{&edited, std::size_t{1}});
+    REQUIRE(bindingRes);
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().updateMetadataAsync(
+                                         *bindingRes, rt::MetadataPatch{.optTitle = "Edited"}),
+                                       [&]
+                                       {
+                                         enterCommand(controller, "list from-filter");
+                                         auto const* editor = fixture.listAuthoringPtr->activeEditor();
+                                         REQUIRE(editor != nullptr);
+                                         REQUIRE(editor->parentListId() == kInvalidListId);
+                                         REQUIRE(editor->draft().expression == R"($title = "First")");
+                                         REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("A")));
+                                         CHECK(editor->previewTracks().empty());
+                                         CHECK(editor->viewState().errorText.contains(i18n::requiredText(
+                                           library.textCatalog(), i18n::SharedMessageId::LibraryBusyTryAgain)));
+                                         CHECK_FALSE(editor->canSubmit());
+                                         CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
+                                         CHECK_FALSE(fixture.listAuthoringPtr->hasPendingSubmission());
+                                       });
+
+    auto const* editor = fixture.listAuthoringPtr->activeEditor();
+    REQUIRE(editor != nullptr);
+    CHECK_FALSE(editor->viewState().errorVisible);
+    CHECK(editor->viewState().matchCount == 0);
+    CHECK(editor->canSubmit());
+    CHECK_FALSE(fixture.listAuthoringPtr->hasPendingSubmission());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !fixture.listAuthoringPtr->hasPendingSubmission(); }));
+    auto const saved = fixture.runtime.library().snapshot().lists();
+    REQUIRE(saved.size() == 1);
+    CHECK(saved.front().expression == R"($title = "First")");
+  }
+
+  TEST_CASE("EventController - list from-filter saves the committed predicate rather than its Quick Filter spelling")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeFilterEvents(library, {});
+    enterCommand(controller, "filter First");
+    REQUIRE(library.filterDraft() == "First");
+    auto const expression = fixture.runtime.views().trackListState(library.activeViewId()).filterExpression;
+    REQUIRE_FALSE(expression.empty());
+    REQUIRE(expression != "First");
+    typeCommand(controller, "list from-filter");
+    CHECK(controller.commandHint().empty());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    auto const* const editor = fixture.listAuthoringPtr->activeEditor();
+    REQUIRE(editor != nullptr);
+    CHECK(editor->mode() == ListEditorMode::New);
+    CHECK_FALSE(editor->isDirty());
+    CHECK(editor->parentListId() == kInvalidListId);
+    CHECK(editor->draft().expression == expression);
+    CHECK(editor->viewState().matchCount == 1);
+    CHECK_FALSE(editor->canSubmit());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("A")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !fixture.listAuthoringPtr->hasPendingSubmission(); }));
+    auto const saved = fixture.runtime.library().snapshot().lists();
+    REQUIRE(saved.size() == 1);
+    CHECK(saved.front().name == "A");
+    CHECK(saved.front().expression == expression);
+    CHECK(saved.front().parentId == kInvalidListId);
+  }
+
+  TEST_CASE("EventController - list from-filter explains why a missing, invalid or pending filter is unavailable")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeFilterEvents(library, {});
+
+    auto message = i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::ListFilterRequired);
+
+    SECTION("no Quick Filter")
+    {
+      REQUIRE(library.filterDraft().empty());
+    }
+
+    SECTION("invalid expression")
+    {
+      enterCommand(controller, "filter $artist =");
+      REQUIRE_FALSE(library.filterError().empty());
+      message = library.filterError();
+    }
+
+    SECTION("a draft over an otherwise usable filter")
+    {
+      enterCommand(controller, "filter First");
+      REQUIRE(library.filterForNewList());
+      library.setFilterDraft({.text = "Second"});
+    }
+
+    typeCommand(controller, "list ");
+    CHECK(controller.commandHint().empty());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+    CHECK(controller.commandHint() == message);
+    CHECK(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK_FALSE(fixture.listAuthoringPtr->isActive());
+    CHECK(lastNotification(fixture) == message);
+    CHECK(fixture.runtime.library().snapshot().lists().empty());
+  }
+
+  TEST_CASE("EventController - a rejected filter shortcut leaves the chooser open")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    enterCommand(controller, "lists");
+    REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
+    CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
+    CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
+    CHECK(fixture.shell.overlay() == Overlay::ListChooser);
+    CHECK_FALSE(fixture.listAuthoringPtr->isActive());
+    auto const feed = fixture.runtime.notifications().feed();
+    REQUIRE(feed.entries.size() == 1);
+    CHECK(feed.entries.front().lifetime.kind() == rt::NotificationLifetimeKind::Transient);
+    CHECK(fixture.activityStatusViewModel.viewState().compact.text ==
+          i18n::requiredText(library.textCatalog(), i18n::TuiMessageId::ListFilterRequired));
+  }
+
+  TEST_CASE("EventController - List creation distinguishes the highlighted row from the active filtered source")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    auto const active = fixture.addList("Active");
+    auto const other = fixture.addList("Other");
+    openList(library, active);
+    enterCommand(controller, R"(filter $title = "absent")");
+    REQUIRE(library.tracks().empty());
+    auto const chooser = GENERATE(false, true);
+    CAPTURE(chooser);
+
+    if (chooser)
+    {
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('l')));
+      REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+    }
+    else
+    {
+      fixture.shell.focusNavigation();
+      library.navigation().reveal(other);
+    }
+
+    SECTION("blank draft follows the highlighted row")
+    {
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('N')));
+      auto const* const editor = fixture.listAuthoringPtr->activeEditor();
+      REQUIRE(editor != nullptr);
+      CHECK(editor->parentListId() == other);
+      CHECK(editor->draft().expression.empty());
+    }
+
+    SECTION("the active filter belongs to its source even when no tracks match")
+    {
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
+      auto const* const editor = fixture.listAuthoringPtr->activeEditor();
+      REQUIRE(editor != nullptr);
+      CHECK(editor->parentListId() == active);
+      CHECK(editor->draft().expression == R"($title = "absent")");
+      CHECK(editor->viewState().matchCount == 0);
+      CHECK(editor->viewState().expressionValid);
+    }
+
+    SECTION("a List search owns both creation keys")
+    {
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('/')));
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('N')));
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
+      auto const& search = chooser ? fixture.shell.listSearch() : library.navigation().search();
+      CHECK(search.query() == "Nf");
+      CHECK_FALSE(fixture.listAuthoringPtr->isActive());
+      return;
+    }
+
+    CHECK(fixture.shell.overlay() == Overlay::None);
+    CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
+    CHECK_FALSE(fixture.listAuthoringPtr->isActive());
+    CHECK(library.currentListId() == active);
+    CHECK(library.filterDraft() == R"($title = "absent")");
+  }
+
+  TEST_CASE("EventController - Lists does not advertise or steal custom bindings for creation keys")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    auto const bound = GENERATE('N', 'f');
+    auto const both = GENERATE(false, true);
+    CAPTURE(bound, both);
+    auto const keys =
+      both ? std::vector<std::string>{"Shift+N", "F"} : std::vector<std::string>{bound == 'N' ? "Shift+N" : "F"};
+    keymap.applyOverrides({{"tui.shell.toggleListChooser", keys}});
+    auto const plan = KeymapPlan{keymap};
+    auto controller = fixture.makeEvents(library, plan);
+    auto const hint = listCreationHint(library.textCatalog(), plan);
+    enterCommand(controller, "filter First");
+    enterCommand(controller, "lists");
+    REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
+    CHECK(controller.tryHandleEvent(ftxui::Event::Character(bound)));
+    CHECK(fixture.shell.overlay() == Overlay::None);
+    CHECK_FALSE(fixture.listAuthoringPtr->isActive());
+
+    if (both)
+    {
+      CHECK(hint.empty());
+      return;
+    }
+
+    CHECK(hint == (bound == 'N' ? "f From filter" : "N New"));
+    enterCommand(controller, "lists");
+    REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
+    CHECK(controller.tryHandleEvent(ftxui::Event::Character(bound == 'N' ? 'f' : 'N')));
+    CHECK(fixture.listAuthoringPtr->isActive());
   }
 
   TEST_CASE("EventController - list edit drafts the Lists cursor while Lists owns focus")

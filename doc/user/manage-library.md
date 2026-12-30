@@ -93,11 +93,9 @@ Suggestions insert existing library values:
 
 ### Save a filter as a List
 
-1. In GTK or the Windows desktop, enter a Quick search or predicate expression and verify the matching rows.
-2. When the resolved filter is non-empty and valid, choose **Create List from current filter** (or right-click **All Tracks** or a saved parent List and choose **New List…**).
-3. Enter a **Name**, review the effective filter and preview count, pick an initial presentation, and select **Create**.
+Apply a nonempty Quick search or predicate expression. If the filter is valid, choose **Create List from current filter** in GTK or Windows, or run `:list from-filter` in the TUI. The current List is the default parent. You can save a filter even if it matches no tracks yet.
 
-Creating from **All Tracks** makes a root List; creating from a saved List nests the new List under that parent. Saved Lists store the filter expression so their membership updates automatically as tracks and metadata change; see [Organize music with Lists and Playlists](organize-with-lists.md).
+[Name the List, review the preview, and save](organize-with-lists.md#create-an-expression-backed-list). Aobus saves the expression, so membership updates as tracks and metadata change.
 
 ## Related documents
 

@@ -71,7 +71,6 @@ namespace ao::tui
   class TrackEditController;
   struct GoToMetadata;
   struct QuickFilterPanelState;
-  enum class ListEditorMode : std::uint8_t;
   enum class ListOrderCommand : std::uint8_t;
   enum class TrackEditorMode : std::uint8_t;
 
@@ -139,10 +138,10 @@ namespace ao::tui
     std::optional<PanelDivider> keyboardResizeDivider() const noexcept;
     HoveredButton hoveredButton() const noexcept { return _hoveredButton; }
     GoToMenuState goToMenuState() const;
-    std::string commandNavigationHint() const;
     NotificationCenterPanel& notificationCenter() noexcept { return _notificationCenter; }
     bool tryHandleEvent(ftxui::Event const& event);
     QuickFilterPanelState quickFilterPanelState() const;
+    std::string commandHint() const;
     bool tryMarkCompletionReady() noexcept;
     void prepareCompletionFrame();
     bool tryInvalidateCompletion();
@@ -177,9 +176,12 @@ namespace ao::tui
     void toggleNotificationCenter();
     void handOffInputToModal();
     void editSelectedTrackProperties(TrackEditorMode mode);
-    /// The List the next authoring command targets: the Lists cursor while Lists owns focus, else the active List.
+    bool tryHandleListCreation(ftxui::Event const& event);
+    /// The chooser's highlighted row, the focused Lists cursor, or the active List otherwise.
+    /// From Filter always uses the active view instead.
     ListId listAuthoringTargetId() const;
-    void openListAuthoring(ListEditorMode mode);
+    void createList(ListId targetId, std::string_view expression = {});
+    void editList();
     void deleteList();
     void selectOutputDevice();
     void finishPresentationSelection(PresentationSelectionResult res);

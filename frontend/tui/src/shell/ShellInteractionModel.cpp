@@ -305,11 +305,16 @@ namespace ao::tui
     return _completion.result();
   }
 
-  bool ShellInteractionModel::isCommandPrefixSelected() const noexcept
+  CommandCompletionItem const* ShellInteractionModel::selectedCommandCompletion() const noexcept
   {
     auto const& result = commandCompletion();
-    return result && std::holds_alternative<std::reference_wrapper<CommandPrefixSpec const>>(
-                       result->items[static_cast<std::size_t>(commandCompletionSelection())].command);
+    return result ? &result->items[static_cast<std::size_t>(commandCompletionSelection())] : nullptr;
+  }
+
+  bool ShellInteractionModel::isCommandPrefixSelected() const noexcept
+  {
+    auto const* item = selectedCommandCompletion();
+    return item != nullptr && std::holds_alternative<std::reference_wrapper<CommandPrefixSpec const>>(item->command);
   }
 
   std::int32_t ShellInteractionModel::commandCompletionSelection() const noexcept

@@ -3,6 +3,7 @@
 
 #include "tui/app/AppFrameRenderer.h"
 #include "tui/app/ExitController.h"
+#include "tui/command/Command.h"
 #include "tui/command/GoToMenuHitRegions.h"
 #include "tui/common/SelectionNavigation.h"
 #include "tui/common/Style.h"
@@ -118,12 +119,17 @@ namespace ao::tui::detail
   {
     if (auto const& layout = hitRegions.navigationLayout; layout.docked)
     {
+      auto const focused = shell.isNavigationFocused() && !navigationSuspended;
+      auto const creationHint =
+        focused ? listCreationHint(textCatalog, keymapPlan, style::popupPanelBodyColumns(layout.columns))
+                : std::string{};
       auto navigationPtr = navigationPanel(textCatalog,
                                            library.navigation(),
                                            library.currentListId(),
                                            {
                                              .columns = layout.columns,
-                                             .focused = shell.isNavigationFocused() && !navigationSuspended,
+                                             .focused = focused,
+                                             .creationHint = creationHint,
                                              .regions = navigationSuspended ? nullptr : &hitRegions.navigation,
                                            });
       mainContentPtr =

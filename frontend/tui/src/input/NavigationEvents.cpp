@@ -7,7 +7,6 @@
 #include "tui/input/HitRegions.h"
 #include "tui/input/Keymap.h"
 #include "tui/list/ListNavigationModel.h"
-#include "tui/list/SmartListEditor.h"
 #include "tui/shell/ShellInteractionModel.h"
 #include "tui/track/TrackDetailLines.h"
 #include "tui/track/edit/TrackEditController.h"
@@ -198,6 +197,11 @@ namespace ao::tui
       return true;
     }
 
+    if (!searching && tryHandleListCreation(event))
+    {
+      return true;
+    }
+
     // Delete is a fixed pane key that asks before removing the List under
     // the cursor.
     if (event == ftxui::Event::Delete)
@@ -212,7 +216,7 @@ namespace ao::tui
       // under the cursor.
       if (*optAction == KeyAction::EditProperties)
       {
-        openListAuthoring(ListEditorMode::Edit);
+        editList();
         return true;
       }
 

@@ -109,6 +109,7 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `edit`, `properties`                     | Open the `Track Properties` editor over the selection                                          |
 | `tags`                                   | Open the quick tag popover over the selection                                                  |
 | `list new`                               | Open the Saved-List editor for a new List under the target List (or root when on `All Tracks`) |
+| `list from-filter`                       | Open a new List seeded from the active source's committed Quick Filter                         |
 | `list edit`                              | Open the Saved-List editor for the target List (refuses `All Tracks`)                          |
 | `list delete`                            | Preview and confirm deletion of the target List (refuses `All Tracks`)                         |
 | `play`                                   | Start playback from the focused track, even if another track is paused                         |
@@ -122,7 +123,11 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `settings`, `config`                     | Open global TUI Settings                                                                       |
 | `quit`                                   | Request normal checkpoint-and-stop exit                                                        |
 
-`list new`, `list edit`, and `list delete` target the docked Lists cursor while the Lists pane has focus, and otherwise target the active List. Inside the docked Lists pane (outside search), the `tui.library.editProperties` key (`e` by default) edits the focused List and fixed `Delete` starts its deletion; see the [TUI frontend specification](../../system/frontend/tui.md).
+`list new`, `list edit`, and `list delete` target the docked Lists cursor while the Lists pane has focus, and otherwise target the active List.
+
+`list from-filter` takes no arguments. Apply a valid, nonempty Quick Filter first. It can match zero tracks. The [List editor](#saved-list-editor-keys) starts with the applied expression, not the search text or a pending edit. **Based on** starts at the active saved List or **All Tracks**, regardless of which row is highlighted.
+
+Outside search in the Lists pane or chooser, `N` opens a blank List under the highlighted row and `f` runs `list from-filter`. Existing key bindings take precedence over `N` and `f`. In the docked pane, `tui.library.editProperties` (`e` by default) edits the focused List and `Delete` starts its deletion.
 
 ## Keyboard bindings
 
@@ -233,6 +238,13 @@ Tag rows show `[x]` for all targets, `[ ]` for none, or `[~]` for some. Both edi
 | `Escape`                                                             | Close completion popup; clear nonempty tag query; close editor (prompts `Enter`/`Escape` confirmation if dirty)        |
 
 In multi-track edits, erasing typed text withdraws that field's replacement so each track keeps its own value; use `Ctrl+D` then `Ctrl+S` to clear the field across all targets (typing after `Ctrl+D` replaces the clear, and erasing that replacement keeps original values). While a write is in flight, both editors remain visible and consume all input without a cancel control.
+
+### Saved-List editor keys
+
+- `Up`/`Down` move between **Name**, **Description**, **Expression**, and **Based on**. `Enter` advances to the next field.
+- In **Expression**, press `Ctrl+N` to request suggestions. While suggestions are open, `Up`/`Down` select one, `Enter` accepts it, and `Escape` dismisses the popup.
+- On **Based on**, use `Left`/`Right` or click the arrows to choose **All Tracks** or a saved List. You cannot choose the List being edited or its descendants. The preview updates immediately and includes filters from all ancestors.
+- `Ctrl+S` rechecks the draft and saves it. A new List opens with **Auto**. Editing an existing List leaves you in the current view. `Escape` closes the editor, asking before discarding changes.
 
 ### Panel search, Lists layouts, and overlays
 

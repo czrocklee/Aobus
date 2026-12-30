@@ -41,7 +41,6 @@ namespace ao::rt
   class CompletionService;
   class NotificationService;
   class TrackSourceCache;
-  class ViewService;
 }
 
 namespace ao::tui
@@ -99,7 +98,6 @@ namespace ao::tui
 
     ListAuthoringController(async::Runtime& runtime,
                             uimodel::LibraryEditing editing,
-                            rt::ViewService& views,
                             rt::TrackSourceCache& sources,
                             rt::CompletionService& completion,
                             rt::NotificationService& notifications,
@@ -116,10 +114,10 @@ namespace ao::tui
     /**
      * @brief Opens a new-List editor whose parent derives from @p targetListId.
      *
-     * A virtual target parents at the library root. A refusal reports itself
-     * through the notification feed and changes nothing else.
+     * A virtual target parents at the library root. The initial expression
+     * belongs to the clean draft, so dismissing it needs no confirmation.
      */
-    bool tryOpenNew(ListId targetListId);
+    bool tryOpenNew(ListId targetListId, std::string expression = {});
 
     bool tryOpenEdit(ListId targetListId);
 
@@ -169,7 +167,6 @@ namespace ao::tui
     void serviceRequest();
     void submit();
     void schedulePreview();
-    void cancelPreviewDebounce();
     void handleDeleteConfirmationEvent(ftxui::Event const& event);
     /// The bounded entry text of the subtree question: leading names, one
     /// localized count line for the rest, and never more rows than @p entryBudget.

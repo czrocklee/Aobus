@@ -102,6 +102,7 @@ namespace ao::tui
     bool isCommandCompletionDefinitive() const noexcept { return _completion.isDefinitive(); }
     CommandCompletionSource commandCompletionSource() const noexcept { return _completion.source(); }
     bool isCompletionNavigated() const noexcept { return _completion.isNavigated(); }
+    CommandCompletionItem const* selectedCommandCompletion() const noexcept;
     bool isCommandPrefixSelected() const noexcept;
     std::int32_t commandCompletionSelection() const noexcept;
     ListSearch& listSearch() noexcept { return _listSearch; }

@@ -153,7 +153,6 @@ namespace ao::tui::test
     {
       listAuthoringPtr = std::make_unique<ListAuthoringController>(runtime.async(),
                                                                    editing,
-                                                                   runtime.views(),
                                                                    runtime.sources(),
                                                                    runtime.completion(),
                                                                    runtime.notifications(),

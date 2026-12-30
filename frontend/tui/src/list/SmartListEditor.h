@@ -57,35 +57,32 @@ namespace ao::tui
     Close,
     Submit,
     PreviewChanged,
+    PreviousParent,
+    NextParent,
   };
 
   /**
    * @brief The centered modal Saved-List editor for one drafted definition.
    *
-   * The editor owns only field text and input routing. Every decision about
-   * what the user may see or submit arrives through
-   * uimodel::SmartListEditorViewState, which the owning controller recomputes
-   * from a live track source.
+   * The editor owns the draft and routes input. The controller resolves the
+   * parent and recomputes submission eligibility from a live track source.
    */
   class SmartListEditor final
   {
   public:
     using CompletionProvider = std::function<std::optional<rt::CompletionResult>(std::string_view, std::size_t)>;
 
-    /// @p baseline carries the parent and edited ids plus the values each field starts from;
-    /// @p parentExpression is the inherited expression of that parent, empty at the library root.
     SmartListEditor(i18n::MessageCatalog textCatalog,
                     ListEditorMode mode,
                     rt::ListDraft baseline,
-                    std::string parentExpression,
                     CompletionProvider completionProvider = {});
 
     ListEditorMode mode() const noexcept { return _mode; }
-    ListId parentListId() const noexcept { return _baseline.parentId; }
+    ListId parentListId() const noexcept { return _parentId; }
+    void selectParent(ListId id);
     ListId editListId() const noexcept { return _baseline.listId; }
     bool isDirty() const noexcept;
-    /// Whether the last applied preview admits the current draft; the owner
-    /// re-applies a fresh preview before trusting it for a submission.
+    /// Footer eligibility uses the live name while the preview is debounced.
     bool canSubmit() const noexcept;
     bool hasCompletion() const noexcept { return _optActiveCompletion.has_value(); }
 
@@ -102,7 +99,9 @@ namespace ao::tui
 
     uimodel::SmartListEditorViewState const& viewState() const noexcept { return _viewState; }
     std::vector<std::string> const& previewTracks() const noexcept { return _previewTracks; }
-    void applyPreview(uimodel::SmartListEditorViewState viewState, std::vector<std::string> previewTracks);
+    void applyPreview(uimodel::SmartListEditorViewState viewState,
+                      std::vector<std::string> previewTracks,
+                      uimodel::SmartListParent parent = {});
 
     /// Consumes @p event; an active editor answers for every key the terminal delivers.
     bool tryHandleEvent(ftxui::Event const& event);
@@ -113,25 +112,23 @@ namespace ao::tui
     static constexpr std::size_t kNameField = 0;
     static constexpr std::size_t kDescriptionField = 1;
     static constexpr std::size_t kExpressionField = 2;
-    static constexpr std::size_t kFieldCount = kExpressionField + 1;
+    static constexpr std::size_t kParentField = kExpressionField + 1;
+    static constexpr std::size_t kFieldCount = kParentField + 1;
 
     struct FieldRow final
     {
       i18n::SharedMessageId labelId;
       TextFieldModel input{};
-      /// Only the expression row completes; the others pass their edits through.
-      bool completes = false;
       /// Muted guidance shown while the field is empty.
       std::optional<i18n::TuiMessageId> optPlaceholderId{};
     };
 
     void moveField(std::int32_t delta);
-    FieldRow& focusedField();
-    FieldRow const& focusedField() const;
     /// The Inherited and Effective rows, shown only under a filtered parent,
     /// each held to one row of @p bodyColumns columns.
     ftxui::Element renderInheritedRows(std::int32_t bodyColumns) const;
     void noteFieldEdited();
+    bool canComplete() const noexcept;
     void maybeTriggerCompletion(bool explicitRequest);
     bool tryHandleCompletionEvent(ftxui::Event const& event);
     void acceptSelectedCompletion();
@@ -142,6 +139,7 @@ namespace ao::tui
     std::int32_t labelColumns() const;
 
     ftxui::Element renderFieldRow(std::size_t index) const;
+    ftxui::Element renderParentRow(std::int32_t bodyColumns) const;
     /// Renders the frame whose body fits @p bodyRows rows and whose wrapped
     /// footer text fits @p bodyColumns columns.
     ftxui::Element renderFrame(std::int32_t bodyRows, std::int32_t bodyColumns) const;
@@ -157,8 +155,9 @@ namespace ao::tui
     i18n::MessageCatalog _textCatalog;
     rt::ListDraft _baseline;
     ListEditorMode _mode = ListEditorMode::New;
-    std::string _parentExpression{};
-    std::array<FieldRow, kFieldCount> _fields;
+    ListId _parentId;
+    uimodel::SmartListParent _parent{};
+    std::array<FieldRow, kParentField> _fields;
     std::size_t _focusedField = kNameField;
     CompletionProvider _completionProvider;
     std::optional<rt::CompletionResult> _optActiveCompletion{};

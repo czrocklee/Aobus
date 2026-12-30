@@ -14,10 +14,12 @@ Every saved entry in the List sidebar uses the same [List model](../reference/li
 
 ### Create an expression-backed List
 
-1. In GTK or the Windows desktop, right-click **All Tracks** or the saved List that should act as parent and choose **New List…** (in the TUI, run `:list new`).
-2. Enter a **Name**, an optional **Description**, and a **Local Filter** ([predicate language](../reference/query/predicate-language.md)), or leave **Local Filter** empty to include all tracks from the parent.
-3. Check the inherited filter, effective filter, and match preview. GTK and TUI show up to ten sample tracks alongside the total count; Windows shows the match count. Zero matches is valid, whereas **Preview unavailable** indicates the source could not be evaluated.
-4. In GTK or Windows, choose an initial presentation and select **Create**.
+1. In GTK or the Windows desktop, right-click **All Tracks** or the saved List that should act as parent and choose **New List…**. In the TUI, run `:list new` for a blank List or `:list from-filter` to reuse the current Quick Filter.
+2. Enter a **Name**, an optional **Description**, and a **Local Filter** (**Expression** in the TUI). Use the [predicate language](../reference/query/predicate-language.md) or leave the field empty to include every track from the parent. To change the parent in the TUI, dismiss any suggestions with `Escape`, move down to **Based on**, and press `Left` or `Right`.
+3. Check the preview and any inherited filter. GTK and the TUI show up to ten sample tracks alongside the total count; Windows shows the match count. Zero matches is valid, whereas **Preview unavailable** indicates the source could not be evaluated.
+4. In GTK or Windows, choose an initial presentation and select **Create**. In the TUI, press `Ctrl+S` to save and open the List with **Auto**.
+
+For example, run `:filter Bach` while browsing a saved List, then `:list from-filter`. The [TUI editor](../reference/tui/command.md#saved-list-editor-keys) shows the search expression Aobus generated for `Bach`. Keep **Based on** set to the current List to search only its members, or choose **All Tracks** to search the whole library.
 
 ### Create a tag-backed Playlist
 

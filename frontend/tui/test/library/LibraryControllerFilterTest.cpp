@@ -203,6 +203,15 @@ namespace ao::tui::test
     controller.setFilterDraft({.text = "Bach"});
     REQUIRE(controller.applyFilter());
 
+    SECTION("replacing the projection invalidates the List seed until the active view refreshes")
+    {
+      REQUIRE(controller.filterForNewList());
+      REQUIRE(fixture.runtime().views().setFilter(controller.activeViewId(), "$album?"));
+      CHECK_FALSE(controller.filterForNewList());
+      controller.reloadActiveList();
+      CHECK(ao::test::requireValue(controller.filterForNewList()) == "$album?");
+    }
+
     SECTION("an unfinished draft survives refresh but is not the active filter")
     {
       controller.setFilterDraft({.text = "unsubmitted"});
@@ -238,6 +247,7 @@ namespace ao::tui::test
       REQUIRE(workspace.navigate({.target = fixture.addList("Other")}));
       REQUIRE(workspace.snapshot().activeViewId != controller.activeViewId());
       REQUIRE(fixture.runtime().views().findTrackListProjection(controller.activeViewId()));
+      CHECK_FALSE(controller.filterForNewList());
 
       auto const editRes = controller.beginFilterEdit();
       REQUIRE_FALSE(editRes);

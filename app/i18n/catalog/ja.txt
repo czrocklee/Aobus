@@ -566,6 +566,11 @@ ja:table {
     tui_layout_save_failed { "ワークスペースのレイアウトを保存できませんでした: {detail}" }
     tui_navigation_open_failed { "リストを開けませんでした: {detail}" }
     tui_navigation_sync_failed { "アクティブなリストを表示できませんでした: {detail}" }
+    list_based_on { "基にするリスト" }
+    list_parent_unavailable { "別の親リストを選んでください。" }
+    tui_list_filter_required { "有効なクイックフィルターが必要です。" }
+    tui_list_new_hint { "新規" }
+    tui_list_from_filter_hint { "フィルターから" }
     tui_list_search_hint { "/ 検索 · Esc クリア" }
     tui_list_search_empty { "一致する項目なし" }
     list_field_expression { "フィルター式" }

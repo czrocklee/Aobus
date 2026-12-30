@@ -164,6 +164,70 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("Render - List creation warnings fit alongside the active pane controls")
+  {
+    for (auto const& locale : i18n::availableCatalogLocales())
+    {
+      auto const catalog = ao::test::messageCatalog(locale.tag);
+      auto const reason = i18n::requiredText(catalog, i18n::TuiMessageId::ListFilterRequired);
+      auto const activity = uimodel::ActivityStatusViewState{
+        .compact = {.kind = uimodel::ActivityStatusKind::Warning, .text = std::string{reason}, .hasDetails = true},
+      };
+
+      for (auto const columns : {80, 100, 144})
+      {
+        CAPTURE(locale.tag, columns);
+        auto shell = ShellInteractionModel{};
+
+        if (columns >= 100)
+        {
+          shell.focusNavigation();
+        }
+
+        auto const state = StatusBarViewState{
+          .activityStatus = &activity,
+          .terminalColumns = columns,
+          .hasTrackSelection = true,
+          .shell = &shell,
+        };
+        auto const rendered = renderElement(statusBar(catalog, state, defaultKeymapPlan()), columns, 1);
+        INFO(rendered.text);
+        CHECK(rendered.text.contains(reason));
+
+        if (shell.isNavigationFocused())
+        {
+          CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::NavigationSearch)));
+        }
+        else
+        {
+          auto const filterLabel = i18n::requiredText(catalog, i18n::TuiMessageId::ShellFilterLabel);
+          CHECK(rendered.text.contains("/ " + std::string{filterLabel}));
+          CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::SharedMessageId::SettingsTitle)));
+          CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::TuiMessageId::ShellDetailHelp)));
+        }
+      }
+    }
+  }
+
+  TEST_CASE("Render - workspace errors leave room for the rebound command shortcut when Filter is unbound")
+  {
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"tui.library.openQuickFilter", {}}, {"tui.shell.openCommandPalette", {"F12"}}});
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact = {.kind = uimodel::ActivityStatusKind::Error, .text = "Cannot open the selected audio track."},
+    };
+    auto const state = StatusBarViewState{
+      .activityStatus = &activity,
+      .terminalColumns = 80,
+      .hasTrackSelection = true,
+      .navigationDocked = true,
+    };
+    auto const rendered = renderText(statusBar(state, KeymapPlan{model}), 80);
+    INFO(rendered);
+    CHECK(rendered.contains("error Cannot"));
+    CHECK(rendered.contains("F12 command"));
+  }
+
   TEST_CASE("Render - Settings hints follow rebinding and hidden entry clears its hit box")
   {
     auto shell = ShellInteractionModel{};
