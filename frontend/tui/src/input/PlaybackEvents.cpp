@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "tui/command/Command.h"
-#include "tui/command/CommandCompletionResult.h"
 #include "tui/command/GoToMenu.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/input/EventController.h"
@@ -31,9 +29,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -44,35 +40,6 @@ namespace ao::tui
   void EventController::revealCurrentTrack()
   {
     _playback.commands().revealPublishedTrack();
-  }
-
-  std::string EventController::commandNavigationHint() const
-  {
-    auto const& completion = _shell.commandCompletion();
-
-    if (_shell.inputMode() != ShellInputMode::Command || !completion)
-    {
-      return {};
-    }
-
-    auto const& item = completion->items[static_cast<std::size_t>(_shell.commandCompletionSelection())];
-    auto const* alias = std::get_if<std::reference_wrapper<CommandAliasSpec const>>(&item.command);
-
-    if (alias == nullptr)
-    {
-      return {};
-    }
-
-    if (auto const optAction = goToMetadata(alias->get().action); optAction)
-    {
-      if (auto const subject = metadataSubject(*optAction);
-          std::holds_alternative<std::monostate>(subject.target(optAction->field)))
-      {
-        return optAction->unavailableReason(_library.textCatalog(), subject);
-      }
-    }
-
-    return {};
   }
 
   uimodel::TrackNavigationSubject EventController::metadataSubject(GoToMetadata const target) const

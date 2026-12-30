@@ -283,7 +283,7 @@ namespace ao::tui::test
     {
       typeCommand(events, "focused artist");
       REQUIRE(fixture.shell.commandCompletion());
-      CHECK(events.commandNavigationHint().empty());
+      CHECK(events.commandHint().empty());
       REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
     }
 
@@ -319,10 +319,9 @@ namespace ao::tui::test
     auto events = fixture.makeFilterEvents(library, {});
     auto const render = [&]
     {
-      return renderText(
-        commandPalettePanel(
-          library.textCatalog(), fixture.shell, defaultKeymapPlan(), 37, nullptr, events.commandNavigationHint()),
-        37);
+      return renderText(commandPalettePanel(
+                          library.textCatalog(), fixture.shell, defaultKeymapPlan(), 37, nullptr, events.commandHint()),
+                        37);
     };
 
     SECTION("Moving from playback to a valid focused artist restores the history hint")

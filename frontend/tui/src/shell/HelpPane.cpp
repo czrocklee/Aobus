@@ -131,6 +131,7 @@ namespace ao::tui
         .usage = ":lists",
       },
       {.descriptionId = i18n::SharedMessageId::ListNew, .usage = ":list new"},
+      {.descriptionId = i18n::SharedMessageId::ListCreateFromFilter, .usage = ":list from-filter"},
       {.descriptionId = i18n::SharedMessageId::ListEdit, .usage = ":list edit"},
       {.descriptionId = i18n::SharedMessageId::ListDelete, .usage = ":list delete"},
       {.descriptionId = i18n::TuiMessageId::NavigationPin, .usage = ":sidebar"},

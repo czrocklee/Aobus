@@ -4,6 +4,7 @@
 #include "tui/list/NavigationPanel.h"
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "tui/command/Command.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
 #include "tui/input/HitRegions.h"
@@ -113,6 +114,39 @@ namespace ao::tui::test
       REQUIRE(optMarker);
       CHECK(optMarker->x_min == 2);
     }
+  }
+
+  TEST_CASE("NavigationPanel - docked French creation hints wrap between shortcuts and clip each label")
+  {
+    auto const catalog = ao::test::messageCatalog("fr");
+    auto model = ListNavigationModel{};
+    model.setTree(uimodel::buildListTreeProjection(catalog, {}), rt::kAllTracksListId);
+    auto const render = [&](std::int32_t const columns)
+    {
+      auto const hint = listCreationHint(catalog, defaultKeymapPlan(), style::popupPanelBodyColumns(columns));
+      auto panelPtr = navigationPanel(
+        catalog, model, rt::kAllTracksListId, {.columns = columns, .focused = true, .creationHint = hint});
+      return renderElement(dockNavigationPanel(std::move(panelPtr), ftxui::filler(), columns), 120, 10);
+    };
+
+    CHECK(render(27).text.contains("N Nouvelle  f Du filtre"));
+    auto const wrapped = render(26);
+    INFO(wrapped.text);
+    auto const optNew = findTextCells(wrapped.screen, "N Nouvelle");
+    auto const optFilter = findTextCells(wrapped.screen, "f Du filtre");
+    REQUIRE(optNew);
+    REQUIRE(optFilter);
+    CHECK(optFilter->x_min == optNew->x_min);
+    CHECK(optFilter->y_min == optNew->y_min + 1);
+
+    auto const clipped = render(13);
+    CHECK(clipped.text.contains("N Nouvel…"));
+    CHECK(clipped.text.contains("f Du fil…"));
+
+    REQUIRE(model.trySearchEvent(ftxui::Event::Character('/')));
+    auto const searching = render(26);
+    CHECK_FALSE(searching.text.contains("N Nouvelle"));
+    CHECK_FALSE(searching.text.contains("f Du filtre"));
   }
 
   TEST_CASE("NavigationPanel - translated active search retains input targets")

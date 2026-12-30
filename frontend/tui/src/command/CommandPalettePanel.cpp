@@ -58,11 +58,9 @@ namespace ao::tui
       std::string trailing{};
     };
 
-    ftxui::Element fixedText(std::string_view const value,
-                             std::int32_t const columns,
-                             CellAlignment const alignment = CellAlignment::Left)
+    ftxui::Element fixedText(std::string_view const value, std::int32_t const columns)
     {
-      return ftxui::text(fitCellText(value, columns, alignment)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
+      return ftxui::text(fitCellText(value, columns)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
     }
 
     CommandPaletteEntryDescriptor commandPaletteEntryDescriptor(i18n::MessageCatalog const& textCatalog,
@@ -120,10 +118,10 @@ namespace ao::tui
 
       // Keep the completion label readable when category or detail text is long.
       categoryColumns = std::min(categoryColumns, std::max(0, (contentColumns / 4) - 2));
-      trailingColumns = std::min(trailingColumns, std::max(0, (contentColumns / 3) - 2));
-      auto const labelColumns = std::max(0,
-                                         contentColumns - 2 - (categoryColumns > 0 ? categoryColumns + 2 : 0) -
-                                           (trailingColumns > 0 ? trailingColumns + 2 : 0));
+      auto const remainingColumns = contentColumns - 2 - (categoryColumns > 0 ? categoryColumns + 2 : 0);
+      auto const trailingLimit = categoryColumns > 0 ? (remainingColumns - 2) / 2 : (contentColumns / 3) - 2;
+      trailingColumns = std::min(trailingColumns, std::max(0, trailingLimit));
+      auto const labelColumns = std::max(0, remainingColumns - (trailingColumns > 0 ? trailingColumns + 2 : 0));
 
       auto rows = std::vector<SelectableListRow>{};
       rows.reserve(completion.items.size());
@@ -158,11 +156,12 @@ namespace ao::tui
 
         auto const label =
           commandLabelForWidth(textCatalog, descriptor.optAction, item.completion.displayText, labelColumns);
-        cells.push_back(fixedText(label, labelColumns) | flex);
+        cells.push_back(text(fitCellTextEllipsized(label, labelColumns)) | size(WIDTH, EQUAL, labelColumns) | flex);
 
         if (trailingColumns > 0)
         {
-          auto trailingPtr = fixedText(descriptor.trailing, trailingColumns, CellAlignment::Right);
+          auto trailingPtr = text(fitCellTextEllipsized(descriptor.trailing, trailingColumns, CellAlignment::Right)) |
+                             size(WIDTH, EQUAL, trailingColumns);
           cells.push_back(text("  "));
           cells.push_back(selected ? std::move(trailingPtr) : std::move(trailingPtr) | style::accent());
         }
@@ -300,7 +299,7 @@ namespace ao::tui
                                      KeymapPlan const& keymapPlan,
                                      std::int32_t columns,
                                      CompletionHitRegions* hitRegions,
-                                     std::string_view const navigationHint)
+                                     std::string_view const actionHint)
   {
     using namespace ftxui;
 
@@ -327,7 +326,7 @@ namespace ao::tui
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(style::panelFooterHint(footer)));
     auto const hint =
-      navigationHint.empty() ? i18n::requiredText(textCatalog, i18n::TuiMessageId::InputHistoryHint) : navigationHint;
+      actionHint.empty() ? i18n::requiredText(textCatalog, i18n::TuiMessageId::InputHistoryHint) : actionHint;
     rows.push_back(style::panelBody(style::panelFooterHint(ellipsizeToCellWidth(hint, contentColumns))));
 
     return style::titledPanel(

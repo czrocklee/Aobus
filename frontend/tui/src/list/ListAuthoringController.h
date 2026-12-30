@@ -114,10 +114,10 @@ namespace ao::tui
     /**
      * @brief Opens a new-List editor whose parent derives from @p targetListId.
      *
-     * A virtual target parents at the library root. A refusal reports itself
-     * through the notification feed and changes nothing else.
+     * A virtual target parents at the library root. The initial expression
+     * belongs to the clean draft, so dismissing it needs no confirmation.
      */
-    bool tryOpenNew(ListId targetListId);
+    bool tryOpenNew(ListId targetListId, std::string expression = {});
 
     bool tryOpenEdit(ListId targetListId);
 

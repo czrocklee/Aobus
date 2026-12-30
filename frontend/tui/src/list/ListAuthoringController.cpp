@@ -371,7 +371,7 @@ namespace ao::tui
     _statePtr->outputs = Outputs{};
   }
 
-  bool ListAuthoringController::tryOpenNew(ListId const targetListId)
+  bool ListAuthoringController::tryOpenNew(ListId const targetListId, std::string expression)
   {
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
@@ -384,6 +384,7 @@ namespace ao::tui
     // A virtual target parents the new List at the library root.
     auto baseline = rt::ListDraft{};
     baseline.parentId = uimodel::parentForNewSmartList(targetListId);
+    baseline.expression = std::move(expression);
     state.installEditor(ListEditorMode::New, std::move(baseline));
     return true;
   }

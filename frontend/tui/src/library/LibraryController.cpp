@@ -443,6 +443,7 @@ namespace ao::tui
       clearMarkState();
       _activeViewId = rt::kInvalidViewId;
       _currentListId = kInvalidListId;
+      _committedFilter.clear();
       _filterDraft = {};
       _filterDraftPending = false;
       _filterError.clear();

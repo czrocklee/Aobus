@@ -12,6 +12,7 @@
 #include "tui/test/support/ListAuthoringControllerTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
@@ -20,8 +21,13 @@
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/source/TrackSource.h>
+#include <ao/rt/source/TrackSourceCache.h>
+#include <ao/rt/source/TrackSourceDelta.h>
+#include <ao/rt/source/TrackSourceLease.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 
@@ -34,9 +40,11 @@
 #include <chrono>
 #include <cstddef>
 #include <format>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace ao::tui::test
@@ -312,6 +320,43 @@ namespace ao::tui::test
     CHECK(snapshot.listNode(live)->expression == "#live");
     REQUIRE(snapshot.listNode(child));
     CHECK(snapshot.listNode(child)->parentId == live);
+  }
+
+  TEST_CASE("ListAuthoringController - revalidation keeps only the current filtered preview live")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const parent = fixture.addList("Parent");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenNew(parent, "#live"));
+    auto const spec = rt::SourceSpec{.baseListId = parent, .filterExpression = "#live"};
+    bool sourceChanged = false;
+    auto const sub = ao::test::requireValue(fixture.runtime.sources().acquire(spec))
+                       .source()
+                       .subscribe([&](rt::TrackSourceDelta const&) { sourceChanged = true; });
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE_FALSE(controller.hasPendingSubmission());
+    fixture.addTrack({.title = "First", .uri = "first.flac", .tags = {"live"}});
+    CHECK(sourceChanged);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    CHECK(controller.activeEditor()->viewState().matchCount == 1);
+
+    SECTION("changing the parent")
+    {
+      focusField(controller, 3);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      REQUIRE(controller.activeEditor()->parentListId() == kInvalidListId);
+    }
+
+    SECTION("closing the editor")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      REQUIRE_FALSE(controller.isActive());
+    }
+
+    sourceChanged = false;
+    fixture.addTrack({.title = "Second", .uri = "second.flac", .tags = {"live"}});
+    CHECK_FALSE(sourceChanged);
   }
 
   TEST_CASE("ListAuthoringController - a deleted track awaiting publication does not occupy a sample slot")
@@ -730,6 +775,36 @@ namespace ao::tui::test
     auto const lists = fixture.runtime.library().snapshot().lists();
     REQUIRE(lists.size() == 1);
     CHECK(lists.front().name == "Outliving");
+  }
+
+  TEST_CASE("ListAuthoringController - destruction releases the filtered preview before a pending save settles",
+            "[concurrency]")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const& changes = fixture.runtime.library().changes();
+    auto const revision = changes.appliedRevision();
+    auto tokenPtr = std::make_shared<int>(0);
+    auto const weakTokenPtr = std::weak_ptr<int>{tokenPtr};
+    auto subscription = async::Subscription{};
+    {
+      auto controller = fixture.makeController();
+      REQUIRE(controller.tryOpenNew(rt::kAllTracksListId, "#live"));
+      draftNamedList(controller, "Outliving");
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+      REQUIRE(controller.hasPendingSubmission());
+
+      auto const spec = rt::SourceSpec{.baseListId = rt::kAllTracksListId, .filterExpression = "#live"};
+      subscription = ao::test::requireValue(fixture.runtime.sources().acquire(spec))
+                       .source()
+                       .subscribe([tokenPtr = std::move(tokenPtr)](rt::TrackSourceDelta const&) {});
+      REQUIRE_FALSE(weakTokenPtr.expired());
+    }
+
+    CHECK(weakTokenPtr.expired());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return changes.appliedRevision() > revision; }));
+    auto const lists = fixture.runtime.library().snapshot().lists();
+    REQUIRE(lists.size() == 1);
+    CHECK(lists.front().expression == "#live");
   }
 
   TEST_CASE("ListAuthoringController - open is refused after retirement")

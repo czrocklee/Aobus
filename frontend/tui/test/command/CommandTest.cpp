@@ -85,6 +85,8 @@ namespace ao::tui::test
     CHECK(requiredCommand("config").action == CommandAction::OpenSettings);
     CHECK(requiredCommand("tags").action == CommandAction::EditTags);
     CHECK(requiredCommand(":list new").action == CommandAction::CreateList);
+    CHECK(requiredCommand(":list FROM-filter").action == CommandAction::CreateListFromFilter);
+    CHECK_FALSE(parseCommand("list from-filter extra"));
     CHECK(requiredCommand("list edit").action == CommandAction::EditList);
     CHECK(requiredCommand(":list delete").action == CommandAction::DeleteList);
     CHECK_FALSE(parseCommand(":list"));

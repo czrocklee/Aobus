@@ -207,6 +207,37 @@ namespace ao::tui::test
     CHECK(fixture.layoutCheckpointCount == 0);
   }
 
+  TEST_CASE("PinnedNavigation - chooser hides French creation shortcuts during search")
+  {
+    auto const catalog = ao::test::messageCatalog("fr");
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto& search = fixture.shell.listSearch();
+    auto const& rows = library.chooserRows();
+    auto const columns = listChooserPaneColumns(catalog, rows.labels(), defaultKeymapPlan(), 80);
+    auto const render = [&]
+    {
+      return renderElement(listChooserPane(catalog,
+                                           rows,
+                                           library.selectedList(),
+                                           defaultKeymapPlan(),
+                                           columns,
+                                           search,
+                                           fixture.hitRegions.listChooserRows,
+                                           fixture.hitRegions.overlayPanel.navigationBox),
+                           columns,
+                           10);
+    };
+
+    CHECK(render().text.contains("N Nouvelle  f Du filtre"));
+    REQUIRE(search.tryHandleEvent(ftxui::Event::Character('/')));
+    auto const searching = render();
+    INFO(searching.text);
+    CHECK(searching.text.contains("Esc effacer"));
+    CHECK_FALSE(searching.text.contains("N Nouvelle"));
+    CHECK_FALSE(searching.text.contains("f Du filtre"));
+  }
+
   TEST_CASE("PinnedNavigation - chooser search with no matches clears targets and cannot activate")
   {
     auto fixture = EventControllerFixture{};

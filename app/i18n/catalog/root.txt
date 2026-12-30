@@ -570,6 +570,9 @@ root:table {
     tui_navigation_sync_failed { "Could not display the active list: {detail}" }
     list_based_on { "Based on" }
     list_parent_unavailable { "Choose another parent List." }
+    tui_list_filter_required { "Apply a valid Quick Filter first." }
+    tui_list_new_hint { "New" }
+    tui_list_from_filter_hint { "From filter" }
     tui_list_search_hint { "/ search · Esc clear" }
     tui_list_search_empty { "No matches" }
     list_field_expression { "Expression" }

@@ -423,7 +423,8 @@ namespace ao::tui::test
     auto const optList = completeDraft(ao::test::englishMessageCatalog(), "list ", CommandCompletionContext{});
 
     REQUIRE(optList);
-    CHECK(insertTexts(*optList) == std::vector<std::string>{"list new", "list edit", "list delete"});
+    CHECK(insertTexts(*optList) ==
+          std::vector<std::string>{"list new", "list from-filter", "list edit", "list delete"});
     CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optList->items.front().completion.detail) ==
           ":list new");
 

@@ -11,6 +11,7 @@
 #include <ftxui/screen/box.hpp>
 
 #include <cstdint>
+#include <string_view>
 
 namespace ao::i18n
 {
@@ -26,6 +27,7 @@ namespace ao::tui
   {
     std::int32_t columns = kNavigationColumns;
     bool focused = false;
+    std::string_view creationHint{};
     NavigationHitRegions* regions = nullptr;
   };
 

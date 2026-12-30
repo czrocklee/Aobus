@@ -3,12 +3,18 @@
 
 #include "tui/command/Command.h"
 
+#include "tui/common/TextCell.h"
 #include "tui/input/Keymap.h"
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/i18n/TuiMessageId.h>
 #include <ao/utility/String.h>
 
+#include <ftxui/component/event.hpp>
+
 #include <array>
+#include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <string>
@@ -18,6 +24,18 @@ namespace ao::tui
 {
   namespace
   {
+    struct ListCreationKey final
+    {
+      char key;
+      CommandAction action;
+      i18n::TuiMessageId label;
+    };
+
+    constexpr auto kListCreationKeys = std::to_array<ListCreationKey>({
+      {.key = 'N', .action = CommandAction::CreateList, .label = i18n::TuiMessageId::ListNewHint},
+      {.key = 'f', .action = CommandAction::CreateListFromFilter, .label = i18n::TuiMessageId::ListFromFilterHint},
+    });
+
     constexpr auto kPrefixCommands = std::to_array<CommandPrefixSpec>({
       {
         .prefix = "filter ",
@@ -328,6 +346,12 @@ namespace ao::tui
         .category = i18n::TuiMessageId::ShellCategoryLibrary,
       },
       {
+        .alias = "list from-filter",
+        .action = CommandAction::CreateListFromFilter,
+        .detail = i18n::SharedMessageId::ListCreateFromFilter,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
+      {
         .alias = "list edit",
         .action = CommandAction::EditList,
         .detail = i18n::SharedMessageId::ListEdit,
@@ -517,6 +541,45 @@ namespace ao::tui
       {.command = CommandAction::Quit, .key = KeyAction::Quit},
     });
   } // namespace
+
+  std::optional<CommandAction> listCreationAction(KeymapPlan const& keymapPlan, ftxui::Event const& event)
+  {
+    for (auto const& binding : kListCreationKeys)
+    {
+      if (event == ftxui::Event::Character(binding.key) && !keymapPlan.actionFor(event))
+      {
+        return binding.action;
+      }
+    }
+
+    return std::nullopt;
+  }
+
+  std::string listCreationHint(i18n::MessageCatalog const& catalog,
+                               KeymapPlan const& keymapPlan,
+                               std::int32_t const columns)
+  {
+    auto hint = std::string{};
+
+    for (auto const& binding : kListCreationKeys)
+    {
+      if (keymapPlan.actionFor(ftxui::Event::Character(binding.key)))
+      {
+        continue;
+      }
+
+      auto const item = std::format("{} {}", binding.key, i18n::requiredText(catalog, binding.label));
+
+      if (!hint.empty())
+      {
+        hint += columns > 0 && cellWidth(hint) + 2 + cellWidth(item) > columns ? "\n" : "  ";
+      }
+
+      hint += columns > 0 ? ellipsizeToCellWidth(item, columns) : item;
+    }
+
+    return hint;
+  }
 
   std::span<CommandPrefixSpec const> commandPrefixSpecs()
   {

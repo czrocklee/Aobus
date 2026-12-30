@@ -3,6 +3,7 @@
 
 #include "tui/list/ListChooser.h"
 
+#include "tui/command/Command.h"
 #include "tui/common/ListSearch.h"
 #include "tui/common/SelectableList.h"
 #include "tui/common/Style.h"
@@ -36,6 +37,7 @@ namespace ao::tui
       cellWidth(overlayLabel(textCatalog, Overlay::ListChooser)),
       cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoListsFound)),
       cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::ListChooser)),
+      cellWidth(listCreationHint(textCatalog, keymapPlan)),
     });
 
     for (auto const& label : labels)
@@ -89,6 +91,7 @@ namespace ao::tui
         {.elementPtr = text(labels[index]) | flex, .selected = selectedRow, .box = &rowHitRegions.back().box});
     }
 
+    auto const creationHint = search.isActive() ? std::string{} : listCreationHint(textCatalog, keymapPlan);
     return style::titledPanel(
              overlayLabel(textCatalog, Overlay::ListChooser),
              vbox({
@@ -108,6 +111,7 @@ namespace ao::tui
                    .viewportBox = &viewportBox,
                  })),
                style::panelBody(separator()),
+               creationHint.empty() ? emptyElement() : style::panelBody(style::panelFooterHint(creationHint)),
                style::panelBody(style::panelFooterHint(
                  search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchHint)}
                                    : overlayHint(textCatalog, keymapPlan, Overlay::ListChooser))),
