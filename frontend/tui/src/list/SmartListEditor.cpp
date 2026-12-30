@@ -8,6 +8,7 @@
 #include "tui/common/Style.h"
 #include "tui/common/TextCell.h"
 #include "tui/common/TextField.h"
+#include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/i18n/TuiMessageId.h>
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -81,25 +83,32 @@ namespace ao::tui
   SmartListEditor::SmartListEditor(i18n::MessageCatalog textCatalog,
                                    ListEditorMode const mode,
                                    rt::ListDraft baseline,
-                                   std::string parentExpression,
                                    CompletionProvider completionProvider)
     : _textCatalog{std::move(textCatalog)}
     , _baseline{std::move(baseline)}
     , _mode{mode}
-    , _parentExpression{std::move(parentExpression)}
+    , _parentId{_baseline.parentId}
     , _fields{FieldRow{.labelId = SharedMessageId::ListFieldName, .input = TextFieldModel{_baseline.name}},
               FieldRow{.labelId = SharedMessageId::ListFieldDescription, .input = TextFieldModel{_baseline.description}},
               FieldRow{.labelId = SharedMessageId::ListFieldExpression,
                        .input = TextFieldModel{_baseline.expression},
-                       .completes = true,
                        .optPlaceholderId = TuiMessageId::ListExpressionPlaceholder,},}
     , _completionProvider{std::move(completionProvider)}
   {
   }
 
+  void SmartListEditor::selectParent(ListId const id)
+  {
+    if (_parentId != id)
+    {
+      _parentId = id;
+      _diagnostic.clear();
+    }
+  }
+
   bool SmartListEditor::isDirty() const noexcept
   {
-    return _fields[kNameField].input.value() != _baseline.name ||
+    return _parentId != _baseline.parentId || _fields[kNameField].input.value() != _baseline.name ||
            _fields[kDescriptionField].input.value() != _baseline.description ||
            _fields[kExpressionField].input.value() != _baseline.expression;
   }
@@ -134,7 +143,7 @@ namespace ao::tui
 
   rt::ListDraft SmartListEditor::draft() const
   {
-    return uimodel::makeSmartListDraft(_baseline.parentId,
+    return uimodel::makeSmartListDraft(_parentId,
                                        _baseline.listId,
                                        _fields[kNameField].input.value(),
                                        _fields[kDescriptionField].input.value(),
@@ -142,8 +151,10 @@ namespace ao::tui
   }
 
   void SmartListEditor::applyPreview(uimodel::SmartListEditorViewState viewState,
-                                     std::vector<std::string> previewTracks)
+                                     std::vector<std::string> previewTracks,
+                                     uimodel::SmartListParent parent)
   {
+    _parent = std::move(parent);
     _viewState = std::move(viewState);
     _previewTracks = std::move(previewTracks);
   }
@@ -216,10 +227,18 @@ namespace ao::tui
 
     if (event == ftxui::Event::Return)
     {
-      // With nothing to accept, Return walks the form, wrapping so the last
-      // field can reach the first; the fields stay plain single-line inputs.
       closeCompletion();
-      _focusedField = (_focusedField + 1) % _fields.size();
+      _focusedField = (_focusedField + 1) % kFieldCount;
+      return true;
+    }
+
+    if (_focusedField == kParentField)
+    {
+      if (event == ftxui::Event::ArrowLeft || event == ftxui::Event::ArrowRight)
+      {
+        _request = event == ftxui::Event::ArrowLeft ? ListEditorRequest::PreviousParent : ListEditorRequest::NextParent;
+      }
+
       return true;
     }
 
@@ -298,19 +317,9 @@ namespace ao::tui
   void SmartListEditor::moveField(std::int32_t const delta)
   {
     closeCompletion();
-    auto const last = static_cast<std::int32_t>(_fields.size()) - 1;
+    auto const last = static_cast<std::int32_t>(kFieldCount) - 1;
     auto const target = std::clamp(static_cast<std::int32_t>(_focusedField) + delta, 0, last);
     _focusedField = static_cast<std::size_t>(target);
-  }
-
-  SmartListEditor::FieldRow& SmartListEditor::focusedField()
-  {
-    return _fields[_focusedField];
-  }
-
-  SmartListEditor::FieldRow const& SmartListEditor::focusedField() const
-  {
-    return _fields[_focusedField];
   }
 
   void SmartListEditor::noteFieldEdited()
@@ -323,23 +332,22 @@ namespace ao::tui
     _request = ListEditorRequest::PreviewChanged;
   }
 
+  bool SmartListEditor::canComplete() const noexcept
+  {
+    return _focusedField == kExpressionField && _completionProvider;
+  }
+
   void SmartListEditor::maybeTriggerCompletion(bool const explicitRequest)
   {
-    auto const& field = focusedField();
+    auto const& input = _fields[kExpressionField].input;
 
-    if (!field.completes || !_completionProvider)
+    if (!canComplete() || (!explicitRequest && input.empty()))
     {
       closeCompletion();
       return;
     }
 
-    if (!explicitRequest && field.input.empty())
-    {
-      closeCompletion();
-      return;
-    }
-
-    auto optResult = _completionProvider(field.input.value(), field.input.cursor());
+    auto optResult = _completionProvider(input.value(), input.cursor());
 
     if (!optResult || optResult->items.empty())
     {
@@ -347,7 +355,7 @@ namespace ao::tui
       return;
     }
 
-    if (!explicitRequest && isAlreadyComplete(field.input.value(), *optResult))
+    if (!explicitRequest && isAlreadyComplete(input.value(), *optResult))
     {
       closeCompletion();
       return;
@@ -369,10 +377,10 @@ namespace ao::tui
       return;
     }
 
-    auto& field = focusedField();
+    auto& input = _fields[kExpressionField].input;
 
     if (auto const& item = optCompletion->items[_completionSelection.selectedCandidate()];
-        field.input.tryReplaceRange(optCompletion->replaceBegin, optCompletion->replaceEnd, item.insertText))
+        input.tryReplaceRange(optCompletion->replaceBegin, optCompletion->replaceEnd, item.insertText))
     {
       noteFieldEdited();
     }
@@ -451,20 +459,20 @@ namespace ao::tui
 
   void SmartListEditor::handleFieldEvent(ftxui::Event const& event)
   {
-    auto& field = focusedField();
-
     if (event == ftxui::Event::CtrlN)
     {
       maybeTriggerCompletion(true);
       return;
     }
 
-    if (auto const previousCursor = field.input.cursor(); field.input.tryApplyEvent(event))
+    auto& input = _fields[_focusedField].input;
+
+    if (auto const previousCursor = input.cursor(); input.tryApplyEvent(event))
     {
       noteFieldEdited();
       maybeTriggerCompletion(false);
     }
-    else if (field.input.cursor() != previousCursor)
+    else if (input.cursor() != previousCursor)
     {
       closeCompletion();
     }
@@ -475,6 +483,13 @@ namespace ao::tui
     if (auto const optEvent = _mouseBindings.eventAt(mouse); optEvent)
     {
       _mouseBindings.clear();
+
+      if (!_confirmingDiscard && (*optEvent == ftxui::Event::ArrowLeft || *optEvent == ftxui::Event::ArrowRight))
+      {
+        closeCompletion();
+        _focusedField = kParentField;
+      }
+
       tryHandleEvent(*optEvent);
       return;
     }
@@ -489,12 +504,12 @@ namespace ao::tui
       return;
     }
 
-    if (auto const optRow = mouseRowAt(_rowBoxes, mouse); optRow && *optRow < _fields.size())
+    if (auto const optRow = mouseRowAt(_rowBoxes, mouse); optRow)
     {
       closeCompletion();
       _focusedField = *optRow;
 
-      if (!_inputBoxes[*optRow].IsEmpty() && mouse.x >= _inputBoxes[*optRow].x_min)
+      if (*optRow != kParentField && !_inputBoxes[*optRow].IsEmpty() && mouse.x >= _inputBoxes[*optRow].x_min)
       {
         _fields[*optRow].input.tryMoveToCell(mouse.x - _inputBoxes[*optRow].x_min);
       }
@@ -522,7 +537,11 @@ namespace ao::tui
       width = std::max(width, cellWidth(i18n::requiredText(_textCatalog, field.labelId)));
     }
 
-    for (auto const labelId : {SharedMessageId::ListInheritedExpression, SharedMessageId::ListEffectiveExpression})
+    for (auto const labelId : {
+           SharedMessageId::ListBasedOn,
+           SharedMessageId::ListInheritedExpression,
+           SharedMessageId::ListEffectiveExpression,
+         })
     {
       width = std::max(width, cellWidth(i18n::requiredText(_textCatalog, labelId)));
     }
@@ -574,6 +593,28 @@ namespace ao::tui
     return rowElementPtr;
   }
 
+  ftxui::Element SmartListEditor::renderParentRow(std::int32_t const bodyColumns) const
+  {
+    using namespace ftxui;
+
+    auto const labelWidth = labelColumns();
+    auto const valueWidth = std::max(1, bodyColumns - kFocusMarkerColumns - labelWidth - kLabelGapColumns - 4);
+    auto const name = _parent.name.empty() ? i18n::requiredText(_textCatalog, SharedMessageId::LibraryUnnamedList)
+                                           : std::string_view{_parent.name};
+    auto const value = _parentId == kInvalidListId
+                         ? std::string{i18n::requiredText(_textCatalog, SharedMessageId::LibraryAllTracks)}
+                         : std::format("[{}] {}", _parentId.raw(), name);
+    return hbox({
+             text(_focusedField == kParentField ? "> " : "  ") | bold,
+             text(fitCellText(i18n::requiredText(_textCatalog, SharedMessageId::ListBasedOn), labelWidth)),
+             text(" "),
+             _mouseBindings.bind(text("← "), Event::ArrowLeft),
+             text(ellipsizeToCellWidth(flattenCellText(value), valueWidth)),
+             _mouseBindings.bind(text(" →"), Event::ArrowRight),
+           }) |
+           reflect(_rowBoxes[kParentField]);
+  }
+
   ftxui::Element SmartListEditor::renderInheritedRows(std::int32_t const bodyColumns) const
   {
     using namespace ftxui;
@@ -583,7 +624,7 @@ namespace ao::tui
     // the field rows' label and value columns. A long expression says it was
     // shortened instead of running under the modal's border.
     auto const valueColumns = std::max(1, bodyColumns - kFocusMarkerColumns - labelColumns() - kLabelGapColumns);
-    auto const renderRow = [this, valueColumns](SharedMessageId const labelId, std::string expressionText)
+    auto const renderRow = [this, valueColumns](SharedMessageId const labelId, std::string_view const expressionText)
     {
       auto const label = std::string{i18n::requiredText(_textCatalog, labelId)};
       return hbox({
@@ -597,10 +638,10 @@ namespace ao::tui
     };
 
     return vbox({
-      renderRow(SharedMessageId::ListInheritedExpression, _parentExpression),
+      renderRow(SharedMessageId::ListInheritedExpression, _parent.expression),
       renderRow(
         SharedMessageId::ListEffectiveExpression,
-        uimodel::combineSmartListEffectiveExpression(_parentExpression, _fields[kExpressionField].input.value())),
+        uimodel::combineSmartListEffectiveExpression(_parent.expression, _fields[kExpressionField].input.value())),
     });
   }
 
@@ -608,7 +649,7 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    _rowBoxes.assign(_fields.size(), kEmptyMouseBox);
+    _rowBoxes.assign(kFieldCount, kEmptyMouseBox);
     _inputBoxes.assign(_fields.size(), kEmptyMouseBox);
     _candidateBoxes.assign(_optActiveCompletion ? _optActiveCompletion->items.size() : 0, kEmptyMouseBox);
 
@@ -618,7 +659,7 @@ namespace ao::tui
     // gives up, ending in an ellipsis rather than silently losing the lines
     // below them.
     auto const showsError = _viewState.errorVisible && !_viewState.errorText.empty();
-    auto fixedRows = static_cast<std::int32_t>(_fields.size());
+    auto fixedRows = static_cast<std::int32_t>(kFieldCount);
 
     if (_optActiveCompletion)
     {
@@ -626,7 +667,7 @@ namespace ao::tui
                    static_cast<std::int32_t>(std::min(_optActiveCompletion->items.size(), kCompletionPopupPageSize));
     }
 
-    if (!_parentExpression.empty())
+    if (!_parent.expression.empty())
     {
       fixedRows += kInheritedRows;
     }
@@ -649,7 +690,9 @@ namespace ao::tui
       rows.push_back(renderFieldRow(index));
     }
 
-    if (!_parentExpression.empty())
+    rows.push_back(renderParentRow(bodyColumns));
+
+    if (!_parent.expression.empty())
     {
       rows.push_back(renderInheritedRows(bodyColumns));
     }
@@ -740,9 +783,13 @@ namespace ao::tui
     }
     else
     {
-      chips.push_back(_mouseBindings.bind(
-        style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintComplete)),
-        Event::CtrlN));
+      if (canComplete())
+      {
+        chips.push_back(_mouseBindings.bind(
+          style::shortcutChip("Ctrl-N", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintComplete)),
+          Event::CtrlN));
+      }
+
       chips.push_back(_mouseBindings.bind(
         style::shortcutChip("Esc", i18n::requiredText(_textCatalog, TuiMessageId::EditorHintClose)), Event::Escape));
     }

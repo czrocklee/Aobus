@@ -567,6 +567,8 @@ zh_Hans:table {
     tui_layout_save_failed { "无法保存工作区布局：{detail}" }
     tui_navigation_open_failed { "无法打开列表：{detail}" }
     tui_navigation_sync_failed { "无法显示当前列表：{detail}" }
+    list_based_on { "基于" }
+    list_parent_unavailable { "请选择其他父列表。" }
     tui_list_search_hint { "/ 搜索 · Esc 清除" }
     tui_list_search_empty { "无匹配项" }
     list_field_expression { "筛选表达式" }

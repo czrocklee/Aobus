@@ -22,7 +22,6 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
-#include <ao/rt/source/TrackSourceCache.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 
@@ -265,6 +264,192 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "(#tour) and (#live)"));
   }
 
+  TEST_CASE("ListAuthoringController - changing the parent previews and saves only the new scope")
+  {
+    auto fixture = AuthoringFixture{};
+    fixture.addTrack({.title = "Live tour", .uri = "tour.flac", .tags = {"live", "tour"}});
+    fixture.addTrack({.title = "Local show", .uri = "local.flac", .tags = {"live"}});
+    fixture.addTrack({.title = "Studio", .uri = "studio.flac", .tags = {"tour"}});
+    auto const live = fixture.addList("Live", "#live");
+    auto const child = ao::test::requireValue(rt::test::runRuntimeTask(
+      fixture.runtime,
+      fixture.runtimeOwnerPtr->libraryCommands().createListAsync(rt::ListDraft{.parentId = live, .name = "Child"})));
+    auto const tours = fixture.addList("Tours", "#tour");
+    auto const last = fixture.addList("Last");
+    auto controller = fixture.makeController();
+
+    REQUIRE(controller.tryOpenEdit(live));
+    auto const* const editor = controller.activeEditor();
+    REQUIRE(editor != nullptr);
+    REQUIRE(editor->viewState().matchCount == 2);
+    focusField(controller, 3);
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    REQUIRE(editor->parentListId() == tours);
+    CHECK(editor->isDirty());
+    CHECK(editor->viewState().matchCount == 1);
+    CHECK(editor->previewTracks() == std::vector<std::string>{"Live tour - Artist (Album)"});
+    auto const rendered = renderElement(controller.activeModal(80, 24), 80, 24);
+    CHECK(findTextCells(rendered.screen, "Tours"));
+    CHECK(findTextCells(rendered.screen, "(#tour) and (#live)"));
+    CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
+    REQUIRE(editor->isConfirmingDiscard());
+    CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    CHECK_FALSE(editor->isDirty());
+    CHECK(editor->parentListId() == kInvalidListId);
+    CHECK(editor->viewState().matchCount == 2);
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    CHECK(editor->parentListId() == last);
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    CHECK(editor->parentListId() == kInvalidListId);
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    REQUIRE_FALSE(controller.isActive());
+    auto const snapshot = fixture.runtime.library().snapshot();
+    REQUIRE(snapshot.listNode(live));
+    CHECK(snapshot.listNode(live)->parentId == tours);
+    CHECK(snapshot.listNode(live)->expression == "#live");
+    REQUIRE(snapshot.listNode(child));
+    CHECK(snapshot.listNode(child)->parentId == live);
+  }
+
+  TEST_CASE("ListAuthoringController - a deleted track awaiting publication does not occupy a sample slot")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const removed = fixture.addTrack({.title = "Removed", .uri = "removed.flac"});
+    auto const limit = uimodel::kSmartListPreviewLimit;
+
+    for (std::size_t index = 0; index < limit; ++index)
+    {
+      fixture.addTrack({.title = std::format("Track {}", index), .uri = std::format("{}.flac", index)});
+    }
+
+    auto controller = fixture.makeController();
+    rt::test::inspectBeforePublication(
+      fixture.runtime,
+      *fixture.executor,
+      fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(removed),
+      [&]
+      {
+        REQUIRE(controller.tryOpenNew(rt::kAllTracksListId));
+        auto const* editor = controller.activeEditor();
+        REQUIRE(editor != nullptr);
+        CHECK(editor->viewState().matchCount == limit + 1);
+        REQUIRE(editor->previewTracks().size() == limit);
+
+        for (std::size_t index = 0; index < limit; ++index)
+        {
+          CHECK(editor->previewTracks()[index] == std::format("Track {} - Artist (Album)", index));
+        }
+      });
+  }
+
+  TEST_CASE("ListAuthoringController - an unpublished parent edit cannot mix new scope with old membership",
+            "[concurrency]")
+  {
+    auto fixture = AuthoringFixture{};
+    fixture.addTrack({.title = "First", .uri = "first.flac", .tags = {"rock"}});
+    fixture.addTrack({.title = "Second", .uri = "second.flac", .tags = {"jazz"}});
+    auto const parent = fixture.addList("Parent", "#rock");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenNew(parent));
+    auto const* const editor = controller.activeEditor();
+    REQUIRE(editor != nullptr);
+    REQUIRE(editor->previewTracks() == std::vector<std::string>{"First - Artist (Album)"});
+    typeText(controller, "Child");
+    REQUIRE(fixture.sleeperPtr->tryWaitForPendingDelays({std::chrono::milliseconds{200}}));
+    focusField(controller, 3);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    REQUIRE(editor->parentListId() == kInvalidListId);
+    CHECK(fixture.sleeperPtr->tryWaitForPendingDelays({}));
+
+    rt::test::inspectBeforePublication(
+      fixture.runtime,
+      *fixture.executor,
+      fixture.runtimeOwnerPtr->libraryCommands().updateListAsync(
+        rt::ListDraft{.listId = parent, .name = "Parent", .expression = "#jazz"}),
+      [&]
+      {
+        CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+        CHECK(editor->parentListId() == parent);
+        CHECK(editor->previewTracks().empty());
+        CHECK(editor->viewState().errorVisible);
+        CHECK(editor->viewState().errorText.contains(
+          i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::LibraryBusyTryAgain)));
+        CHECK_FALSE(editor->canSubmit());
+        CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
+        CHECK_FALSE(controller.hasPendingSubmission());
+      });
+
+    REQUIRE(controller.activeEditor() == editor);
+    CHECK_FALSE(editor->viewState().errorVisible);
+    CHECK(editor->previewTracks() == std::vector<std::string>{"Second - Artist (Album)"});
+    CHECK(editor->canSubmit());
+    CHECK_FALSE(controller.hasPendingSubmission());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(controller.hasPendingSubmission());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    REQUIRE(fixture.openedLists.size() == 1);
+    auto const optSaved = fixture.listNode(fixture.openedLists.front());
+    REQUIRE(optSaved);
+    CHECK(optSaved->parentId == parent);
+    CHECK(optSaved->name == "Child");
+  }
+
+  TEST_CASE("ListAuthoringController - a publication cannot refresh an editor that replaced the busy draft")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const parent = fixture.addList("Parent", "#rock");
+    auto controller = fixture.makeController();
+    auto refreshes = fixture.refreshCount;
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().updateListAsync(
+                                         rt::ListDraft{.listId = parent, .name = "Parent", .expression = "#jazz"}),
+                                       [&]
+                                       {
+                                         REQUIRE(controller.tryOpenNew(parent));
+                                         REQUIRE(controller.activeEditor()->viewState().errorVisible);
+                                         REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+                                         REQUIRE(controller.tryOpenNew(rt::kAllTracksListId));
+                                         REQUIRE_FALSE(controller.activeEditor()->viewState().errorVisible);
+                                         refreshes = fixture.refreshCount;
+                                       });
+
+    CHECK(fixture.refreshCount == refreshes);
+    CHECK(controller.activeEditor()->parentListId() == kInvalidListId);
+  }
+
+  TEST_CASE("ListAuthoringController - a prospective parent moved under the edited List blocks submission")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const edited = fixture.addList("Edited");
+    auto const other = fixture.addList("Other");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenEdit(edited));
+    focusField(controller, 3);
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    auto const* const editor = controller.activeEditor();
+    REQUIRE(editor != nullptr);
+    REQUIRE(editor->parentListId() == other);
+    REQUIRE(editor->canSubmit());
+    REQUIRE(rt::test::runRuntimeTask(fixture.runtime,
+                                     fixture.runtimeOwnerPtr->libraryCommands().updateListAsync(
+                                       rt::ListDraft{.parentId = edited, .listId = other, .name = "Renamed"})));
+    CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    CHECK_FALSE(controller.hasPendingSubmission());
+    REQUIRE(controller.activeEditor() == editor);
+    CHECK_FALSE(editor->canSubmit());
+    CHECK(editor->viewState().errorText.contains(
+      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::SharedMessageId::ListParentUnavailable)));
+    auto const rendered = renderElement(controller.activeModal(80, 24), 80, 24);
+    CHECK(findTextCells(rendered.screen, std::format("[{}] Renamed", other.raw())));
+    CHECK(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    CHECK(editor->parentListId() == kInvalidListId);
+    CHECK(editor->canSubmit());
+  }
+
   TEST_CASE("ListAuthoringController - virtual targets refuse edit and new keeps the root parent")
   {
     auto fixture = AuthoringFixture{};
@@ -504,16 +689,22 @@ namespace ao::tui::test
     CHECK_FALSE(state.previewVisible);
     CHECK(state.previewStatusText.empty());
     CHECK(state.errorVisible);
-    auto const sourceRes = fixture.runtime.sources().acquire(parentId);
-    REQUIRE_FALSE(sourceRes);
-    auto const unavailable = i18n::requiredFormat(ao::test::englishMessageCatalog(),
-                                                  i18n::SharedMessageId::SmartListPreviewUnavailable,
-                                                  {{"diagnostic", sourceRes.error().message}});
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const unavailable =
+      i18n::requiredFormat(catalog,
+                           i18n::SharedMessageId::SmartListPreviewUnavailable,
+                           {{"diagnostic", i18n::requiredText(catalog, i18n::SharedMessageId::ListParentUnavailable)}});
     CHECK(state.errorText == unavailable);
     auto const rendered = renderElement(controller.activeModal(100, 40), 100, 40);
     CHECK(findTextCells(rendered.screen, unavailable));
     CHECK_FALSE(findTextCells(rendered.screen, "First - Artist (Album)"));
     CHECK(fixture.runtime.library().snapshot().lists().empty());
+
+    focusField(controller, 3);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    CHECK(editor->parentListId() == kInvalidListId);
+    CHECK_FALSE(editor->viewState().errorVisible);
+    CHECK(editor->canSubmit());
   }
 
   TEST_CASE("ListAuthoringController - a submitted save outlives the editor it came from", "[concurrency]")

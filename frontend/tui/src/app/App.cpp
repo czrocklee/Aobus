@@ -312,7 +312,6 @@ namespace ao::tui
     {
       return ListAuthoringController{appRuntime.async(),
                                      editing,
-                                     appRuntime.views(),
                                      appRuntime.sources(),
                                      appRuntime.completion(),
                                      appRuntime.notifications(),

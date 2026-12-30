@@ -18,15 +18,16 @@
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackRow.h>
-#include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceCache.h>
+#include <ao/rt/source/TrackSourceLease.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 #include <ao/uimodel/library/list/ListActions.h>
 #include <ao/uimodel/library/list/ListAuthoring.h>
@@ -40,7 +41,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <stop_token>
 #include <string>
@@ -57,80 +60,49 @@ namespace ao::tui
 
     constexpr auto kPreviewDebounceInterval = std::chrono::milliseconds{200};
 
-    struct ListPreview final
+    ListId adjacentParent(rt::LibrarySnapshot const& snapshot, SmartListEditor const& editor, bool const next)
     {
-      uimodel::SmartListEditorViewState viewState{};
-      std::vector<std::string> tracks{};
-    };
+      auto const ids = uimodel::smartListParentIds(snapshot.lists(), editor.editListId());
+      auto const current = std::ranges::find(ids, editor.parentListId());
 
-    /**
-     * @brief Recomputes one editor preview from a live source.
-     *
-     * The source lease is acquired for the parent's source with the draft's
-     * local expression, exactly what saving would evaluate, so the status,
-     * diagnostic, and sample rows all describe the definition being drafted.
-     */
-    ListPreview computeListPreview(rt::Library const& library,
-                                   rt::ViewService const& views,
-                                   rt::TrackSourceCache& sources,
-                                   i18n::MessageCatalog const& textCatalog,
-                                   ListId const parentListId,
-                                   std::string_view const name,
-                                   std::string_view const localExpression)
-    {
-      auto input = uimodel::SmartListPreviewState{
-        .name = name,
-        .localExpression = localExpression,
-        .optSampleCount = 0,
-        .isAllTracks = rt::isVirtualListId(parentListId),
-      };
-      auto const sourceListId = rt::resolveParentSourceId(parentListId);
-      auto const sourceRes =
-        sources.acquire(rt::SourceSpec{.baseListId = sourceListId, .filterExpression = std::string{localExpression}});
-
-      if (!sourceRes)
+      if (current == ids.end())
       {
-        input.errorMessage = sourceRes.error().message;
-        return {.viewState = uimodel::makeSmartListEditorViewState(textCatalog, input), .tracks = {}};
+        return kInvalidListId;
       }
 
-      auto const& lease = *sourceRes;
-      auto const optError = sources.sourceError(lease);
-      input.hasPreviewSource = true;
-      input.hasError = optError.has_value();
-      input.errorMessage = optError ? std::string_view{optError->message} : std::string_view{};
-      input.matchCount = lease.source().size();
-      auto tracks = std::vector<std::string>{};
-
-      if (!uimodel::isSmartListLocalFilterRejected(localExpression, input.hasError))
+      if (next)
       {
-        // A transient projection samples the draft's membership in source
-        // order, as the GTK preview does; the saved List then shows it in its
-        // resolved presentation. Only the bounded leading rows are read.
-        auto projectionPtr = views.createTransientTrackListProjection(lease, rt::TrackOrderSpec{});
-        auto const snapshot = library.snapshot();
-        auto const sampleLimit = std::min(projectionPtr->size(), uimodel::kSmartListPreviewLimit);
-        tracks.reserve(sampleLimit);
+        auto const following = std::next(current);
+        return following == ids.end() ? ids.front() : *following;
+      }
 
-        for (std::size_t index = 0; index < sampleLimit; ++index)
+      return current == ids.begin() ? ids.back() : *std::prev(current);
+    }
+
+    std::vector<std::string> samplePreviewTracks(rt::LibrarySnapshot const& snapshot,
+                                                 rt::TrackSource const& source,
+                                                 i18n::MessageCatalog const& textCatalog)
+    {
+      auto const count = source.size();
+      auto tracks = std::vector<std::string>{};
+      tracks.reserve(std::min(count, uimodel::kSmartListPreviewLimit));
+
+      // A deletion can reach the snapshot before its ID leaves the source.
+      for (std::size_t index = 0; index < count && tracks.size() < uimodel::kSmartListPreviewLimit; ++index)
+      {
+        if (auto const optRow = snapshot.trackRow(source.trackIdAt(index), rt::TrackRowPathMode::Omit); optRow)
         {
-          if (auto const optRow = snapshot.trackRow(projectionPtr->trackIdAt(index), rt::TrackRowPathMode::Omit);
-              optRow)
-          {
-            tracks.push_back(
-              uimodel::formatSmartListPreviewTrackLabel(textCatalog, optRow->title, optRow->artist, optRow->album));
-          }
+          tracks.push_back(
+            uimodel::formatSmartListPreviewTrackLabel(textCatalog, optRow->title, optRow->artist, optRow->album));
         }
       }
 
-      input.optSampleCount = tracks.size();
-      return {.viewState = uimodel::makeSmartListEditorViewState(textCatalog, input), .tracks = std::move(tracks)};
+      return tracks;
     }
   } // namespace
 
   ListAuthoringController::State::State(async::Runtime& runtimeIn,
                                         uimodel::LibraryEditing editingIn,
-                                        rt::ViewService& viewsIn,
                                         rt::TrackSourceCache& sourcesIn,
                                         rt::CompletionService& completionIn,
                                         rt::NotificationService& notificationsIn,
@@ -138,7 +110,6 @@ namespace ao::tui
                                         Outputs outputsIn)
     : runtime{runtimeIn}
     , editing{editingIn}
-    , views{viewsIn}
     , sources{sourcesIn}
     , completion{completionIn}
     , notifications{notificationsIn}
@@ -172,18 +143,97 @@ namespace ao::tui
     }
   }
 
-  void ListAuthoringController::State::refreshPreviewFor(SmartListEditor& editor)
+  void ListAuthoringController::State::cancelPreview()
   {
+    ++previewGeneration;
+    previewTask.reset();
+    previewRetry.reset();
+  }
+
+  void ListAuthoringController::State::refreshPreview()
+  {
+    previewRetry.reset();
+
+    if (!optEditor)
+    {
+      return;
+    }
+
+    auto& editor = *optEditor;
     auto const draft = editor.draft();
-    auto preview = computeListPreview(
-      editing.library(), views, sources, textCatalog, editor.parentListId(), draft.name, draft.expression);
-    editor.applyPreview(std::move(preview.viewState), std::move(preview.tracks));
+    auto sourceRes = sources.acquire(rt::SourceSpec{
+      .baseListId = rt::resolveParentSourceId(draft.parentId),
+      .filterExpression = draft.expression,
+    });
+    auto const& library = editing.library();
+    auto const snapshot = library.snapshot();
+    auto optParent = uimodel::smartListParent(snapshot, draft.parentId, draft.listId);
+    auto input = uimodel::SmartListPreviewState{
+      .name = draft.name,
+      .localExpression = draft.expression,
+      .isAllTracks = rt::isVirtualListId(draft.parentId),
+    };
+
+    if (!optParent)
+    {
+      input.errorMessage = i18n::requiredText(textCatalog, SharedMessageId::ListParentUnavailable);
+
+      if (auto optNode = snapshot.listNode(draft.parentId); optNode)
+      {
+        optParent.emplace().name = std::move(optNode->name);
+      }
+    }
+    else if (!sourceRes)
+    {
+      input.errorMessage = sourceRes.error().message;
+    }
+    else if ((!input.isAllTracks || !draft.expression.empty()) &&
+             snapshot.revision() > library.changes().appliedRevision())
+    {
+      // Parent definitions and track metadata can reach storage before cached membership changes.
+      input.errorMessage = i18n::requiredText(textCatalog, SharedMessageId::LibraryBusyTryAgain);
+      previewRetry = library.changes().onChanged([this](rt::LibraryChangeSet const&) { refreshPreview(); });
+    }
+    else
+    {
+      input.hasPreviewSource = true;
+      input.matchCount = sourceRes->source().size();
+    }
+
+    auto const optError = input.hasPreviewSource ? sources.sourceError(*sourceRes) : std::nullopt;
+
+    if (optError)
+    {
+      input.hasError = true;
+      input.errorMessage = optError->message;
+    }
+
+    auto tracks = std::vector<std::string>{};
+
+    if (input.hasPreviewSource && !uimodel::isSmartListLocalFilterRejected(draft.expression, input.hasError))
+    {
+      tracks = samplePreviewTracks(snapshot, sourceRes->source(), textCatalog);
+    }
+
+    // The ad-hoc cache is weak. Keep the previous lease through acquire so an unchanged filter can reuse it.
+    optPreviewSource.reset();
+
+    if (input.hasPreviewSource && !draft.expression.empty())
+    {
+      optPreviewSource.emplace(std::move(*sourceRes));
+    }
+
+    input.optSampleCount = tracks.size();
+    editor.applyPreview(uimodel::makeSmartListEditorViewState(textCatalog, input),
+                        std::move(tracks),
+                        std::move(optParent).value_or(uimodel::SmartListParent{}));
+    requestRefresh();
   }
 
   void ListAuthoringController::State::closeEditor()
   {
-    previewTask.reset();
-    ++previewGeneration;
+    cancelPreview();
+    optPreviewSource.reset();
     optEditor.reset();
     requestRefresh();
   }
@@ -204,20 +254,8 @@ namespace ao::tui
       [completion = &completion](std::string_view const text, std::size_t const cursor)
       { return rt::QueryExpressionCompleter{*completion}.complete(text, cursor); }};
 
-    // The inherited expression is read through the same coherent snapshot
-    // the preview will use, so both halves of the effective filter agree.
-    auto parentExpression = std::string{};
-
-    if (auto const optParent = editing.library().snapshot().listNode(baseline.parentId); optParent)
-    {
-      parentExpression = optParent->expression;
-    }
-
-    auto editor = SmartListEditor{
-      textCatalog, mode, std::move(baseline), std::move(parentExpression), std::move(completionProvider)};
-    refreshPreviewFor(editor);
-    optEditor.emplace(std::move(editor));
-    requestRefresh();
+    optEditor.emplace(textCatalog, mode, std::move(baseline), std::move(completionProvider));
+    refreshPreview();
   }
 
   void ListAuthoringController::State::completeSave(bool const cancelled,
@@ -308,15 +346,13 @@ namespace ao::tui
 
   ListAuthoringController::ListAuthoringController(async::Runtime& runtime,
                                                    uimodel::LibraryEditing editing,
-                                                   rt::ViewService& views,
                                                    rt::TrackSourceCache& sources,
                                                    rt::CompletionService& completion,
                                                    rt::NotificationService& notifications,
                                                    i18n::MessageCatalog const& textCatalog,
                                                    Outputs outputs)
     : _statePtr{
-        std::make_shared<
-          State>(runtime, editing, views, sources, completion, notifications, textCatalog, std::move(outputs)),
+        std::make_shared<State>(runtime, editing, sources, completion, notifications, textCatalog, std::move(outputs)),
       }
   {
   }
@@ -324,15 +360,14 @@ namespace ao::tui
   ListAuthoringController::~ListAuthoringController()
   {
     // A submitted write keeps the shared State alive past this owner, so the
-    // destructor only drops what this owner lent it: the surfaces, the
-    // debounce task, and the callbacks whose targets are about to disappear.
-    // It dispatches nothing and calls no presentation code.
+    // destructor drops the surfaces, preview work and borrowed callbacks
+    // without dispatching or calling presentation code.
     _statePtr->retired = true;
+    _statePtr->cancelPreview();
+    _statePtr->optPreviewSource.reset();
     _statePtr->optEditor.reset();
     _statePtr->optDeleteConfirmation.reset();
     ++_statePtr->deleteGeneration;
-    _statePtr->previewTask.reset();
-    ++_statePtr->previewGeneration;
     _statePtr->outputs = Outputs{};
   }
 
@@ -462,8 +497,6 @@ namespace ao::tui
 
     state.optDeleteConfirmation.reset();
     ++state.deleteGeneration;
-    state.previewTask.reset();
-    ++state.previewGeneration;
   }
 
   async::Task<void> ListAuthoringController::runSaveAsync(std::shared_ptr<State> const statePtr,
@@ -514,8 +547,7 @@ namespace ao::tui
       co_return;
     }
 
-    statePtr->refreshPreviewFor(*statePtr->optEditor);
-    statePtr->requestRefresh();
+    statePtr->refreshPreview();
   }
 
   void ListAuthoringController::serviceRequest()
@@ -527,12 +559,22 @@ namespace ao::tui
       return;
     }
 
-    switch (state.optEditor->takeRequest())
+    switch (auto const request = state.optEditor->takeRequest(); request)
     {
       case ListEditorRequest::None: return;
       case ListEditorRequest::Close: state.closeEditor(); return;
       case ListEditorRequest::Submit: submit(); return;
       case ListEditorRequest::PreviewChanged: schedulePreview(); return;
+      case ListEditorRequest::PreviousParent:
+      case ListEditorRequest::NextParent:
+      {
+        auto& editor = *state.optEditor;
+        state.cancelPreview();
+        editor.selectParent(
+          adjacentParent(state.editing.library().snapshot(), editor, request == ListEditorRequest::NextParent));
+        state.refreshPreview();
+        return;
+      }
     }
   }
 
@@ -546,17 +588,16 @@ namespace ao::tui
     }
 
     auto& editor = *state.optEditor;
-    cancelPreviewDebounce();
+    state.cancelPreview();
 
     // A fast Ctrl-S can beat the 200 ms debounce, so the last preview that
     // landed may judge older text in either direction. Recompute it from the
     // draft being saved before the gate decides, so the gate and the visible
     // state describe the same text; a refused save leaves the draft's own
     // diagnostic on screen.
-    state.refreshPreviewFor(editor);
-    state.requestRefresh();
+    state.refreshPreview();
 
-    if (!editor.canSubmit())
+    if (!editor.viewState().canSubmit)
     {
       return;
     }
@@ -575,18 +616,11 @@ namespace ao::tui
   {
     auto& state = *_statePtr;
 
-    cancelPreviewDebounce();
+    state.cancelPreview();
     auto const generation = state.previewGeneration;
     state.previewTask = state.runtime.spawnCancellable(
       [runtime = &state.runtime, statePtr = _statePtr, generation](std::stop_token const stopToken)
       { return runPreviewDebounceAsync(runtime, statePtr, generation, stopToken); },
       "TUI List authoring preview");
-  }
-
-  void ListAuthoringController::cancelPreviewDebounce()
-  {
-    auto& state = *_statePtr;
-    state.previewTask.reset();
-    ++state.previewGeneration;
   }
 } // namespace ao::tui

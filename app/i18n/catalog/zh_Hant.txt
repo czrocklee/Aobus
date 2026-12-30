@@ -566,6 +566,8 @@ zh_Hant:table {
     tui_layout_save_failed { "無法儲存工作區版面配置：{detail}" }
     tui_navigation_open_failed { "無法開啟列表：{detail}" }
     tui_navigation_sync_failed { "無法顯示目前列表：{detail}" }
+    list_based_on { "基於" }
+    list_parent_unavailable { "請選擇其他父列表。" }
     tui_list_search_hint { "/ 搜尋 · Esc 清除" }
     tui_list_search_empty { "無符合項目" }
     list_field_expression { "篩選表示式" }

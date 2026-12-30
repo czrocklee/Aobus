@@ -566,6 +566,8 @@ de:table {
     tui_layout_save_failed { "Arbeitsbereich konnte nicht gespeichert werden: {detail}" }
     tui_navigation_open_failed { "Liste konnte nicht geöffnet werden: {detail}" }
     tui_navigation_sync_failed { "Aktive Liste konnte nicht angezeigt werden: {detail}" }
+    list_based_on { "Basiert auf" }
+    list_parent_unavailable { "Wählen Sie eine andere übergeordnete Liste." }
     tui_list_search_hint { "/ suchen · Esc löschen" }
     tui_list_search_empty { "Keine Treffer" }
     list_field_expression { "Filterausdruck" }

@@ -55,7 +55,6 @@ namespace ao::tui::test
   {
     return ListAuthoringController{runtime.async(),
                                    uimodel::LibraryEditing{runtimeOwnerPtr->libraryCommands()},
-                                   runtime.views(),
                                    runtime.sources(),
                                    runtime.completion(),
                                    runtime.notifications(),

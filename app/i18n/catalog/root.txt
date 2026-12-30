@@ -568,6 +568,8 @@ root:table {
     tui_layout_save_failed { "Could not save workspace layout: {detail}" }
     tui_navigation_open_failed { "Could not open list: {detail}" }
     tui_navigation_sync_failed { "Could not display the active list: {detail}" }
+    list_based_on { "Based on" }
+    list_parent_unavailable { "Choose another parent List." }
     tui_list_search_hint { "/ search · Esc clear" }
     tui_list_search_empty { "No matches" }
     list_field_expression { "Expression" }

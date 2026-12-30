@@ -566,6 +566,8 @@ fr:table {
     tui_layout_save_failed { "Impossible d’enregistrer la disposition : {detail}" }
     tui_navigation_open_failed { "Impossible d’ouvrir la liste : {detail}" }
     tui_navigation_sync_failed { "Impossible d’afficher la liste active : {detail}" }
+    list_based_on { "Basée sur" }
+    list_parent_unavailable { "Choisissez une autre liste parente." }
     tui_list_search_hint { "/ rechercher · Esc effacer" }
     tui_list_search_empty { "Aucun résultat" }
     list_field_expression { "Expression de filtre" }

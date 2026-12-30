@@ -6,6 +6,8 @@
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
@@ -50,14 +52,10 @@ namespace ao::tui::test
 
     SmartListEditor makeEditor(ListEditorMode const mode = ListEditorMode::New,
                                rt::ListDraft baseline = rt::ListDraft{},
-                               std::string parentExpression = {},
                                SmartListEditor::CompletionProvider completionProvider = tagCompletionProvider())
     {
-      return SmartListEditor{ao::test::englishMessageCatalog(),
-                             mode,
-                             std::move(baseline),
-                             std::move(parentExpression),
-                             std::move(completionProvider)};
+      return SmartListEditor{
+        ao::test::englishMessageCatalog(), mode, std::move(baseline), std::move(completionProvider)};
     }
 
     /// A preview state a valid draft would produce.
@@ -230,13 +228,33 @@ namespace ao::tui::test
     CHECK(draft.expression == "#live");
     CHECK(draft.name.empty());
 
-    // Typing opened completion, so the first Return would accept a candidate;
-    // Escape dismisses it, and the next Return wraps to the first field.
     CHECK(editor.tryHandleEvent(ftxui::Event::Escape));
     CHECK_FALSE(editor.hasCompletion());
     CHECK(editor.tryHandleEvent(ftxui::Event::Return));
+    CHECK(editor.tryHandleEvent(ftxui::Event::ArrowLeft));
+    CHECK(editor.takeRequest() == ListEditorRequest::PreviousParent);
+    CHECK(editor.tryHandleEvent(ftxui::Event::Return));
     typeText(editor, "N");
     CHECK(editor.draft().name == "N");
+  }
+
+  TEST_CASE("SmartListEditor - only a completable expression advertises Ctrl-N")
+  {
+    auto editor = makeEditor();
+    auto const showsShortcut = [](SmartListEditor const& form)
+    { return renderElement(form.renderModal(80, 24), 80, 24).text.contains("Ctrl-N"); };
+
+    CHECK_FALSE(showsShortcut(editor));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::ArrowDown));
+    CHECK_FALSE(showsShortcut(editor));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::ArrowDown));
+    CHECK(showsShortcut(editor));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::ArrowDown));
+    CHECK_FALSE(showsShortcut(editor));
+
+    auto withoutProvider = makeEditor(ListEditorMode::New, {}, {});
+    focusField(withoutProvider, 2);
+    CHECK_FALSE(showsShortcut(withoutProvider));
   }
 
   TEST_CASE("SmartListEditor - expression completion accepts candidates only for the expression")
@@ -302,6 +320,9 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "Name"));
     CHECK(findTextCells(rendered.screen, "Description"));
     CHECK(findTextCells(rendered.screen, "Expression"));
+    auto const& catalog = ao::test::englishMessageCatalog();
+    CHECK(findTextCells(rendered.screen, i18n::requiredText(catalog, i18n::SharedMessageId::ListBasedOn)));
+    CHECK(findTextCells(rendered.screen, i18n::requiredText(catalog, i18n::SharedMessageId::LibraryAllTracks)));
     CHECK(findTextCells(rendered.screen, "Roadsongs"));
     CHECK(findTextCells(rendered.screen, "Showing all matches: 2"));
     CHECK(findTextCells(rendered.screen, "First - Artist (Album)"));
@@ -323,18 +344,49 @@ namespace ao::tui::test
     for (auto const& [locale, expected] : cases)
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const editor =
-        SmartListEditor{catalog, ListEditorMode::New, rt::ListDraft{}, std::string{}, tagCompletionProvider()};
+      auto const editor = SmartListEditor{catalog, ListEditorMode::New, rt::ListDraft{}, tagCompletionProvider()};
       auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
       CHECK(findTextCells(rendered.screen, expected));
     }
   }
 
+  TEST_CASE("SmartListEditor - an unnamed saved parent retains its identity and a readable label")
+  {
+    auto editor = makeEditor(ListEditorMode::New, rt::ListDraft{.parentId = ListId{7}});
+    editor.applyPreview(validPreviewState(), {});
+    auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
+    CHECK(findTextCells(rendered.screen, "[7] <Unnamed List>"));
+  }
+
+  TEST_CASE("SmartListEditor - a multiline parent keeps the label and arrow hit areas on one row")
+  {
+    auto editor = makeEditor(ListEditorMode::New, rt::ListDraft{.parentId = ListId{7}});
+    editor.applyPreview(validPreviewState(), {}, {.name = "1970\nJazz", .expression = {}});
+
+    for (auto const* arrow : {"←", "→"})
+    {
+      auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
+      CHECK(findTextCells(rendered.screen, "← [7] 1970 Jazz →"));
+      auto const optArrow = findTextCells(rendered.screen, arrow);
+      REQUIRE(optArrow);
+      auto const below = ftxui::Event::Mouse("",
+                                             ftxui::Mouse{
+                                               .button = ftxui::Mouse::Left,
+                                               .motion = ftxui::Mouse::Pressed,
+                                               .x = optArrow->x_min,
+                                               .y = optArrow->y_min + 1,
+                                             });
+      REQUIRE(editor.tryHandleEvent(below));
+      CHECK(editor.takeRequest() == ListEditorRequest::None);
+    }
+  }
+
   TEST_CASE("SmartListEditor - a filtered parent shows inherited and effective expressions")
   {
-    auto baseline = rt::ListDraft{.listId = ListId{4}, .name = "Roadsongs", .expression = "#live"};
-    auto editor = makeEditor(ListEditorMode::Edit, std::move(baseline), "#tour");
-    editor.applyPreview(validPreviewState(), {});
+    auto baseline =
+      rt::ListDraft{.parentId = ListId{7}, .listId = ListId{4}, .name = "Roadsongs", .expression = "#live"};
+    auto editor = makeEditor(ListEditorMode::Edit, std::move(baseline));
+    editor.applyPreview(validPreviewState(), {}, {.name = "Tours", .expression = "#tour"});
 
     auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
     CHECK(findTextCells(rendered.screen, "Inherited"));
@@ -434,6 +486,27 @@ namespace ao::tui::test
     CHECK(editor.isConfirmingDiscard());
   }
 
+  TEST_CASE("SmartListEditor - the painted parent arrows act on the parent even from a text field")
+  {
+    auto editor = makeEditor();
+    auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
+    auto const optArrow = findTextCells(rendered.screen, "→");
+    REQUIRE(optArrow);
+    auto const click = ftxui::Event::Mouse("",
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optArrow->x_min,
+                                             .y = optArrow->y_min,
+                                           });
+    CHECK(editor.tryHandleEvent(click));
+    CHECK(editor.takeRequest() == ListEditorRequest::NextParent);
+    CHECK(editor.tryHandleEvent(click));
+    CHECK(editor.takeRequest() == ListEditorRequest::None);
+    CHECK(editor.tryHandleEvent(ftxui::Event::ArrowLeft));
+    CHECK(editor.takeRequest() == ListEditorRequest::PreviousParent);
+  }
+
   TEST_CASE("SmartListEditor - the completion popup opens under the value column")
   {
     auto editor = makeEditor(ListEditorMode::Edit, rt::ListDraft{.listId = ListId{4}, .name = "Roadsongs"});
@@ -472,7 +545,7 @@ namespace ao::tui::test
         .items = {rt::CompletionItem{.displayText = "#rock", .insertText = "#rock"}},
       };
     };
-    auto editor = makeEditor(ListEditorMode::New, rt::ListDraft{}, {}, lastTokenProvider);
+    auto editor = makeEditor(ListEditorMode::New, rt::ListDraft{}, lastTokenProvider);
     focusField(editor, 2);
 
     typeText(editor, "#live and #ro");
@@ -497,8 +570,9 @@ namespace ao::tui::test
 
   TEST_CASE("SmartListEditor - a short terminal shortens the sample, never the rows below it")
   {
-    auto editor = makeEditor(
-      ListEditorMode::Edit, rt::ListDraft{.listId = ListId{4}, .name = "Roadsongs", .expression = "#live"}, "#tour");
+    auto editor =
+      makeEditor(ListEditorMode::Edit,
+                 rt::ListDraft{.parentId = ListId{7}, .listId = ListId{4}, .name = "Roadsongs", .expression = "#live"});
     auto state = validPreviewState();
     state.matchCount = 40;
     state.previewStatusText = "Preview: 10 of 40 matches";
@@ -509,7 +583,7 @@ namespace ao::tui::test
       tracks.push_back(std::format("Track {:02d}", index));
     }
 
-    editor.applyPreview(state, std::move(tracks));
+    editor.applyPreview(state, std::move(tracks), {.name = "Tours", .expression = "#tour"});
 
     // Fields, inherited rows, status, ten samples, and the guidance line do
     // not fit 80x24 together, so the sample ends early in an ellipsis while
@@ -530,9 +604,12 @@ namespace ao::tui::test
   TEST_CASE("SmartListEditor - long single-row values say they were shortened")
   {
     auto const longParent = std::string{"#tour and "} + std::string(120, 'x');
-    auto editor = makeEditor(
-      ListEditorMode::Edit, rt::ListDraft{.listId = ListId{4}, .name = "Roadsongs", .expression = "#live"}, longParent);
-    editor.applyPreview(validPreviewState(), {std::string{"A very long track label "} + std::string(120, 'y')});
+    auto editor =
+      makeEditor(ListEditorMode::Edit,
+                 rt::ListDraft{.parentId = ListId{7}, .listId = ListId{4}, .name = "Roadsongs", .expression = "#live"});
+    editor.applyPreview(validPreviewState(),
+                        {std::string{"A very long track label "} + std::string(120, 'y')},
+                        {.name = "Tours", .expression = longParent});
 
     // The inherited and effective expressions and the sampled track each keep
     // one row, and each ends in an ellipsis inside the modal's border rather
