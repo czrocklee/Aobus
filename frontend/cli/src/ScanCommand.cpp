@@ -348,7 +348,8 @@ namespace ao::cli
         {
           std::println(
             cli.io().out,
-            "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` to finish indexing.");
+            "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` with the same "
+            "music root and any --database override to finish indexing.");
         }
       }
 

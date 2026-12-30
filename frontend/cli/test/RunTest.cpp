@@ -3,10 +3,12 @@
 
 #include "cli/test/CliTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/AppVersion.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/rt/library/LibraryPaths.h>
+#include <ao/utility/Path.h>
 #include <ao/yaml/RymlAdapter.h>
 
 #include <CLI/CLI.hpp>
@@ -14,8 +16,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #ifdef _WIN32
-#include <ao/utility/Path.h>
-
 #include <windows.h>
 
 #include <iterator>
@@ -647,6 +647,26 @@ namespace ao::cli::test
     CHECK(fs::is_empty(fixture.root()));
   }
 
+  TEST_CASE("CLI - doubled brackets in a database path never redirect a write to a different library")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    REQUIRE(fixture.run({"--database", "./[[aabb]]", "init"}).status == 0);
+    REQUIRE(fixture.run({"--database", "[ab]", "init"}).status == 0);
+    auto const peer = fixture.run({"--database", "[ab]", "lib", "show"});
+    REQUIRE(peer.status == 0);
+
+    REQUIRE(fixture.run({"--database", "[[aabb]]", "list", "create", "--name", "Target"}).status == 0);
+    auto const stored = fixture.run({"--database", "./[[aabb]]", "list", "show"});
+    REQUIRE(stored.status == 0);
+    CHECK(contains(stored.out, "Target"));
+    CHECK(fixture.run({"--database=[[aabb]]", "list", "show"}).out == stored.out);
+#ifdef _WIN32
+    CHECK(fixture.run({"/database:[[aabb]]", "list", "show"}).out == stored.out);
+#endif
+    CHECK(fixture.run({"--database", "[ab]", "lib", "show"}).out == peer.out);
+  }
+
   TEST_CASE("CLI - doubled brackets in YAML paths neither overwrite nor import the other backup")
   {
     auto const source = CliFixture{};
@@ -711,6 +731,199 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(receipt.rootref()["output"]) == "[[aabb]]");
     CHECK((ao::test::readFile("[ab]") == "keep"));
     CHECK(std::to_string(ao::test::readFile("[[aabb]]").size()) == yaml::scalarView(resource["size"]));
+  }
+
+  TEST_CASE("CLI - an explicit or environment music root keeps literal brackets with a custom database")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    REQUIRE(fs::create_directory("[[aabb]]"));
+    REQUIRE(fs::create_directory("[ab]"));
+    REQUIRE(fixture.run({"--database", "db", "init"}).status == 0);
+    auto const check = [](CliResult const& result)
+    {
+      REQUIRE(result.status == 0);
+      auto const info = parseYaml(result.out);
+      auto const root = utility::pathFromUtf8(yaml::scalarView(info.rootref()["musicRoot"]));
+      REQUIRE(root.is_absolute());
+      CHECK(fs::equivalent(root, "[[aabb]]"));
+    };
+
+    {
+      auto const env = EnvVarGuard{"AOBUS_ROOT", fs::path{"[[aabb]]"}};
+      check(runArgs({"aobus", "--database", "db", "-Ojson", "lib", "show"}, fixture.cacheDirectory()));
+    }
+
+    auto const otherRoot = EnvVarGuard{"AOBUS_ROOT", fs::path{"[ab]"}};
+    check(runArgs({"aobus", "-C", "[[aabb]]", "--database", "db", "-Ojson", "lib", "show"}, fixture.cacheDirectory()));
+    check(runArgs({"aobus", "--root=[[aabb]]", "--database", "db", "-Ojson", "lib", "show"}, fixture.cacheDirectory()));
+  }
+
+  TEST_CASE("CLI - a missing option value cannot redirect an edit or add track IDs")
+  {
+    auto const fixture = CliFixture{};
+    auto const first = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("one.flac")).raw());
+    auto const second = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("two.flac")).raw());
+    auto const before = storedRevision(fixture);
+    auto const database = utility::pathToUtf8(rt::LibraryPaths{fixture.root()}.databasePath());
+    auto const reject = [&](std::initializer_list<std::string_view> args, std::string_view option)
+    {
+      auto const result = fixture.run(args);
+      CAPTURE(args, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, option));
+      CHECK(storedRevision(fixture) == before);
+    };
+
+    reject({"track", "update", first, "--title", "--database", second}, "--title");
+    reject({"--database", database, "track.update", first, "--track.update.title", "--database", second}, "--title");
+    reject({"track.update", first, "--add-tag", "--database=db"}, "--add-tag");
+    reject({"track.update", first, "--set", "--root=other"}, "--set");
+    reject({"list.create", "--name", "--database=db"}, "--name");
+    reject({"list.create", "--list.create.n", "-Cother"}, "--name");
+#ifdef _WIN32
+    reject({"list.create", "-n", "/database:db"}, "--name");
+    reject({"list.create", "--name", "/C:other"}, "--name");
+    reject({"track.update", first, "--add-tag", "/root:other"}, "--add-tag");
+#endif
+
+    REQUIRE(fixture.run({"list.create", "--list.create.n=--database=db", "-d-Cother"}).status == 0);
+    checkOnlyList(fixture, "--database=db", "-Cother");
+  }
+
+  TEST_CASE("CLI - a missing backup operand cannot restore a selector-named file over the default library")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    fixture.initialize();
+    REQUIRE(fixture.run({"lib.export", "./--database=db"}).status == 0);
+    REQUIRE(fixture.run({"list.create", "--name", "Keep"}).status == 0);
+    auto const result =
+      fixture.run({"lib.import", "-i", "--database=db", "--mode", "restore", "--confirm-destructive-restore"});
+    CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+    CHECK(result.out.empty());
+    checkOnlyList(fixture, "Keep", "");
+  }
+
+  TEST_CASE("CLI - a bare marker cannot redirect a deletion or confirmed restore to another library")
+  {
+    auto const original = CliFixture{};
+    auto const other = CliFixture{};
+    auto const first = original.addTrack(library::test::makeEmptyTrackSpec("original.flac"));
+    REQUIRE(other.addTrack(library::test::makeEmptyTrackSpec("other.flac")) == first);
+    auto const id = std::to_string(first.raw());
+    auto const database = utility::pathToUtf8(rt::LibraryPaths{other.root()}.databasePath());
+    auto const before = storedRevision(original);
+    auto const peerBefore = storedRevision(other);
+    auto const reject = [](CliResult const& result, std::string_view option)
+    {
+      CAPTURE(result.out, result.err);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, option));
+    };
+
+    SECTION("the database follows a completed subcommand")
+    {
+      reject(original.run({"track", "delete", id, "--", "--database=" + database}), "--database");
+    }
+
+    SECTION("a second marker cannot hide a selector after the first")
+    {
+      reject(original.run({"track.delete", id, "--", "--database=" + database, "--", "-Ojson"}), "--database");
+    }
+
+    SECTION("the music root follows an intervening parent option and another command boundary")
+    {
+      auto const env = EnvVarGuard{"AOBUS_ROOT", original.root()};
+      reject(runArgs({"aobus", "track.delete", id, "--", "-Ojson", "++", "-C" + utility::pathToUtf8(other.root())},
+                     original.cacheDirectory()),
+             "--root");
+    }
+
+    SECTION("confirmed restore")
+    {
+      auto const cwd = CurrentPathGuard{original.root()};
+      REQUIRE(original.run({"lib.export", "backup.yaml"}).status == 0);
+      reject(original.run({
+               "lib.import",
+               "backup.yaml",
+               "--mode",
+               "restore",
+               "--confirm-destructive-restore",
+               "--",
+               "--database",
+               database,
+             }),
+             "--database");
+    }
+
+    SECTION("parent help still takes precedence")
+    {
+      auto const help = original.run({"track.delete", id, "--", "--help", "--database", database});
+      REQUIRE(help.status == 0);
+      CHECK(contains(help.out, "Delete a track by id"));
+    }
+
+    CHECK(storedRevision(original) == before);
+    CHECK(storedRevision(other) == peerBefore);
+  }
+
+  TEST_CASE("CLI - a bare marker cannot select storage for init")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", fs::path{"music"}};
+    auto const cache = fixture.cacheDirectory();
+
+    for (auto const* selector : {"--database=db", "--root=other", "-Cother"})
+    {
+      CAPTURE(selector);
+      auto const result = runArgs({"aobus", "init", "--", selector}, cache);
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(fs::is_empty(fixture.root()));
+    }
+
+    REQUIRE(runArgs({"aobus", "init", "--database=db", "--", "-Ojson"}, cache).status == 0);
+    CHECK(fs::is_regular_file("db/data.mdb"));
+  }
+
+  TEST_CASE("CLI - a missing root cannot turn the database option into a music directory")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const result = runArgs({"aobus", "-C", "--database=db", "init"}, fixture.cacheDirectory());
+    checkDomainFailure(result, R"(--root received "--database=db")");
+    checkDomainFailure(
+      runArgs({"aobus", "--root", "--database", "init"}, fixture.cacheDirectory()), R"(--root received "--database")");
+    REQUIRE(fs::is_empty(fixture.root()));
+
+    REQUIRE(runArgs({"aobus", "-C", "./--database=db", "init"}, fixture.cacheDirectory()).status == 0);
+    CHECK(fs::is_regular_file("--database=db/.aobus/library/data.mdb"));
+  }
+
+  TEST_CASE("CLI - an empty database option cannot select default storage or consume the preview flag")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+
+    auto const empty = fixture.run({"--database", "", "init"});
+    checkDomainFailure(empty, "the database path must not be empty");
+    REQUIRE(fs::is_empty(fixture.root()));
+
+    auto const attached = fixture.run({"init", "--database=", "--dry-run"});
+    CHECK(attached.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+    CHECK(attached.out.empty());
+    CHECK(contains(attached.err, "--database"));
+    REQUIRE(fs::is_empty(fixture.root()));
+
+    checkDomainFailure(fixture.run({"init", "--database", "--dry-run"}), R"(--database received "--dry-run")");
+    checkDomainFailure(fixture.run({"init", "--database=-db"}), R"(--database received "-db")");
+    REQUIRE(fs::is_empty(fixture.root()));
+    REQUIRE(fixture.run({"init", "--database", "./--dry-run"}).status == 0);
+    CHECK(fs::is_regular_file("--dry-run/data.mdb"));
   }
 
   TEST_CASE("CLI - a missing root cannot consume help or preview flags and write to default storage")
@@ -780,12 +993,85 @@ namespace ao::cli::test
     };
 
     rejected(runArgs({"aobus", "-C", "{}", "--root", "%%", "init"}, fixture.cacheDirectory()));
+    rejected(fixture.run({"--database={}", "--database=%%", "init"}));
     REQUIRE(fs::is_empty(fixture.root()));
     fixture.initialize();
     rejected(fixture.run({"lib", "export", "-o", "{}", "--output-file", "%%"}));
     CHECK_FALSE(fs::exists("{}"));
     REQUIRE(fixture.run({"lib", "export", "{}"}).status == 0);
     CHECK(fs::is_regular_file("{}"));
+    REQUIRE(fixture.run({"--database", "%%", "init"}).status == 0);
+    CHECK(fs::is_regular_file("%%/data.mdb"));
+  }
+
+  TEST_CASE("CLI - a dash-prefixed root with a custom database requires a prefix only on the command line")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", fs::path{"-music"}};
+    REQUIRE(runArgs({"aobus", "--database", "db", "init"}, fixture.cacheDirectory()).status == 0);
+    auto const created = fixture.run({"--database", "db", "list", "create", "--name", "Keep"});
+    REQUIRE(created.status == 0);
+    auto const id = std::to_string(parseCreatedListId(created.out));
+    auto const before = fixture.run({"--database", "db", "lib", "show"});
+    REQUIRE(before.status == 0);
+    auto const result =
+      runArgs({"aobus", "--database", "db", "list.delete", id, "-C", "-music"}, fixture.cacheDirectory());
+    checkDomainFailure(result, R"(--root received "-music")");
+    CHECK(fixture.run({"--database", "db", "lib", "show"}).out == before.out);
+    CHECK(contains(fixture.run({"--database", "db", "list", "show"}).out, "Keep"));
+  }
+
+  TEST_CASE("CLI - relative database paths use the working directory while scan reads the selected music root")
+  {
+    auto const fixture = CliFixture{};
+    fixture.copyAudio("basic_metadata.flac", "track.flac");
+    auto const other = ao::test::TempDir{};
+    auto const cwd = CurrentPathGuard{other.path()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", other.path()};
+
+    REQUIRE(fixture.run({"--database", "My Library", "init"}).status == 0);
+    REQUIRE(fs::is_regular_file(other.path() / "My Library/data.mdb"));
+    auto const shown = fixture.run({"lib", "show", "--database", "My Library", "-Ojson"});
+    REQUIRE(shown.status == 0);
+    auto const info = parseYaml(shown.out);
+    auto const database = utility::pathFromUtf8(yaml::scalarView(info.rootref()["databasePath"]));
+    REQUIRE(database.is_absolute());
+    CHECK(fs::equivalent(database, other.path() / "My Library"));
+    auto const scan = fixture.run({"--database", "My Library", "scan", "--defer-fingerprint"});
+    REQUIRE(scan.status == 0);
+    CHECK(contains(scan.out, "new 1"));
+    CHECK(contains(scan.out, "--database"));
+    fs::rename(fixture.root() / "track.flac", fixture.root() / "moved.flac");
+    auto const relink =
+      fixture.run({"--database", "My Library", "lib", "relink", "--from", "track.flac", "--to", "moved.flac"});
+    checkDomainFailure(relink, "no audio signature");
+    CHECK(contains(relink.err, "--database"));
+    CHECK_FALSE(fs::exists(fixture.root() / ".aobus/library"));
+  }
+
+  TEST_CASE("CLI - a missing selected database does not fall back to an existing default library")
+  {
+    auto const fixture = CliFixture{};
+    fixture.initialize();
+    auto const cwd = CurrentPathGuard{fixture.root()};
+
+    auto const result = fixture.run({"--database", "Missing Library", "lib", "show"});
+    checkDomainFailure(result, "no existing library");
+    CHECK(contains(result.err, "Missing Library\""));
+    CHECK(contains(result.err, "--database"));
+    CHECK_FALSE(contains(result.err, "aobus -C . init"));
+    CHECK_FALSE(fs::exists(fixture.root() / "Missing Library"));
+  }
+
+  TEST_CASE("CLI - a custom database does not bypass music root validation")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    REQUIRE(std::ofstream{"file"} << "not a directory");
+    checkDomainFailure(
+      runArgs({"aobus", "-C", "file", "--database", "db", "init"}, fixture.cacheDirectory()), "Not a directory");
+    CHECK_FALSE(fs::exists("db"));
   }
 
   TEST_CASE("CLI - root option works outside the music root")
@@ -883,6 +1169,13 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(fs::is_regular_file(fixture.root() / ".aobus/library/data.mdb"));
+
+    auto const shown = runArgs({"aobus", "-Ojson", "lib", "show"}, fixture.cacheDirectory());
+    REQUIRE(shown.status == 0);
+    auto const info = parseYaml(shown.out);
+    auto const root = fs::current_path();
+    CHECK(utility::pathFromUtf8(yaml::scalarView(info.rootref()["musicRoot"])) == root);
+    CHECK(utility::pathFromUtf8(yaml::scalarView(info.rootref()["databasePath"])) == root / ".aobus/library");
   }
 
 #ifdef _WIN32
@@ -1002,6 +1295,14 @@ namespace ao::cli::test
     REQUIRE(ordinary.status == 0);
     CHECK(ordinary.err.empty());
     CHECK(fs::is_regular_file(library / ".aobus/library/data.mdb"));
+  }
+
+  TEST_CASE("CLI - rejects ambiguous Windows database spellings before creating storage")
+  {
+    auto const fixture = CliFixture{};
+    auto const cwd = CurrentPathGuard{fixture.root()};
+    checkDomainFailure(fixture.run({"--database", "db.", "init"}), "invalid database path");
+    CHECK(fs::is_empty(fixture.root()));
   }
 
   TEST_CASE("CLI - accepts extended DOS media under an ordinary Windows library root")

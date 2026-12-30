@@ -36,6 +36,7 @@
 #include <ao/rt/library/ScanPlan.h>
 #include <ao/utility/AtomicFile.h>
 #include <ao/utility/ByteView.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Hash128.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
@@ -57,6 +58,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -69,6 +71,17 @@ namespace ao::cli
     std::uint64_t libraryVersion = 0;
     std::string flags{};
     std::string createdTime{};
+  };
+
+  struct LibraryShowDto final
+  {
+    std::string libraryId{};
+    std::uint64_t libraryVersion = 0;
+    std::string flags{};
+    std::string createdTime{};
+    std::string musicRoot{};
+    std::string databasePath{};
+    std::uint64_t libraryRevision = 0;
   };
 
   struct LibraryExportDto final
@@ -139,15 +152,63 @@ namespace ao::cli
       std::println(os, "Created:      {}", formatTimestamp(header.createdTime));
     }
 
+    std::filesystem::path absoluteLibraryPath(std::filesystem::path const& path)
+    {
+      auto ec = std::error_code{};
+      auto absolute = std::filesystem::absolute(path, ec);
+
+      if (ec)
+      {
+        throwCommandError(
+          Error::Code::IoError, "cannot resolve {}: {}", utility::quoteDiagnosticPath(path), ec.message());
+      }
+
+      auto const dot = std::filesystem::path{"."};
+
+      if (!std::ranges::contains(absolute, dot))
+      {
+        return absolute;
+      }
+
+      // Lexical normalization would also collapse link/.. before the filesystem follows the link.
+      auto display = absolute.root_path();
+
+      for (auto const& component : absolute.relative_path())
+      {
+        if (component != dot)
+        {
+          display /= component;
+        }
+      }
+
+      return display;
+    }
+
     void printMetadata(library::MusicLibrary const& ml, CliIo& io)
     {
+      auto const root = absoluteLibraryPath(ml.rootPath());
+      auto const database = absoluteLibraryPath(ml.databasePath());
+      auto const revision = ml.libraryRevision(ml.readTransaction());
+
       if (io.format == OutputFormat::Plain)
       {
         printMetadataPlain(ml, io.out);
+        std::println(io.out, "Music root: {}", utility::quoteDiagnosticPath(root));
+        std::println(io.out, "Database path: {}", utility::quoteDiagnosticPath(database));
+        std::println(io.out, "Library revision: {}", revision);
         return;
       }
 
-      io.emitDocument(toLibraryMetadataDto(ml));
+      auto const meta = toLibraryMetadataDto(ml);
+      io.emitDocument(LibraryShowDto{
+        .libraryId = meta.libraryId,
+        .libraryVersion = meta.libraryVersion,
+        .flags = meta.flags,
+        .createdTime = meta.createdTime,
+        .musicRoot = utility::pathToUtf8(root),
+        .databasePath = utility::pathToUtf8(database),
+        .libraryRevision = revision,
+      });
     }
 
     void printLibraryExport(CliIo& io, std::string const& path, std::string const& modeStr)
@@ -945,7 +1006,7 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput,
                           "missing manifest row has no audio signature: {}. Confirm the original audio independently; "
                           "a new fingerprint cannot prove it is the same file. Restore its original path under the "
-                          "same music root.\n"
+                          "same music root. Repeat any -C and --database options on every command.\n"
                           "Scan only if the entry is marked Missing or its size or modification time is stale or "
                           "unknown. Otherwise skip to backfill. Before scanning the whole library, restore all pending "
                           "moves or keep the other moved files outside the root. Review `aobus scan --dry-run` before "

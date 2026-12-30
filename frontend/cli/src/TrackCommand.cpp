@@ -1531,8 +1531,7 @@ namespace ao::cli
                   throwArgumentMismatch(CLI::ArgumentMismatch{name + " requires at least one argument"});
                 }
 
-                // Like CLI11's vector minimum, the first operand is mandatory
-                // even if option-like. Only additional operands are classified.
+                checkRequiredValue(update, name, args.back());
                 append(std::move(args.back()));
                 args.pop_back();
               }
@@ -1571,6 +1570,7 @@ namespace ao::cli
       update->footer(trackUpdateHelpFooter() +
                      "\nWarning: --dry-run in NAME or ROLE is literal text, not a preview flag. "
                      "Place --dry-run before --credit, or after an explicit empty role.\n"
+                     "Put --root and --database before the command. They are literal in NAME or ROLE too.\n"
                      "  aobus track update 42 --dry-run --credit performer 'Preview only' ''\n"
                      "Attached --credit=VALUE syntax is not supported.");
       auto const creditValuesPtr = std::make_shared<std::vector<std::string>>();

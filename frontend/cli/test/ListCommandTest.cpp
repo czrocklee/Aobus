@@ -6,6 +6,7 @@
 #include "cli/test/CliTestSupport.h"
 #include <ao/Error.h>
 #include <ao/rt/library/LibraryAuthoring.h>
+#include <ao/rt/library/LibraryPaths.h>
 #include <ao/yaml/RymlAdapter.h>
 
 #include <CLI/Error.hpp>
@@ -105,6 +106,14 @@ namespace ao::cli::test
     checkCreate(fixture.run({"-O", "json", "list.create", "--name=Command", "--dry-run"}), "Command", true);
     checkCreate(
       fixture.run({"-O", "json", "list.create", "--dry-run", "--name", "--scan.dry-run"}), "--scan.dry-run", true);
+    checkCreate(
+      fixture.run({"-Ojson", "list.create", "--name", "--database-notes", "--dry-run"}), "--database-notes", true);
+#ifdef _WIN32
+    checkCreate(
+      fixture.run({"-Ojson", "list.create", "/list.create.n:/database:db", "--dry-run"}), "/database:db", true);
+#else
+    checkCreate(fixture.run({"-Ojson", "list.create", "--name", "/database:db", "--dry-run"}), "/database:db", true);
+#endif
     checkCreate(fixture.run({"-O", "json", "list", "create", "--create.name=OneLevel", "--dry-run"}), "OneLevel", true);
     checkCreate(fixture.run({"-O", "json", "list", "create", "--list.create.name=Full", "--dry-run"}), "Full", true);
     auto const preview = fixture.run(
@@ -138,8 +147,12 @@ namespace ao::cli::test
       CHECK(contains(result.err, "exactly one command"));
     };
 
+    auto const database = rt::LibraryPaths{fixture.root()}.databasePath().string();
     checkRejected({"--scan.dry-run", "list.create", "--name=Mixed"});
-    checkRejected({"list", "create", "--name=Top", "++", "++", "lib.verify"});
+    checkRejected({"--", "list", "create", "--list.create.name=Hidden"});
+    checkRejected(
+      {"--database", database, "--", "init", "--help", "++", "list", "create", "--list.create.name=Hidden"});
+    checkRejected({"--database", database, "list", "create", "--name=Top", "++", "++", "lib.verify"});
     checkRejected({"list", "create", "--name=Nested", "++", "order.reset", "999"});
 
     auto const names = storedListNames(fixture);

@@ -96,7 +96,13 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
     CLI11's default. Accepting `--title=` as an empty string would clear
     titles on previously invalid invocations;
     preserve the [CLI rejection rule](../reference/cli/command.md#command-inventory)
-    when replacing the patch.
+    when replacing the patch. The CLI also checks separate required values
+    before consumption: `--name --database=db` must fail, while the attached
+    value in `--list.create.n=--database=db` must remain literal even when
+    the parser rewrites the dotted short option. Check that `--` returning
+    to a parent still permits help but cannot switch libraries, and that
+    a root `--` cannot hide commands from validation. A vector delimiter
+    or a literal `--` in a credit must not trigger these checks.
   - `disable-vector-escape.patch` keeps CLI and TUI paths and CLI manifest
     URIs literal. On upgrade, verify that `[[aabb]]` selects that name, not
     `[ab]`, for positional, attached and separate arguments and `AOBUS_ROOT`.

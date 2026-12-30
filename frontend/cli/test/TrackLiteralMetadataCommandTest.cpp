@@ -3,6 +3,8 @@
 
 #include "cli/test/CliTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include <ao/rt/library/LibraryPaths.h>
+#include <ao/utility/Path.h>
 #include <ao/yaml/RymlAdapter.h>
 
 #include <CLI/Error.hpp>
@@ -300,6 +302,67 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["title"]) == "Literal flags");
     CHECK(literalTags(tree.rootref()) ==
           std::vector<std::string>{"--help", "--unknown", "-.5", "-12", "-leading", "[live]"});
+  }
+
+  TEST_CASE("CLI - a tag vector delimiter and a command marker have different effects on database selection")
+  {
+    auto const original = CliFixture{};
+    auto const other = CliFixture{};
+    auto const first = original.addTrack(library::test::makeEmptyTrackSpec("original.flac"));
+    REQUIRE(other.addTrack(library::test::makeEmptyTrackSpec("other.flac")) == first);
+    auto const id = std::to_string(first.raw());
+    auto const selector = "--database=" + utility::pathToUtf8(rt::LibraryPaths{other.root()}.databasePath());
+
+    SECTION("one delimiter ends the tag vector and allows selection")
+    {
+      REQUIRE(original.run({"track.update", id, "--add-tag", "live", "--", selector}).status == 0);
+      auto const updated = showLiteralTrack(other, id);
+      CHECK(literalTags(updated.rootref()) == std::vector<std::string>{"live"});
+    }
+
+    SECTION("a second delimiter returns to the parent and forbids selection")
+    {
+      auto const result = original.run({"track.update", id, "--add-tag", "live", "--", "--", selector});
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "--database"));
+      auto const peer = showLiteralTrack(other, id);
+      CHECK(literalTags(peer.rootref()).empty());
+    }
+
+    auto const unchanged = showLiteralTrack(original, id);
+    CHECK(literalTags(unchanged.rootref()).empty());
+  }
+
+  TEST_CASE("CLI - library selectors stay literal in attached values, credit tuples and positional text")
+  {
+    auto const fixture = CliFixture{};
+    auto const id = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("literal.flac")).raw());
+    auto const update = fixture.run({
+      "track.update",
+      id,
+      "--title=--database=db",
+      "--add-tag=--database",
+      "--credit",
+      "performer",
+      "--root",
+      "-Cdir",
+      "--credit",
+      "performer",
+      "--",
+      "--database=db",
+    });
+    REQUIRE(update.status == 0);
+    REQUIRE(fixture.run({"tag", "add", "--", "--database=db", id}).status == 0);
+    auto const tree = showLiteralTrack(fixture, id);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "--database=db");
+    CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"--database", "--database=db"});
+    auto const credits = tree.rootref()["credits"];
+    REQUIRE(credits.num_children() == 2);
+    CHECK(yaml::scalarView(credits[0]["name"]) == "--root");
+    CHECK(yaml::scalarView(credits[0]["role"]) == "-Cdir");
+    CHECK(yaml::scalarView(credits[1]["name"]) == "--");
+    CHECK(yaml::scalarView(credits[1]["role"]) == "--database=db");
   }
 
   TEST_CASE("CLI - empty attached titles do not turn previews into writes")

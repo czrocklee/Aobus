@@ -33,12 +33,13 @@ class OutputProcessTest(unittest.TestCase):
         self,
         *args: str,
         root: Path | None = None,
+        output: str = "json",
         stdout: int = subprocess.PIPE,
         stderr: int = subprocess.PIPE,
         before_exec: Callable[[], None] | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(
-            [self.binary, "-C", str(root or self.root), "-Ojson", *args],
+            [self.binary, "-C", str(root or self.root), f"-O{output}", *args],
             stdout=stdout,
             stderr=stderr,
             env=self.env,
@@ -98,6 +99,30 @@ class OutputProcessTest(unittest.TestCase):
         check("already-initialized", dry_run=True)
         check("already-initialized", dry_run=False)
         self.cli("lib", "show", root=root).check_returncode()
+
+    def test_lib_show_reports_the_selected_database_in_json(self) -> None:
+        database = self.root / "音楽 庫"
+        self.cli("--database", str(database), "init").check_returncode()
+        result = self.cli(f"--database={database}", "lib", "show")
+        result.check_returncode()
+        info = json.loads(result.stdout)
+        self.assertEqual(Path(info["databasePath"]), database)
+        self.assertEqual(Path(info["musicRoot"]), self.root)
+        self.assertEqual(info["libraryRevision"], 0)
+
+    @unittest.skipUnless(sys.platform == "linux", "non-UTF-8 database path")
+    def test_non_utf8_database_path_is_escaped_in_plain_output_and_rejected_in_json(self) -> None:
+        database = str(self.root / os.fsdecode(b"db-\xff"))
+        self.cli("--database", database, "init").check_returncode()
+        result = self.cli("--database", database, "lib", "show")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"UTF-8", result.stderr)
+        plain = self.cli("--database", database, "lib", "show", output="plain")
+        plain.check_returncode()
+        self.assertIn(rb"db-\x{ff}", plain.stdout)
+        self.assertNotIn(b"\xff", plain.stdout)
+        self.cli("--database", database, "lib", "dump", "--meta").check_returncode()
 
     @unittest.skipUnless(os.name == "posix", "POSIX file locks")
     def test_init_respects_a_writer_even_before_schema_creation(self) -> None:

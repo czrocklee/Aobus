@@ -9,7 +9,7 @@ A scan imports new supported audio files, refreshes technical audio properties f
 - **GTK desktop:** Open the library with **File → Open Library…**, then choose **File → Scan Library**. While background status shows **Indexing audio identity**, **Scan Library** stays unavailable and cannot be canceled; if you add files during a scan, run **Scan Library** again once it finishes (a second request is not queued).
 - **Windows desktop:** Choose **More → Scan Library** in Modern mode, or **File → Scan** (or the toolbar **Scan** button) in Classic mode. A failed scan leaves the folder open so you can resolve the issue and scan again.
 - **TUI:** Run `:scan` to start an eager scan, or `:scan cancel` to request cancellation.
-- **CLI:** For a new library, [initialize it](use-cli.md#run-common-cli-workflows) first. Preview planned changes before applying them:
+- **CLI:** For a new library, [initialize it](use-cli.md#run-common-cli-workflows) first. The examples use the default database. For a custom database, repeat `--database` on both the preview and the scan. Preview planned changes before applying them:
 
   ```bash
   aobus -C /music scan --dry-run --verbose
@@ -57,7 +57,7 @@ aobus -C /music lib fingerprint --verify 'Album/Track.flac'
 
 ### Before renaming files
 
-Fingerprints can be pending after `scan --defer-fingerprint` or **Restore**. Use plain CLI output and the same music root throughout.
+Fingerprints can be pending after `scan --defer-fingerprint` or **Restore**. Use plain CLI output and keep the same music root and database throughout.
 
 1. Keep each file at its original path. If it is available and its size and modification time match the library, skip to step 2. Otherwise, including when a file is marked `Missing`, refresh its record at the original path. **A scan covers the entire root.** Restore all pending moves or keep other moved files outside the root, then review `aobus -C /music scan --dry-run`. Stop on unexpected `new` or `missing` entries. If the preview shows only intended changes, run `aobus -C /music scan`.
 2. Run `aobus -C /music lib fingerprint --pending` to backfill available files whose size and modification time match the library. It can skip files and still exit successfully. Before renaming, require `match` from `aobus -C /music lib fingerprint --verify <old-uri>` for **each file**.
@@ -65,7 +65,7 @@ Fingerprints can be pending after `scan --defer-fingerprint` or **Restore**. Use
 
 ### Recover a move without a stored fingerprint
 
-Use the same music root throughout. `aobus -C /music lib dump --manifest` shows which paths have entries, not whether fingerprints are pending. If the destination already has its own entry, `lib relink` cannot merge the records. `--verify` cannot check an absent original file. For an unbound destination, try:
+Use the same music root throughout and repeat any [`--database` override](use-cli.md#run-common-cli-workflows) on every command. `aobus -C /music lib dump --manifest` shows which paths have entries, not whether fingerprints are pending. If the destination already has its own entry, `lib relink` cannot merge the records. `--verify` cannot check an absent original file. For an unbound destination, try:
 
 ```bash
 aobus -C /music lib relink --dry-run --from 'Old/Track.flac' --to 'New/Track.flac'

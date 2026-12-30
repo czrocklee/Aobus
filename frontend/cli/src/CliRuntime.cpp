@@ -31,6 +31,8 @@
 
 #ifdef _WIN32
 #include <ao/utility/FileAccessPath.h>
+
+#include <string_view>
 #endif
 
 namespace ao::cli
@@ -53,26 +55,27 @@ namespace ao::cli
              (name.size() == 3 || isSeparator(name[3]));
     }
 
-    void validateWindowsRootSpelling(std::filesystem::path const& root)
+    void validateWindowsSpelling(std::filesystem::path const& path, std::string_view name)
     {
-      if (hasWindowsNamespacePrefix(root))
+      if (hasWindowsNamespacePrefix(path))
       {
         throwCommandError(Error::Code::InvalidInput,
-                          "Windows namespace paths are not supported for the library root; "
-                          "use an ordinary path on a local drive without a namespace prefix");
+                          "Windows namespace paths are not supported for the {}; "
+                          "use an ordinary path on a local drive without a namespace prefix",
+                          name);
       }
 
-      if (auto const spellingRes = utility::checkedFileSpelling(root); !spellingRes)
+      if (auto const spellingRes = utility::checkedFileSpelling(path); !spellingRes)
       {
-        throwCommandError(spellingRes.error(), "invalid library root: {}", spellingRes.error().message);
+        throwCommandError(spellingRes.error(), "invalid {}: {}", name, spellingRes.error().message);
       }
     }
 
-    void validateWindowsLibraryRoot(std::filesystem::path const& root)
+    void validateWindowsLibraryPath(std::filesystem::path const& path, std::string_view name)
     {
-      validateWindowsRootSpelling(root);
+      validateWindowsSpelling(path, name);
 
-      if (!root.is_absolute())
+      if (!path.is_absolute())
       {
         auto ec = std::error_code{};
         auto const cwd = std::filesystem::current_path(ec);
@@ -82,7 +85,7 @@ namespace ao::cli
           throwCommandError(Error::Code::IoError, "cannot determine the current directory: {}", ec.message());
         }
 
-        validateWindowsRootSpelling(cwd / root);
+        validateWindowsSpelling(cwd / path, name);
       }
     }
 #endif
@@ -218,12 +221,18 @@ namespace ao::cli
 
         if (error.code == Error::Code::NotFound)
         {
+          auto const& location = _options.optDatabasePath ? *_options.optDatabasePath : _options.root;
           auto ec = std::error_code{};
-          auto const absoluteRoot = std::filesystem::absolute(_options.root, ec);
+          auto const absolute = std::filesystem::absolute(location, ec);
+          auto const* const hint =
+            _options.optDatabasePath
+              ? "Check --database. To create an empty library, run `init` with the same --database and music root."
+              : "Check -C or AOBUS_ROOT. To create an empty library, run `aobus -C . init` from the intended music "
+                "folder.";
           throwCommandError(error,
-                            "failed to open library: no existing library at {}. Check -C or AOBUS_ROOT. "
-                            "To create an empty library, run `aobus -C . init` from the intended music folder.",
-                            utility::quoteDiagnosticPath(ec ? _options.root : absoluteRoot));
+                            "failed to open library: no existing library at {}. {}",
+                            utility::quoteDiagnosticPath(ec ? location : absolute),
+                            hint);
         }
 
         throwCommandError(error, "failed to open library: {}", error.message);
@@ -282,10 +291,21 @@ namespace ao::cli
     }
 
 #ifdef _WIN32
-    // The root also names the database. Check it before opening storage,
-    // without rewriting the spelling that the storage layer receives.
-    validateWindowsLibraryRoot(_options.root);
+    validateWindowsLibraryPath(_options.root, "library root");
 #endif
-    return rt::LibraryPaths{_options.root}.databasePath();
+    if (!_options.optDatabasePath)
+    {
+      return rt::LibraryPaths{_options.root}.databasePath();
+    }
+
+#ifdef _WIN32
+    validateWindowsLibraryPath(*_options.optDatabasePath, "database path");
+#endif
+    if (auto const rootRes = rt::validateLibraryDirectory(_options.root); !rootRes)
+    {
+      throwCommandError(rootRes.error(), "invalid library root: {}", rootRes.error().message);
+    }
+
+    return *_options.optDatabasePath;
   }
 } // namespace ao::cli

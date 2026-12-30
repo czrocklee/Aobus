@@ -9,7 +9,7 @@ de:table {
     tui_startup_scan_library { "Bibliothek jetzt scannen? Sie können auch später :scan ausführen. [y/N]" }
     tui_startup_terminal_required { "Die Bestätigung beim Start erfordert ein interaktives Terminal für Ein- und Ausgabe." }
     tui_startup_missing_schema { "In {database} wurde kein Aobus-Bibliotheksschema gefunden.\nUm eine leere Bibliothek zu erstellen, wechseln Sie in den Musikordner {root} und führen Sie diesen Befehl aus:\n{command}\nÖffnen Sie anschließend die TUI erneut. Mit :scan können Sie Ihre Musik indizieren." }
-    tui_startup_missing_custom_schema { "In {database} wurde kein Aobus-Bibliotheksschema gefunden.\nUm eine bestehende Bibliothek zu öffnen, prüfen Sie den mit --database angegebenen Pfad.\nDie CLI kann Bibliotheken nur am Standardpfad für die Datenbank erstellen.\nFür einen anderen Speicherort wählen Sie ein ungenutztes Verzeichnis und bestätigen Sie die Erstellung in der TUI." }
+    tui_startup_missing_custom_schema { "In {database} wurde kein Aobus-Bibliotheksschema gefunden.\nUm eine bestehende Bibliothek zu öffnen, prüfen Sie den mit --database angegebenen Pfad.\nUm eine neue Bibliothek zu erstellen, wählen Sie ein ungenutztes Verzeichnis und bestätigen Sie die Erstellung in der TUI." }
     track_field_recording_date { "Aufnahmedatum" }
     track_sort_recording_year { "Aufnahmejahr" }
     track_credits_heading { "Mitwirkende" }
