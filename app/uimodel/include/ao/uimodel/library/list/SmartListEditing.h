@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/ListNode.h>
 #include <ao/rt/TrackPresentation.h>
 
 #include <cstddef>
@@ -12,10 +13,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ao::i18n
 {
   class MessageCatalog;
+}
+
+namespace ao::rt
+{
+  class LibrarySnapshot;
 }
 
 namespace ao::uimodel
@@ -37,7 +44,7 @@ namespace ao::uimodel
     std::string_view localExpression;
     bool hasPreviewSource = false;
     bool hasError = false;
-    // Source acquisition diagnostic if unavailable; otherwise the filter diagnostic.
+    // Why the preview is unavailable, or the filter diagnostic if a source is available.
     std::string_view errorMessage{};
     std::size_t matchCount = 0;
     // Rows actually provided, before viewport clipping. A count-only host leaves this absent.
@@ -79,6 +86,18 @@ namespace ao::uimodel
                                                    std::string_view expression);
 
   std::string combineSmartListEffectiveExpression(std::string_view parent, std::string_view local);
+
+  struct SmartListParent final
+  {
+    std::string name;
+    std::string expression;
+  };
+
+  std::vector<ListId> smartListParentIds(std::span<rt::ListNode const> lists, ListId editListId);
+
+  std::optional<SmartListParent> smartListParent(rt::LibrarySnapshot const& snapshot,
+                                                 ListId parentId,
+                                                 ListId editListId);
 
   /// Maximum leading rows to sample; not a match count or a viewport size.
   inline constexpr std::size_t kSmartListPreviewLimit = 10;

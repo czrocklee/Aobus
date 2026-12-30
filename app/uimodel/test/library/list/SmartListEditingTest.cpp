@@ -4,12 +4,21 @@
 #include <ao/uimodel/library/list/SmartListEditing.h>
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/rt/ListMutation.h>
+#include <ao/rt/ListNode.h>
+#include <ao/rt/VirtualListIds.h>
+#include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ao::uimodel::test
 {
@@ -38,6 +47,69 @@ namespace ao::uimodel::test
   TEST_CASE("SmartListEditorModel - returns parent expression without local filter")
   {
     CHECK(combineSmartListEffectiveExpression("$year > 1970", "") == "$year > 1970");
+  }
+
+  TEST_CASE("SmartListEditorModel - parent choices follow tree preorder and omit the edited subtree")
+  {
+    auto const lists = std::vector<rt::ListNode>{
+      {.id = ListId{3}},
+      {.id = ListId{6}, .parentId = ListId{1}},
+      {.id = ListId{5}, .parentId = ListId{4}},
+      {.id = ListId{1}},
+      {.id = ListId{4}, .parentId = ListId{1}},
+      {.id = ListId{2}, .parentId = ListId{5}},
+    };
+
+    CHECK(smartListParentIds(lists, kInvalidListId) ==
+          std::vector{kInvalidListId, ListId{1}, ListId{4}, ListId{5}, ListId{2}, ListId{6}, ListId{3}});
+    CHECK(smartListParentIds(lists, ListId{4}) == std::vector{kInvalidListId, ListId{1}, ListId{6}, ListId{3}});
+  }
+
+  TEST_CASE("SmartListEditorModel - parent choices exclude virtual rows and broken ancestry instead of repairing it")
+  {
+    auto const lists = std::vector<rt::ListNode>{
+      {.id = kInvalidListId},
+      {.id = rt::kAllTracksListId},
+      {.id = ListId{1}, .parentId = rt::kAllTracksListId},
+      {.id = ListId{2}, .parentId = ListId{99}},
+      {.id = ListId{3}, .parentId = ListId{2}},
+      {.id = ListId{4}, .parentId = ListId{5}},
+      {.id = ListId{5}, .parentId = ListId{4}},
+      {.id = ListId{6}, .parentId = ListId{5}},
+      {.id = ListId{7}},
+    };
+
+    CHECK(smartListParentIds(lists, kInvalidListId) == std::vector{kInvalidListId, ListId{7}});
+  }
+
+  TEST_CASE("SmartListEditorModel - resolves the selected parent and validates its entire source chain")
+  {
+    auto storage = rt::test::MusicLibraryFixture{};
+    auto changes = rt::test::makeStateOnlyLibraryChanges(storage.library());
+    auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes};
+    auto& commands = fixture.commands();
+    auto const jazz = ao::test::requireValue(
+      fixture.runTask(commands.createListAsync(rt::ListDraft{.name = "Jazz", .expression = "#jazz"})));
+    auto const live = ao::test::requireValue(fixture.runTask(
+      commands.createListAsync(rt::ListDraft{.parentId = jazz, .name = "Live", .expression = "#live"})));
+    auto const recent = ao::test::requireValue(fixture.runTask(
+      commands.createListAsync(rt::ListDraft{.parentId = live, .name = "Recent", .expression = "$year >= 2020"})));
+    auto const snapshot = fixture.library().snapshot();
+
+    auto const optRoot = smartListParent(snapshot, kInvalidListId, kInvalidListId);
+    REQUIRE(optRoot);
+    CHECK(optRoot->name.empty());
+    CHECK(optRoot->expression.empty());
+
+    auto const optParent = smartListParent(snapshot, recent, kInvalidListId);
+    REQUIRE(optParent);
+    CHECK(optParent->name == "Recent");
+    CHECK(optParent->expression == "((#jazz) and (#live)) and ($year >= 2020)");
+    CHECK(smartListParent(snapshot, jazz, recent));
+    CHECK_FALSE(smartListParent(snapshot, jazz, jazz));
+    CHECK_FALSE(smartListParent(snapshot, recent, jazz));
+    CHECK_FALSE(smartListParent(snapshot, ListId{99}, jazz));
+    CHECK_FALSE(smartListParent(snapshot, rt::kAllTracksListId, jazz));
   }
 
   TEST_CASE("SmartListEditorModel - describes the supplied sample, not the sampling limit")
