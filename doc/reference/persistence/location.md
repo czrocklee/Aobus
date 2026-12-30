@@ -65,7 +65,7 @@ TUI keeps `<config>/tui.yaml` separate from GTK's `<config>/config.yaml` so conc
 | `<app-cache>/cover/`          | GTK, TUI, WinUI, and CLI | SHA-256-keyed derived cover-art disk cache ([cover-art delivery](../../system/cover-art-delivery.md))       |
 | `<cache>/aobus/mpris-art-v2/` | Linux GTK and TUI        | Exported MPRIS `file://` artwork cache ([MPRIS reference](../linux/mpris.md#metadata-and-cover-art-export)) |
 
-Both cache trees are discardable delivery artifacts: deleting them alters no library record.
+Deleting either cache tree alters no library record. A cover lookup can delete or replace cache entries. Storing database or lock files in either tree, or relying on links inside a cache to reach them, is unsupported.
 
 ## Per-library locations
 

@@ -21,6 +21,8 @@ Keep these compatibility and boundary rules in mind:
 
 ## Export a backup
 
+Choose a `.yaml` file in an existing folder, preferably outside your library. Export replaces an existing backup. If the filename is a symbolic link, export replaces the link itself, not the file it points to. To update that file, select it directly. Aobus rejects links to folders and to the open library's database or lock files.
+
 - **GTK desktop:** Choose **File → Export Library Data…**, pick an export mode (**Delta**, **Metadata**, **Full**, or **Lists only**), choose **Next**, and save a `.yaml` file. Wait for **Library exported successfully**.
 - **Windows desktop:** Choose **More → Export Library Data…** in Modern mode or **File → Export Library Data…** in Classic mode, pick an export mode, choose **Next**, and save a `.yaml` file.
 - **CLI:** Check the library ID with `lib show` before replacing your only backup. Export refuses a missing library, but a different initialized library, even an empty one, can replace the file.

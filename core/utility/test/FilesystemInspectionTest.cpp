@@ -32,11 +32,13 @@ namespace ao::utility::test
     auto const temp = ao::test::TempDir{};
     auto const path = temp.path() / "entry";
     CHECK(ao::test::requireValue(inspectFileType(path)) == std::filesystem::file_type::not_found);
+    CHECK(ao::test::requireValue(inspectReferentType(path)) == std::filesystem::file_type::not_found);
     CHECK(validateDirectoryPath(path / "child"));
     CHECK(std::filesystem::is_empty(temp.path()));
 
     REQUIRE(std::ofstream{path});
     CHECK(ao::test::requireValue(inspectFileType(path)) == std::filesystem::file_type::regular);
+    CHECK(ao::test::requireValue(inspectReferentType(path)) == std::filesystem::file_type::regular);
     auto const directoryRes = validateDirectoryPath(path / "child");
     REQUIRE_FALSE(directoryRes);
     CHECK(directoryRes.error().code == Error::Code::IoError);
@@ -54,6 +56,9 @@ namespace ao::utility::test
     path += std::filesystem::path::value_type{};
     path += "suffix";
 
+    auto const referentRes = inspectReferentType(path);
+    REQUIRE_FALSE(referentRes);
+    CHECK(referentRes.error().code == Error::Code::InvalidInput);
     auto const typeRes = inspectFileType(path);
     REQUIRE_FALSE(typeRes);
     CHECK(typeRes.error().code == Error::Code::InvalidInput);
@@ -94,8 +99,10 @@ namespace ao::utility::test
     auto const link = ao::test::SymlinkFixture{target, alias, ao::test::SymlinkType::Directory};
 #endif
     CHECK(ao::test::requireValue(inspectFileType(alias)) == std::filesystem::file_type::directory);
+    CHECK(ao::test::requireValue(inspectReferentType(alias)) == std::filesystem::file_type::directory);
     CHECK(validateDirectoryPath(alias / "missing" / "child"));
     REQUIRE(std::filesystem::remove(target));
+    CHECK(ao::test::requireValue(inspectReferentType(alias)) == std::filesystem::file_type::not_found);
     auto const typeRes = inspectFileType(alias);
     REQUIRE_FALSE(typeRes);
     CHECK(typeRes.error().code == Error::Code::IoError);
@@ -119,6 +126,14 @@ namespace ao::utility::test
   }
 
 #ifdef _WIN32
+  TEST_CASE("FilesystemInspection - an invalid Windows name is not a missing referent")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const res = inspectReferentType(temp.path() / "bad|name");
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::IoError);
+  }
+
   TEST_CASE("FilesystemInspection - a lone surrogate cannot mask a Windows path diagnostic")
   {
     auto const path = std::filesystem::path{std::wstring(1, static_cast<wchar_t>(0xD800))};

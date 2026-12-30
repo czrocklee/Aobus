@@ -18,6 +18,9 @@ namespace ao::utility
   // Diagnostic text only. An unrepresentable path must not mask the original failure.
   std::string quoteDiagnosticPath(std::filesystem::path const& path);
 
+  // Follow links, reporting a missing referent (including a dangling final link) as not_found.
+  Result<std::filesystem::file_type> inspectReferentType(std::filesystem::path const& path);
+
   // Follow links, reporting a dangling final link as an error rather than not_found.
   Result<std::filesystem::file_type> inspectFileType(std::filesystem::path const& path);
 

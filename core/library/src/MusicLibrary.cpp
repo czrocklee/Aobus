@@ -35,11 +35,14 @@
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Environment.h>
 #include <ao/lmdb/Transaction.h>
+#include <ao/utility/AtomicFile.h>
 #include <ao/utility/ByteView.h>
+#include <ao/utility/FileAccessPath.h>
 #include <ao/utility/FileAllocation.h>
 #include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
+#include <ao/utility/String.h>
 
 #include <algorithm>
 #include <array>
@@ -121,20 +124,21 @@ namespace ao::library
       Initialization,
     };
 
+    constexpr auto kDataFileName = std::string_view{"data.mdb"};
+    constexpr auto kStorageFileNames = std::array{
+      kDataFileName,
+      kOpenLockFileName,
+      detail::WriterSessionLease::kFileName,
+      std::string_view{"lock.mdb"},
+    };
+
     Result<> checkStorageFiles(std::filesystem::path const& databasePath, LibrarySchemaPolicy const policy)
     {
-      constexpr auto kDataFileName = std::string_view{"data.mdb"};
-      constexpr auto kFiles = std::array{
-        kDataFileName,
-        kOpenLockFileName,
-        detail::WriterSessionLease::kFileName,
-        std::string_view{"lock.mdb"},
-      };
       auto existing = std::vector<std::filesystem::path>{};
-      existing.reserve(kFiles.size());
+      existing.reserve(kStorageFileNames.size());
       bool hasNonemptyData = false;
 
-      for (auto const name : kFiles)
+      for (auto const name : kStorageFileNames)
       {
         auto path = databasePath / utility::pathFromUtf8(name);
         auto const typeRes = utility::inspectFileType(path);
@@ -1684,16 +1688,115 @@ namespace ao::library
     return _implPtr->databasePath;
   }
 
+  Result<> MusicLibrary::validateExportDestination(std::filesystem::path const& path) const
+  {
+    if (!utility::hasValidPathEncoding(path))
+    {
+      return makeFailure(Error::Code::IoError, "Invalid export path encoding");
+    }
+
+    auto const targetRes = utility::atomicReplacementPath(path);
+
+    if (!targetRes)
+    {
+      return makeFailure(targetRes.error());
+    }
+
+    namespace fs = std::filesystem;
+    auto const& target = *targetRes;
+    auto parent = target;
+    parent.remove_filename();
+
+    try
+    {
+      if (!fs::is_directory(parent))
+      {
+        return makeFailure(Error::Code::IoError,
+                           "Export directory does not exist: {}",
+                           utility::quoteDiagnosticPath(utility::ordinaryFilePath(parent)));
+      }
+
+      // A relative storage link can resolve differently through a bind mount, and the first writer
+      // can create its lock after this check. Protect the names without relying on their referents.
+      auto const filename = utility::pathToUtf8(target.filename());
+      auto const reserved = std::ranges::contains(kStorageFileNames, filename) ||
+                            utility::isEqualIgnoringAsciiCase(filename, detail::WriterSessionLease::kFileName);
+
+      if (reserved && fs::equivalent(parent, databasePath()))
+      {
+        return makeFailure(
+          Error::Code::InvalidInput, "Reserved open library file name: {}", utility::quoteDiagnosticPath(path));
+      }
+
+      auto const typeRes = utility::inspectReferentType(target);
+
+      if (!typeRes)
+      {
+        return makeFailure(
+          typeRes.error(), "Cannot inspect {}: {}", utility::quoteDiagnosticPath(path), typeRes.error().message);
+      }
+
+      if (*typeRes == fs::file_type::not_found)
+      {
+        return {};
+      }
+
+      if (*typeRes == fs::file_type::directory)
+      {
+        return makeFailure(
+          Error::Code::InvalidInput, "Export target is a directory: {}", utility::quoteDiagnosticPath(path));
+      }
+
+      for (auto const name : kStorageFileNames)
+      {
+        auto const file = databasePath() / utility::pathFromUtf8(name);
+
+        if (name == detail::WriterSessionLease::kFileName && !fs::exists(file))
+        {
+          continue;
+        }
+
+        if (fs::equivalent(target, file))
+        {
+          return makeFailure(Error::Code::InvalidInput,
+                             "Export target refers to an open library file: {}",
+                             utility::quoteDiagnosticPath(path));
+        }
+      }
+
+      return {};
+    }
+    catch (std::filesystem::filesystem_error const& ex)
+    {
+      auto const first = utility::quoteDiagnosticPath(utility::ordinaryFilePath(ex.path1()));
+
+      if (!ex.path2().empty())
+      {
+        return makeFailure(Error::Code::IoError,
+                           "Cannot compare {} and {}: {}",
+                           first,
+                           utility::quoteDiagnosticPath(utility::ordinaryFilePath(ex.path2())),
+                           ex.code().message());
+      }
+
+      return makeFailure(Error::Code::IoError, "Cannot inspect {}: {}", first, ex.code().message());
+    }
+  }
+
   MusicLibrary::StorageCapacity MusicLibrary::storageCapacity() const
   {
     auto const capacity = _implPtr->env.capacity();
-    auto const& path = _implPtr->databasePath;
+    std::uint64_t diskBytes = 0;
+
+    for (auto const name : kStorageFileNames)
+    {
+      diskBytes += utility::allocatedFileBytes(databasePath() / utility::pathFromUtf8(name));
+    }
+
     return StorageCapacity{
       .mapBytes = capacity.mapBytes,
       .highWaterBytes = capacity.highWaterBytes,
-      .diskBytes = utility::allocatedFileBytes(path / "data.mdb") + utility::allocatedFileBytes(path / "lock.mdb") +
-                   utility::allocatedFileBytes(path / utility::pathFromUtf8(kOpenLockFileName)) +
-                   utility::allocatedFileBytes(path / utility::pathFromUtf8(detail::WriterSessionLease::kFileName)),
+      .diskBytes = diskBytes,
     };
   }
 } // namespace ao::library

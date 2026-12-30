@@ -56,7 +56,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -1277,18 +1276,20 @@ namespace ao::cli
      * references the resource, accepting only content that hashes to the
      * descriptor's digest.
      *
-     * It passes no size ceiling, which keeps the exemption the cover-art
-     * delivery specification grants raw export. Absence is reported and
-     * nothing is written, because a command asked for a specific file and no
-     * source could reproduce it. The bytes are complete before the destination is
-     * touched at all, so no failure here can leave a partial image or destroy a
-     * file that was already there. The walk cannot say which absence it met, so an
-     * empty result is separated afterwards into a row that does not exist and a
-     * row no source could reproduce; the row lookup takes its own transaction,
-     * after the walk, and only on this path.
+     * Raw export has no interactive size ceiling. Only an empty result needs
+     * a separate read transaction to distinguish a missing row from a cover
+     * that no source could reproduce.
      */
     void exportResource(CliRuntime& cli, ResourceId id, std::filesystem::path const& path)
     {
+      auto const& ml = cli.musicLibrary();
+
+      // Even a cover lookup can create directories or replace cache entries.
+      if (auto const targetRes = ml.validateExportDestination(path); !targetRes)
+      {
+        throwCommandError(targetRes.error(), "failed to open resource output: {}", targetRes.error().message);
+      }
+
       auto res = cli.runTask(cli.core().readResourceBytesForExportAsync(id));
 
       if (!res)
@@ -1299,7 +1300,6 @@ namespace ao::cli
 
       if (!*res)
       {
-        auto const& ml = cli.musicLibrary();
         auto const transaction = ml.readTransaction();
 
         if (!ml.resources().reader(transaction).get(id))
@@ -1311,19 +1311,7 @@ namespace ao::cli
       }
 
       auto const bytes = *std::move(*res);
-      auto directoryError = std::error_code{};
 
-      // The destination directory is the user's to name: the atomic write below
-      // would create one, and a mistyped path should stay an error here as it is
-      // for a library export.
-      if (auto const parent = path.parent_path();
-          !parent.empty() && !std::filesystem::is_directory(parent, directoryError))
-      {
-        throwCommandError(Error::Code::IoError, "failed to open resource output: {}", utility::pathToUtf8(path));
-      }
-
-      // Installed whole or not at all, so a failed export neither leaves a
-      // truncated image nor spends a file the user already had at that path.
       if (auto const writtenRes = utility::writeAtomically(path, utility::bytes::stringView(bytes)); !writtenRes)
       {
         throwCommandError(makeError(Error::Code::IoError,

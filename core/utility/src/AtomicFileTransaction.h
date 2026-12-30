@@ -17,6 +17,19 @@ namespace ao::utility::detail
     VisibilityOnly,
   };
 
+  template<typename Operations>
+  Result<std::filesystem::path> atomicReplacementPath(Operations const& operations,
+                                                      std::filesystem::path const& targetPath)
+  {
+    // Native path APIs are null-terminated even when filesystem::path isn't.
+    if (targetPath.native().contains(std::filesystem::path::value_type{}))
+    {
+      return makeFailure(Error::Code::IoError, "Atomic file target contains an embedded null");
+    }
+
+    return operations.normalizeTargetPath(targetPath);
+  }
+
   /**
    * Runs the platform-independent atomic replacement state machine.
    *
@@ -30,13 +43,7 @@ namespace ao::utility::detail
                                 std::string_view data,
                                 AtomicReplacementMode const mode)
   {
-    // Native path APIs are null-terminated even when filesystem::path isn't.
-    if (targetPath.native().contains(std::filesystem::path::value_type{}))
-    {
-      return makeFailure(Error::Code::IoError, "Atomic file target contains an embedded null");
-    }
-
-    auto normalizedTargetRes = operations.normalizeTargetPath(targetPath);
+    auto normalizedTargetRes = atomicReplacementPath(operations, targetPath);
 
     if (!normalizedTargetRes)
     {

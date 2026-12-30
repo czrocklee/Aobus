@@ -26,9 +26,21 @@ applyLibraryImportPlanAsync(plan)
 
 Any intervening committed library write invalidates `LibraryImportPlan` (`Conflict` at `LibraryJobs` entry, or `InvalidState` if base revision differs at writer entry), regardless of whether `mode` is `Restore` or `Merge` or `list-only`. Dropping or rejecting a plan writes nothing. Offline `LibraryYamlImporter::*Offline` methods acquire an isolated `WritableMusicLibrary` lease without `LibraryChanges` and must never target a library attached to a live runtime.
 
+## Export destinations
+
+YAML and CLI cover exports check the destination against the open library before serializing YAML or looking up cover bytes ([Decision 0025](../../decision/0025-protect-open-library-storage-during-export.md)). An invalid atomic file path (such as `dir/` on POSIX), a missing parent directory, a link loop or an inspection failure returns `IoError`. For valid file paths the check follows links and rejects these targets with `InvalidInput`:
+
+- Any directory, including a link to a directory.
+- The current library's [database and lock files](../../reference/library/storage/database.md#environment), including independent hard links and symbolic links to them.
+- The four storage names in the database directory. The reservation includes all ASCII case variants of `.aobus-writer.lock`, even before the first writer creates it.
+
+Outside the reserved names, a missing file or a dangling final link is eligible for export. [Atomic replacement](../persistence/managed-files.md) replaces an allowed final link itself, not its referent. The check does not lock the destination. It assumes stable working and library directories, stable path bindings and consistent link resolution across mount views. Library storage must be independent of [derived caches](../../reference/persistence/location.md#cross-frontend-derived-caches).
+
+**Known limitation:** Before the writer lock exists, the name reservation does not cover non-ASCII spellings that a filesystem may treat as equivalent. `CoreRuntime` acquires the writer lease before exposing exports, so the identity check also covers those aliases in the CLI and interactive frontends.
+
 ## Export modes and baselines
 
-`exportLibraryAsync` reads metadata, tracks, lists, cover descriptors, dictionary strings, and manifest rows from a single `ReadTransaction`, serializes literal YAML without anchors or aliases, checks `stopToken` per record and once immediately before installation, and writes to an existing destination directory via [managed-file atomic replacement](../persistence/managed-files.md) (`IoError` if the parent directory is missing):
+`exportLibraryAsync` reads metadata, tracks, lists, cover descriptors, dictionary strings, and manifest rows from a single `ReadTransaction`, serializes literal YAML without anchors or aliases, and checks `stopToken` per record and once immediately before installation:
 
 | `export-mode` | Curated scalar & Credit metadata                                                           | Custom map & Tags              | Covers & `library.resources`                                               | Technical & manifest facts | Lists                                                 |
 | ------------- | ------------------------------------------------------------------------------------------ | ------------------------------ | -------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------- |

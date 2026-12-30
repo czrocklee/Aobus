@@ -10,6 +10,7 @@
 #include "runtime/library/LibraryYamlImporter.h"
 #include "runtime/library/ScanApplyOperation.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -1047,6 +1048,23 @@ namespace ao::rt::test
     CHECK(runtimeLibrary.authoringAvailability().state == LibraryAuthoringState::Available);
   }
 
+  TEST_CASE("LibraryJobs - a refused export leaves the writer lease exclusive", "[concurrency]")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto& storage = libraryFixture.library();
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto runtimeFixture = LibraryCommandsFixture{storage, changes, executor};
+    auto const target = storage.databasePath() / ".aobus-writer.lock";
+    auto const res = runQueuedTask(
+      runtimeFixture.runtime(), executor, runtimeFixture.jobs().exportLibraryAsync(target, ExportMode::Full));
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    auto const writerRes = library::WritableMusicLibrary::acquire(storage);
+    REQUIRE_FALSE(writerRes);
+    CHECK(writerRes.error().code == Error::Code::Conflict);
+  }
+
   TEST_CASE("LibraryJobs - export reports successful replacement when a finished observer requests stop",
             "[concurrency]")
   {
@@ -1094,17 +1112,24 @@ namespace ao::rt::test
     auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
     auto& runtime = runtimeFixture.runtime();
     auto& jobs = runtimeFixture.jobs();
-    auto const directoryTarget = libraryFixture.root() / "backup.yaml";
-    REQUIRE(std::filesystem::create_directory(directoryTarget));
-    auto const priorPath = directoryTarget / "existing.yaml";
+    auto const outputDir = libraryFixture.root() / "exports";
+    REQUIRE(std::filesystem::create_directory(outputDir));
+    auto const target = outputDir / "backup.yaml";
     auto const previous = std::string{"# previous backup"};
-    std::ofstream{priorPath} << previous;
-    REQUIRE(ao::test::readFile(priorPath) == previous);
+    std::ofstream{target} << previous;
+    REQUIRE(ao::test::readFile(target) == previous);
+    auto const denied = ao::test::ScopedDirectoryAccessGuard{outputDir, ao::test::DeniedDirectoryAccess::Write};
 
-    auto const controlRes =
-      runQueuedTask(runtime, executor, jobs.exportLibraryAsync(directoryTarget, ExportMode::Full));
+    if (!denied.isEffective())
+    {
+      SKIP("the current process bypasses directory write restrictions");
+    }
+
+    REQUIRE(libraryFixture.library().validateExportDestination(target));
+    auto const controlRes = runQueuedTask(runtime, executor, jobs.exportLibraryAsync(target, ExportMode::Full));
     REQUIRE_FALSE(controlRes);
     CHECK(controlRes.error().code == Error::Code::IoError);
+    REQUIRE(ao::test::readFile(target) == previous);
 
     auto stopSource = std::stop_source{};
     std::int32_t finishedCount = 0;
@@ -1114,14 +1139,19 @@ namespace ao::rt::test
         ++finishedCount;
         std::ignore = stopSource.request_stop();
       });
-    auto const res = runQueuedTask(
-      runtime, executor, jobs.exportLibraryAsync(directoryTarget, ExportMode::Full, stopSource.get_token()));
+    auto const res =
+      runQueuedTask(runtime, executor, jobs.exportLibraryAsync(target, ExportMode::Full, stopSource.get_token()));
 
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::IoError);
     CHECK(stopSource.stop_requested());
     CHECK(finishedCount == 1);
-    CHECK(ao::test::readFile(priorPath) == previous);
+    CHECK(ao::test::readFile(target) == previous);
+
+    for (auto const& entry : std::filesystem::directory_iterator{outputDir})
+    {
+      CHECK(entry.path() == target);
+    }
   }
 
   TEST_CASE("LibraryJobs - YAML transfers publish coarse progress and one terminal pulse")

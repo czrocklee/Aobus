@@ -11,6 +11,13 @@
 namespace ao::utility
 {
   /**
+   * Returns the target used by writeAtomically() and publishAtomically() without
+   * creating directories or files. Rejects embedded nulls. Relative POSIX paths
+   * stay relative; Windows paths are absolute with an extended-length prefix.
+   */
+  Result<std::filesystem::path> atomicReplacementPath(std::filesystem::path const& targetPath);
+
+  /**
    * @brief Write data to targetPath atomically using a temp file and rename.
    *
    * A private-user temp file is created in the target directory, fully written,

@@ -316,6 +316,25 @@ namespace ao::library::test
       }
     }
 
+    void requireHardLink(std::filesystem::path const& file, std::filesystem::path const& link)
+    {
+      auto ec = std::error_code{};
+      std::filesystem::create_hard_link(file, link, ec);
+#ifdef _WIN32
+      auto const unsupported = ec.category() == std::system_category() &&
+                               (ec.value() == ERROR_INVALID_FUNCTION || ec.value() == ERROR_NOT_SUPPORTED);
+#else
+      auto const unsupported = ec == std::errc::operation_not_supported || ec == std::errc::function_not_supported ||
+                               ec == std::errc::operation_not_permitted;
+#endif
+      if (unsupported)
+      {
+        SKIP("Hard links are unavailable: " << ec.message());
+      }
+
+      REQUIRE_FALSE(ec);
+    }
+
     void requireCorruptLibrary(std::filesystem::path const& path)
     {
       auto const res = openTestMusicLibrary(path, path);
@@ -646,20 +665,7 @@ namespace ao::library::test
       auto const temp = ao::test::TempDir{};
       auto const& database = temp.path();
       REQUIRE(std::ofstream{database / first});
-      auto ec = std::error_code{};
-      std::filesystem::create_hard_link(database / first, database / second, ec);
-#ifdef _WIN32
-      auto const unsupported = ec.category() == std::system_category() &&
-                               (ec.value() == ERROR_INVALID_FUNCTION || ec.value() == ERROR_NOT_SUPPORTED);
-#else
-      auto const unsupported = ec == std::errc::operation_not_supported || ec == std::errc::function_not_supported;
-#endif
-      if (unsupported)
-      {
-        SKIP("The temporary filesystem does not support hard links");
-      }
-
-      REQUIRE_FALSE(ec);
+      requireHardLink(database / first, database / second);
 
       checkInitializationRejected(database, Error::Code::IoError);
       CHECK(std::filesystem::file_size(database / first) == 0);
@@ -811,6 +817,154 @@ namespace ao::library::test
     CHECK(initializedRes->metadataHeader().magic == kMetadataMagic);
     CHECK(initialCatalog == InitialLibraryCatalog::Nonempty);
   }
+
+  TEST_CASE("MusicLibrary - export destinations reserve storage names only in the database directory")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "custom";
+    auto const library = makeTestMusicLibrary(temp.path(), database);
+    auto const checkProtected = [&](std::filesystem::path const& directory)
+    {
+      for (auto const* name : {"data.mdb", "lock.mdb", ".aobus-open.lock", ".aobus-writer.lock", ".Aobus-Writer.LOCK"})
+      {
+        CAPTURE(directory, name);
+        auto const res = library.validateExportDestination(directory / name);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::InvalidInput);
+      }
+    };
+
+    SECTION("direct names including an unclaimed writer lock")
+    {
+      REQUIRE_FALSE(std::filesystem::exists(database / ".aobus-writer.lock"));
+      checkProtected(database);
+      CHECK_FALSE(std::filesystem::exists(database / ".aobus-writer.lock"));
+      CHECK(library.validateExportDestination(database / "backup.yaml"));
+      CHECK(library.validateExportDestination(temp.path() / "data.mdb"));
+      CHECK(library.validateExportDestination(temp.path() / ".Aobus-Writer.LOCK"));
+    }
+
+    SECTION("a directory alias")
+    {
+      auto const alias = temp.path() / "alias";
+#ifdef _WIN32
+      auto const link = ao::test::JunctionFixture{database, alias};
+      checkProtected(alias);
+#else
+      REQUIRE(std::filesystem::create_directory(database / "child"));
+      auto const link = ao::test::SymlinkFixture{database / "child", alias, ao::test::SymlinkType::Directory};
+      checkProtected(alias / "..");
+#endif
+    }
+
+    SECTION("the data file follows the database directory's lookup rules")
+    {
+      auto const target = database / "DATA.MDB";
+      auto const aliasesData = std::filesystem::exists(target);
+
+      if (auto const res = library.validateExportDestination(target); aliasesData)
+      {
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::InvalidInput);
+      }
+      else
+      {
+        CHECK(res);
+      }
+    }
+  }
+
+  TEST_CASE("MusicLibrary - export destinations exclude directory links used to open the database")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const storage = temp.path() / "storage";
+    auto const via = temp.path() / "via";
+    auto const database = temp.path() / "database";
+    REQUIRE(std::filesystem::create_directories(storage / "library"));
+#ifdef _WIN32
+    auto const parentLink = ao::test::JunctionFixture{storage, via};
+    auto const databaseLink = ao::test::JunctionFixture{via / "library", database};
+#else
+    REQUIRE(std::filesystem::create_directory(storage / "child"));
+    auto const parentLink = ao::test::SymlinkFixture{storage / "child", via, ao::test::SymlinkType::Directory};
+    auto const databaseLink = ao::test::SymlinkFixture{"via/../library", database, ao::test::SymlinkType::Directory};
+#endif
+    auto const library = makeTestMusicLibrary(temp.path(), database);
+    REQUIRE(std::filesystem::equivalent(database, storage / "library"));
+
+    for (auto const& target : {database, via})
+    {
+      CAPTURE(target);
+      auto const res = library.validateExportDestination(target);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::InvalidInput);
+    }
+  }
+
+  TEST_CASE("MusicLibrary - export destinations exclude independent hard links to the writer lock")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const lock = temp.path() / ".aobus-writer.lock";
+    auto const backup = temp.path() / "backup.yaml";
+    REQUIRE(std::ofstream{lock});
+    requireHardLink(lock, backup);
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+    auto const res = library.validateExportDestination(backup);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    CHECK(std::filesystem::equivalent(backup, lock));
+    CHECK(std::filesystem::file_size(lock) == 0);
+  }
+
+  TEST_CASE("MusicLibrary - export destinations exclude a linked lock and aliases of its backing file")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const lock = temp.path() / ".aobus-open.lock";
+    auto const backing = temp.path() / "locks" / "backing";
+    auto const via = temp.path() / "via";
+    auto const backup = temp.path() / "backup.yaml";
+    REQUIRE(std::filesystem::create_directory(backing.parent_path()));
+    REQUIRE(std::ofstream{backing});
+    auto const parentLink = ao::test::SymlinkFixture{backing.parent_path(), via, ao::test::SymlinkType::Directory};
+    auto const storageLink = ao::test::SymlinkFixture{via / "backing", lock, ao::test::SymlinkType::File};
+    auto const outputLink = ao::test::SymlinkFixture{backing, backup, ao::test::SymlinkType::File};
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+
+    for (auto const& target : {lock, backing, via, backup})
+    {
+      CAPTURE(target);
+      auto const res = library.validateExportDestination(target);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::InvalidInput);
+    }
+
+    CHECK(std::filesystem::is_symlink(backup));
+    CHECK(std::filesystem::equivalent(backup, lock));
+    CHECK(std::filesystem::file_size(backing) == 0);
+  }
+
+#ifndef _WIN32
+  TEST_CASE("MusicLibrary - export comparison errors identify both the destination and inaccessible storage")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "inaccessible-storage";
+    auto const library = makeTestMusicLibrary(temp.path(), database);
+    auto const backup = temp.path() / "backup.yaml";
+    REQUIRE(std::ofstream{backup} << "old");
+    auto const guard = ao::test::ScopedDirectoryAccessGuard{database, ao::test::DeniedDirectoryAccess::Read};
+
+    if (!guard.isEffective())
+    {
+      SKIP("The process can bypass the directory access restriction");
+    }
+
+    auto const res = library.validateExportDestination(backup);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::IoError);
+    CHECK(res.error().message.contains("backup.yaml"));
+    CHECK(res.error().message.contains("inaccessible-storage"));
+  }
+#endif
 
   TEST_CASE("MusicLibrary - storageCapacity reports the map it was opened with")
   {

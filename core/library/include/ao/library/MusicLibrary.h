@@ -136,6 +136,10 @@ namespace ao::library
     std::filesystem::path const& rootPath() const;
     std::filesystem::path const& databasePath() const;
 
+    /// Follows links to reject directories and aliases of open storage before atomic replacement.
+    /// The parent must exist. Keep the working directory and path bindings stable through replacement.
+    Result<> validateExportDestination(std::filesystem::path const& path) const;
+
     StorageCapacity storageCapacity() const;
 
   private:

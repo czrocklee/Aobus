@@ -704,6 +704,11 @@ namespace ao::rt
                                                    ExportMode mode,
                                                    std::stop_token const& stopToken) const
   {
+    if (auto res = ml.validateExportDestination(path); !res)
+    {
+      return res;
+    }
+
     auto tree = ryml::Tree{};
     auto root = tree.rootref();
     root.set_map();
@@ -728,18 +733,6 @@ namespace ao::rt
     if (auto res = exportLists(library, transaction, mode, stopToken); !res)
     {
       return res;
-    }
-
-    // The destination directory is the user's to name, not this exporter's to
-    // create: a path below a directory that does not exist is a mistyped
-    // destination far more often than a request to build a tree, and the atomic
-    // write below would build it.
-    auto directoryError = std::error_code{};
-
-    if (auto const parent = path.parent_path();
-        !parent.empty() && !std::filesystem::is_directory(parent, directoryError))
-    {
-      return makeFailure(Error::Code::IoError, "Export directory does not exist: '{}'", utility::pathToUtf8(parent));
     }
 
     std::string const yaml = ryml::emitrs_yaml<std::string>(tree);

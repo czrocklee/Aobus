@@ -420,6 +420,14 @@ namespace ao::utility::test
 #endif
 
 #ifndef _WIN32
+  TEST_CASE("AtomicFile - replacement paths preserve relative POSIX components")
+  {
+    auto const target = std::filesystem::path{"link/../state.yaml"};
+    auto const pathRes = atomicReplacementPath(target);
+    REQUIRE(pathRes);
+    CHECK(*pathRes == target);
+  }
+
   TEST_CASE("AtomicFile - rejects POSIX targets that do not name a file without leaving artifacts")
   {
     auto const [operation, replace] =
@@ -459,6 +467,7 @@ namespace ao::utility::test
     auto const tempDir = ao::test::TempDir{};
     auto const invalidName = std::filesystem::path{std::string{"a\0b", 3}};
     auto const target = tempDir.path() / "parent" / invalidName;
+    CHECK_FALSE(atomicReplacementPath(target));
     auto const res = publishAtomically(target, "content");
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::IoError);
@@ -560,6 +569,10 @@ namespace ao::utility::test
 
     targetPath /= "state.yaml";
     REQUIRE(targetPath.wstring().size() > 260);
+
+    auto const pathRes = atomicReplacementPath(targetPath);
+    REQUIRE(pathRes);
+    CHECK(*pathRes == extendedWindowsPath(targetPath));
 
     auto const res = writeAtomically(targetPath, "long path content");
     auto const errorMessage = res ? std::string{} : res.error().message;
