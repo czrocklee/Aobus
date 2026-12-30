@@ -5,6 +5,7 @@
 
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/RuntimeOperationProbe.h"
@@ -115,6 +116,45 @@ namespace ao::rt::test
 
     auto const secondLease = ao::test::requireValue(cache.acquire(listId));
     CHECK(&source == &secondLease.source());
+  }
+
+  TEST_CASE("TrackSourceCache - cold ancestry can exceed the reader budget and warm acquisition needs no reader")
+  {
+    auto const temp = ao::test::TempDir{};
+    // One reader for List definitions and one for the serial membership scan.
+    auto const options = MusicLibrary::Options{
+      .maxReaders = 2,
+      .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+      .flushCommits = false,
+    };
+    auto storage = ao::test::requireValue(MusicLibrary::open(temp.path(), temp.path(), options));
+    auto const included = library::test::addTrack(storage, {.uri = "included.flac", .tags = {"live", "mix"}});
+    library::test::addTrack(storage, {.uri = "outside.flac", .tags = {"mix"}});
+    library::test::addTrack(storage, {.uri = "untagged.flac", .tags = {"live"}});
+    auto listId = kInvalidListId;
+    {
+      auto transaction = library::test::writeTransaction(storage);
+
+      for (auto const* expression : {"#live", "", "#mix"})
+      {
+        auto builder = ListBuilder::makeEmpty().name("Nested").parentId(listId).filter(expression);
+        listId = ao::test::requireValue(
+          transaction.apply([&builder](LibraryWrite& write) { return write.lists().create(builder); }));
+      }
+
+      REQUIRE(transaction.commit());
+    }
+
+    auto const changes = makeStateOnlyLibraryChanges(storage);
+    auto cache = TrackSourceCache{storage, changes};
+    cache.reloadAllTracks();
+    auto const cold = ao::test::requireValue(cache.acquire(listId));
+    CHECK(sourceTrackIds(cold.source()) == std::vector{included});
+
+    auto const firstReader = storage.readTransaction();
+    auto const secondReader = storage.readTransaction();
+    auto const warm = ao::test::requireValue(cache.acquire(listId));
+    CHECK(&warm.source() == &cold.source());
   }
 
   TEST_CASE("TrackSourceCache - acquire creates a live filtered smart list")

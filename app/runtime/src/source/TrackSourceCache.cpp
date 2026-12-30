@@ -18,6 +18,7 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/ListView.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/ReadTransaction.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryChanges.h>
@@ -27,6 +28,7 @@
 
 #include <boost/container_hash/hash.hpp>
 #include <boost/unordered/unordered_flat_map.hpp>
+#include <boost/unordered/unordered_flat_set.hpp>
 
 #include <algorithm>
 #include <concepts>
@@ -34,6 +36,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -72,7 +75,6 @@ namespace ao::rt
     void reloadAllTracks();
 
   private:
-    Result<TrackSourceLease> acquire(ListId listId, std::vector<ListId> ancestry);
     void handleLibraryChange(LibraryChangeSet const& event);
     void handleLibraryReset();
     void handleIncrementalLibraryChange(LibraryChangeSet const& event);
@@ -274,11 +276,6 @@ namespace ao::rt
     return detailedListIds;
   }
 
-  Result<TrackSourceLease> TrackSourceCache::Impl::acquire(ListId const listId)
-  {
-    return acquire(listId, {});
-  }
-
   Result<TrackSourceLease> TrackSourceCache::Impl::acquire(SourceSpec const& spec)
   {
     if (spec.filterExpression.empty())
@@ -436,62 +433,76 @@ namespace ao::rt
     }
   }
 
-  Result<TrackSourceLease> TrackSourceCache::Impl::acquire(ListId const listId, std::vector<ListId> ancestry)
+  Result<TrackSourceLease> TrackSourceCache::Impl::acquire(ListId const listId)
   {
-    if (listId == kAllTracksListId)
-    {
-      if (_allTracksPtr->state() != TrackSourceState::Live)
-      {
-        return makeFailure(Error::Code::InvalidState, "All Tracks source is unavailable");
-      }
-
-      return TrackSourceLease{_allTracksPtr};
-    }
-
     if (listId == kInvalidListId)
     {
       return makeFailure(Error::Code::InvalidInput, "Invalid list id cannot be acquired as a track source");
     }
 
-    if (std::ranges::contains(ancestry, listId))
-    {
-      return makeFailure(Error::Code::InvalidInput, "List source parent graph contains a cycle");
-    }
+    // Keep the borrowed List views alive without consuming an LMDB reader slot per ancestor.
+    auto optTransaction = std::optional<library::ReadTransaction>{};
+    auto pending = std::vector<std::pair<ListId, library::ListView>>{};
+    auto visited = boost::unordered_flat_set<ListId, std::hash<ListId>>{};
+    auto lease = TrackSourceLease{_allTracksPtr};
+    auto currentId = listId;
 
-    if (auto const it = _sources.find(listId); it != _sources.end())
+    while (currentId != kAllTracksListId)
     {
-      if (it->second->state() == TrackSourceState::Live)
+      if (auto const it = _sources.find(currentId); it != _sources.end())
       {
-        return TrackSourceLease{it->second};
+        if (it->second->state() == TrackSourceState::Live)
+        {
+          lease = TrackSourceLease{it->second};
+          break;
+        }
+
+        eraseList(currentId);
       }
 
-      eraseList(listId);
+      if (!visited.insert(currentId).second)
+      {
+        return makeFailure(Error::Code::InvalidInput, "List source parent graph contains a cycle");
+      }
+
+      if (!optTransaction)
+      {
+        optTransaction.emplace(_library.readTransaction());
+      }
+
+      auto const optView = _library.lists().reader(*optTransaction).get(currentId);
+
+      if (!optView)
+      {
+        return makeFailure(Error::Code::NotFound, "List {} does not exist", currentId);
+      }
+
+      pending.emplace_back(currentId, *optView);
+      currentId = resolveParentSourceId(optView->parentId());
     }
 
-    auto const transaction = _library.readTransaction();
-    auto const optView = _library.lists().reader(transaction).get(listId);
-
-    if (!optView)
+    if (lease->state() != TrackSourceState::Live)
     {
-      return makeFailure(Error::Code::NotFound, "List {} does not exist", listId);
+      return makeFailure(Error::Code::InvalidState, "All Tracks source is unavailable");
     }
 
-    ancestry.push_back(listId);
-    auto parentRes = acquire(resolveParentSourceId(optView->parentId()), std::move(ancestry));
-
-    if (!parentRes)
+    if (!optTransaction)
     {
-      return makeFailure(parentRes.error());
+      return lease;
     }
 
-    auto definition = definitionOf(listId, *optView);
-    auto const parentId = definition.parentId;
-    auto implementationPtr = buildImplementation(*optView, *parentRes);
-    auto sourcePtr = std::make_shared<CachedListSource>(
-      _library.libraryRevision(transaction), std::move(definition), std::move(implementationPtr));
-    _sources.insert_or_assign(listId, sourcePtr);
-    linkGraph(listId, parentId);
-    return TrackSourceLease{std::move(sourcePtr)};
+    auto const revision = _library.libraryRevision(*optTransaction);
+
+    for (auto const& [id, view] : pending | std::views::reverse)
+    {
+      auto sourcePtr =
+        std::make_shared<CachedListSource>(revision, definitionOf(id, view), buildImplementation(view, lease));
+      _sources.insert_or_assign(id, sourcePtr);
+      linkGraph(id, view.parentId());
+      lease = TrackSourceLease{std::move(sourcePtr)};
+    }
+
+    return lease;
   }
 
   std::shared_ptr<CachedListSource> TrackSourceCache::Impl::findSource(ListId const listId)
