@@ -122,21 +122,19 @@ namespace ao::tui::detail
       }
 
       auto const& chooserRows = library.chooserRows();
-      auto const columns = listChooserPaneColumns(textCatalog, chooserRows.labels(), keymapPlan, terminalColumns);
-      auto const rows =
-        std::min(kListChooserRows, std::max(1, static_cast<std::int32_t>(chooserRows.entries().size())) + 6);
+      auto const layout = listChooserLayout(textCatalog, chooserRows.labels(), keymapPlan, terminalColumns);
       return followingAnchoredOverlay(mousePanel(listChooserPane(textCatalog,
                                                                  chooserRows,
                                                                  library.selectedList(),
                                                                  keymapPlan,
-                                                                 columns,
+                                                                 layout,
                                                                  shell.listSearch(),
                                                                  hitRegions.listChooserRows,
                                                                  hitRegions.overlayPanel.navigationBox),
                                                  hitRegions.overlayPanel),
                                       hitRegions.libraryButtonBox,
                                       AnchoredOverlayPlacement::Above,
-                                      AnchoredOverlaySize{.columns = columns, .rows = rows},
+                                      AnchoredOverlaySize{.columns = layout.columns, .rows = layout.rows},
                                       AnchoredOverlayTerminal{.columns = terminalColumns, .rows = terminalRows},
                                       AnchoredOverlayOptions{.fallbackToBottom = true});
     }

@@ -180,7 +180,7 @@ namespace ao::tui
     /// The chooser's highlighted row, the focused Lists cursor, or the active List otherwise.
     /// From Filter always uses the active view instead.
     ListId listAuthoringTargetId() const;
-    void createList(ListId targetId, std::string_view expression = {});
+    void createList(CommandAction action);
     void editList();
     void deleteList();
     void selectOutputDevice();

@@ -4,7 +4,7 @@
 
 ## Boundaries and invariants
 
-- **Strict scalar-valid UTF-8:** Every operation validates its complete input and rejects overlong sequences, isolated continuation bytes, truncated sequences, UTF-16 surrogates, and code points above `U+10FFFF` without byte replacement or repair. Successful outputs are always scalar-valid UTF-8.
+- **Strict scalar-valid UTF-8:** Validation, normalization, caseless key generation, and grapheme operations reject overlong sequences, isolated continuation bytes, truncated sequences, UTF-16 surrogates, and code points above `U+10FFFF` without byte replacement or repair. Successful outputs are always scalar-valid UTF-8.
 - **Stateless and non-retaining:** Operations share only immutable ICU data, expose no mutable global state, and never retain iterators or references to caller `std::string_view` storage after returning.
 - **Filesystem paths excluded:** Native paths use `core/utility/include/ao/utility/Path.h` and must never pass through NFC normalization, case-folding, or grapheme segmentation.
 - **Realtime threads excluded:** Unicode operations may allocate and initialize ICU resources and must never run on a realtime audio thread.
@@ -15,6 +15,9 @@
 | Function                                     | Contract                                                                                                                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `validateUtf8(text)`                         | Rejects at the first invalid byte offset. An optional nonzero `diagnosticContextBytes` quotes up to that many bytes on either side of the offending byte.                                                                 |
+| `hasUtf8Graphic(text)`                       | Returns `true` on the first Unicode graphic character, skipping malformed bytes. It does not validate the input.                                                                                                          |
+| `hasNonIgnorableUtf8Graphic(text)`           | Like `hasUtf8Graphic(text)`, but also skips default-ignorable characters (variation selectors, fillers, `U+034F`). It does not prove that a glyph is visible: `U+2800` still counts.                                      |
+| `quoteDiagnosticText(text)`                  | Quotes arbitrary bytes as single-line UTF-8, escaping each malformed byte separately.                                                                                                                                     |
 | `isUtf8Nfc(text)`                            | Validates UTF-8, then checks NFC without allocating a normalized string (`""` is NFC).                                                                                                                                    |
 | `normalizeUtf8Nfc(text)`                     | Validates UTF-8 and returns idempotent NFC text (copying already-NFC input unchanged).                                                                                                                                    |
 | `makeUtf8CaselessKey(text)`                  | Computes `NFC(Default_Case_Folding(NFC(text)))` without locale lowercasing, accent stripping, transliteration, or collation. Derived keys are comparison/search values only and must never replace display text.          |
@@ -26,7 +29,7 @@ Returned grapheme offsets are valid UTF-8 slice boundaries for `std::string::res
 
 ## Failure semantics
 
-All operations are synchronous, expose no cancellation point, and return no partial output on failure:
+All operations are synchronous and expose no cancellation point. Operations returning `Result` report these errors without partial output:
 
 | Condition                                                                                              | `ao::Error::Code`   |
 | ------------------------------------------------------------------------------------------------------ | ------------------- |

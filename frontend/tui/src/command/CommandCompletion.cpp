@@ -8,6 +8,7 @@
 #include "tui/shell/ShellText.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/completion/CompletionItem.h>
@@ -248,6 +249,9 @@ namespace ao::tui
         auto const label = uimodel::builtinTrackPresentation(textCatalog, id).label;
         offer(rt::builtinPresetKey(id), label, commandSearchKey(skipLeadingWhitespace(label)));
       }
+
+      auto const autoLabel = i18n::requiredText(textCatalog, i18n::SharedMessageId::TrackPresentationAuto);
+      offer("auto", autoLabel, commandSearchKey(skipLeadingWhitespace(autoLabel)));
 
       for (auto const& preset : customPresets)
       {

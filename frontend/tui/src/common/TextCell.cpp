@@ -551,6 +551,57 @@ namespace ao::tui
     return rows;
   }
 
+  std::vector<std::string> wrapLiteralCellText(std::string_view value, std::int32_t const width)
+  {
+    auto rows = std::vector<std::string>{};
+
+    if (width <= 0)
+    {
+      return rows;
+    }
+
+    if (isPrintableAscii(value))
+    {
+      while (!value.empty())
+      {
+        rows.emplace_back(value.substr(0, static_cast<std::size_t>(width)));
+        value.remove_prefix(rows.back().size());
+      }
+
+      return rows;
+    }
+
+    std::int32_t used = 0;
+    auto const append = [&](std::string_view const text, std::int32_t const columns)
+    {
+      if (rows.empty() || columns > width - used)
+      {
+        rows.emplace_back();
+        used = 0;
+      }
+
+      rows.back() += text;
+      used += columns;
+    };
+
+    for (auto const& cluster : cellClusters(value))
+    {
+      if (cluster.columns <= width)
+      {
+        append(cluster.text, cluster.columns);
+        continue;
+      }
+
+      // A chain of joined glyphs can exceed even the widest panel.
+      for (auto const& glyph : ftxui::Utf8ToGlyphs(cluster.text))
+      {
+        append(glyph, cellWidth(glyph));
+      }
+    }
+
+    return rows;
+  }
+
   std::string fitCellText(std::string_view const value, std::int32_t const width, CellAlignment const alignment)
   {
     auto result = truncateToCellWidth(value, width);

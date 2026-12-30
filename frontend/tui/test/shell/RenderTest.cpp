@@ -131,7 +131,7 @@ namespace ao::tui::test
     auto const text = renderElement(helpPane(), 120, 80).text;
 
     CHECK(text.contains("reveal current track"));
-    CHECK(text.contains(":view <id>"));
+    CHECK(text.contains(":view <id|auto>"));
     REQUIRE(text.contains(":sort <column-id>"));
     CHECK(lineIndexContaining(text, ":sort <column-id>") == lineIndexContaining(text, "sort tracks by column"));
     CHECK(text.contains("choose output"));

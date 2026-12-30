@@ -35,6 +35,8 @@ TrackSourceCache + MusicLibrary
 
 Navigating to the already-active equivalent state returns `activeViewId` as a no-op. `focusView(viewId)` switches focus to an already open view (`Focus` cause) without recording history; `navigateToOpenView(viewId)` focuses an open view whose saved List still exists while recording the live departure and destination together (`Navigation` cause).
 
+`navigateToList(listId, newViewPresentation, prepare)` uses the plain List and `NewViewDefault` rules. When supplied, `prepare` runs synchronously before commit with the exact destination `ViewId`, even when the view is already active. The caller can inspect the projection but must not mutate the views or workspace. A rejected new view is destroyed. Rejection never changes the open views, focus or history.
+
 ### Source-first current-track reveal
 
 `navigateToTrackSource(trackId, sourceListId, newViewPresentation)` resolves **List membership before view visibility**:

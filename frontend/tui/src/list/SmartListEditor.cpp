@@ -13,8 +13,11 @@
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/WritableTagList.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
+#include <ao/uimodel/library/presentation/TrackPresentationText.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
@@ -95,6 +98,18 @@ namespace ao::tui
                        .optPlaceholderId = TuiMessageId::ListExpressionPlaceholder,},}
     , _completionProvider{std::move(completionProvider)}
   {
+    if (mode == ListEditorMode::NewPlaylist)
+    {
+      auto& tag = _fields[kExpressionField];
+      tag.labelId = SharedMessageId::SmartListMembershipTag;
+      tag.optPlaceholderId = SharedMessageId::SmartListMembershipTagPlaceholder;
+    }
+  }
+
+  void SmartListEditor::setPlaylistSelection(std::string label)
+  {
+    _playlistSelection = std::move(label);
+    _playlistSelectionBox = kEmptyMouseBox;
   }
 
   void SmartListEditor::selectParent(ListId const id)
@@ -115,10 +130,7 @@ namespace ao::tui
 
   bool SmartListEditor::canSubmit() const noexcept
   {
-    // Name presence and expression validity are the same two gates the shared
-    // view state applies, recomputed here so a fresh name edit takes effect
-    // before the debounced preview lands.
-    return !_fields[kNameField].input.empty() && _viewState.expressionValid;
+    return !_fields[kNameField].input.empty() && !needsMembershipTag() && _viewState.expressionValid;
   }
 
   void SmartListEditor::setStatus(ListEditorStatus const status, std::string diagnostic)
@@ -147,13 +159,18 @@ namespace ao::tui
                                        _baseline.listId,
                                        _fields[kNameField].input.value(),
                                        _fields[kDescriptionField].input.value(),
-                                       _fields[kExpressionField].input.value());
+                                       localExpression());
   }
 
   void SmartListEditor::applyPreview(uimodel::SmartListEditorViewState viewState,
                                      std::vector<std::string> previewTracks,
                                      uimodel::SmartListParent parent)
   {
+    if (_mode == ListEditorMode::NewPlaylist)
+    {
+      viewState.membershipEditingText = i18n::requiredText(_textCatalog, SharedMessageId::PlaylistTagHint);
+    }
+
     _parent = std::move(parent);
     _viewState = std::move(viewState);
     _previewTracks = std::move(previewTracks);
@@ -212,6 +229,11 @@ namespace ao::tui
 
     if (event == ftxui::Event::CtrlS)
     {
+      if (!_playlistSelection.empty() && !isPlaylistTargetVisible())
+      {
+        return true;
+      }
+
       // The landed preview may still describe text from before the last
       // keystroke, so the editor does not judge validity here: the owner
       // recomputes the preview from this draft and decides.
@@ -255,12 +277,17 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto const title = std::string{i18n::requiredText(
-      _textCatalog,
-      _mode == ListEditorMode::New ? SharedMessageId::ListEditorNewTitle : SharedMessageId::ListEditorEditTitle)};
+    auto const newTitle = _mode == ListEditorMode::NewPlaylist ? SharedMessageId::SmartListNewPlaylistTitle
+                                                               : SharedMessageId::ListEditorNewTitle;
+    auto const titleId = _mode == ListEditorMode::Edit ? SharedMessageId::ListEditorEditTitle : newTitle;
+    auto const title = _playlistSelection.empty()
+                         ? i18n::requiredText(_textCatalog, titleId)
+                         : i18n::requiredText(_textCatalog, SharedMessageId::PlaylistCreateAndAdd);
 
     _mouseBindings.clear();
     _mouseReady = true;
+    _bodyBox = kEmptyMouseBox;
+    _playlistSelectionBox = kEmptyMouseBox;
 
     auto header = Elements{text(title) | bold};
 
@@ -275,7 +302,7 @@ namespace ao::tui
     return vbox({
              style::panelBody(hbox(std::move(header))),
              style::panelBody(separator()),
-             style::panelBody(renderBody(bodyRows, bodyColumns)) | flex,
+             style::panelBody(renderBody(bodyRows, bodyColumns) | reflect(_bodyBox)) | flex,
              style::panelBody(separator()),
              style::panelBody(renderFooter(bodyColumns)),
            }) |
@@ -314,6 +341,37 @@ namespace ao::tui
     });
   }
 
+  bool SmartListEditor::needsMembershipTag() const noexcept
+  {
+    return _mode == ListEditorMode::NewPlaylist && !utility::hasUtf8Graphic(_fields[kExpressionField].input.value());
+  }
+
+  bool SmartListEditor::isPlaylistTargetVisible() const
+  {
+    if (_playlistSelectionBox.IsEmpty() || _bodyBox.IsEmpty())
+    {
+      return false;
+    }
+
+    auto const& tag = _rowBoxes[kExpressionField];
+    auto const inputColumn = tag.x_min + kFocusMarkerColumns + labelColumns() + kLabelGapColumns;
+    // Leave room for the cursor and a double-width glyph, not just the field label.
+    constexpr std::int32_t kMinimumInputColumns = 3;
+    return !tag.IsEmpty() && _bodyBox.Contain(inputColumn + kMinimumInputColumns - 1, tag.y_min);
+  }
+
+  std::string SmartListEditor::localExpression() const
+  {
+    auto const& value = _fields[kExpressionField].input.value();
+
+    if (_mode == ListEditorMode::NewPlaylist)
+    {
+      return needsMembershipTag() ? std::string{} : rt::serializeTagExpression(value);
+    }
+
+    return value;
+  }
+
   void SmartListEditor::moveField(std::int32_t const delta)
   {
     closeCompletion();
@@ -324,6 +382,18 @@ namespace ao::tui
 
   void SmartListEditor::noteFieldEdited()
   {
+    if (_mode == ListEditorMode::NewPlaylist)
+    {
+      if (_focusedField == kExpressionField)
+      {
+        _membershipTagEdited = true;
+      }
+      else if (_focusedField == kNameField && !_membershipTagEdited)
+      {
+        _fields[kExpressionField].input.reset(_fields[kNameField].input.value());
+      }
+    }
+
     if (_status == ListEditorStatus::Ready)
     {
       _diagnostic.clear();
@@ -334,7 +404,7 @@ namespace ao::tui
 
   bool SmartListEditor::canComplete() const noexcept
   {
-    return _focusedField == kExpressionField && _completionProvider;
+    return _mode != ListEditorMode::NewPlaylist && _focusedField == kExpressionField && _completionProvider;
   }
 
   void SmartListEditor::maybeTriggerCompletion(bool const explicitRequest)
@@ -639,9 +709,8 @@ namespace ao::tui
 
     return vbox({
       renderRow(SharedMessageId::ListInheritedExpression, _parent.expression),
-      renderRow(
-        SharedMessageId::ListEffectiveExpression,
-        uimodel::combineSmartListEffectiveExpression(_parent.expression, _fields[kExpressionField].input.value())),
+      renderRow(SharedMessageId::ListEffectiveExpression,
+                uimodel::combineSmartListEffectiveExpression(_parent.expression, localExpression())),
     });
   }
 
@@ -659,7 +728,7 @@ namespace ao::tui
     // gives up, ending in an ellipsis rather than silently losing the lines
     // below them.
     auto const showsError = _viewState.errorVisible && !_viewState.errorText.empty();
-    auto fixedRows = static_cast<std::int32_t>(kFieldCount);
+    auto fixedRows = static_cast<std::int32_t>(kFieldCount) + (_playlistSelection.empty() ? 0 : 1);
 
     if (_optActiveCompletion)
     {
@@ -672,18 +741,27 @@ namespace ao::tui
       fixedRows += kInheritedRows;
     }
 
-    // Each status, guidance, or error line is preceded by one blank spacer.
-    for (auto const shown :
-         {!_viewState.previewStatusText.empty(), !_viewState.membershipEditingText.empty(), showsError})
-    {
-      fixedRows += shown ? 2 : 0;
-    }
+    // Each status, guidance, or error block is preceded by one blank spacer.
+    auto const repeatsTag = _mode != ListEditorMode::NewPlaylist && _viewState.hasDirectMembershipEditing;
+    auto guidance = repeatsTag ? Elements{text(ellipsizeToCellWidth(_viewState.membershipEditingText, bodyColumns))}
+                               : wrappedRows(_viewState.membershipEditingText, bodyColumns);
+    fixedRows += _viewState.previewStatusText.empty() ? 0 : 2;
+    fixedRows += guidance.empty() ? 0 : 1 + static_cast<std::int32_t>(guidance.size());
+    fixedRows += showsError ? 2 : 0;
 
     auto const trackBudget = static_cast<std::size_t>(std::max(0, rowBudget - fixedRows));
     auto const trackRows = std::min(_previewTracks.size(), trackBudget);
     auto const tracksClipped = trackRows < _previewTracks.size();
+    auto const showEllipsis = tracksClipped && trackRows > 0;
+    auto const visibleTracks = showEllipsis ? trackRows - 1 : trackRows;
 
     auto rows = Elements{};
+
+    if (!_playlistSelection.empty())
+    {
+      rows.push_back(text(ellipsizeToCellWidth(_playlistSelection, bodyColumns)) | bold |
+                     reflect(_playlistSelectionBox));
+    }
 
     for (std::size_t index = 0; index < _fields.size(); ++index)
     {
@@ -700,20 +778,30 @@ namespace ao::tui
     if (!_viewState.previewStatusText.empty())
     {
       rows.push_back(text(""));
-      rows.push_back(text(_viewState.previewStatusText) | bold);
+      auto const status = tracksClipped ? uimodel::smartListPreviewStatus(_textCatalog,
+                                                                          _viewState.expressionValid,
+                                                                          _viewState.matchCount,
+                                                                          visibleTracks,
+                                                                          _viewState.isAllTracks,
+                                                                          _viewState.localExpression.empty())
+                                        : _viewState.previewStatusText;
+      rows.push_back(text(status) | bold);
     }
 
-    for (std::size_t index = 0; index < trackRows; ++index)
+    for (std::size_t index = 0; index < visibleTracks; ++index)
     {
-      auto const isLastClippedRow = tracksClipped && index + 1 == trackRows;
-      rows.push_back(
-        text(isLastClippedRow ? std::string{kCellEllipsis} : ellipsizeToCellWidth(_previewTracks[index], bodyColumns)));
+      rows.push_back(text(ellipsizeToCellWidth(_previewTracks[index], bodyColumns)));
     }
 
-    if (!_viewState.membershipEditingText.empty())
+    if (showEllipsis)
+    {
+      rows.push_back(text(kCellEllipsis));
+    }
+
+    if (!guidance.empty())
     {
       rows.push_back(text(""));
-      rows.push_back(text(_viewState.membershipEditingText));
+      rows.push_back(vbox(std::move(guidance)));
     }
 
     if (showsError)
@@ -735,6 +823,11 @@ namespace ao::tui
     if (_status == ListEditorStatus::Submitting)
     {
       return {};
+    }
+
+    if (needsMembershipTag() && !_fields[kNameField].input.empty())
+    {
+      return std::string{i18n::requiredText(_textCatalog, SharedMessageId::SmartListChooseMembershipTag)};
     }
 
     return _diagnostic;

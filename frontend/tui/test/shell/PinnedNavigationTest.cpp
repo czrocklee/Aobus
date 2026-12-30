@@ -3,6 +3,7 @@
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "runtime/testing/AppRuntimeTestSupport.h"
+#include "tui/common/AnchoredOverlay.h"
 #include "tui/common/ListSearch.h"
 #include "tui/common/MouseBindings.h"
 #include "tui/common/Style.h"
@@ -12,6 +13,7 @@
 #include "tui/library/LibraryController.h"
 #include "tui/list/ListChooser.h"
 #include "tui/list/ListChooserRowHitRegion.h"
+#include "tui/list/ListChooserRows.h"
 #include "tui/list/ListNavigationModel.h"
 #include "tui/list/NavigationGeometry.h"
 #include "tui/list/NavigationHitRegions.h"
@@ -27,6 +29,7 @@
 #include <ao/i18n/TuiMessageId.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
@@ -170,17 +173,19 @@ namespace ao::tui::test
     fixture.shell.setNavigationPinned(false);
     REQUIRE(events.tryHandleEvent(ftxui::Event::Character('l')));
     updateGeometry(fixture);
-    auto const popup = renderElement(mousePanel(listChooserPane(ao::test::englishMessageCatalog(),
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const layout = listChooserLayout(catalog, library.chooserRows().labels(), defaultKeymapPlan(), 48);
+    auto const popup = renderElement(mousePanel(listChooserPane(catalog,
                                                                 library.chooserRows(),
                                                                 library.selectedList(),
                                                                 defaultKeymapPlan(),
-                                                                48,
+                                                                layout,
                                                                 fixture.shell.listSearch(),
                                                                 fixture.hitRegions.listChooserRows,
                                                                 fixture.hitRegions.overlayPanel.navigationBox),
                                                 fixture.hitRegions.overlayPanel),
-                                     48,
-                                     10);
+                                     layout.columns,
+                                     layout.rows);
     INFO(popup.text);
     REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
     REQUIRE(fixture.hitRegions.navigationLayout.canDock);
@@ -210,32 +215,54 @@ namespace ao::tui::test
   TEST_CASE("PinnedNavigation - chooser hides French creation shortcuts during search")
   {
     auto const catalog = ao::test::messageCatalog("fr");
-    auto fixture = EventControllerFixture{};
-    auto library = fixture.makeLibrary();
-    auto& search = fixture.shell.listSearch();
-    auto const& rows = library.chooserRows();
-    auto const columns = listChooserPaneColumns(catalog, rows.labels(), defaultKeymapPlan(), 80);
-    auto const render = [&]
+    auto search = ListSearch{};
+    auto regions = HitRegions{};
+    auto const rows = ListChooserRows{{ListChooserEntry{.id = rt::kAllTracksListId, .label = "Tous les morceaux"}}};
+    auto const render = [&](std::int32_t const terminalColumns)
     {
-      return renderElement(listChooserPane(catalog,
-                                           rows,
-                                           library.selectedList(),
-                                           defaultKeymapPlan(),
-                                           columns,
-                                           search,
-                                           fixture.hitRegions.listChooserRows,
-                                           fixture.hitRegions.overlayPanel.navigationBox),
-                           columns,
-                           10);
+      auto const layout = listChooserLayout(catalog, rows.labels(), defaultKeymapPlan(), terminalColumns);
+      auto const terminal = AnchoredOverlayTerminal{.columns = terminalColumns, .rows = layout.rows + 2};
+      auto const anchor = ftxui::Box{};
+      auto& panel = regions.overlayPanel;
+      auto panePtr = listChooserPane(
+        catalog, rows, 0, defaultKeymapPlan(), layout, search, regions.listChooserRows, panel.navigationBox);
+      return renderElement(followingAnchoredOverlay(mousePanel(std::move(panePtr), panel),
+                                                    anchor,
+                                                    AnchoredOverlayPlacement::Above,
+                                                    {.columns = layout.columns, .rows = layout.rows},
+                                                    terminal,
+                                                    {.fallbackToBottom = true}),
+                           terminal.columns,
+                           terminal.rows);
     };
 
-    CHECK(render().text.contains("N Nouvelle  f Du filtre"));
+    CHECK(render(80).text.contains("N Nouvelle  f Du filtre  P Playlist"));
+    auto const anchored = render(27);
+    INFO(anchored.text);
+    CHECK(anchored.text.contains("N Nouvelle"));
+    CHECK(anchored.text.contains("f Du filtre"));
+    CHECK(anchored.text.contains("P Playlist"));
+    CHECK(regions.overlayPanel.box.x_min == 1);
+    CHECK(regions.overlayPanel.box.x_max == 25);
+    auto const narrow = render(26);
+    INFO(narrow.text);
+    auto const optRow = findTextCells(narrow.screen, "Tous les morceaux");
+    REQUIRE(optRow);
+    REQUIRE(regions.listChooserRows.size() == 1);
+    auto const& hit = regions.listChooserRows.front().box;
+    CHECK(hit.Contain(optRow->x_min, optRow->y_min));
+    CHECK(hit.Contain(optRow->x_max, optRow->y_min));
+    CHECK(narrow.text.contains("N Nouvelle"));
+    CHECK(narrow.text.contains("f Du filtre"));
+    CHECK(narrow.text.contains("P Playlist"));
     REQUIRE(search.tryHandleEvent(ftxui::Event::Character('/')));
-    auto const searching = render();
+    CHECK(render(80).text.contains("Esc effacer"));
+    auto const searching = render(26);
     INFO(searching.text);
-    CHECK(searching.text.contains("Esc effacer"));
+    CHECK(findTextCells(searching.screen, "Tous les morceaux"));
     CHECK_FALSE(searching.text.contains("N Nouvelle"));
     CHECK_FALSE(searching.text.contains("f Du filtre"));
+    CHECK_FALSE(searching.text.contains("P Playlist"));
   }
 
   TEST_CASE("PinnedNavigation - chooser search with no matches clears targets and cannot activate")
@@ -249,20 +276,20 @@ namespace ao::tui::test
     auto const render = [&](i18n::MessageCatalog const& catalog, std::int32_t const terminalColumns)
     {
       auto const& chooserRows = library.chooserRows();
-      auto const columns = listChooserPaneColumns(catalog, chooserRows.labels(), defaultKeymapPlan(), terminalColumns);
-      REQUIRE(columns > 0);
-      REQUIRE(columns <= terminalColumns);
+      auto const layout = listChooserLayout(catalog, chooserRows.labels(), defaultKeymapPlan(), terminalColumns);
+      REQUIRE(layout.columns > 0);
+      REQUIRE(layout.columns <= terminalColumns);
       return renderElement(mousePanel(listChooserPane(catalog,
                                                       chooserRows,
                                                       library.selectedList(),
                                                       defaultKeymapPlan(),
-                                                      columns,
+                                                      layout,
                                                       fixture.shell.listSearch(),
                                                       fixture.hitRegions.listChooserRows,
                                                       fixture.hitRegions.overlayPanel.navigationBox),
                                       fixture.hitRegions.overlayPanel),
-                           columns,
-                           10);
+                           layout.columns,
+                           layout.rows);
     };
     render(ao::test::englishMessageCatalog(), 80);
     REQUIRE_FALSE(fixture.hitRegions.listChooserRows.empty());

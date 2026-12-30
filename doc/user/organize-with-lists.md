@@ -7,7 +7,7 @@ Define dynamic track collections with filter expressions, curate tag-backed Play
 Every saved entry in the List sidebar uses the same [List model](../reference/library/model/list.md):
 
 - **Filter membership:** A List's local filter selects tracks from its source. An empty local filter inherits every track from its parent (**All Tracks** for a root List).
-- **Playlists:** **New Playlist…** (in GTK) is a template that creates a List whose local filter is one positive tag (such as `#"road-trip"`) with **Manual Order** as its presentation. That tag remains ordinary global track metadata usable in tag editors and other queries, and renaming the Playlist does not rename the tag.
+- **Playlists:** **New Playlist…** in GTK and `:playlist new` in the TUI use a template that creates a List whose local filter is one positive tag (such as `#"road-trip"`) with **Manual Order** as its presentation. That tag remains ordinary global track metadata usable in tag editors and other queries, and renaming the Playlist does not rename the tag.
 - **Nesting (`Based on`):** Nesting is a live data dependency, not a cosmetic folder. A child List sees only its parent's current members, applies its own local filter, and inherits the parent's effective order for any tracks without saved positions of their own.
 
 ## Create a List or Playlist
@@ -23,16 +23,24 @@ For example, run `:filter Bach` while browsing a saved List, then `:list from-fi
 
 ### Create a tag-backed Playlist
 
+Check the preview before saving. The Playlist includes every track from the selected parent (**Based on**) that already has the tag. Choose an unused tag to start empty.
+
+- **TUI:** Run `:playlist new` and enter a **Name**. **Membership Tag** follows the name until you edit the tag yourself. To override it, enter a literal tag name such as `road-trip`, not the expression `#"road-trip"`. Match an existing tag’s capitalization exactly: the filter distinguishes `Live` from `live`, but quick tags won’t create a second spelling that differs only in case. Press `Ctrl+S` to save and open the Playlist in **Manual Order**.
 - **GTK desktop:** Right-click **All Tracks** or a parent List, choose **New Playlist…**, enter a **Name**, confirm or customize the **Membership Tag**, and select **Create**.
 - **Windows desktop:** Right-click **All Tracks** or a parent List, choose **New List…**, enter a single positive tag such as `#"road-trip"` in **Local Filter**, choose **Manual Order** as the presentation, and select **Create**.
 
 ## Add and remove Playlist tracks
 
-Direct **Add to Playlist** and **Remove from _Playlist_ (_tag_)** actions require a List whose entire local filter is one positive tag. Lists with computed filters (such as `#"road-trip" and $year >= 2020`) are managed by editing track tags or the filter expression instead.
+You can add or remove tracks directly in any saved List whose entire local filter is one positive tag. Lists with computed filters (such as `#"road-trip" and $year >= 2020`) are managed by editing track tags or the filter expression instead.
 
-- **Add tracks:** Select tracks in GTK or Windows, right-click, and choose a target under **Add to Playlist**. For a nested Playlist, every selected track must already belong to its parent List. When no writable Playlists are available, the submenu displays **No Playlists to add to** (GTK also offers **Create a Playlist…**, or **Manage Lists…** when computed Lists were omitted).
-- **Remove tracks deliberately:** In the active Playlist, right-click selected tracks and choose **Remove from _Playlist_ (_tag_)**. Aobus removes the tag from those tracks and forgets their saved positions in this Playlist, so re-adding them later appends them at the unranked end.
-- **Hide temporarily via tag editing:** Removing the same tag in the ordinary tag editor removes the track from current membership while retaining its hidden saved position if you restore the tag later.
+For a nested Playlist, every selected track must belong to its parent List **before** you add the tag. Otherwise nothing changes. Adding the tag can also take a track out of the parent. For example, if the parent matches `not #live`, a track you tag `live` will no longer appear in the parent or its Playlists. The TUI reports how many tracks it tagged and how many of your selected tracks now belong to the Playlist.
+
+Changing a shared tag can affect other Lists too. The TUI’s `:playlist add` and `:playlist remove` commands ask for confirmation before changing a shared tag.
+
+- **Add in the TUI:** [Mark tracks or focus one](use-tui.md#select-and-edit-tracks) and run `:playlist add`. Highlight a Playlist and press `Enter`, or press `N` for **New Playlist and add**. The [Playlist editor](#create-a-tag-backed-playlist) starts with the current List as parent, without its Quick Filter. After adding, press `Enter` or `Escape` to keep browsing, or `o` when offered to open the Playlist with the remaining members of your selection marked. If adding fails after creation, the Playlist is saved. Use **Retry** if offered, or [restart the command](../reference/tui/command.md#playlist-membership-keys) and choose the existing Playlist.
+- **Add in GTK or Windows:** Right-click selected tracks and choose a target under **Add to Playlist**. When no writable Playlists are available, the submenu displays **No Playlists to add to** (GTK also offers **Create a Playlist…**, or **Manage Lists…** when computed Lists were omitted).
+- **Remove tracks deliberately:** In the active Playlist, run `:playlist remove` and confirm with `Enter` (TUI), or right-click selected tracks and choose **Remove from _Playlist_ (_tag_)** (GTK or Windows). Aobus removes the tag from those tracks and forgets their saved positions in this Playlist, so re-added tracks follow the ranked tracks in parent order.
+- **Hide temporarily via tag editing:** Removing the same tag in the ordinary tag editor or with TUI quick tags removes the track from current membership while retaining its hidden saved position if you restore the tag later.
 
 ## Arrange Manual Order
 
@@ -73,7 +81,7 @@ Deleting a List never deletes audio files on disk. Deleting the currently open L
 - **Library is busy:** Scans, YAML transfers, or background identity indexing temporarily block membership and order writes. Wait for the task to finish and retry.
 - **The List changed:** Membership, presentation, filter state, or library revision changed mid-gesture. Retry from the updated rows.
 - **No drag handle in GTK:** Confirm you are viewing a saved List in **Manual Order** (or a flat unsorted custom view), clear any quick filter or filter error, and reselect **Manual Order** if a header sort arrow is active.
-- **Playlist missing from Add to Playlist:** Confirm it is not already the active List and that its local filter is a single positive tag; if adding to a nested Playlist fails, confirm its parent List contains every selected track.
+- **Playlist missing from Add to Playlist:** Confirm its local filter is a single positive tag and, in GTK or Windows, that it is not already the active List; if adding to a nested Playlist fails, confirm its parent List contains every selected track.
 
 ## Related documents
 

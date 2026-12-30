@@ -571,6 +571,26 @@ ja:table {
     tui_list_filter_required { "有効なクイックフィルターが必要です。" }
     tui_list_new_hint { "新規" }
     tui_list_from_filter_hint { "フィルターから" }
+    tui_list_playlist_hint { "プレイリスト" }
+    playlist_selection_changed { "プレイリストまたは選択内容が変わりました。閉じて最初からやり直してください。" }
+    playlist_tag_hint { "親リスト内でこのタグが付いている曲は自動的に追加されます。" }
+    playlist_remove { "プレイリストから削除" }
+    playlist_create_and_add { "プレイリストを新規作成して曲を追加" }
+    playlist_open { "プレイリストを開く" }
+    tui_playlist_none { "なし" }
+    tui_playlist_partial { "一部" }
+    tui_playlist_all { "すべて" }
+    playlist_shared_tag { "他のリストもこのタグを使用しています。変更すると、それぞれの親リストの範囲内で他のリストにも影響することがあります。" }
+    playlist_outside_parent { "親リストに含まれない曲があるため、曲は追加されませんでした。" }
+    playlist_remove_impact { "タグを削除し、このプレイリストに保存された位置を破棄しますか？" }
+    playlist_retry { "再試行" }
+    playlist_created { "{name} を作成しました。曲は追加されませんでした。" }
+    playlist_tags_added { "{count, plural, one {# 曲} other {# 曲}} にタグを付けました。" }
+    playlist_already_tagged { "選択したすべての曲にすでにこのタグが付いていました。" }
+    playlist_membership_now { "現在このプレイリストに含まれる曲：{members, number}/{total, number} 曲。" }
+    playlist_membership_unknown { "現在プレイリストに含まれる曲を確認できません。" }
+    playlist_remove_unavailable { "曲を削除するには、タグが 1 つだけのプレイリストを開いてください。" }
+    playlist_keep_browsing { "閲覧を続ける" }
     tui_list_search_hint { "/ 検索 · Esc クリア" }
     tui_list_search_empty { "一致する項目なし" }
     list_field_expression { "フィルター式" }

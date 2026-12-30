@@ -140,6 +140,7 @@ cc_library(
         "src/library/task/LibraryScanWorkflow.cpp",
         "src/library/track/IndexedTrackRowCache.cpp",
         "src/library/track/ListMembershipAuthoringSession.cpp",
+        "src/library/track/ListMembershipChoices.cpp",
         "src/library/track/TrackAuthoring.cpp",
         "src/library/track/TrackAuthoringSession.cpp",
         "src/library/track/TrackDisplayIndex.cpp",

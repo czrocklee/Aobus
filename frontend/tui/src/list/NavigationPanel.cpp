@@ -31,12 +31,12 @@ namespace ao::tui
   {
     ftxui::Element navigationCaption(std::string_view const value,
                                      std::int32_t const columns,
-                                     CellLineBreaks const breaks)
+                                     CellWrapOptions const options = {})
     {
       using namespace ftxui;
       auto rows = Elements{};
 
-      for (auto const& line : wrapCellText(value, columns, {.lineBreaks = breaks, .maxLines = 2}))
+      for (auto const& line : wrapCellText(value, columns, options))
       {
         rows.push_back(text(line));
       }
@@ -208,13 +208,13 @@ namespace ao::tui
 
     if (!detail.empty())
     {
-      content.push_back(style::panelBody(navigationCaption(detail, bodyColumns, CellLineBreaks::Flatten)));
+      content.push_back(style::panelBody(
+        navigationCaption(detail, bodyColumns, {.lineBreaks = CellLineBreaks::Flatten, .maxLines = 2})));
     }
 
     if (options.focused && !model.search().isActive() && !options.creationHint.empty())
     {
-      content.push_back(
-        style::panelBody(navigationCaption(options.creationHint, bodyColumns, CellLineBreaks::Preserve)));
+      content.push_back(style::panelBody(navigationCaption(options.creationHint, bodyColumns)));
     }
 
     auto bodyPtr = vbox(std::move(content));

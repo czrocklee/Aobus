@@ -132,6 +132,9 @@ namespace ao::tui
       },
       {.descriptionId = i18n::SharedMessageId::ListNew, .usage = ":list new"},
       {.descriptionId = i18n::SharedMessageId::ListCreateFromFilter, .usage = ":list from-filter"},
+      {.descriptionId = i18n::SharedMessageId::SmartListNewPlaylistTitle, .usage = ":playlist new"},
+      {.descriptionId = i18n::SharedMessageId::ListAddToPlaylist, .usage = ":playlist add"},
+      {.descriptionId = i18n::SharedMessageId::PlaylistRemove, .usage = ":playlist remove"},
       {.descriptionId = i18n::SharedMessageId::ListEdit, .usage = ":list edit"},
       {.descriptionId = i18n::SharedMessageId::ListDelete, .usage = ":list delete"},
       {.descriptionId = i18n::TuiMessageId::NavigationPin, .usage = ":sidebar"},
@@ -143,7 +146,7 @@ namespace ao::tui
       {.descriptionId = i18n::TuiMessageId::ShellHelpOutputDevice, .usage = ":output"},
       {.descriptionId = i18n::TuiMessageId::ShellHelpChooseView, .usage = ":views"},
       {.descriptionId = i18n::TuiMessageId::ShellHelpNotifications, .usage = ":notifications"},
-      {.descriptionId = i18n::TuiMessageId::ShellHelpSwitchPresentation, .usage = ":view <id>"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpSwitchPresentation, .usage = ":view <id|auto>"},
       {
         .optGroupId = i18n::TuiMessageId::KeyGroupApplication,
         .descriptionId = i18n::SharedMessageId::SettingsTitle,

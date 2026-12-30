@@ -18,13 +18,16 @@
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/LibraryEditing.h>
+#include <ao/uimodel/library/presentation/ListPresentations.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -42,8 +45,9 @@ namespace ao::tui::test
     }
   } // namespace
 
-  AuthoringFixture::AuthoringFixture()
-    : sleeperPtr{std::make_unique<rt::test::ControlledSleeper>()}
+  AuthoringFixture::AuthoringFixture(ao::test::TempDir directory)
+    : tempDir{std::move(directory)}
+    , sleeperPtr{std::make_unique<rt::test::ControlledSleeper>()}
     , runtimeOwnerPtr{rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get())}
     , runtime{runtimeOwnerPtr->runtime()}
     , presentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()}
@@ -51,19 +55,24 @@ namespace ao::tui::test
   {
   }
 
-  ListAuthoringController AuthoringFixture::makeController()
+  ListAuthoringController AuthoringFixture::makeController(
+    std::function<ListAuthoringController::TerminalSize()> terminalSize)
   {
-    return ListAuthoringController{runtime.async(),
-                                   uimodel::LibraryEditing{runtimeOwnerPtr->libraryCommands()},
-                                   runtime.sources(),
-                                   runtime.completion(),
-                                   runtime.notifications(),
-                                   ao::test::englishMessageCatalog(),
-                                   ListAuthoringController::Outputs{
-                                     .requestRefresh = [this] { ++refreshCount; },
-                                     .notifySubmittedWriteSettled = [this] { ++settledCount; },
-                                     .openCreatedList = [this](ListId const listId) { openedLists.push_back(listId); },
-                                   }};
+    return ListAuthoringController{
+      runtime.async(),
+      uimodel::LibraryEditing{runtimeOwnerPtr->libraryCommands()},
+      runtime.sources(),
+      runtime.completion(),
+      runtime.notifications(),
+      ao::test::englishMessageCatalog(),
+      ListAuthoringController::Outputs{
+        .requestRefresh = [this] { ++refreshCount; },
+        .notifySubmittedWriteSettled = [this] { ++settledCount; },
+        .pinPlaylistOrder = [this](ListId const listId)
+        { listPresentations.setPresentationIdForList(listId, rt::BuiltinPreset::ListOrder); },
+        .openCreatedList = [this](ListId const listId) { openedLists.push_back(listId); },
+        .terminalSize = std::move(terminalSize),
+      }};
   }
 
   TrackId AuthoringFixture::addTrack(library::test::TrackSpec const& spec) const

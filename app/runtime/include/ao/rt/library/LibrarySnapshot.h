@@ -36,6 +36,12 @@ namespace ao::rt
 {
   class Library;
 
+  struct ListSelectionCount final
+  {
+    std::size_t inParent = 0;
+    std::size_t members = 0;
+  };
+
   enum class TrackRowPathMode : std::uint8_t
   {
     Omit,
@@ -93,6 +99,11 @@ namespace ao::rt
     std::vector<ListNode> lists() const;
     std::optional<ListNode> listNode(ListId id) const;
     std::vector<TrackId> listOrderTrackIds(ListId id) const;
+
+    /// Counts selected tracks in each saved List and its parent without loading a browsing source.
+    /// Results follow listIds; a missing List or invalid filter in its ancestry yields nullopt.
+    std::vector<std::optional<ListSelectionCount>> selectionListCounts(std::span<TrackId const> trackIds,
+                                                                       std::span<ListId const> listIds) const;
 
     // Tags: these accessors return exact dictionary text, including empty names.
 

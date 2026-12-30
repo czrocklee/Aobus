@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <expected>
 #include <iterator>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -60,57 +61,16 @@ namespace ao::tui
 
   PresentationSelectionResult LibraryController::setPresentation(rt::TrackPresetId const id)
   {
-    if (_activeViewId == rt::kInvalidViewId)
-    {
-      return std::unexpected{PresentationSelectionError{
-        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView),
-      }};
-    }
-
-    if (_workspace.snapshot().activeViewId != _activeViewId)
-    {
-      return std::unexpected{PresentationSelectionError{
-        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged),
-        .severity = rt::NotificationSeverity::Warning,
-      }};
-    }
-
-    if (auto eligibility = uimodel::trackPresentationEligibility(_textCatalog, _currentListId, id);
-        !eligibility.enabled)
-    {
-      return std::unexpected{PresentationSelectionError{.message = std::move(eligibility.disabledReason)}};
-    }
-
-    auto const previousTrackId = focusedTrackId();
-
-    if (auto const res = _workspace.setActivePresentation(id); !res)
-    {
-      auto const key = rt::trackPresetKey(id);
-      // Both an unknown preset and a missing target view return NotFound.
-      if (res.error().code == Error::Code::NotFound && _views.findTrackListPresentation(_activeViewId) != nullptr)
-      {
-        return std::unexpected{PresentationSelectionError{.message = libraryUnknownView(_textCatalog, key)}};
-      }
-
-      APP_LOG_WARN("TUI could not apply presentation '{}': {}", key, res.error().message);
-      return std::unexpected{PresentationSelectionError{
-        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationApplyFailed),
-        .severity = rt::NotificationSeverity::Warning,
-      }};
-    }
-
-    auto const state = _views.trackListState(_activeViewId);
-    installRows(state, materializeUpdatedView(state));
-    syncSelectedPresentation();
-    _listPresentations.setPresentationIdForList(_currentListId, id);
-
-    restoreSelection(previousTrackId);
-    publishSelection();
-    return libraryView(_textCatalog, rt::trackPresetKey(id));
+    return applyPresentation(id);
   }
 
   PresentationSelectionResult LibraryController::setPresentationKey(std::string_view const key)
   {
+    if (key == "auto")
+    {
+      return applyPresentation(std::nullopt);
+    }
+
     if (auto const optId = rt::parseTrackPresetId(key); optId)
     {
       return setPresentation(*optId);
@@ -200,6 +160,69 @@ namespace ao::tui
     restoreSelection(previousTrackId);
     publishSelection();
     return {};
+  }
+
+  PresentationSelectionResult LibraryController::applyPresentation(std::optional<rt::TrackPresetId> const optId)
+  {
+    if (_activeViewId == rt::kInvalidViewId)
+    {
+      return std::unexpected{PresentationSelectionError{
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryNoActiveTrackView),
+      }};
+    }
+
+    if (_workspace.snapshot().activeViewId != _activeViewId)
+    {
+      return std::unexpected{PresentationSelectionError{
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged),
+        .severity = rt::NotificationSeverity::Warning,
+      }};
+    }
+
+    auto const id = optId ? *optId : _listPresentations.recommendationForList(_currentListId, _library).presetId;
+
+    if (auto eligibility = uimodel::trackPresentationEligibility(_textCatalog, _currentListId, id);
+        !eligibility.enabled)
+    {
+      return std::unexpected{PresentationSelectionError{.message = std::move(eligibility.disabledReason)}};
+    }
+
+    auto const previousTrackId = focusedTrackId();
+
+    if (auto const res = _workspace.setActivePresentation(id); !res)
+    {
+      auto const key = rt::trackPresetKey(id);
+      // Both an unknown preset and a missing target view return NotFound.
+      if (res.error().code == Error::Code::NotFound && _views.findTrackListPresentation(_activeViewId) != nullptr)
+      {
+        return std::unexpected{PresentationSelectionError{.message = libraryUnknownView(_textCatalog, key)}};
+      }
+
+      APP_LOG_WARN("TUI could not apply presentation '{}': {}", key, res.error().message);
+      return std::unexpected{PresentationSelectionError{
+        .message = chromeText(_textCatalog, i18n::SharedMessageId::LibraryPresentationApplyFailed),
+        .severity = rt::NotificationSeverity::Warning,
+      }};
+    }
+
+    auto const state = _views.trackListState(_activeViewId);
+    installRows(state, materializeUpdatedView(state));
+    syncSelectedPresentation();
+
+    if (optId)
+    {
+      _listPresentations.setPresentationIdForList(_currentListId, id);
+    }
+    else
+    {
+      _listPresentations.clearPresentationForList(_currentListId);
+    }
+
+    restoreSelection(previousTrackId);
+    publishSelection();
+    return libraryView(
+      _textCatalog,
+      optId ? rt::trackPresetKey(id) : chromeText(_textCatalog, i18n::SharedMessageId::TrackPresentationAuto));
   }
 
   void LibraryController::syncSelectedPresentation()

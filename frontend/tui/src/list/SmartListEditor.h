@@ -39,6 +39,7 @@ namespace ao::tui
   enum class ListEditorMode : std::uint8_t
   {
     New,
+    NewPlaylist,
     Edit,
   };
 
@@ -78,11 +79,12 @@ namespace ao::tui
                     CompletionProvider completionProvider = {});
 
     ListEditorMode mode() const noexcept { return _mode; }
+    void setPlaylistSelection(std::string label);
     ListId parentListId() const noexcept { return _parentId; }
     void selectParent(ListId id);
     ListId editListId() const noexcept { return _baseline.listId; }
     bool isDirty() const noexcept;
-    /// Footer eligibility uses the live name while the preview is debounced.
+    /// The footer checks required fields even while the preview is debounced.
     bool canSubmit() const noexcept;
     bool hasCompletion() const noexcept { return _optActiveCompletion.has_value(); }
 
@@ -120,9 +122,12 @@ namespace ao::tui
       i18n::SharedMessageId labelId;
       TextFieldModel input{};
       /// Muted guidance shown while the field is empty.
-      std::optional<i18n::TuiMessageId> optPlaceholderId{};
+      std::optional<i18n::MessageRef> optPlaceholderId{};
     };
 
+    bool needsMembershipTag() const noexcept;
+    bool isPlaylistTargetVisible() const;
+    std::string localExpression() const;
     void moveField(std::int32_t delta);
     /// The Inherited and Effective rows, shown only under a filtered parent,
     /// each held to one row of @p bodyColumns columns.
@@ -158,6 +163,8 @@ namespace ao::tui
     ListId _parentId;
     uimodel::SmartListParent _parent{};
     std::array<FieldRow, kParentField> _fields;
+    bool _membershipTagEdited = false;
+    std::string _playlistSelection{};
     std::size_t _focusedField = kNameField;
     CompletionProvider _completionProvider;
     std::optional<rt::CompletionResult> _optActiveCompletion{};
@@ -169,6 +176,8 @@ namespace ao::tui
     std::string _diagnostic{};
     bool _confirmingDiscard = false;
     mutable bool _mouseReady = false;
+    mutable ftxui::Box _bodyBox = kEmptyMouseBox;
+    mutable ftxui::Box _playlistSelectionBox = kEmptyMouseBox;
     mutable MouseBindings _mouseBindings;
     mutable std::vector<ftxui::Box> _rowBoxes;
     mutable std::vector<ftxui::Box> _inputBoxes;

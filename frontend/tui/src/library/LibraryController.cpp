@@ -454,9 +454,9 @@ namespace ao::tui
     publishSelection();
   }
 
-  Result<> LibraryController::attachView(rt::ViewId const viewId)
+  Result<LibraryController::PreparedView> LibraryController::prepareView(rt::ViewId const viewId)
   {
-    auto const stateRes = _views.findTrackListState(viewId);
+    auto stateRes = _views.findTrackListState(viewId);
 
     if (!stateRes)
     {
@@ -475,14 +475,31 @@ namespace ao::tui
       return makeFailure(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
     }
 
-    auto const sameView = viewId == _activeViewId;
-    auto const previousTrackId = sameView ? focusedTrackId() : kInvalidTrackId;
+    return PreparedView{.state = std::move(*stateRes), .rows = std::move(*snapshotRes)};
+  }
+
+  void LibraryController::installView(PreparedView view)
+  {
     _viewSyncError.clear();
-    _activeViewId = viewId;
-    _currentListId = stateRes->listId;
+    _activeViewId = view.state.id;
+    _currentListId = view.state.listId;
     refreshPresentationNavigation();
     _filterDraftPending = false;
-    installRows(*stateRes, std::move(*snapshotRes));
+    installRows(view.state, std::move(view.rows));
+  }
+
+  Result<> LibraryController::attachView(rt::ViewId const viewId)
+  {
+    auto viewRes = prepareView(viewId);
+
+    if (!viewRes)
+    {
+      return makeFailure(viewRes.error());
+    }
+
+    auto const sameView = viewId == _activeViewId;
+    auto const previousTrackId = sameView ? focusedTrackId() : kInvalidTrackId;
+    installView(std::move(*viewRes));
 
     if (sameView)
     {

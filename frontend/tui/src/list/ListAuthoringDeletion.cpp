@@ -178,7 +178,7 @@ namespace ao::tui
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
 
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
+    if (!state.canOpen())
     {
       return false;
     }

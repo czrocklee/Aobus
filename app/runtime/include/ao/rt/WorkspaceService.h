@@ -88,6 +88,12 @@ namespace ao::rt
 
     Result<> focusView(ViewId viewId);
     Result<ViewId> navigate(NavigationRequest const& request);
+    /// Prepare rows against the exact unfiltered view before recording navigation. Only new views
+    /// use @p newViewPresentation. The synchronous callback must not mutate views or the workspace.
+    /// Rejecting a candidate preserves focus and history and discards any provisional view.
+    Result<ViewId> navigateToList(ListId listId,
+                                  TrackPresentationSpec const& newViewPresentation,
+                                  std::function<Result<>(ViewId)> const& prepare);
     /// Navigate to this exact open view, recording the live departure and destination together.
     Result<ViewId> navigateToOpenView(ViewId viewId);
     /// Focus the track's source list (or All Tracks if it is no longer a member), without editing a view's filter.

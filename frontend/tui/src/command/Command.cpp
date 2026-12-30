@@ -34,6 +34,7 @@ namespace ao::tui
     constexpr auto kListCreationKeys = std::to_array<ListCreationKey>({
       {.key = 'N', .action = CommandAction::CreateList, .label = i18n::TuiMessageId::ListNewHint},
       {.key = 'f', .action = CommandAction::CreateListFromFilter, .label = i18n::TuiMessageId::ListFromFilterHint},
+      {.key = 'P', .action = CommandAction::CreatePlaylist, .label = i18n::TuiMessageId::ListPlaylistHint},
     });
 
     constexpr auto kPrefixCommands = std::to_array<CommandPrefixSpec>({
@@ -491,6 +492,24 @@ namespace ao::tui
         .detail = i18n::TuiMessageId::GoToFocusedWork,
         .category = i18n::TuiMessageId::ShellCategoryTrack,
       },
+      {
+        .alias = "playlist new",
+        .action = CommandAction::CreatePlaylist,
+        .detail = i18n::SharedMessageId::SmartListNewPlaylistTitle,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
+      {
+        .alias = "playlist add",
+        .action = CommandAction::AddToPlaylist,
+        .detail = i18n::SharedMessageId::ListAddToPlaylist,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
+      {
+        .alias = "playlist remove",
+        .action = CommandAction::RemoveFromPlaylist,
+        .detail = i18n::SharedMessageId::PlaylistRemove,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
     });
 
     struct CommandKeyAction final
@@ -560,6 +579,7 @@ namespace ao::tui
                                std::int32_t const columns)
   {
     auto hint = std::string{};
+    std::int32_t lineColumns = 0;
 
     for (auto const& binding : kListCreationKeys)
     {
@@ -568,14 +588,24 @@ namespace ao::tui
         continue;
       }
 
-      auto const item = std::format("{} {}", binding.key, i18n::requiredText(catalog, binding.label));
+      auto item = std::format("{} {}", binding.key, i18n::requiredText(catalog, binding.label));
+
+      if (columns > 0)
+      {
+        item = ellipsizeToCellWidth(item, columns);
+      }
+
+      auto const itemColumns = cellWidth(item);
 
       if (!hint.empty())
       {
-        hint += columns > 0 && cellWidth(hint) + 2 + cellWidth(item) > columns ? "\n" : "  ";
+        auto const wrap = columns > 0 && lineColumns + 2 + itemColumns > columns;
+        hint += wrap ? "\n" : "  ";
+        lineColumns = wrap ? 0 : lineColumns + 2;
       }
 
-      hint += columns > 0 ? ellipsizeToCellWidth(item, columns) : item;
+      hint += item;
+      lineColumns += itemColumns;
     }
 
     return hint;

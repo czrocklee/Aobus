@@ -807,6 +807,44 @@ namespace ao::rt::test
     CHECK(runtime.workspace().snapshot().activeViewId == beforeLayout.activeViewId);
   }
 
+  TEST_CASE("WorkspaceService - rejected List preparation keeps existing views and Forward history intact")
+  {
+    auto const fixture = WorkspaceRuntimeFixture{};
+    auto& runtime = fixture.runtime();
+    auto& workspace = runtime.workspace();
+    auto const first = requireNavigation(runtime, fixture.listIds().first);
+    auto const second = requireNavigation(runtime, fixture.listIds().second);
+    REQUIRE(requireBackNavigation(runtime) == first);
+    settleRuntimeCallbacks(runtime);
+    auto const before = workspace.snapshot();
+    auto changes = std::vector<WorkspaceChanged>{};
+    auto const sub = workspace.onChanged([&](WorkspaceChanged const& change) { changes.push_back(change); });
+    auto const ids = fixture.listIds();
+    auto const target = GENERATE_COPY(ids.first, ids.second, ids.third);
+    auto const existing = target != ids.third;
+    auto candidate = kInvalidViewId;
+    auto const res =
+      workspace.navigateToList(target,
+                               presetSpec(BuiltinPreset::ListOrder),
+                               [&](ViewId const id) -> Result<>
+                               {
+                                 candidate = id;
+                                 CHECK(workspace.snapshot() == before);
+                                 CHECK(runtime.views().trackListState(id).listId == target);
+                                 CHECK(requireValue(runtime.views().findTrackListProjection(id)) != nullptr);
+                                 return makeFailure(Error::Code::NotFound, "Missing row");
+                               });
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::NotFound);
+    REQUIRE(candidate != kInvalidViewId);
+    CHECK(runtime.views().findTrackListState(candidate).has_value() == existing);
+    settleRuntimeCallbacks(runtime);
+    CHECK(changes.empty());
+    CHECK(workspace.snapshot() == before);
+    CHECK_FALSE(workspace.canGoBack());
+    REQUIRE(requireForwardNavigation(runtime) == second);
+  }
+
   TEST_CASE("WorkspaceService - navigating to an open view commits its destination and edited departure together")
   {
     auto const fixture = WorkspaceRuntimeFixture{};

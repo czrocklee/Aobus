@@ -214,6 +214,16 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("TextCell - literal rows retain spaces and the suffix after an oversized cluster")
+  {
+    CHECK(wrapLiteralCellText("a    b", 3) == std::vector<std::string>{"a  ", "  b"});
+    CHECK(wrapLiteralCellText("雨  雨", 3) == std::vector<std::string>{"雨 ", " 雨"});
+    CHECK(wrapLiteralCellText("A" + std::string{kWomanTechnologist} + "tail", 5) ==
+          std::vector<std::string>{"A", std::string{kWomanTechnologist}, "tail"});
+    CHECK(wrapLiteralCellText(kWomanTechnologist, 3) == std::vector<std::string>{"\U0001F469\u200D", "\U0001F4BB"});
+    CHECK(wrapLiteralCellText("abc", 0).empty());
+  }
+
   TEST_CASE("TextCell - fitCellText pads to fixed cell width")
   {
     CHECK(fitCellText("a", 3) == "a  ");

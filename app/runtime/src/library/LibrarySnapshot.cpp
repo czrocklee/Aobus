@@ -18,9 +18,14 @@
 #include <ao/library/TrackLayout.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
+#include <ao/query/ExecutionPlan.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/FormatExpression.h>
 #include <ao/query/FormatPlan.h>
+#include <ao/query/Parser.h>
+#include <ao/query/PlanEvaluator.h>
+#include <ao/query/QueryCompilation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackFieldValue.h>
@@ -31,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -188,6 +194,116 @@ namespace ao::rt
         .status = optManifest->status(),
       };
     }
+
+    struct SelectionScope final
+    {
+      std::size_t parent = 0;
+      query::ExecutionPlan plan{};
+      std::size_t count = 0;
+      bool matches = true;
+    };
+
+    struct SelectionScopes final
+    {
+      std::vector<SelectionScope> ordered{SelectionScope{}};
+      std::unordered_map<ListId, std::optional<std::size_t>> indices{{kInvalidListId, 0}};
+      std::map<std::pair<std::size_t, std::string_view>, std::size_t> byPredicate{};
+
+      void include(library::ListStore::Reader const& reader, ListId id)
+      {
+        // Mark the path unavailable until its parent has resolved. A broken chain or cycle
+        // then blocks only its own descendants, without recursing or opening another reader.
+        auto pending = std::vector<std::pair<ListId, std::string_view>>{};
+
+        while (indices.try_emplace(id, std::nullopt).second)
+        {
+          auto const optView = reader.get(id);
+
+          if (!optView)
+          {
+            return;
+          }
+
+          pending.emplace_back(id, optView->filter());
+          id = optView->parentId();
+        }
+
+        auto optParent = indices.at(id);
+
+        while (optParent && !pending.empty())
+        {
+          auto const [listId, filter] = pending.back();
+          pending.pop_back();
+          auto const key = std::pair<std::size_t, std::string_view>{*optParent, filter};
+
+          if (auto const it = byPredicate.find(key); it != byPredicate.end())
+          {
+            optParent = it->second;
+            indices.at(listId) = optParent;
+            continue;
+          }
+
+          auto expressionRes = query::parse(filter.empty() ? "true" : filter);
+
+          if (!expressionRes)
+          {
+            return;
+          }
+
+          auto planRes = query::compileQuery(*expressionRes);
+
+          if (!planRes)
+          {
+            return;
+          }
+
+          ordered.push_back(SelectionScope{.parent = *optParent, .plan = std::move(*planRes)});
+          optParent = ordered.size() - 1;
+          byPredicate.emplace(key, *optParent);
+          indices.at(listId) = optParent;
+        }
+      }
+
+      void count(library::TrackStore::Reader const& reader,
+                 library::DictionaryReadContext const& dictionary,
+                 std::span<TrackId const> trackIds)
+      {
+        using LoadMode = library::TrackStore::Reader::LoadMode;
+        auto bindings = std::vector<query::PlanBinding>{};
+        bindings.reserve(ordered.size() - 1);
+        auto profile = query::AccessProfile::HotOnly;
+
+        for (std::size_t i = 1; i < ordered.size(); ++i)
+        {
+          auto const& plan = ordered[i].plan;
+          profile = query::combineAccessProfiles(profile, query::accessProfile(plan));
+          bindings.emplace_back(plan, dictionary);
+        }
+
+        auto const mode = profile == query::AccessProfile::HotOnly ? LoadMode::Hot : LoadMode::Both;
+        auto const evaluator = query::PlanEvaluator{};
+
+        reader.visitTracks(trackIds,
+                           mode,
+                           [&](TrackId, library::TrackView const& track)
+                           {
+                             if (!query::hasRequiredTrackData(profile, track))
+                             {
+                               return;
+                             }
+
+                             ++ordered.front().count;
+
+                             for (std::size_t i = 1; i < ordered.size(); ++i)
+                             {
+                               auto& scope = ordered[i];
+                               scope.matches =
+                                 ordered[scope.parent].matches && evaluator.matches(bindings[i - 1], track);
+                               scope.count += static_cast<std::size_t>(scope.matches);
+                             }
+                           });
+      }
+    };
 
     ListNode listNodeDataFromView(ListId id, library::ListView const& view)
     {
@@ -509,6 +625,41 @@ namespace ao::rt
     }
 
     return ids;
+  }
+
+  std::vector<std::optional<ListSelectionCount>> LibrarySnapshot::selectionListCounts(
+    std::span<TrackId const> const trackIds,
+    std::span<ListId const> const listIds) const
+  {
+    auto const& library = _implPtr->library;
+    auto const reader = library.lists().reader(_implPtr->transaction);
+    auto scopes = SelectionScopes{};
+
+    for (auto const listId : listIds)
+    {
+      scopes.include(reader, listId);
+    }
+
+    auto counts = std::vector<std::optional<ListSelectionCount>>(listIds.size());
+
+    if (scopes.ordered.size() == 1)
+    {
+      return counts;
+    }
+
+    auto const dictionary = library::DictionaryReadContext{library.dictionary()};
+    scopes.count(library.tracks().reader(_implPtr->transaction), dictionary, trackIds);
+
+    for (std::size_t i = 0; i < listIds.size(); ++i)
+    {
+      if (auto const optIndex = scopes.indices.at(listIds[i]); optIndex && *optIndex != 0)
+      {
+        auto const& scope = scopes.ordered[*optIndex];
+        counts[i] = ListSelectionCount{.inParent = scopes.ordered[scope.parent].count, .members = scope.count};
+      }
+    }
+
+    return counts;
   }
 
   std::vector<std::string> LibrarySnapshot::selectionTags(std::span<TrackId const> const trackIds) const

@@ -9,6 +9,7 @@
 #include "tui/app/ExitController.h"
 #include "tui/app/FrameTimer.h"
 #include "tui/app/LibraryStartup.h"
+#include "tui/app/ListAuthoringOutputs.h"
 #include "tui/app/PeriodicRefresh.h"
 #include "tui/app/TerminalTitle.h"
 #include "tui/command/CommandCompletion.h"
@@ -301,34 +302,6 @@ namespace ao::tui
     {
       return [&trackEdit, &listAuthoring]
       { return trackEdit.hasPendingSubmission() || listAuthoring.hasPendingSubmission(); };
-    }
-
-    ListAuthoringController makeListAuthoringController(rt::AppRuntime& appRuntime,
-                                                        uimodel::LibraryEditing editing,
-                                                        i18n::MessageCatalog const& textCatalog,
-                                                        std::function<void()> requestRefresh,
-                                                        std::function<void()> notifySubmittedWriteSettled,
-                                                        LibraryController& library)
-    {
-      return ListAuthoringController{appRuntime.async(),
-                                     editing,
-                                     appRuntime.sources(),
-                                     appRuntime.completion(),
-                                     appRuntime.notifications(),
-                                     textCatalog,
-                                     ListAuthoringController::Outputs{
-                                       .requestRefresh = std::move(requestRefresh),
-                                       .notifySubmittedWriteSettled = std::move(notifySubmittedWriteSettled),
-                                       .openCreatedList =
-                                         [&library](ListId const listId)
-                                       {
-                                         if (auto const openRes = library.openList(listId); !openRes)
-                                         {
-                                           APP_LOG_WARN(
-                                             "TUI: failed to open the created List: {}", openRes.error().message);
-                                         }
-                                       },
-                                     }};
     }
 
     bool isCoverObstructed(HitRegions const& regions, ShellInteractionModel const& shell)
@@ -656,8 +629,16 @@ namespace ao::tui
                                          },
                                          completion,
                                          runtime.textOrderingPolicy()};
-    auto listAuthoring =
-      makeListAuthoringController(runtime, editing, textCatalog, requestRefresh, notifySubmittedWriteSettled, library);
+    auto listOutputs = makeListAuthoringOutputs(runtime, listPresentations, library, shell);
+    listOutputs.requestRefresh = requestRefresh;
+    listOutputs.notifySubmittedWriteSettled = notifySubmittedWriteSettled;
+    auto listAuthoring = ListAuthoringController{runtime.async(),
+                                                 editing,
+                                                 runtime.sources(),
+                                                 completion,
+                                                 runtime.notifications(),
+                                                 textCatalog,
+                                                 std::move(listOutputs)};
     auto signalExitPtr = std::unique_ptr<SignalExitWatcher>{};
     auto onSignalExit = std::function<void()>{};
     auto titlePreview = TerminalTitleFormatter{runtime.library()};

@@ -170,6 +170,10 @@ namespace ao::uimodel
   {
   public:
     static Result<ListMembershipAuthoringSession> begin(LibraryEditing editing, std::span<TrackId const> trackIds);
+    /// Binds to the revision used for the membership choices without retaining the snapshot.
+    static Result<ListMembershipAuthoringSession> begin(LibraryEditing editing,
+                                                        std::span<TrackId const> trackIds,
+                                                        rt::LibrarySnapshot const& snapshot);
 
     ~ListMembershipAuthoringSession();
 

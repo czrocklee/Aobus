@@ -39,6 +39,7 @@
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
+#include <ao/uimodel/library/presentation/ListPresentations.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
@@ -573,6 +574,16 @@ namespace ao::tui::test
       CHECK(editor->draft().expression.empty());
     }
 
+    SECTION("a Playlist follows the highlighted row without copying the active filter")
+    {
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('P')));
+      auto const* const editor = fixture.listAuthoringPtr->activeEditor();
+      REQUIRE(editor != nullptr);
+      CHECK(editor->mode() == ListEditorMode::NewPlaylist);
+      CHECK(editor->parentListId() == other);
+      CHECK(editor->draft().expression.empty());
+    }
+
     SECTION("the active filter belongs to its source even when no tracks match")
     {
       CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
@@ -584,13 +595,14 @@ namespace ao::tui::test
       CHECK(editor->viewState().expressionValid);
     }
 
-    SECTION("a List search owns both creation keys")
+    SECTION("a List search owns all creation keys")
     {
       CHECK(controller.tryHandleEvent(ftxui::Event::Character('/')));
       CHECK(controller.tryHandleEvent(ftxui::Event::Character('N')));
       CHECK(controller.tryHandleEvent(ftxui::Event::Character('f')));
+      CHECK(controller.tryHandleEvent(ftxui::Event::Character('P')));
       auto const& search = chooser ? fixture.shell.listSearch() : library.navigation().search();
-      CHECK(search.query() == "Nf");
+      CHECK(search.query() == "NfP");
       CHECK_FALSE(fixture.listAuthoringPtr->isActive());
       return;
     }
@@ -607,11 +619,14 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto keymap = uimodel::KeymapModel{defaultKeymap()};
-    auto const bound = GENERATE('N', 'f');
-    auto const both = GENERATE(false, true);
-    CAPTURE(bound, both);
-    auto const keys =
-      both ? std::vector<std::string>{"Shift+N", "F"} : std::vector<std::string>{bound == 'N' ? "Shift+N" : "F"};
+    auto const [bound, chord, remaining] = GENERATE(Catch::Generators::table<char, std::string, std::string>({
+      {'N', "Shift+N", "f From filter  P Playlist"},
+      {'f', "F", "N New  P Playlist"},
+      {'P', "Shift+P", "N New  f From filter"},
+    }));
+    auto const all = GENERATE(false, true);
+    CAPTURE(bound, all);
+    auto const keys = all ? std::vector<std::string>{"Shift+N", "F", "Shift+P"} : std::vector{chord};
     keymap.applyOverrides({{"tui.shell.toggleListChooser", keys}});
     auto const plan = KeymapPlan{keymap};
     auto controller = fixture.makeEvents(library, plan);
@@ -623,13 +638,13 @@ namespace ao::tui::test
     CHECK(fixture.shell.overlay() == Overlay::None);
     CHECK_FALSE(fixture.listAuthoringPtr->isActive());
 
-    if (both)
+    if (all)
     {
       CHECK(hint.empty());
       return;
     }
 
-    CHECK(hint == (bound == 'N' ? "f From filter" : "N New"));
+    CHECK(hint == remaining);
     enterCommand(controller, "lists");
     REQUIRE(fixture.shell.overlay() == Overlay::ListChooser);
     CHECK(controller.tryHandleEvent(ftxui::Event::Character(bound == 'N' ? 'f' : 'N')));
@@ -688,6 +703,11 @@ namespace ao::tui::test
     auto const secondId = library.tracks()[1].id;
     openManualOrderList(fixture, library);
     auto const listId = library.currentListId();
+    auto const playlist = GENERATE(false, true);
+    CAPTURE(playlist);
+    auto const originalPins = fixture.listPresentations.snapshot();
+    auto pinChanges = std::vector<ListId>{};
+    auto const sub = fixture.listPresentations.signalChanged().connect([&](ListId id) { pinChanges.push_back(id); });
 
     REQUIRE(fixture.executor->queuedCount() == 0);
     // Queue the order's initial callback before starting the save. Draining
@@ -695,9 +715,18 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Special("\x1b[1;3B")));
     REQUIRE(fixture.executor->tryWaitUntilQueuedCount(1));
     REQUIRE(fixture.executor->queuedCount() == 1);
-    enterCommand(controller, "list edit");
+    enterCommand(controller, playlist ? "playlist new" : "list edit");
     REQUIRE(fixture.listAuthoringPtr->activeEditor() != nullptr);
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("x")));
+
+    if (playlist)
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("tour")));
+    }
+
     CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
     REQUIRE(fixture.listAuthoringPtr->hasPendingSubmission());
     // The save's initial callback must already be queued before any draining:
@@ -716,15 +745,38 @@ namespace ao::tui::test
     REQUIRE(editor != nullptr);
     CHECK(editor->status() == ListEditorStatus::Ready);
     CHECK(editor->diagnostic().ends_with(" is busy"));
-    CHECK(editor->draft().name == "Manualx");
+    CHECK(editor->draft().name == (playlist ? "x" : "Manualx"));
+    CHECK(fixture.listPresentations.snapshot() == originalPins);
+    CHECK(pinChanges.empty());
+    CHECK(library.currentListId() == listId);
+    CHECK(fixture.runtime.library().snapshot().lists().size() == 1);
     CHECK(fixture.runtime.library().snapshot().listNode(listId)->name == "Manual");
+
+    if (playlist)
+    {
+      CHECK(editor->draft().expression == "#tour");
+    }
 
     // The ordinary Save key retries it once the library is free.
     CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
     REQUIRE(fixture.executor->tryDrainUntil([&] { return !fixture.listAuthoringPtr->hasPendingSubmission(); }));
     CHECK_FALSE(fixture.listAuthoringPtr->isActive());
-    CHECK(fixture.runtime.library().snapshot().listNode(listId)->name == "Manualx");
+    CHECK(fixture.runtime.library().snapshot().listNode(listId)->name == (playlist ? "Manual" : "Manualx"));
     CHECK(fixture.runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, firstId});
+
+    if (playlist)
+    {
+      auto const lists = fixture.runtime.library().snapshot().lists();
+      REQUIRE(lists.size() == 2);
+      auto const& created = lists.back();
+      CHECK(created.parentId == listId);
+      CHECK(created.expression == "#tour");
+      CHECK(pinChanges == std::vector{created.id});
+      CHECK(library.currentListId() == created.id);
+      auto const optPin = fixture.listPresentations.presentationIdForList(created.id);
+      REQUIRE(optPin);
+      CHECK(*optPin == rt::TrackPresetId{rt::BuiltinPreset::ListOrder});
+    }
   }
 
   TEST_CASE("EventController - list authoring refuses the virtual All Tracks target")

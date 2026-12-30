@@ -33,6 +33,7 @@
 #include <ao/uimodel/library/list/ListAuthoring.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 
+#include <ftxui/component/app.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
 
@@ -143,6 +144,11 @@ namespace ao::tui
     }
   }
 
+  bool ListAuthoringController::State::canOpen() const noexcept
+  {
+    return !retired && !optEditor && !optDeleteConfirmation && !optMembership && !submissionPending;
+  }
+
   void ListAuthoringController::State::cancelPreview()
   {
     ++previewGeneration;
@@ -194,7 +200,7 @@ namespace ao::tui
       input.errorMessage = i18n::requiredText(textCatalog, SharedMessageId::LibraryBusyTryAgain);
       previewRetry = library.changes().onChanged([this](rt::LibraryChangeSet const&) { refreshPreview(); });
     }
-    else
+    else if (editor.mode() != ListEditorMode::NewPlaylist || !draft.expression.empty())
     {
       input.hasPreviewSource = true;
       input.matchCount = sourceRes->source().size();
@@ -235,7 +241,6 @@ namespace ao::tui
     cancelPreview();
     optPreviewSource.reset();
     optEditor.reset();
-    requestRefresh();
   }
 
   void ListAuthoringController::State::settleSubmission()
@@ -248,17 +253,43 @@ namespace ao::tui
     }
   }
 
+  bool ListAuthoringController::State::tryOpenNew(ListEditorMode const mode,
+                                                  ListId const targetListId,
+                                                  std::string expression)
+  {
+    expectCallbackExecutor();
+
+    if (!canOpen())
+    {
+      return false;
+    }
+
+    auto baseline = rt::ListDraft{};
+    baseline.parentId = uimodel::parentForNewSmartList(targetListId);
+    baseline.expression = std::move(expression);
+    installEditor(mode, std::move(baseline));
+    return true;
+  }
+
   void ListAuthoringController::State::installEditor(ListEditorMode const mode, rt::ListDraft baseline)
   {
     auto completionProvider = SmartListEditor::CompletionProvider{
       [completion = &completion](std::string_view const text, std::size_t const cursor)
       { return rt::QueryExpressionCompleter{*completion}.complete(text, cursor); }};
 
-    optEditor.emplace(textCatalog, mode, std::move(baseline), std::move(completionProvider));
+    optRenderedSize.reset();
+    auto& editor = optEditor.emplace(textCatalog, mode, std::move(baseline), std::move(completionProvider));
+
+    if (optMembership)
+    {
+      editor.setPlaylistSelection(optMembership->panel.selectionLabel);
+    }
+
     refreshPreview();
   }
 
-  void ListAuthoringController::State::completeSave(bool const cancelled,
+  void ListAuthoringController::State::completeSave(ListEditorMode const mode,
+                                                    bool const cancelled,
                                                     Result<ListId> saveRes,
                                                     std::exception_ptr unexpected)
   {
@@ -271,6 +302,11 @@ namespace ao::tui
     if (unexpected)
     {
       AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List authoring save");
+    }
+
+    if (mode == ListEditorMode::NewPlaylist && !cancelled && saveRes && outputs.pinPlaylistOrder)
+    {
+      outputs.pinPlaylistOrder(*saveRes);
     }
 
     if (retired)
@@ -290,7 +326,7 @@ namespace ao::tui
       return;
     }
 
-    presentSaved(*saveRes);
+    presentSaved(mode, *saveRes);
   }
 
   void ListAuthoringController::State::presentSaveCancelled()
@@ -322,21 +358,14 @@ namespace ao::tui
     post(rt::NotificationSeverity::Error, std::move(diagnostic));
   }
 
-  void ListAuthoringController::State::presentSaved(ListId const listId)
+  void ListAuthoringController::State::presentSaved(ListEditorMode const mode, ListId const listId)
   {
-    // The TUI editor has no presentation picker, so a save never rewrites
-    // the preference map: a new List stays Auto (no map entry) and an edit
-    // keeps whatever preference the List already has, including absence
-    // or a dangling opaque id. The recommendation for a saved Auto List
-    // happens when the view is opened, not in the save path.
-    auto const isNew = optEditor && optEditor->mode() == ListEditorMode::New;
-
     closeEditor();
 
     // A new List is shown at once, as the GTK sidebar selects it: the
     // created List on screen is the save's confirmation. An edit keeps the
     // workspace where the user was maintaining it.
-    if (isNew && outputs.openCreatedList)
+    if (mode != ListEditorMode::Edit && outputs.openCreatedList)
     {
       outputs.openCreatedList(listId);
     }
@@ -373,20 +402,12 @@ namespace ao::tui
 
   bool ListAuthoringController::tryOpenNew(ListId const targetListId, std::string expression)
   {
-    auto& state = *_statePtr;
-    state.expectCallbackExecutor();
+    return _statePtr->tryOpenNew(ListEditorMode::New, targetListId, std::move(expression));
+  }
 
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
-    {
-      return false;
-    }
-
-    // A virtual target parents the new List at the library root.
-    auto baseline = rt::ListDraft{};
-    baseline.parentId = uimodel::parentForNewSmartList(targetListId);
-    baseline.expression = std::move(expression);
-    state.installEditor(ListEditorMode::New, std::move(baseline));
-    return true;
+  bool ListAuthoringController::tryOpenNewPlaylist(ListId const targetListId)
+  {
+    return _statePtr->tryOpenNew(ListEditorMode::NewPlaylist, targetListId, {});
   }
 
   bool ListAuthoringController::tryOpenEdit(ListId const targetListId)
@@ -394,7 +415,7 @@ namespace ao::tui
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
 
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
+    if (!state.canOpen())
     {
       return false;
     }
@@ -438,6 +459,13 @@ namespace ao::tui
   ftxui::Element ListAuthoringController::activeModal(std::int32_t const terminalColumns,
                                                       std::int32_t const terminalRows) const
   {
+    _statePtr->optRenderedSize = TerminalSize{.columns = terminalColumns, .rows = terminalRows};
+
+    if (auto const* const panel = _statePtr->activePlaylistPanel(); panel != nullptr)
+    {
+      return panel->render(_statePtr->textCatalog, terminalColumns, terminalRows);
+    }
+
     if (auto const* const editor = activeEditor(); editor != nullptr)
     {
       return editor->renderModal(terminalColumns, terminalRows);
@@ -448,12 +476,13 @@ namespace ao::tui
       return renderDeleteConfirmation(*confirmation, terminalColumns, terminalRows);
     }
 
+    _statePtr->optRenderedSize.reset();
     return nullptr;
   }
 
   bool ListAuthoringController::isActive() const noexcept
   {
-    return _statePtr->optEditor || _statePtr->optDeleteConfirmation;
+    return _statePtr->optEditor || _statePtr->optDeleteConfirmation || _statePtr->activePlaylistPanel() != nullptr;
   }
 
   bool ListAuthoringController::hasPendingSubmission() const noexcept
@@ -465,6 +494,37 @@ namespace ao::tui
   {
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
+
+    if (!isActive())
+    {
+      return false;
+    }
+
+    auto const* panel = state.activePlaylistPanel();
+    auto const editorPopup =
+      state.optEditor && (state.optEditor->hasCompletion() || state.optEditor->isConfirmingDiscard());
+    auto const activation =
+      event.is_mouse() || event == ftxui::Event::CtrlS ||
+      (event == ftxui::Event::Return && (panel != nullptr || state.optDeleteConfirmation || editorPopup)) ||
+      (panel != nullptr && event == ftxui::Event::Character('o')) ||
+      (state.optDeleteConfirmation && event == ftxui::Event::Character(' '));
+
+    // FTXUI samples the paint size after building the component tree. The terminal can resize back before input.
+    if (activation &&
+        ((state.outputs.terminalSize && state.optRenderedSize != state.outputs.terminalSize()) ||
+         (event.screen_ != nullptr &&
+          state.optRenderedSize != TerminalSize{.columns = event.screen_->dimx(), .rows = event.screen_->dimy()})))
+    {
+      state.optRenderedSize.reset();
+      state.requestRefresh();
+      return true;
+    }
+
+    if (panel != nullptr)
+    {
+      handleMembershipEvent(event);
+      return true;
+    }
 
     if (state.optEditor)
     {
@@ -497,10 +557,17 @@ namespace ao::tui
     }
 
     state.optDeleteConfirmation.reset();
+
+    if (!state.submissionPending)
+    {
+      state.optMembership.reset();
+    }
+
     ++state.deleteGeneration;
   }
 
   async::Task<void> ListAuthoringController::runSaveAsync(std::shared_ptr<State> const statePtr,
+                                                          ListEditorMode const mode,
                                                           async::Task<Result<ListId>> submission)
   {
     auto saveRes = Result<ListId>{};
@@ -530,7 +597,7 @@ namespace ao::tui
     }
 
     co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-    statePtr->completeSave(cancelled, std::move(saveRes), unexpected);
+    statePtr->completeSave(mode, cancelled, std::move(saveRes), unexpected);
   }
 
   async::Task<void> ListAuthoringController::runPreviewDebounceAsync(async::Runtime* const runtime,
@@ -563,7 +630,11 @@ namespace ao::tui
     switch (auto const request = state.optEditor->takeRequest(); request)
     {
       case ListEditorRequest::None: return;
-      case ListEditorRequest::Close: state.closeEditor(); return;
+      case ListEditorRequest::Close:
+        state.optMembership.reset();
+        state.closeEditor();
+        state.requestRefresh();
+        return;
       case ListEditorRequest::Submit: submit(); return;
       case ListEditorRequest::PreviewChanged: schedulePreview(); return;
       case ListEditorRequest::PreviousParent:
@@ -603,14 +674,21 @@ namespace ao::tui
       return;
     }
 
+    if (state.optMembership)
+    {
+      submitMembership(false);
+      return;
+    }
+
     // The task is built here, from the draft the editor just reported, so
     // the coroutine that awaits it never has to reach for an editor that the
     // editor's own closure may already have released.
+    auto const mode = editor.mode();
     auto submission = uimodel::saveListAsync(state.editing, editor.draft());
     editor.setStatus(ListEditorStatus::Submitting);
     state.submissionPending = true;
     state.requestRefresh();
-    state.runtime.spawnLogged(runSaveAsync(_statePtr, std::move(submission)), "TUI List authoring save");
+    state.runtime.spawnLogged(runSaveAsync(_statePtr, mode, std::move(submission)), "TUI List authoring save");
   }
 
   void ListAuthoringController::schedulePreview()

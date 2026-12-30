@@ -27,6 +27,7 @@
 #include <ao/rt/NotificationIds.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
@@ -47,6 +48,15 @@
 
 namespace ao::tui
 {
+  namespace
+  {
+    uimodel::ListMembershipOperation membershipOperation(CommandAction const action)
+    {
+      return action == CommandAction::AddToPlaylist ? uimodel::ListMembershipOperation::Add
+                                                    : uimodel::ListMembershipOperation::Remove;
+    }
+  } // namespace
+
   std::string EventController::commandHint() const
   {
     auto const* item = _shell.selectedCommandCompletion();
@@ -69,6 +79,12 @@ namespace ao::tui
       {
         return std::move(filterRes.error().message);
       }
+    }
+    else if (action == CommandAction::AddToPlaylist || action == CommandAction::RemoveFromPlaylist)
+    {
+      return _listAuthoring.membershipHint(membershipOperation(action),
+                                           _library.currentListId(),
+                                           _library.hasFocusedTrack() || !_library.markedIds().empty());
     }
     else if (auto const optMetadata = goToMetadata(action); optMetadata)
     {
@@ -124,9 +140,35 @@ namespace ao::tui
     return _library.currentListId();
   }
 
-  void EventController::createList(ListId const targetId, std::string_view const expression)
+  void EventController::createList(CommandAction const action)
   {
-    if (_listAuthoring.tryOpenNew(targetId, std::string{expression}))
+    bool opened = false;
+
+    if (action == CommandAction::CreateListFromFilter)
+    {
+      auto filterRes = _library.filterForNewList();
+
+      if (!filterRes)
+      {
+        _notifications.createOrUpdate(rt::NotificationReportKey{"tui.list.from-filter"},
+                                      {
+                                        .severity = rt::NotificationSeverity::Warning,
+                                        .message = std::move(filterRes.error().message),
+                                        .lifetime = rt::NotificationLifetime::transient(),
+                                      });
+        return;
+      }
+
+      opened = _listAuthoring.tryOpenNew(_library.currentListId(), std::string{*filterRes});
+    }
+    else
+    {
+      auto const targetId = listAuthoringTargetId();
+      opened = action == CommandAction::CreatePlaylist ? _listAuthoring.tryOpenNewPlaylist(targetId)
+                                                       : _listAuthoring.tryOpenNew(targetId);
+    }
+
+    if (opened)
     {
       handOffInputToModal();
 
@@ -309,25 +351,18 @@ namespace ao::tui
       case CommandAction::OrderReset: applyListOrderCommand(ListOrderCommand::Reset); break;
       case CommandAction::EditProperties: editSelectedTrackProperties(TrackEditorMode::Properties); break;
       case CommandAction::EditTags: editSelectedTrackProperties(TrackEditorMode::Tags); break;
-      case CommandAction::CreateList: createList(listAuthoringTargetId()); break;
+      case CommandAction::CreateList:
       case CommandAction::CreateListFromFilter:
-      {
-        if (auto filterRes = _library.filterForNewList(); filterRes)
+      case CommandAction::CreatePlaylist: createList(command.action); break;
+      case CommandAction::AddToPlaylist:
+      case CommandAction::RemoveFromPlaylist:
+        if (_listAuthoring.tryOpenMembership(
+              membershipOperation(command.action), _library.currentListId(), _library.trackSelection()))
         {
-          createList(_library.currentListId(), *filterRes);
-        }
-        else
-        {
-          _notifications.createOrUpdate(rt::NotificationReportKey{"tui.list.from-filter"},
-                                        {
-                                          .severity = rt::NotificationSeverity::Warning,
-                                          .message = std::move(filterRes.error().message),
-                                          .lifetime = rt::NotificationLifetime::transient(),
-                                        });
+          handOffInputToModal();
         }
 
         break;
-      }
       case CommandAction::EditList: editList(); break;
       case CommandAction::DeleteList: deleteList(); break;
       case CommandAction::OpenSettings:

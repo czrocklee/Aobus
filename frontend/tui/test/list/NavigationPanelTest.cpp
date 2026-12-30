@@ -116,6 +116,22 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("NavigationPanel - playlist creation uses only unbound uppercase P")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const playlist = ftxui::Event::Character('P');
+    CHECK(listCreationAction(defaultKeymapPlan(), playlist) == CommandAction::CreatePlaylist);
+    auto const lowercase = ftxui::Event::Character('p');
+    CHECK(defaultKeymapPlan().actionFor(lowercase) == KeyAction::TogglePresentations);
+    CHECK_FALSE(listCreationAction(defaultKeymapPlan(), lowercase));
+
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    REQUIRE(keymap.tryBind("tui.library.editProperties", *uimodel::KeyChord::parse("Shift+P")));
+    auto const plan = KeymapPlan{keymap};
+    CHECK_FALSE(listCreationAction(plan, playlist));
+    CHECK(listCreationHint(catalog, plan) == "N New  f From filter");
+  }
+
   TEST_CASE("NavigationPanel - docked French creation hints wrap between shortcuts and clip each label")
   {
     auto const catalog = ao::test::messageCatalog("fr");
@@ -134,19 +150,32 @@ namespace ao::tui::test
     INFO(wrapped.text);
     auto const optNew = findTextCells(wrapped.screen, "N Nouvelle");
     auto const optFilter = findTextCells(wrapped.screen, "f Du filtre");
+    auto const optPlaylist = findTextCells(wrapped.screen, "P Playlist");
     REQUIRE(optNew);
     REQUIRE(optFilter);
+    REQUIRE(optPlaylist);
     CHECK(optFilter->x_min == optNew->x_min);
     CHECK(optFilter->y_min == optNew->y_min + 1);
+    CHECK(optPlaylist->x_min == optNew->x_min);
+    CHECK(optPlaylist->y_min == optFilter->y_min + 1);
 
     auto const clipped = render(13);
     CHECK(clipped.text.contains("N Nouvel…"));
     CHECK(clipped.text.contains("f Du fil…"));
+    CHECK(clipped.text.contains("P Playli…"));
 
     REQUIRE(model.trySearchEvent(ftxui::Event::Character('/')));
     auto const searching = render(26);
     CHECK_FALSE(searching.text.contains("N Nouvelle"));
     CHECK_FALSE(searching.text.contains("f Du filtre"));
+    CHECK_FALSE(searching.text.contains("P Playlist"));
+  }
+
+  TEST_CASE("NavigationPanel - Japanese creation hints fit by cell width")
+  {
+    auto const catalog = ao::test::messageCatalog("ja");
+    CHECK(listCreationHint(catalog, defaultKeymapPlan(), 24) == "N 新規  f フィルターから\nP プレイリスト");
+    CHECK(listCreationHint(catalog, defaultKeymapPlan(), 9) == "N 新規\nf フィル…\nP プレイ…");
   }
 
   TEST_CASE("NavigationPanel - translated active search retains input targets")

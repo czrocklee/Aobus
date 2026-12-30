@@ -290,7 +290,8 @@ namespace ao::rt
 
     Result<ViewId> navigateToNewView(ResolvedNavigationTarget const& target,
                                      NavigationRequest const& request,
-                                     NavigationHistory nextHistory)
+                                     NavigationHistory nextHistory,
+                                     std::function<Result<>(ViewId)> const& prepare = {})
     {
       auto nextSnapshot = currentSnapshot;
       nextSnapshot.openViews.reserve(nextSnapshot.openViews.size() + 1);
@@ -315,6 +316,15 @@ namespace ao::rt
 
       try
       {
+        if (prepare)
+        {
+          if (auto res = prepare(viewId); !res)
+          {
+            views.destroyView(viewId);
+            return makeFailure(std::move(res.error()));
+          }
+        }
+
         auto const state = views.trackListState(viewId);
         nextSnapshot.openViews.push_back(viewId);
         nextSnapshot.activeViewId = viewId;
@@ -374,7 +384,7 @@ namespace ao::rt
       }
     }
 
-    Result<ViewId> navigate(NavigationRequest const& request)
+    Result<ViewId> navigate(NavigationRequest const& request, std::function<Result<>(ViewId)> const& prepare = {})
     {
       auto targetRes = resolveNavigationTarget(request.target);
 
@@ -393,11 +403,19 @@ namespace ao::rt
 
       if (optState)
       {
+        if (prepare)
+        {
+          if (auto res = prepare(optState->id); !res)
+          {
+            return makeFailure(std::move(res.error()));
+          }
+        }
+
         return navigateToReusableView(
           *optState, std::move(nextHistory), request.optPresentation, request.recordHistory);
       }
 
-      return navigateToNewView(*targetRes, request, std::move(nextHistory));
+      return navigateToNewView(*targetRes, request, std::move(nextHistory), prepare);
     }
 
     static void recordLiveDeparture(NavigationHistory& history, TrackListViewState const& state)
@@ -870,6 +888,19 @@ namespace ao::rt
   {
     _implPtr->ensureOnExecutor();
     return _implPtr->navigate(request);
+  }
+
+  Result<ViewId> WorkspaceService::navigateToList(ListId const listId,
+                                                  TrackPresentationSpec const& newViewPresentation,
+                                                  std::function<Result<>(ViewId)> const& prepare)
+  {
+    _implPtr->ensureOnExecutor();
+    auto const request = NavigationRequest{
+      .target = listId,
+      .optPresentation =
+        NavigationPresentation{.mode = NavigationPresentationMode::NewViewDefault, .spec = newViewPresentation},
+    };
+    return _implPtr->navigate(request, prepare);
   }
 
   Result<ViewId> WorkspaceService::navigateToOpenView(ViewId const viewId)

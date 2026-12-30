@@ -109,29 +109,29 @@ namespace ao::tui::test
     auto& workspace = fixture.runtime.workspace();
     auto const id = rt::CustomPresetId{0xab};
     REQUIRE(workspace.addCustomPreset({.label = "Auto", .spec = {.presetId = id}}));
+    fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Songs);
     auto library = fixture.makeLibrary();
+    REQUIRE(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
     auto const complete = [&library, &workspace](std::string_view draft, std::size_t cursor, bool /*deferQuick*/)
     {
       return completeCommandDraft(
         library.textCatalog(), draft, cursor, {.customPresentations = workspace.customPresets()});
     };
     auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
-    auto const pin = rt::TrackPresetId{rt::BuiltinPreset::Songs};
-    fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, pin);
     typeCommand(controller, "view auto");
     REQUIRE(fixture.shell.commandCompletion());
 
-    SECTION("Return alone does not interpret the label as a preset key")
+    SECTION("Return applies the recommendation and clears the pin")
     {
-      auto const before = library.activePresentation().presetId;
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
-      CHECK(library.activePresentation().isPreset(before));
-      CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == pin);
-      CHECK(lastNotification(fixture) == "Unknown view auto");
+      CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Albums));
+      CHECK_FALSE(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId));
+      CHECK(notificationCount(fixture) == 0);
     }
 
-    SECTION("Tab inserts the canonical key before Return pins the preset")
+    SECTION("selecting the custom row inserts the canonical key before Return pins the preset")
     {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
       CHECK(fixture.shell.inputDraft() == "view 00000000000000ab");
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
