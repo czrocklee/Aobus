@@ -30,6 +30,7 @@
 #include <ao/rt/library/AudioFingerprintReport.h>
 #include <ao/rt/library/AudioIdentityIndex.h>
 #include <ao/rt/library/LibraryJobs.h>
+#include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/rt/library/ScanPlan.h>
@@ -1285,7 +1286,7 @@ namespace ao::cli
       auto const& ml = cli.musicLibrary();
 
       // Even a cover lookup can create directories or replace cache entries.
-      if (auto const targetRes = ml.validateExportDestination(path); !targetRes)
+      if (auto const targetRes = rt::validateLibraryExportDestination(ml, path); !targetRes)
       {
         throwCommandError(targetRes.error(), "failed to open resource output: {}", targetRes.error().message);
       }

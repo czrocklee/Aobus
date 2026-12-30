@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "audio/testing/AudioFixtureSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
 #include "runtime/library/LibraryYamlExporter.h"
@@ -16,6 +17,9 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/library/LibraryTransfer.h>
+#ifdef _WIN32
+#include <ao/utility/AtomicFile.h>
+#endif
 #include <ao/yaml/RymlAdapter.h>
 
 #include <catch2/catch_message.hpp>
@@ -109,7 +113,48 @@ namespace ao::rt::test
     CHECK(readAll(yamlPath) == readAll(freshPath));
   }
 
+  TEST_CASE("LibraryYaml - exports refuse audio filenames even outside the library and before creation")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const root = temp.path() / "music";
+    auto const ml = library::test::makeTestMusicLibrary(root, root / "db");
+    auto exporter = LibraryYamlExporter{ml};
+
+    auto const missing = temp.path() / "album.WaV";
+    auto const missingRes = exporter.exportToYaml(missing);
+    REQUIRE_FALSE(missingRes);
+    CHECK(missingRes.error().code == Error::Code::InvalidInput);
+    CHECK_FALSE(std::filesystem::exists(missing));
+
+    auto const existing = temp.path() / "unscanned.flac";
+    REQUIRE(std::ofstream{existing} << "original");
+    auto const res = exporter.exportToYaml(existing, ExportMode::ListOnly);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    CHECK(readAll(existing) == "original");
+    CHECK(exporter.exportToYaml(temp.path() / "unscanned.flac.yaml"));
+  }
+
 #ifdef _WIN32
+  TEST_CASE("LibraryYaml - a trailing dot cannot hide the audio extension of the Windows replacement target")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const recording = temp.path() / "track.flac";
+    REQUIRE(std::ofstream{recording} << "original");
+    auto const requested = temp.path() / "track.flac.";
+    REQUIRE(requested.extension() == ".");
+    auto const targetRes = utility::atomicReplacementPath(requested);
+    REQUIRE(targetRes);
+    REQUIRE(targetRes->filename() == recording.filename());
+    REQUIRE(std::filesystem::equivalent(*targetRes, recording));
+
+    auto const res = LibraryYamlExporter{ml}.exportToYaml(requested);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
+    CHECK(readAll(recording) == "original");
+  }
+
   TEST_CASE("LibraryYaml - replacing a named backup needs no directory listing")
   {
     auto const temp = ao::test::TempDir{};
@@ -137,14 +182,18 @@ namespace ao::rt::test
     auto const other = temp.path() / "unrelated";
     auto exporter = LibraryYamlExporter{ml};
 
-    SECTION("an unrelated file")
+    SECTION("a backup link to an audio file replaces only the link")
     {
-      REQUIRE(std::ofstream{other} << "original");
-      auto const link = ao::test::SymlinkFixture{other, backup, ao::test::SymlinkType::File};
+      auto const recording =
+        temp.path() / audio::test::installAudioFixture(temp.path(), "with_cover.flac", "track.flac");
+      auto const original = readAll(recording);
+      REQUIRE_FALSE(original.empty());
+      auto const link = ao::test::SymlinkFixture{recording, backup, ao::test::SymlinkType::File};
+      REQUIRE(std::filesystem::equivalent(backup, recording));
       REQUIRE(exporter.exportToYaml(backup));
       CHECK_FALSE(std::filesystem::is_symlink(backup));
       CHECK(readAll(backup).contains("export-mode:"));
-      CHECK(readAll(other) == "original");
+      CHECK((readAll(recording) == original));
     }
 
     SECTION("a dangling link")

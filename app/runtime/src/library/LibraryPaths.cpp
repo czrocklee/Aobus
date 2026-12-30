@@ -4,6 +4,9 @@
 #include <ao/rt/library/LibraryPaths.h>
 
 #include <ao/Error.h>
+#include <ao/library/MusicLibrary.h>
+#include <ao/media/file/File.h>
+#include <ao/utility/AtomicFile.h>
 #include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 
@@ -26,6 +29,30 @@ namespace ao::rt
   Result<> validateLibraryDirectory(std::filesystem::path directory)
   {
     return utility::validateDirectoryPath(std::move(directory));
+  }
+
+  Result<> validateLibraryExportDestination(library::MusicLibrary const& library, std::filesystem::path const& path)
+  {
+    if (auto res = library.validateExportDestination(path); !res)
+    {
+      return res;
+    }
+
+    auto const targetRes = utility::atomicReplacementPath(path);
+
+    if (!targetRes)
+    {
+      return makeFailure(targetRes.error());
+    }
+
+    if (media::file::File::isSupported(*targetRes))
+    {
+      return makeFailure(Error::Code::InvalidInput,
+                         "Export filename must not use an audio extension: {}",
+                         utility::quoteDiagnosticPath(path));
+    }
+
+    return {};
   }
 
   Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath)
