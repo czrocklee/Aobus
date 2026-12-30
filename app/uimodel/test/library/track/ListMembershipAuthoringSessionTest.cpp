@@ -4,14 +4,17 @@
 #include "async/testing/AsyncTestSupport.h"
 #include "async/testing/ExecutorTestSupport.h"
 #include "i18n/testing/MessageCatalogTestSupport.h"
+#include "library/testing/MusicLibraryTestSupport.h"
 #include "library/testing/WritableLibraryTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
 #include <ao/library/ListStore.h>
+#include <ao/library/MusicLibrary.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/library/Library.h>
@@ -207,6 +210,25 @@ namespace ao::uimodel::test
         CHECK_FALSE(notification.text.empty());
       }
     }
+  }
+
+  TEST_CASE("ListMembershipAuthoringSession - rejects an empty selection without opening a reader")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const options = library::MusicLibrary::Options{
+      .maxReaders = 1,
+      .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+      .flushCommits = false,
+    };
+    auto storage = ao::test::requireValue(library::MusicLibrary::open(temp.path(), temp.path(), options));
+    auto changes = rt::test::makeStateOnlyLibraryChanges(storage);
+    auto commands = rt::test::LibraryCommandsFixture{storage, changes};
+    auto const onlyReader = commands.library().snapshot();
+
+    auto const res = ListMembershipAuthoringSession::begin(LibraryEditing{commands.commands()}, {});
+
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::InvalidInput);
   }
 
   TEST_CASE("ListMembershipAuthoringSession - Remove maps the reply and removes tags and saved positions")

@@ -211,6 +211,18 @@ namespace ao::uimodel
 
   struct ListMembershipAuthoringSession::State final
   {
+    static Result<ListMembershipAuthoringSession> fromBinding(LibraryEditing const editing,
+                                                              Result<rt::BoundTrackTargets> targetsRes)
+    {
+      if (!targetsRes)
+      {
+        return makeFailure(std::move(targetsRes.error()));
+      }
+
+      return ListMembershipAuthoringSession{
+        std::make_shared<State>(State{.editing = editing, .targets = std::move(*targetsRes)})};
+    }
+
     template<typename Submit>
     static async::Task<Result<ListMembershipEditResult>> finishEditAsync(std::shared_ptr<State> statePtr,
                                                                          ListId const listId,
@@ -326,15 +338,14 @@ namespace ao::uimodel
   Result<ListMembershipAuthoringSession> ListMembershipAuthoringSession::begin(LibraryEditing const editing,
                                                                                std::span<TrackId const> const trackIds)
   {
-    auto targetsRes = editing.library().bindTrackTargets(trackIds);
+    return State::fromBinding(editing, editing.library().bindTrackTargets(trackIds));
+  }
 
-    if (!targetsRes)
-    {
-      return makeFailure(targetsRes.error());
-    }
-
-    return ListMembershipAuthoringSession{
-      std::make_shared<State>(State{.editing = editing, .targets = std::move(*targetsRes)})};
+  Result<ListMembershipAuthoringSession> ListMembershipAuthoringSession::begin(LibraryEditing const editing,
+                                                                               std::span<TrackId const> const trackIds,
+                                                                               rt::LibrarySnapshot const& snapshot)
+  {
+    return State::fromBinding(editing, editing.library().bindTrackTargets(trackIds, snapshot));
   }
 
   ListMembershipAuthoringSession::ListMembershipAuthoringSession(std::shared_ptr<State> statePtr)
