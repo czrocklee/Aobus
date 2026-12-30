@@ -40,6 +40,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/TrackRow.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryPaths.h>
 
@@ -163,7 +164,7 @@ namespace ao::rt::test
           orderedListBuilder.name("Ordered List").description("Pinned songs").orderTrackIds().add(trackId);
           auto listWriter = write.lists();
           orderedListId = ao::test::requireValue(listWriter.create(orderedListBuilder));
-          filteredListBuilder.name("Filtered List").parentId(orderedListId).filter("@artist = \"An Artist\"");
+          filteredListBuilder.name("Filtered List").parentId(orderedListId).filter("$artist = \"An Artist\"");
           filteredListId = ao::test::requireValue(listWriter.create(filteredListBuilder));
           return {};
         }));
@@ -434,7 +435,7 @@ namespace ao::rt::test
     CHECK(filteredIt->parentId != kInvalidListId);
     CHECK(filteredIt->parentId == seeded.orderedListId);
     CHECK(filteredIt->name == "Filtered List");
-    CHECK(filteredIt->expression == "@artist = \"An Artist\"");
+    CHECK(filteredIt->expression == "$artist = \"An Artist\"");
 
     auto const optMissingNode = scope.listNode(ListId{999999});
     CHECK_FALSE(optMissingNode);
@@ -451,6 +452,45 @@ namespace ao::rt::test
     CHECK(scope.listOrderTrackIds(seeded.orderedListId) == std::vector<TrackId>{seeded.trackId});
     CHECK(scope.listOrderTrackIds(seeded.filteredListId).empty());
     CHECK(scope.listOrderTrackIds(ListId{999999}).empty());
+  }
+
+  TEST_CASE("LibrarySnapshot - List counts use one revision and keep request order across missing Lists")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const seeded = seedLibrary(tempDir);
+    auto storage = library::test::makeTestMusicLibrary(tempDir.path(), LibraryPaths{tempDir.path()}.databasePath());
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto commands = LibraryCommandsFixture{storage, changes, executor};
+    auto const& library = commands.library();
+    auto const before = library.snapshot();
+    auto const tracks = std::array{seeded.trackId, seeded.otherTrackId, kInvalidTrackId};
+    auto const lists = std::array{
+      seeded.filteredListId,
+      ListId{999999},
+      seeded.orderedListId,
+      seeded.filteredListId,
+      kInvalidListId,
+      kAllTracksListId,
+    };
+    REQUIRE(commands.updateMetadata(std::array{seeded.trackId}, MetadataPatch{.optArtist = "Changed"}));
+
+    auto const saved = before.selectionListCounts(tracks, lists);
+    REQUIRE(saved.size() == lists.size());
+    REQUIRE(saved[0]);
+    CHECK(saved[0]->inParent == 2);
+    CHECK(saved[0]->members == 1);
+    CHECK_FALSE(saved[1]);
+    REQUIRE(saved[2]);
+    CHECK(saved[2]->members == 2);
+    REQUIRE(saved[3]);
+    CHECK(saved[3]->members == 1);
+    CHECK_FALSE(saved[4]);
+    CHECK_FALSE(saved[5]);
+    auto const fresh = library.snapshot().selectionListCounts(tracks, lists);
+    REQUIRE(fresh.front());
+    CHECK(fresh.front()->inParent == 2);
+    CHECK(fresh.front()->members == 0);
   }
 
   TEST_CASE("LibrarySnapshot - caches the committed revision observed at construction")
