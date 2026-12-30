@@ -184,6 +184,7 @@ namespace ao::tui
     void publishFocusMove();
     void afterFocusMove();
     void focusActiveView();
+    PresentationSelectionResult applyPresentation(std::optional<rt::TrackPresetId> optId);
     void syncSelectedPresentation();
     void refreshPresentationNavigation();
     void syncFilter(rt::TrackListViewState const& state, rt::TrackListProjection const& projection);

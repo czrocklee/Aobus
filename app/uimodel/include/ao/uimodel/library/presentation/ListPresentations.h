@@ -78,13 +78,17 @@ namespace ao::uimodel
 
     rt::TrackPresentationSpec presentationForList(ListPresentationContext const& context) const;
 
-    /// Recommends from the list's local expression, or as All Tracks for a virtual or missing list.
-    /// An available, eligible pin for the requested ID still takes precedence.
+    /// Uses an available, eligible pin for the requested ID, otherwise recommendationForList().
     rt::TrackPresentationSpec presentationForList(ListId listId, rt::Library const& library) const;
+
+    /// Ignores the pin and recommends from the local expression, or as All Tracks for a virtual or missing list.
+    rt::TrackPresentationSpec recommendationForList(ListId listId, rt::Library const& library) const;
 
     async::Signal<ListId>& signalChanged() noexcept { return *_changedPtr; }
 
   private:
+    std::optional<rt::TrackPresentationSpec> resolvedPinForList(ListId listId) const;
+
     TrackPresentationCatalog& _catalog;
     Snapshot _presentations{};
     std::shared_ptr<async::Signal<ListId>> _changedPtr{std::make_shared<async::Signal<ListId>>()};

@@ -143,7 +143,7 @@ namespace ao::tui
       {.descriptionId = i18n::TuiMessageId::ShellHelpOutputDevice, .usage = ":output"},
       {.descriptionId = i18n::TuiMessageId::ShellHelpChooseView, .usage = ":views"},
       {.descriptionId = i18n::TuiMessageId::ShellHelpNotifications, .usage = ":notifications"},
-      {.descriptionId = i18n::TuiMessageId::ShellHelpSwitchPresentation, .usage = ":view <id>"},
+      {.descriptionId = i18n::TuiMessageId::ShellHelpSwitchPresentation, .usage = ":view <id|auto>"},
       {
         .optGroupId = i18n::TuiMessageId::KeyGroupApplication,
         .descriptionId = i18n::SharedMessageId::SettingsTitle,

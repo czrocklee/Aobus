@@ -183,6 +183,32 @@ namespace ao::tui::test
     CHECK(shell.inputField().cursor() == 12);
   }
 
+  TEST_CASE("CommandCompletion - the literal auto precedes matching preset names before truncation")
+  {
+    auto const catalog = ao::test::messageCatalog("zh-Hans");
+    auto const custom = std::array{customView(1, "Automatic"), customView(2, "Auto")};
+    auto const context = CommandCompletionContext{.customPresentations = custom};
+    auto const* const draft = GENERATE("view auto", "preset auto", "presentation auto");
+    auto const optLimited = completeDraft(catalog, draft, context, 1);
+    REQUIRE(optLimited);
+    CHECK(insertTexts(*optLimited) == std::vector<std::string>{"auto"});
+
+    auto const optResult = completeDraft(catalog, draft, context);
+    REQUIRE(optResult);
+    REQUIRE(insertTexts(*optResult) == std::vector<std::string>{"auto", "0000000000000002", "0000000000000001"});
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == "自动");
+    CHECK(uimodel::completionDetail(catalog, optResult->items[1].completion.detail) == "Auto");
+  }
+
+  TEST_CASE("CommandCompletion - the localized Auto label and key prefix both insert the literal")
+  {
+    auto const catalog = ao::test::messageCatalog("zh-Hans");
+    auto const* const draft = GENERATE("view 自", "preset au", "presentation   auto ");
+    auto const optResult = completeDraft(catalog, draft);
+    REQUIRE(optResult);
+    CHECK(insertTexts(*optResult) == std::vector<std::string>{"auto"});
+  }
+
   TEST_CASE("CommandCompletion - a localized view prefix offers matching built-in keys")
   {
     constexpr auto kDraft = std::string_view{"PrEsEt 古典：作"};

@@ -83,36 +83,49 @@ namespace ao::uimodel
 
   rt::TrackPresentationSpec ListPresentations::presentationForList(ListPresentationContext const& context) const
   {
-    if (auto const optId = presentationIdForList(context.listId);
-        optId && isTrackPresentationEligibleForList(context.listId, *optId))
+    auto optPin = resolvedPinForList(context.listId);
+    return optPin ? std::move(*optPin) : recommendListPresentation(context, _catalog.builtinPresets());
+  }
+
+  rt::TrackPresentationSpec ListPresentations::presentationForList(ListId const listId,
+                                                                   rt::Library const& library) const
+  {
+    auto optPin = resolvedPinForList(listId);
+    return optPin ? std::move(*optPin) : recommendationForList(listId, library);
+  }
+
+  rt::TrackPresentationSpec ListPresentations::recommendationForList(ListId const listId,
+                                                                     rt::Library const& library) const
+  {
+    if (!rt::isVirtualListId(listId))
     {
-      if (auto const optSpec = _catalog.specForId(*optId); optSpec)
+      if (auto const optNode = library.snapshot().listNode(listId); optNode)
       {
-        return *optSpec;
+        auto const context = ListPresentationContext{
+          .listId = listId,
+          .sourceKind = ListPresentationSourceKind::SavedList,
+          .listExpression = optNode->expression,
+        };
+        return recommendListPresentation(context, _catalog.builtinPresets());
+      }
+    }
+
+    return recommendListPresentation({.listId = listId}, _catalog.builtinPresets());
+  }
+
+  std::optional<rt::TrackPresentationSpec> ListPresentations::resolvedPinForList(ListId const listId) const
+  {
+    if (auto const optId = presentationIdForList(listId); optId && isTrackPresentationEligibleForList(listId, *optId))
+    {
+      if (auto optSpec = _catalog.specForId(*optId); optSpec)
+      {
+        return optSpec;
       }
 
       APP_LOG_DEBUG("ListPresentations: saved presentation id '{}' is unavailable; using recommendation fallback",
                     rt::trackPresetKey(*optId));
     }
 
-    return recommendListPresentation(context, _catalog.builtinPresets());
-  }
-
-  rt::TrackPresentationSpec ListPresentations::presentationForList(ListId const listId,
-                                                                   rt::Library const& library) const
-  {
-    if (!rt::isVirtualListId(listId))
-    {
-      if (auto const optNode = library.snapshot().listNode(listId); optNode)
-      {
-        return presentationForList({
-          .listId = listId,
-          .sourceKind = ListPresentationSourceKind::SavedList,
-          .listExpression = optNode->expression,
-        });
-      }
-    }
-
-    return presentationForList({.listId = listId});
+    return std::nullopt;
   }
 } // namespace ao::uimodel

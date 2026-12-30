@@ -14,6 +14,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -24,6 +25,8 @@
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/WorkspaceSnapshot.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
@@ -238,6 +241,60 @@ namespace ao::tui::test
     CHECK(presentations.snapshot().at(rt::kAllTracksListId) == rt::TrackPresetId{rt::BuiltinPreset::Albums});
   }
 
+  TEST_CASE("LibraryController - Auto unpins a filtered playlist without changing membership or manual order")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto const first = fixture.addTrack({.title = "Keep A", .tags = {"session"}});
+    auto const second = fixture.addTrack({.title = "Keep B", .tags = {"session"}});
+    auto const hidden = fixture.addTrack({.title = "Omit", .tags = {"session"}});
+    fixture.addTrack("Keep C");
+    auto& runtime = fixture.runtime();
+    auto& commands = fixture.runtimeOwnerPtr->libraryCommands();
+    auto const listId = ao::test::requireValue(rt::test::runRuntimeTask(
+      runtime, commands.createListAsync(rt::ListDraft{.name = "Session", .expression = "#session"})));
+    fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Songs);
+    fixture.listPresentations.setPresentationIdForList(listId, rt::BuiltinPreset::ListOrder);
+    auto controller = fixture.makeController();
+    REQUIRE(controller.openList(listId));
+    auto const viewId = controller.activeViewId();
+    auto const members = ao::test::requireValue(runtime.views().listSourceTrackIds(viewId));
+    auto const binding = ao::test::requireValue(runtime.library().bindListOrder(listId, members));
+    REQUIRE(rt::test::runRuntimeTask(runtime, commands.moveListOrderAsync(binding, {second}, first)));
+    rt::test::settleRuntimeCallbacks(runtime);
+    auto const ranked = std::vector{second, first, hidden};
+    REQUIRE(runtime.library().snapshot().listOrderTrackIds(listId) == ranked);
+    controller.setFilterDraft({.text = "Keep"});
+    REQUIRE(controller.applyFilter());
+    auto const filter = runtime.views().trackListState(viewId).filterExpression;
+    REQUIRE(controller.tracks().size() == 2);
+    REQUIRE(controller.focusedTrackId() == second);
+    controller.toggleFocusedMark();
+    controller.moveTrackSelection(1);
+    REQUIRE(controller.focusedTrackId() == first);
+    auto changes = std::vector<rt::TrackPresetId>{};
+    auto const sub = fixture.listPresentations.signalChanged().connect(
+      [&](ListId /*listId*/) { changes.push_back(controller.activePresentation().presetId); });
+
+    REQUIRE(controller.setPresentationKey("auto") == "View: Auto");
+
+    CHECK(controller.activeViewId() == viewId);
+    CHECK(controller.currentListId() == listId);
+    CHECK(controller.activePresentation().isPreset(rt::BuiltinPreset::Tagging));
+    CHECK(changes == std::vector<rt::TrackPresetId>{rt::BuiltinPreset::Tagging});
+    CHECK_FALSE(fixture.listPresentations.presentationIdForList(listId));
+    CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) ==
+          rt::TrackPresetId{rt::BuiltinPreset::Songs});
+    CHECK(runtime.views().trackListState(viewId).filterExpression == filter);
+    CHECK(controller.filterDraft() == "Keep");
+    REQUIRE(controller.tracks().size() == 2);
+    CHECK(controller.selectedTrack() == 0);
+    CHECK(controller.focusedTrackId() == first);
+    CHECK(controller.markedIds() == std::unordered_set{second});
+    CHECK(runtime.views().trackListState(viewId).selection == std::vector{second});
+    CHECK(ao::test::requireValue(runtime.views().listSourceTrackIds(viewId)) == ranked);
+    CHECK(runtime.library().snapshot().listOrderTrackIds(listId) == ranked);
+  }
+
   TEST_CASE("LibraryController - failed presentation selection does not change the list preference")
   {
     auto const fixture = LibraryControllerFixture{};
@@ -291,6 +348,9 @@ namespace ao::tui::test
     CHECK(staleRes.error().severity == rt::NotificationSeverity::Warning);
     CHECK(staleRes.error().message ==
           i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryPresentationViewChanged));
+    auto const staleAutoRes = controller.setPresentationKey("auto");
+    REQUIRE_FALSE(staleAutoRes);
+    CHECK(staleAutoRes.error().message == staleRes.error().message);
 
     CHECK(controller.activeViewId() == savedViewId);
     CHECK(controller.currentListId() == listId);
