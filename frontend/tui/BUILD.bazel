@@ -564,6 +564,7 @@ cc_test(
         "test/library/LibraryCreditsCacheTest.cpp",
         "test/library/LibraryScanControllerTest.cpp",
         "test/library/LibraryTrackRowsTest.cpp",
+        "test/library/PlaylistNavigationTest.cpp",
         "test/list/ListAuthoringControllerDeleteTest.cpp",
         "test/list/ListAuthoringControllerTest.cpp",
         "test/list/ListChooserRowsTest.cpp",

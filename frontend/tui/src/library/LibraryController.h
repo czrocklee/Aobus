@@ -20,6 +20,7 @@
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
+#include <ao/rt/ViewState.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -31,6 +32,7 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -41,11 +43,11 @@ namespace ao::rt
 {
   class Library;
   class TrackListProjection;
+  class TrackSourceCache;
   class ViewService;
   class WorkspaceService;
   struct NavigationRequest;
   struct NowPlayingInfo;
-  struct TrackListViewState;
 } // namespace ao::rt
 
 namespace ao::uimodel
@@ -155,6 +157,8 @@ namespace ao::tui
     std::vector<rt::TrackField> sortableTrackColumns() const;
     Result<> sortByColumn(std::string_view columnId);
     Result<bool> openList(ListId id);
+    /// Opens the unfiltered Playlist, marking the surviving targets and focusing the first in capture order.
+    Result<> openPlaylist(rt::TrackSourceCache& sources, ListId listId, std::span<TrackId const> trackIds);
     ListChooserRows const& chooserRows() const noexcept { return _chooserRows; }
     std::int32_t selectedList() const noexcept { return _selectedList; }
     void selectListRow(std::int32_t index);
@@ -210,6 +214,15 @@ namespace ao::tui
     void recoverWorkspaceView(bool tryKeepCurrentView = true);
     Error formatNavigationFailedError(Error const& error) const;
     Result<> syncRevealView(rt::ViewId viewId);
+    void recoverFailedReveal(rt::ViewId previousView, rt::ViewId destination);
+    struct PreparedView final
+    {
+      rt::TrackListViewState state{};
+      TrackItemsSnapshot rows{};
+    };
+
+    Result<PreparedView> prepareView(rt::ViewId viewId);
+    void installView(PreparedView view);
     Result<> attachView(rt::ViewId viewId);
     Result<bool> attachActiveWorkspaceView();
     rt::TrackPresentationSpec presentationForList(ListId listId) const;

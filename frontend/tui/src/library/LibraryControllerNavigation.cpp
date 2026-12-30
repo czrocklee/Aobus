@@ -17,19 +17,29 @@
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/WorkspaceSnapshot.h>
+#include <ao/rt/WritableTagList.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/source/TrackSource.h>
+#include <ao/rt/source/TrackSourceCache.h>
+#include <ao/rt/source/TrackSourceLease.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
+#include <ao/uimodel/library/track/ListMembershipChoices.h>
 #include <ao/uimodel/library/track/TrackNavigation.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace ao::tui
 {
@@ -170,13 +180,7 @@ namespace ao::tui
 
     if (auto const res = syncRevealView(*targetRes); !res)
     {
-      if (*targetRes != previousActiveView && _workspace.snapshot().activeViewId == *targetRes &&
-          _workspace.canGoBack())
-      {
-        std::ignore = _workspace.goBack();
-      }
-
-      recoverWorkspaceView();
+      recoverFailedReveal(previousActiveView, *targetRes);
       return makeFailure(formatNavigationFailedError(res.error()));
     }
 
@@ -275,6 +279,101 @@ namespace ao::tui
     return true;
   }
 
+  Result<> LibraryController::openPlaylist(rt::TrackSourceCache& sources,
+                                           ListId const listId,
+                                           std::span<TrackId const> const trackIds)
+  {
+    auto const sourceRes = sources.acquire(listId);
+    auto const snapshot = _library.snapshot();
+
+    if (snapshot.revision() != _library.changes().appliedRevision())
+    {
+      return makeFailure(
+        Error::Code::ResourceBusy, chromeText(_textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain));
+    }
+
+    auto const optList = snapshot.listNode(listId);
+
+    if (!optList || !rt::writableTagForListExpression(optList->expression) || !sourceRes ||
+        sources.sourceError(*sourceRes))
+    {
+      return makeFailure(
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::ListOrderListUnavailable));
+    }
+
+    auto const member = [&](TrackId const id) { return sourceRes->source().indexOf(id).has_value(); };
+
+    if (std::ranges::none_of(trackIds, member))
+    {
+      return makeFailure(Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::NoMatchingTracks));
+    }
+
+    auto destination = PreparedView{};
+    auto survivors = std::vector<TrackId>{};
+    std::int32_t focus = 0;
+    auto const prepare = [&](rt::ViewId const id) -> Result<>
+    {
+      auto viewRes = prepareView(id);
+
+      if (!viewRes)
+      {
+        return makeFailure(viewRes.error());
+      }
+
+      destination = std::move(*viewRes);
+      auto const& rows = destination.rows;
+
+      if (rows.matchesProjection)
+      {
+        auto const visible = [&](TrackId const trackId) { return rows.projectionPtr->indexOf(trackId).has_value(); };
+        survivors = trackIds | std::views::filter(visible) | std::ranges::to<std::vector>();
+      }
+      else
+      {
+        auto const visible = std::unordered_set<TrackId>{rows.trackIds.begin(), rows.trackIds.end()};
+        std::ranges::copy_if(
+          trackIds, std::back_inserter(survivors), [&](TrackId const trackId) { return visible.contains(trackId); });
+      }
+
+      if (survivors.empty())
+      {
+        return makeFailure(Error::Code::NotFound, chromeText(_textCatalog, i18n::SharedMessageId::NoMatchingTracks));
+      }
+
+      focus = static_cast<std::int32_t>(std::ranges::find(rows.trackIds, survivors.front()) - rows.trackIds.begin());
+
+      // A new predicate can still match every selected track without being a Playlist.
+      if (auto const current = _library.snapshot(); current.revision() != snapshot.revision())
+      {
+        if (auto const optCurrent = current.listNode(listId);
+            !optCurrent || optCurrent->expression != optList->expression || optCurrent->parentId != optList->parentId ||
+            !uimodel::isSelectionInListScope(current, listId, survivors))
+        {
+          return makeFailure(
+            Error::Code::ResourceBusy, chromeText(_textCatalog, i18n::SharedMessageId::LibraryBusyTryAgain));
+        }
+      }
+
+      return {};
+    };
+
+    if (auto const res = _workspace.navigateToList(listId, presentationForList(listId), prepare); !res)
+    {
+      return makeFailure(res.error());
+    }
+
+    installView(std::move(destination));
+    clearMarkState();
+    _selectedTrack = focus;
+    _markedIds.reserve(survivors.size());
+    _markedIds.insert(survivors.begin(), survivors.end());
+    _navigation.clearSearch();
+    _navigation.reveal(listId);
+    revealActiveList();
+    publishSelection();
+    return {};
+  }
+
   void LibraryController::selectListRow(std::int32_t const index)
   {
     _selectedList = std::clamp(index, 0, std::max(0, static_cast<std::int32_t>(_chooserRows.entries().size()) - 1));
@@ -354,34 +453,26 @@ namespace ao::tui
     return {};
   }
 
+  void LibraryController::recoverFailedReveal(rt::ViewId const previousView, rt::ViewId const destination)
+  {
+    if (destination != previousView && _workspace.snapshot().activeViewId == destination && _workspace.canGoBack())
+    {
+      std::ignore = _workspace.goBack();
+    }
+
+    recoverWorkspaceView();
+  }
+
   Result<> LibraryController::navigateToList(ListId const listId)
   {
-    auto navigationRes = Result<rt::ViewId>{};
-    auto const presentation = rt::NavigationPresentation{
-      .mode = rt::NavigationPresentationMode::NewViewDefault,
-      .spec = presentationForList(listId),
-    };
-
-    if (listId == rt::kAllTracksListId)
-    {
-      navigationRes = _workspace.navigate({.target = rt::GlobalViewKind::AllTracks, .optPresentation = presentation});
-    }
-    else
-    {
-      navigationRes = _workspace.navigate({.target = listId, .optPresentation = presentation});
-    }
+    auto const navigationRes = _workspace.navigateToList(listId, presentationForList(listId), {});
 
     if (!navigationRes)
     {
       return makeFailure(navigationRes.error());
     }
 
-    if (auto const attachedRes = attachView(*navigationRes); !attachedRes)
-    {
-      return makeFailure(attachedRes.error());
-    }
-
-    return {};
+    return attachView(*navigationRes);
   }
 
   Result<> LibraryController::navigateFromActiveView(rt::NavigationRequest const& request, TrackId const target)
