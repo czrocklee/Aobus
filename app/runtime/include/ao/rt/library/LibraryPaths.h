@@ -8,6 +8,11 @@
 #include <cstdint>
 #include <filesystem>
 
+namespace ao::library
+{
+  class MusicLibrary;
+}
+
 namespace ao::rt
 {
   enum class LibraryDatabaseMarker : std::uint8_t
@@ -18,6 +23,10 @@ namespace ao::rt
 
   /// Allows missing directories, but rejects dangling links and non-directory ancestors without creating anything.
   Result<> validateLibraryDirectory(std::filesystem::path directory);
+
+  /// Rejects directories and open library storage, then checks the replacement name for audio extensions.
+  /// The parent must exist. Keep the working directory and path bindings stable through replacement.
+  Result<> validateLibraryExportDestination(library::MusicLibrary const& library, std::filesystem::path const& path);
 
   /// Inspects the database directory without creating it. A nonempty data file is a marker, not proof of a schema.
   Result<LibraryDatabaseMarker> inspectLibraryDatabase(std::filesystem::path const& databasePath);

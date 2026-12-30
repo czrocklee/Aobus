@@ -33,6 +33,7 @@
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibraryImportPlan.h>
+#include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/LibraryTaskEvents.h>
 #include <ao/rt/library/LibraryTransfer.h>
@@ -1125,7 +1126,7 @@ namespace ao::rt::test
       SKIP("the current process bypasses directory write restrictions");
     }
 
-    REQUIRE(libraryFixture.library().validateExportDestination(target));
+    REQUIRE(validateLibraryExportDestination(libraryFixture.library(), target));
     auto const controlRes = runQueuedTask(runtime, executor, jobs.exportLibraryAsync(target, ExportMode::Full));
     REQUIRE_FALSE(controlRes);
     CHECK(controlRes.error().code == Error::Code::IoError);

@@ -26,6 +26,7 @@
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/utility/AtomicFile.h>
 #include <ao/utility/FileAccessPath.h>
@@ -704,7 +705,7 @@ namespace ao::rt
                                                    ExportMode mode,
                                                    std::stop_token const& stopToken) const
   {
-    if (auto res = ml.validateExportDestination(path); !res)
+    if (auto res = validateLibraryExportDestination(ml, path); !res)
     {
       return res;
     }

@@ -926,20 +926,32 @@ library:
     CHECK_FALSE(fs::exists(missingDirectory));
   }
 
-  TEST_CASE("CLI - YAML and cover exports refuse the open database without a success receipt")
+  TEST_CASE("CLI - YAML and cover exports refuse the open database and scanned audio without a success receipt")
   {
     auto const fixture = CliFixture{};
-    fixture.copyAudio("with_cover.flac", "cover.flac");
+    fixture.copyAudio("with_cover.flac", "song.FlAc");
     fixture.initializeAndScan();
     auto const listing = fixture.run({"-Ojson", "lib", "resource", "list"});
     REQUIRE(listing.status == 0);
     auto const data = rt::LibraryPaths{fixture.root()}.databasePath() / "data.mdb";
-    auto const before = ao::test::readFile(data);
-    REQUIRE_FALSE(before.empty());
+    auto const song = fixture.root() / "song.FlAc";
+    auto const dataBefore = ao::test::readFile(data);
+    auto const songBefore = ao::test::readFile(song);
+    REQUIRE_FALSE(dataBefore.empty());
+    REQUIRE_FALSE(songBefore.empty());
+    auto const targets = std::array{
+      std::pair{data, "open library file"},
+      std::pair{song, "must not use an audio extension"},
+      std::pair{fixture.root() / "missing-parent" / "song.FlAc", "Export directory does not exist"},
+    };
 
     SECTION("YAML")
     {
-      checkDomainFailure(fixture.run({"-Ojson", "lib", "export", data.string()}), "open library file");
+      for (auto const& [target, diagnostic] : targets)
+      {
+        CAPTURE(target);
+        checkDomainFailure(fixture.run({"-Ojson", "lib", "export", target.string()}), diagnostic);
+      }
     }
 
     SECTION("cover")
@@ -950,9 +962,13 @@ library:
       auto const id = yaml::scalarView(resource["id"]);
       auto const coverCache = rt::coverCacheDirectory(fixture.cacheDirectory());
       REQUIRE_FALSE(fs::exists(coverCache));
-      checkDomainFailure(
-        fixture.run({"-Ojson", "lib", "resource", "export", id, "-o", data.string()}), "open library file");
-      CHECK_FALSE(fs::exists(coverCache));
+
+      for (auto const& [target, diagnostic] : targets)
+      {
+        CAPTURE(target);
+        checkDomainFailure(fixture.run({"-Ojson", "lib", "resource", "export", id, "-o", target.string()}), diagnostic);
+        REQUIRE_FALSE(fs::exists(coverCache));
+      }
 
       auto const other = fixture.root() / "data.mdb";
       std::ofstream{other} << "old cover";
@@ -962,7 +978,8 @@ library:
       CHECK(fs::is_directory(coverCache));
     }
 
-    CHECK((ao::test::readFile(data) == before));
+    CHECK((ao::test::readFile(data) == dataBefore));
+    CHECK((ao::test::readFile(song) == songBefore));
     auto const reopened = fixture.run({"-Ojson", "lib", "resource", "list"});
     REQUIRE(reopened.status == 0);
     CHECK(reopened.out == listing.out);
