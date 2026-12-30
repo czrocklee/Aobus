@@ -27,7 +27,7 @@ Export replaces an existing backup. If the filename is a symbolic link, export r
 
 - **GTK desktop:** Choose **File → Export Library Data…**, pick an export mode (**Delta**, **Metadata**, **Full**, or **Lists only**), choose **Next**, and save a `.yaml` file. Wait for **Library exported successfully**.
 - **Windows desktop:** Choose **More → Export Library Data…** in Modern mode or **File → Export Library Data…** in Classic mode, pick an export mode, choose **Next**, and save a `.yaml` file.
-- **CLI:** Check the library ID with `lib show` before replacing your only backup. Export refuses a missing library, but a different initialized library, even an empty one, can replace the file.
+- **CLI:** Check both paths and the library ID with `lib show` before replacing your only backup. For a [custom database](use-cli.md#run-common-cli-workflows), repeat `--database` on every command. Export refuses a missing library, but a different initialized library, even an empty one, can replace the file.
 
   ```bash
   aobus -C /music lib show
@@ -53,6 +53,8 @@ Follow the [pre-rename checks](manage-library.md#before-renaming-files) to backf
 - **Restore** replaces the backup's scope (**library tracks and Lists** for Full, Metadata, and Delta; **Lists** for Lists only).
 
 ### Preview and apply from the CLI
+
+The examples use the default database. For a [custom database](use-cli.md#run-common-cli-workflows), repeat `--database` on every command, from initialization through verification. Before previewing, check both paths and the target library ID with `lib show`.
 
 Both preview and import require an existing library. For a **new** destination, run `aobus -C /target init` first. This creates an empty library without scanning the music folder. If you expected existing edits, check the target path instead of creating a replacement.
 

@@ -5,13 +5,22 @@ Initialize, scan, inspect, query, export, and update an Aobus library from a she
 ## Run common CLI workflows
 
 1. **Select the music root:** Pass `-C <path>` (`--root <path>`) on each command, or export `AOBUS_ROOT` once for your shell session. When neither is set, `aobus` uses the current working directory.
-2. **Initialize a new library.** Preview the selected root first:
+
+   The database defaults to `.aobus/library` inside the music folder. If you keep it elsewhere, pass `--database` on **every command**, including `init` and `scan`. Use an absolute path if you change working directories. For example, to check an existing library:
+
+   ```bash
+   aobus -C /music --database "/data/My Library" -O json lib show
+   ```
+
+   Check both paths and the library ID before scanning. The same database can open with a different music folder, making tracks appear missing. The revision tells you whether that library has changed, not which library you opened.
+
+2. **Initialize a new library.** Preview the selected location first:
 
    ```bash
    aobus -C /music init --dry-run
    ```
 
-   If you see `Would initialize library.` but expected an existing library, check `-C` or `AOBUS_ROOT`. For a new library, create empty storage without scanning the folder and inspect the result:
+   If you see `Would initialize library.` but expected an existing library, check `-C` or `AOBUS_ROOT` and any `--database` override. For a new library, create empty storage without scanning the folder and inspect the result:
 
    ```bash
    aobus -C /music init

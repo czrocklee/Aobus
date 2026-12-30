@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 NIX_PATCHES = (
     "config/vcpkg/ports/cli11/dotted-option-selection.patch",
     "config/vcpkg/ports/cli11/reject-empty-attached.patch",
+    "config/vcpkg/ports/cli11/disable-vector-escape.patch",
     "config/vcpkg/ports/ryml/escape-scalar-nul.patch",
     "config/vcpkg/ports/ryml/limit-alias-expansion.patch",
     "config/vcpkg/ports/ftxui/consecutive-escape-sequences.patch",

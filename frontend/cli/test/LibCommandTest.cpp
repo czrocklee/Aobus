@@ -3,11 +3,13 @@
 
 #include "cli/test/CliTestSupport.h"
 #include "library/testing/MusicLibraryTestSupport.h"
+#include "library/testing/TrackTestSupport.h"
 #include "runtime/resource/ResourceByteDiskCache.h"
 #include "testing/FilesystemTestSupport.h"
 #include "testing/TestFixtureSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/library/FileManifestBuilder.h>
+#include <ao/library/MetadataLayout.h>
 #include <ao/lmdb/Database.h>
 #include <ao/lmdb/Environment.h>
 #include <ao/lmdb/Transaction.h>
@@ -15,6 +17,7 @@
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/ByteView.h>
 #include <ao/utility/FileAllocation.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
 #include <ao/yaml/RymlAdapter.h>
@@ -23,10 +26,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-
-#ifndef _WIN32
-#include "library/testing/TrackTestSupport.h"
-#endif
 
 #include <array>
 #include <chrono>
@@ -60,6 +59,103 @@ namespace ao::cli::test
       REQUIRE(sheet.good());
     }
   } // namespace
+
+  TEST_CASE("CLI - lib show distinguishes databases at the same revision and reports committed changes")
+  {
+    auto const fixture = CliFixture{};
+    fixture.initialize();
+    auto const initial = fixture.run({"-Ojson", "lib", "show"});
+    REQUIRE(initial.status == 0);
+    auto const first = parseYaml(initial.out);
+    auto const original = first.rootref();
+    REQUIRE(original.has_child("libraryRevision"));
+    CHECK(yaml::scalarView(original["libraryRevision"]) == "0");
+    CHECK(yaml::scalarView(original["databasePath"]) ==
+          utility::pathToUtf8(rt::LibraryPaths{fixture.root()}.databasePath()));
+
+    auto const other = ao::test::TempDir{};
+    auto const database = other.path() / "Second Library";
+    auto const path = utility::pathToUtf8(database);
+    auto const preview = fixture.run({"--database", path, "init", "--dry-run"});
+    REQUIRE(preview.status == 0);
+    CHECK(preview.out == "Would initialize library.\n");
+    REQUIRE_FALSE(fs::exists(database));
+    REQUIRE(fixture.run({"--database", path, "init"}).status == 0);
+    auto const selected = fixture.run({"--database", path, "-Oyaml", "lib", "show"});
+    REQUIRE(selected.status == 0);
+    auto const second = parseYaml(selected.out);
+    auto const custom = second.rootref();
+    CHECK(yaml::scalarView(custom["musicRoot"]) == utility::pathToUtf8(fixture.root()));
+    CHECK(yaml::scalarView(custom["databasePath"]) == path);
+    CHECK(yaml::scalarView(custom["libraryId"]) != yaml::scalarView(original["libraryId"]));
+    CHECK(yaml::scalarView(custom["libraryVersion"]) == std::to_string(library::kLibraryVersion));
+    CHECK(yaml::scalarView(custom["libraryRevision"]) == "0");
+    CHECK_FALSE(custom["libraryRevision"].is_val_quoted());
+
+    REQUIRE(fixture.run({"--database", path, "list", "create", "--name", "New"}).status == 0);
+    auto const changed = fixture.run({"--database", path, "-Ojson", "lib", "show"});
+    REQUIRE(changed.status == 0);
+    auto const updated = parseYaml(changed.out);
+    CHECK(yaml::scalarView(updated.rootref()["libraryId"]) == yaml::scalarView(custom["libraryId"]));
+    CHECK(yaml::scalarView(updated.rootref()["libraryRevision"]) == "1");
+    CHECK(yaml::scalarView(updated.rootref()["libraryVersion"]) == yaml::scalarView(custom["libraryVersion"]));
+    CHECK(fixture.run({"-Ojson", "lib", "show"}).out == initial.out);
+
+    auto const plain = fixture.run({"--database", path, "lib", "show"});
+    REQUIRE(plain.status == 0);
+    CHECK(contains(plain.out, "Music root: " + utility::quoteDiagnosticPath(fixture.root()) + '\n'));
+    CHECK(contains(plain.out, "Database path: " + utility::quoteDiagnosticPath(database) + '\n'));
+    CHECK(contains(plain.out, "Library revision: 1\n"));
+
+    auto const plainDump = fixture.run({"--database", path, "lib", "dump", "--meta"});
+    REQUIRE(plainDump.status == 0);
+    CHECK(contains(plainDump.out, "Library ID:"));
+    CHECK(contains(plainDump.out, "Library Version:"));
+    CHECK(contains(plainDump.out, "Flags:"));
+    CHECK(contains(plainDump.out, "Created:"));
+    CHECK_FALSE(contains(plainDump.out, "Music root:"));
+    CHECK_FALSE(contains(plainDump.out, "Database path:"));
+    CHECK_FALSE(contains(plainDump.out, "Library revision:"));
+
+    auto const dump = fixture.run({"--database", path, "-Ojson", "lib", "dump", "--meta"});
+    REQUIRE(dump.status == 0);
+    auto const meta = parseYaml(dump.out);
+    CHECK(meta.rootref()["meta"].num_children() == 4);
+
+    for (auto const field : std::array<ryml::csubstr, 4>{"libraryId", "libraryVersion", "flags", "createdTime"})
+    {
+      REQUIRE(meta.rootref()["meta"].has_child(field));
+      REQUIRE(custom.has_child(field));
+      CHECK(yaml::scalarView(meta.rootref()["meta"][field]) == yaml::scalarView(custom[field]));
+    }
+  }
+
+#ifndef _WIN32
+  TEST_CASE("CLI - database selection and reporting follow a directory link before resolving its parent")
+  {
+    auto const fixture = CliFixture{};
+    auto const& root = fixture.root();
+    auto const child = root / "actual" / "child";
+    REQUIRE(fs::create_directories(child));
+    auto const link = ao::test::SymlinkFixture{child, root / "link", ao::test::SymlinkType::Directory};
+    auto const path = (root / "link/./../db").string();
+    REQUIRE(fixture.run({"--database", path, "init"}).status == 0);
+    REQUIRE_FALSE(fs::exists(root / "db"));
+    auto const database = root / "actual/db";
+    auto const data = database / "data.mdb";
+    REQUIRE(fs::is_regular_file(data));
+    auto const result = fixture.run({"--database", path, "-Ojson", "lib", "show"});
+    REQUIRE(result.status == 0);
+    auto const info = parseYaml(result.out);
+    auto const displayed = utility::pathFromUtf8(yaml::scalarView(info.rootref()["databasePath"]));
+    CHECK(displayed == root / "link/../db");
+    CHECK(fs::equivalent(displayed, database));
+    auto const dataBefore = ao::test::readFile(data);
+    REQUIRE_FALSE(dataBefore.empty());
+    checkDomainFailure(fixture.run({"--database", path, "lib", "export", data.string()}), "open library file");
+    CHECK((ao::test::readFile(data) == dataBefore));
+  }
+#endif
 
   TEST_CASE("CLI - commands at the wrong root leave a backup intact until explicit initialization")
   {
@@ -819,6 +915,15 @@ library:
     checkDomainFailure(fixture.run({"lib", "relink", "--from", absolute, "--to", "../new.flac", "--dry-run"}),
                        "invalid library URI '../new.flac'");
     CHECK(fs::is_empty(fixture.root()));
+  }
+
+  TEST_CASE("CLI - doubled brackets in fingerprint and relink URIs select the literal manifest row")
+  {
+    auto const fixture = CliFixture{};
+    fixture.addTrack(library::test::makeEmptyTrackSpec("[[aabb]]"));
+    checkDomainFailure(fixture.run({"lib", "fingerprint", "--verify", "[[aabb]]"}), "with a recorded mtime");
+    checkDomainFailure(
+      fixture.run({"lib", "relink", "--from", "[[aabb]]", "--to=[[ccdd]]"}), "new file is not unresolved: [[ccdd]]");
   }
 
   TEST_CASE("CLI - lib relink rejects invalid bindings")

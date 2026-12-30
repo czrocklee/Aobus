@@ -33,6 +33,7 @@ namespace ao::cli
   struct CliOptions final
   {
     std::filesystem::path root{"."};
+    std::optional<std::filesystem::path> optDatabasePath{};
   };
 
   // Confined to the CLI invocation thread. Composition-root shutdown is

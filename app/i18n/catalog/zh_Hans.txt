@@ -9,7 +9,7 @@ zh_Hans:table {
     tui_startup_scan_library { "现在扫描音乐库吗？也可以稍后运行 :scan。[y/N]" }
     tui_startup_terminal_required { "启动确认需要通过交互式终端进行输入和输出。" }
     tui_startup_missing_schema { "未在 {database} 中找到 Aobus 音乐库的数据结构。\n要创建空音乐库，请先切换到音乐文件夹 {root}，再运行以下命令：\n{command}\n重新打开 TUI 后，可运行 :scan 为音乐建立索引。" }
-    tui_startup_missing_custom_schema { "未在 {database} 中找到 Aobus 音乐库的数据结构。\n要打开已有的音乐库，请检查 --database 指定的路径。\nCLI 只能在默认数据库路径创建音乐库。\n要在其他位置创建音乐库，请指定一个未使用的目录，并在 TUI 中确认创建。" }
+    tui_startup_missing_custom_schema { "未在 {database} 中找到 Aobus 音乐库的数据结构。\n要打开已有的音乐库，请检查 --database 指定的路径。\n要创建新的音乐库，请指定一个未使用的目录，并在 TUI 中确认创建。" }
     track_field_recording_date { "录音日期" }
     track_sort_recording_year { "录音年份" }
     track_credits_heading { "制作人员" }

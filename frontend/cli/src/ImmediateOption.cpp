@@ -38,6 +38,22 @@ namespace ao::cli
     throw error;
   }
 
+  void checkRequiredValue(CLI::App const& app, std::string const& option, std::string_view value)
+  {
+    auto const name = value.substr(0, value.find('='));
+    auto const selector = name == "--database" || name == "--root" || value.starts_with("-C");
+    auto const windowsName = value.substr(0, value.find(':'));
+    auto const windowsSelector = app.get_allow_windows_style_options() &&
+                                 (windowsName == "/database" || windowsName == "/root" || windowsName == "/C");
+
+    // The path checks diagnose all leading dashes, including attached paths, with a './' hint.
+    if (windowsSelector || (selector && option != "--root" && option != "--database"))
+    {
+      throwArgumentMismatch(CLI::ArgumentMismatch{option + " requires a value before the library selector; use " +
+                                                  option + "=VALUE for literal text"});
+    }
+  }
+
   void bindBooleanFlagChecks(CLI::App& app,
                              std::vector<std::string> const& remaining,
                              std::span<std::string const> original)

@@ -69,20 +69,20 @@ Deleting either cache tree alters no library record. A cover lookup can delete o
 
 ## Per-library locations
 
-| Location                                      | Frontend                     | Purpose                                                                                          | Override                                                   |
-| --------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `<root>/.aobus/library/`                      | GTK, TUI, WinUI, AppKit, CLI | LMDB music-library database ([library database](../library/storage/database.md))                 | TUI `--database <path>`; CLI `-C`/`--root` or `AOBUS_ROOT` |
-| `<root>/.aobus/library/workspace.yaml`        | GTK and WinUI                | `workspace` session group                                                                        | None                                                       |
-| `<root>/.aobus/library/appkit-workspace.yaml` | AppKit                       | `workspace`, `playback-session`, and `trackView.presentations` groups in one file                | Follows selected `<root>`                                  |
-| `<root>/.aobus/gtk_layout.yaml`               | GTK                          | Per-library `trackView.columnLayouts` (pixels) and `trackView.presentations`                     | None                                                       |
-| `<root>/.aobus/tui_layout.yaml`               | TUI                          | Per-library `trackView.columnLayouts` (cells), `trackView.presentations`, `navigation`, `panels` | None (independent of `--config`)                           |
-| `<root>/.aobus/winui_layout.yaml`             | WinUI                        | Per-library `trackView.columnLayouts` (pixels) and `trackView.presentations`                     | None                                                       |
-| `<root>/.aobus/tui-workspace.yaml`            | TUI                          | Default `workspace` and `playback-session` groups                                                | TUI `--config <path>`                                      |
-| `<root>/.aobus/logs/`                         | TUI                          | TUI operational logs                                                                             | Follows selected `<root>`                                  |
+| Location                                      | Frontend                     | Purpose                                                                                          | Override                         |
+| --------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `<root>/.aobus/library/`                      | GTK, TUI, WinUI, AppKit, CLI | LMDB music-library database ([library database](../library/storage/database.md))                 | TUI and CLI `--database <path>`  |
+| `<root>/.aobus/library/workspace.yaml`        | GTK and WinUI                | `workspace` session group                                                                        | None                             |
+| `<root>/.aobus/library/appkit-workspace.yaml` | AppKit                       | `workspace`, `playback-session`, and `trackView.presentations` groups in one file                | Follows selected `<root>`        |
+| `<root>/.aobus/gtk_layout.yaml`               | GTK                          | Per-library `trackView.columnLayouts` (pixels) and `trackView.presentations`                     | None                             |
+| `<root>/.aobus/tui_layout.yaml`               | TUI                          | Per-library `trackView.columnLayouts` (cells), `trackView.presentations`, `navigation`, `panels` | None (independent of `--config`) |
+| `<root>/.aobus/winui_layout.yaml`             | WinUI                        | Per-library `trackView.columnLayouts` (pixels) and `trackView.presentations`                     | None                             |
+| `<root>/.aobus/tui-workspace.yaml`            | TUI                          | Default `workspace` and `playback-session` groups                                                | TUI `--config <path>`            |
+| `<root>/.aobus/logs/`                         | TUI                          | TUI operational logs                                                                             | Follows selected `<root>`        |
 
 ## CLI and interchange files
 
-CLI resolves `<root>` from `-C`/`--root`, then `AOBUS_ROOT`, then the current working directory, opens `<root>/.aobus/library/`, and neither reads nor writes interactive workspace, playback, preference, or presentation files.
+The [CLI global options](../cli/command.md#global-options) select the music root and database directory independently. The CLI neither reads nor writes interactive workspace, playback, preference, or presentation files.
 
 [Library YAML](../library/format/yaml.md) import and export files use caller-chosen paths and are interchange documents rather than managed state ([library YAML transfer](../../system/library/yaml-transfer.md)). Repository build trees and SDK caches are development-only paths ([build guide](../../development/build.md), [Windows development](../../development/windows.md)).
 

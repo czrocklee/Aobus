@@ -21,6 +21,7 @@ namespace ao::cli
   std::optional<std::string_view> attachedOptionValue(std::vector<std::string> const& remaining,
                                                       std::span<std::string const> original);
   [[noreturn]] void throwArgumentMismatch(CLI::ArgumentMismatch error);
+  void checkRequiredValue(CLI::App const& app, std::string const& option, std::string_view value);
   void bindBooleanFlagChecks(CLI::App& app,
                              std::vector<std::string> const& remaining,
                              std::span<std::string const> original);

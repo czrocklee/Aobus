@@ -12,6 +12,7 @@ let
   cli11Patches = [
     ./config/vcpkg/ports/cli11/dotted-option-selection.patch
     ./config/vcpkg/ports/cli11/reject-empty-attached.patch
+    ./config/vcpkg/ports/cli11/disable-vector-escape.patch
   ];
   rapidyamlPatches = [
     ./config/vcpkg/ports/ryml/escape-scalar-nul.patch

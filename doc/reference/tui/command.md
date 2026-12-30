@@ -29,7 +29,9 @@ Selecting `kitty`, `blocks`, or `off` in Settings or on the command line bypasse
 
 A nonempty `NO_COLOR` environment variable (including `0`) selects monochrome mode without changing the cover renderer. `kitty` displays a grayscale image, `blocks` uses shaded characters in the terminal's default colors, and `off` still hides covers. In `blocks` mode, brighter pixels use denser characters, so the image looks inverted on a light background. The saved preference and system media artwork are unaffected. Unset `NO_COLOR` or leave it empty for normal color output.
 
-The TUI normalizes all three paths to absolute paths. Relative overrides resolve against the working directory, not the music folder. `--database` and `--config` are independent.
+Omit `--library`, `--database` or `--config` to use its default. Each rejects an empty value, whether passed separately or attached with `=`. The TUI resolves relative paths against the working directory, not the music folder, and normalizes all three to absolute paths. Brackets are literal: `--database '[[aabb]]'` selects `[[aabb]]`, not `[ab]`.
+
+`--database` and `--config` are independent. Use a dedicated database directory. LMDB can overwrite an unrelated file named [`lock.mdb`](../library/storage/database.md#environment) even if opening the database fails.
 
 If the database or `data.mdb` is missing, or `data.mdb` is empty, the TUI shows the music folder and database paths and asks before creating a library, even with explicit paths. Only `y` or `yes` (ASCII case-insensitive) followed by `Enter` confirms. Any other complete answer exits without writing.
 
@@ -37,7 +39,15 @@ The TUI checks paths without writing, but the prompt does not guarantee that cre
 
 Confirmation requires terminal output and interactive input. On POSIX, redirected standard input uses `/dev/tty` instead. If the creation prompt cannot be shown or input ends before a complete answer, the TUI exits nonzero without creating the library. After creation, a separate prompt offers the first `:scan`. End of input (`Ctrl+D` on an empty line on POSIX) at this second prompt skips the scan and opens the library.
 
-For noninteractive setup, run `aobus -C /music init` to create an empty library at the default database path. Run `aobus -C /music scan` afterward to index the music. Recovery depends on the database location:
+For noninteractive setup, run `aobus -C /music init` and then `aobus -C /music scan` to use the default database. For a [custom database](../cli/command.md#global-options), pass the same paths to both commands and the TUI:
+
+```sh
+aobus -C /music --database /data/db init
+aobus -C /music --database /data/db scan
+aobus-tui --library /music --database /data/db
+```
+
+Use direct absolute paths without `..` for both directories. On POSIX the TUI collapses `..` before following links, while the CLI follows links first. Recovery depends on the database location:
 
 - **Default database:** If the TUI reports a missing library schema and suggests `init`, enter the music folder it shows, run `aobus -C . init`, then reopen the TUI. Run `:scan` when you want to index the music. On Windows, use an [ordinary drive path](../cli/command.md#global-options) for the working directory.
 - **Custom database:** Check `--database`. If initialization failed, fix the error and retry. Choose a fresh path only if the retry reports a missing schema. A writer conflict alone does not require a new database.

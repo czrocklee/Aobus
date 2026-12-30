@@ -3,6 +3,7 @@
 
 #include "cli/test/CliTestSupport.h"
 #include "library/testing/TrackTestSupport.h"
+#include "testing/FilesystemTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/yaml/RymlAdapter.h>
 
@@ -259,6 +260,23 @@ namespace ao::cli::test
     REQUIRE_FALSE(std::filesystem::exists(fixture.root() / ".aobus"));
     checkDomainFailure(fixture.run({"track", "create", "track.flac"}), "no existing library");
     CHECK_FALSE(std::filesystem::exists(fixture.root() / ".aobus"));
+  }
+
+  TEST_CASE("CLI - track create follows the literal doubled-bracket link to the requested recording")
+  {
+    auto const fixture = CliFixture{};
+    fixture.initialize();
+    fixture.copyAudio("basic_metadata.flac", "wanted.flac");
+    fixture.copyAudio("hires.flac", "other.flac");
+    auto const& root = fixture.root();
+    auto const wanted = ao::test::SymlinkFixture{root / "wanted.flac", root / "[[aabb]]", ao::test::SymlinkType::File};
+    auto const other = ao::test::SymlinkFixture{root / "other.flac", root / "[ab]", ao::test::SymlinkType::File};
+
+    auto const result = fixture.run({"-Ojson", "track", "create", "[[aabb]]"});
+    REQUIRE(result.status == 0);
+    auto const tree = parseYaml(result.out);
+    CHECK(yaml::scalarView(tree.rootref()["uri"]) == "wanted.flac");
+    CHECK(contains(fixture.run({"track", "show"}).out, "Test Title"));
   }
 
   TEST_CASE("CLI - track create imports one file")

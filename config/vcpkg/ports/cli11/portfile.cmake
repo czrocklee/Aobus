@@ -13,6 +13,7 @@ vcpkg_from_github(
         revert-1012-pkgconfig.diff
         dotted-option-selection.patch
         reject-empty-attached.patch
+        disable-vector-escape.patch
 )
 
 vcpkg_cmake_configure(

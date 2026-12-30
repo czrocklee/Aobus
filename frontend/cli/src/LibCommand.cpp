@@ -36,6 +36,7 @@
 #include <ao/rt/library/ScanPlan.h>
 #include <ao/utility/AtomicFile.h>
 #include <ao/utility/ByteView.h>
+#include <ao/utility/FilesystemInspection.h>
 #include <ao/utility/Hash128.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/Sha256.h>
@@ -57,6 +58,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -69,6 +71,17 @@ namespace ao::cli
     std::uint64_t libraryVersion = 0;
     std::string flags{};
     std::string createdTime{};
+  };
+
+  struct LibraryShowDto final
+  {
+    std::string libraryId{};
+    std::uint64_t libraryVersion = 0;
+    std::string flags{};
+    std::string createdTime{};
+    std::string musicRoot{};
+    std::string databasePath{};
+    std::uint64_t libraryRevision = 0;
   };
 
   struct LibraryExportDto final
@@ -139,15 +152,63 @@ namespace ao::cli
       std::println(os, "Created:      {}", formatTimestamp(header.createdTime));
     }
 
+    std::filesystem::path absoluteLibraryPath(std::filesystem::path const& path)
+    {
+      auto ec = std::error_code{};
+      auto absolute = std::filesystem::absolute(path, ec);
+
+      if (ec)
+      {
+        throwCommandError(
+          Error::Code::IoError, "cannot resolve {}: {}", utility::quoteDiagnosticPath(path), ec.message());
+      }
+
+      auto const dot = std::filesystem::path{"."};
+
+      if (!std::ranges::contains(absolute, dot))
+      {
+        return absolute;
+      }
+
+      // Lexical normalization would also collapse link/.. before the filesystem follows the link.
+      auto display = absolute.root_path();
+
+      for (auto const& component : absolute.relative_path())
+      {
+        if (component != dot)
+        {
+          display /= component;
+        }
+      }
+
+      return display;
+    }
+
     void printMetadata(library::MusicLibrary const& ml, CliIo& io)
     {
+      auto const root = absoluteLibraryPath(ml.rootPath());
+      auto const database = absoluteLibraryPath(ml.databasePath());
+      auto const revision = ml.libraryRevision(ml.readTransaction());
+
       if (io.format == OutputFormat::Plain)
       {
         printMetadataPlain(ml, io.out);
+        std::println(io.out, "Music root: {}", utility::quoteDiagnosticPath(root));
+        std::println(io.out, "Database path: {}", utility::quoteDiagnosticPath(database));
+        std::println(io.out, "Library revision: {}", revision);
         return;
       }
 
-      io.emitDocument(toLibraryMetadataDto(ml));
+      auto const meta = toLibraryMetadataDto(ml);
+      io.emitDocument(LibraryShowDto{
+        .libraryId = meta.libraryId,
+        .libraryVersion = meta.libraryVersion,
+        .flags = meta.flags,
+        .createdTime = meta.createdTime,
+        .musicRoot = utility::pathToUtf8(root),
+        .databasePath = utility::pathToUtf8(database),
+        .libraryRevision = revision,
+      });
     }
 
     void printLibraryExport(CliIo& io, std::string const& path, std::string const& modeStr)
@@ -945,7 +1006,7 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput,
                           "missing manifest row has no audio signature: {}. Confirm the original audio independently; "
                           "a new fingerprint cannot prove it is the same file. Restore its original path under the "
-                          "same music root.\n"
+                          "same music root. Repeat any -C and --database options on every command.\n"
                           "Scan only if the entry is marked Missing or its size or modification time is stale or "
                           "unknown. Otherwise skip to backfill. Before scanning the whole library, restore all pending "
                           "moves or keep the other moved files outside the root. Review `aobus scan --dry-run` before "
@@ -1642,8 +1703,8 @@ namespace ao::cli
       ->callback([&cli] { verifyLibrary(cli.musicLibrary(), cli.io()); });
 
     auto* relinkCmd = lib->add_subcommand("relink", "List or apply explicit file relinks");
-    auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path");
-    auto const* relinkTo = relinkCmd->add_option("--to", "new file URI or path");
+    auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path")->disable_vector_escape();
+    auto const* relinkTo = relinkCmd->add_option("--to", "new file URI or path")->disable_vector_escape();
     auto const* relinkDryRun = addDryRunFlag(*relinkCmd);
     relinkCmd->callback(
       [&cli, relinkFrom, relinkTo, relinkDryRun]
@@ -1672,6 +1733,7 @@ namespace ao::cli
       addBooleanFlag(*fingerprintCmd, "--verbose", "print --pending fingerprint progress to stderr");
     auto const* fingerprintVerify =
       fingerprintCmd->add_option("--verify", "verify one manifest audio identity by root-relative URI")
+        ->disable_vector_escape()
         ->type_name("URI");
     auto const* fingerprintConfirm =
       fingerprintCmd->add_option("--confirm", "adopt the observed identity using a token from --verify")
@@ -1711,14 +1773,16 @@ namespace ao::cli
       });
 
     auto* exportCmd = lib->add_subcommand("export", "Export library to YAML");
-    auto const* exportPath = exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->required();
+    auto const* exportPath =
+      exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->disable_vector_escape()->required();
     auto const* exportMode =
       exportCmd->add_option("-m,--mode", "Export mode (delta, metadata, full, list-only)")->default_val("full");
     exportCmd->callback([&cli, exportPath, exportMode]
                         { exportLib(cli, exportPath->as<std::string>(), exportMode->as<std::string>()); });
 
     auto* importCmd = lib->add_subcommand("import", "Import library from YAML");
-    auto const* importPath = importCmd->add_option("input,-i,--input", "Input YAML file path")->required();
+    auto const* importPath =
+      importCmd->add_option("input,-i,--input", "Input YAML file path")->disable_vector_escape()->required();
     auto const* importMode = importCmd->add_option("-m,--mode", "Import mode (restore, merge)")->default_val("merge");
     auto const* importDryRun = addDryRunFlag(*importCmd);
     auto const* importConfirmRestore =
@@ -1769,7 +1833,8 @@ namespace ao::cli
 
     auto* resourceExport = resource->add_subcommand("export", "Export a resource to a file");
     auto const* resourceExportId = resourceExport->add_option("id", "resource id")->required();
-    auto const* resourceExportPath = resourceExport->add_option("-o,--output-file", "output file path")->required();
+    auto const* resourceExportPath =
+      resourceExport->add_option("-o,--output-file", "output file path")->disable_vector_escape()->required();
     resourceExport->callback(
       [&cli, resourceExportId, resourceExportPath]
       {
