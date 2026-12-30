@@ -26,7 +26,9 @@ If you omit `--library`, the TUI uses the current directory, even if you set `AO
 
 Track rows show the library's recorded file status: `?` for a missing file or `!` for a file error. A scan warning or failure alone does not add `!`. Focus the track and press `Shift+D` to see the explanation in **Detail**. If you scrolled down, press `k` to return to **Metadata**. After restoring a missing file, run `:scan` to update its status.
 
-In saved Lists using **Manual Order**, rearrange tracks with `Alt+Up`, `Alt+Down`, `Alt+Home`, `Alt+End`, or `:order up|down|top|bottom|reset` (reselect **Manual Order** via `p` to clear a blocking column sort; see [Organize music with Lists and Playlists](organize-with-lists.md)). Create, edit, or delete Lists with `:list new`, `:list edit`, and `:list delete`.
+In saved Lists using **Manual Order**, rearrange tracks with `Alt+Up`, `Alt+Down`, `Alt+Home`, `Alt+End`, or `:order up|down|top|bottom|reset` (reselect **Manual Order** via `p` to clear a blocking column sort; see [Organize music with Lists and Playlists](organize-with-lists.md)).
+
+Run `:list new` for a blank List or `:playlist new` for a [tag-backed Playlist](organize-with-lists.md#create-a-tag-backed-playlist). In the **Lists** sidebar or chooser, highlight the parent and press `Shift+N` or `Shift+P`, respectively, outside search. If the key is already bound, run the command from the sidebar. In the chooser, open the parent first, or close the chooser and select **Based on** in the editor. Edit or delete either with `:list edit` or `:list delete`.
 
 ## Filter and run commands
 
@@ -50,6 +52,7 @@ Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/
 ```
 
 - Type `:view`, a space, then the start of a key or a name from **Views**. Matches with the same name show distinct keys. Choose a row with `Up`/`Down`, press `Tab` to insert its key, then `Enter` to switch views.
+- Run `:view auto` to unpin the presentation and use the recommendation for the current List, even with a Quick Filter active.
 - `:sort` takes a stable column ID (case-insensitive) rather than a localized column header; pressing `Enter` on `:sort` alone opens eligible column completions (`Tab` inserts, `Enter` runs).
 - `:scan` runs an eager scan that indexes audio identity immediately; `:scan cancel` requests cancellation without reporting an error or queuing a follow-up scan.
 - Common commands include `:lists`, `:detail`, `:quality`, `:output`, `:views`, `:notifications`, `:settings`, `:edit`, `:tags`, `:current`, `:back`, `:forward`, and `:quit`.
@@ -62,9 +65,10 @@ To start from what you're listening to instead, press `g` then lowercase `w` or 
 
 ## Select and edit tracks
 
-Track Properties, Credits, and quick tags edit marked tracks, or the focused track if none are marked. Check the [target shown in the editor](../reference/tui/command.md#quick-tag-popover-and-track-properties-editor-keys) before saving, especially after moving away from a marked row.
+Track Properties, Credits, quick tags, and Playlist membership commands use marked tracks, or the focused track if none are marked. Check the [target shown in the editor](../reference/tui/command.md#quick-tag-popover-and-track-properties-editor-keys) before saving, especially after moving away from a marked row.
 
 - `m` toggles the mark on the focused row; `v` starts or confirms a visual range (`Escape` cancels); `Shift+A` marks all rows in the view; `u` clears all marks (`Enter` still plays the focused row).
+- **[Playlist membership](organize-with-lists.md#add-and-remove-playlist-tracks):** Run `:playlist add` to choose or create a Playlist. In the active Playlist, `:playlist remove` also forgets the selected tracks’ saved positions.
 - **Quick tags (`t` or `:tags`):** Type to filter or create a tag, move with `Up`/`Down`, press `Space` to toggle state, and press `Enter` to apply (`Escape` discards). In narrow rows, `[+]` means add to all selected tracks and `[-]` means remove from all.
 - **Track Properties (`e`, `:edit`, or `:properties`):**
   - `Tab`/`Shift+Tab` switches among **Metadata**, **Tags**, **Properties**, and multi-track **Tracks** pages (except while the Credits child editor is open, where `Tab` navigates its controls).

@@ -71,7 +71,8 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `sort <column-id>`  | Sort the active view   |
 
 - **Presentation commands (`presentation`, `preset`, `view`):** Completion matches prefixes of [preset keys](../presentation/track-preset.md) (ASCII case-insensitive) and localized or custom names (Unicode case folding). Matching ignores leading ASCII whitespace in the argument and the name. Each row shows the key and original name. An exact key comes first, then full name matches, then other prefix matches. `Tab` replaces the argument with the highlighted key.
-  - `Enter` on the command alone opens view choices. After a space, `Enter` applies the highlighted view if the argument is empty or you moved the highlight. Otherwise it requires an exact key (a built-in slug or 16 lowercase hex digits for a custom preset), not a name.
+  - `Enter` on the command alone opens view choices. After a space, `Enter` applies the highlighted view if the argument is empty or you moved the highlight. Otherwise it requires an exact key (a built-in slug, 16 lowercase hex digits for a custom preset, or `auto`), not a name.
+  - `:view auto`, `:preset auto`, and `:presentation auto` apply the recommendation for the underlying List, even with a Quick Filter active. The TUI clears the List's pin only after applying the recommendation successfully. The literal `auto` takes precedence over a custom preset named **Auto**; use its hex key to select that preset.
   - The TUI reports invalid, unknown, or unavailable keys without changing the view, workspace history, or saved preference. On All Tracks, `list-order` (`Manual Order`) appears in completion but is unavailable.
 - **Sort command (`sort`):** Accepts a visible sortable [track-field id](../library/model/track-field.md) (such as `title` or `display-track-number`, not localized labels or sort-field ids; `display-track-number` and `track-number` record their own column and direction arrow). The parser ASCII-lowercases `sort` arguments without Unicode case folding; completion matches ASCII-insensitive id prefixes or Unicode-caseless header prefixes and inserts the stable id. `Enter` on bare `:sort` opens column choices without sorting. When choosing a column, `Enter` uses a typed eligible id unless `Up`, `Down`, `PageUp`, `PageDown`, or a click moved the highlight; `Tab` inserts the highlighted completion and keeps the palette open. Repeating the active column id reverses sort direction; unknown/hidden ids warn without sorting.
 
@@ -109,6 +110,9 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `edit`, `properties`                     | Open the `Track Properties` editor over the selection                                          |
 | `tags`                                   | Open the quick tag popover over the selection                                                  |
 | `list new`                               | Open the Saved-List editor for a new List under the target List (or root when on `All Tracks`) |
+| `playlist new`                           | Open the Playlist template under the same parent as `list new` (no arguments)                  |
+| `playlist add`                           | Choose a Playlist or create one for the selected tracks                                        |
+| `playlist remove`                        | Confirm removal of the selected tracks from the active writable Playlist                       |
 | `list from-filter`                       | Open a new List seeded from the active source's committed Quick Filter                         |
 | `list edit`                              | Open the Saved-List editor for the target List (refuses `All Tracks`)                          |
 | `list delete`                            | Preview and confirm deletion of the target List (refuses `All Tracks`)                         |
@@ -123,11 +127,11 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `settings`, `config`                     | Open global TUI Settings                                                                       |
 | `quit`                                   | Request normal checkpoint-and-stop exit                                                        |
 
-`list new`, `list edit`, and `list delete` target the docked Lists cursor while the Lists pane has focus, and otherwise target the active List.
+`list new`, `playlist new`, `list edit`, and `list delete` target the highlighted row when the Lists pane has focus and the active List otherwise.
 
 `list from-filter` takes no arguments. Apply a valid, nonempty Quick Filter first. It can match zero tracks. The [List editor](#saved-list-editor-keys) starts with the applied expression, not the search text or a pending edit. **Based on** starts at the active saved List or **All Tracks**, regardless of which row is highlighted.
 
-Outside search in the Lists pane or chooser, `N` opens a blank List under the highlighted row and `f` runs `list from-filter`. Existing key bindings take precedence over `N` and `f`. In the docked pane, `tui.library.editProperties` (`e` by default) edits the focused List and `Delete` starts its deletion.
+Outside search in the Lists pane or chooser, `N` starts a blank List and `P` starts a Playlist under the highlighted row. `f` runs `list from-filter`. Existing bindings take precedence over `N`, `P`, and `f`. In the docked pane, `tui.library.editProperties` (`e` by default) edits the focused List and `Delete` starts its deletion.
 
 ## Keyboard bindings
 
@@ -242,9 +246,23 @@ In multi-track edits, erasing typed text withdraws that field's replacement so e
 ### Saved-List editor keys
 
 - `Up`/`Down` move between **Name**, **Description**, **Expression**, and **Based on**. `Enter` advances to the next field.
+- In the Playlist template, **Membership Tag** replaces **Expression**. It follows **Name** until edited. Enter a literal tag name with at least one graphic character, not query syntax.
 - In **Expression**, press `Ctrl+N` to request suggestions. While suggestions are open, `Up`/`Down` select one, `Enter` accepts it, and `Escape` dismisses the popup.
 - On **Based on**, use `Left`/`Right` or click the arrows to choose **All Tracks** or a saved List. You cannot choose the List being edited or its descendants. The preview updates immediately and includes filters from all ancestors.
-- `Ctrl+S` rechecks the draft and saves it. A new List opens with **Auto**. Editing an existing List leaves you in the current view. `Escape` closes the editor, asking before discarding changes.
+- `Ctrl+S` rechecks the draft and saves it. `playlist new` opens the saved List in **Manual Order**. `list new` and `list from-filter` open it with **Auto**, even for a single tag. Editing preserves the presentation preference and leaves you in the current view. `Escape` closes the editor, asking before discarding changes.
+
+### Playlist membership keys
+
+`:playlist add` and `:playlist remove` capture marked tracks in view order, or the focused track if none are marked. A writable Playlist is any saved List whose local filter is one positive tag.
+
+- **Choose:** Use `Up`/`Down` or `j`/`k` to inspect the tag and membership of the selection (**None**, **Partial**, **All**). Only tracks within the parent List count. If any fall outside it, nothing is added. An invalid parent filter makes the target unavailable instead.
+- **Add:** `Enter` or a single click on an eligible row adds the tracks immediately. If other Lists use the tag or the row is too narrow to show any of the tag name, review the tag and press `Enter` to confirm. `N` or the last row opens the [Playlist template](#saved-list-editor-keys) with the active base List as parent.
+- **Confirmation and retry:** If the tag spans several pages, use `Page Up` and `Page Down` or the mouse wheel to inspect it. `Home` and `End` jump to the first and last pages. Confirm with `Enter` when the last page is visible. If the terminal is too small to show the decision, enlarge it and wait for the panel to redraw.
+- **After adding:** The panel distinguishes newly tagged tracks from [current members](../../user/organize-with-lists.md#add-and-remove-playlist-tracks). `Enter` or `Escape` keeps the source view. Lowercase `o` is available only when at least one captured track is a confirmed member. It opens the Playlist unfiltered, marks only captured tracks that remain members and focuses the first in capture order. If a concurrent change prevents verification, you stay in the source view with your marks and history intact. Reusing an open view preserves its presentation and sort. Playback is unchanged.
+- **Remove:** Only available in the active writable Playlist. `Enter` confirms removal of the tag and saved positions in that Playlist. The result distinguishes tracks changed from positions forgotten.
+- **Retry:** When **Retry** appears, `Enter` retries the add or removal with the same tracks and Playlist. `Escape` cancels without deleting a newly created Playlist. If another write deletes the Playlist, changes its name or membership tag, or leaves any captured track missing or out of scope, close the panel and restart the command instead.
+
+Outside clicks do not dismiss the panel. Press `Escape` to cancel. If the panel is too small to submit, enlarge the terminal.
 
 ### Panel search, Lists layouts, and overlays
 

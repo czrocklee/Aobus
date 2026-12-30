@@ -24,6 +24,12 @@ A `TrackSource` exposes a unique ordered `TrackId` sequence (`size()`, `trackIdA
 - **Expression errors and `orderableTrackIds`:** A saved List whose stored filter fails compilation exposes empty membership and an error naming the failing List (propagating unchanged to valid descendants) without invalidating sibling Lists. `TrackSourceCache::orderableTrackIds(lease)` succeeds only when the source is `Live` with no source error (`InvalidState` otherwise), preventing saved-order commands such as `forgetHiddenListOrderAsync` from wiping ranks against an empty error state.
 - **Ad-hoc filters (`SourceSpec{baseListId, filterExpression}`):** Weak-cached by equal `SourceSpec` while leased (pruning all expired weak entries before creating a new ad-hoc source). Reports its own filter error first, otherwise propagating any base-List source error.
 
+### Checking membership without opening a source
+
+`LibrarySnapshot::selectionListCounts` evaluates only the selected track IDs, using the same read transaction for the List definitions and track records. Each result counts the tracks that pass the parent chain and the subset that also pass the local filter. A missing List or invalid ancestor filter makes that result unavailable, not an empty match. The Playlist chooser uses these counts for nested destinations and `selectionTagCounts` for root Playlists. Neither operation loads a browsing source or subscribes to future changes.
+
+When a user opens a saved List, the cache reads uncached ancestor definitions in one transaction and builds sources parent first. A cache hit needs no new reader.
+
 ### Incremental source evaluation, edit algebra, and reentrancy
 
 `TrackSourceCache` is the runtime's single bound `LibraryChanges` replica: for each revision it applies deletions, raw-order edits, List upserts (rebinding `CachedListSource` shells in place while invalidating deleted List shells and descendants terminally — deleted `ListId`s are never reissued), and track mutations before phase-two observers run.
