@@ -64,6 +64,8 @@ namespace ao::tui
     CreateList,
     CreateListFromFilter,
     CreatePlaylist,
+    AddToPlaylist,
+    RemoveFromPlaylist,
     EditList,
     DeleteList,
     OpenSettings,

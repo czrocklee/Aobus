@@ -152,14 +152,15 @@ namespace ao::tui::test
 
     if (listAuthoringPtr == nullptr)
     {
-      listAuthoringPtr =
-        std::make_unique<ListAuthoringController>(runtime.async(),
-                                                  editing,
-                                                  runtime.sources(),
-                                                  runtime.completion(),
-                                                  runtime.notifications(),
-                                                  ao::test::englishMessageCatalog(),
-                                                  makeListAuthoringOutputs(listPresentations, library));
+      auto listOutputs = makeListAuthoringOutputs(runtime, listPresentations, library, shell);
+      listOutputs.terminalSize = {};
+      listAuthoringPtr = std::make_unique<ListAuthoringController>(runtime.async(),
+                                                                   editing,
+                                                                   runtime.sources(),
+                                                                   runtime.completion(),
+                                                                   runtime.notifications(),
+                                                                   ao::test::englishMessageCatalog(),
+                                                                   std::move(listOutputs));
     }
 
     settingsPtr = std::make_unique<SettingsEditor>(

@@ -11,6 +11,7 @@
 #include "tui/list/SmartListEditor.h"
 #include "tui/test/support/ListAuthoringControllerTestSupport.h"
 #include "tui/test/support/RenderTestSupport.h"
+#include "tui/track/TrackSelection.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -20,6 +21,7 @@
 #include <ao/rt/ListNode.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/VirtualListIds.h>
+#include <ao/rt/WritableTagList.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
@@ -30,15 +32,22 @@
 #include <ao/rt/source/TrackSourceLease.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
+#include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
+#include <ftxui/component/mouse.hpp>
+#include <ftxui/component/screen_interactive.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/screen.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <string>
@@ -51,6 +60,14 @@ namespace ao::tui::test
 {
   namespace
   {
+    ftxui::Event pressAt(ftxui::Screen const& screen, std::string_view const label)
+    {
+      auto const optBox = findTextCells(screen, label);
+      REQUIRE(optBox);
+      return ftxui::Event::Mouse(
+        "", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    }
+
     void typeText(ListAuthoringController& controller, std::string_view const text)
     {
       controller.tryHandleEvent(ftxui::Event::Character(text));
@@ -568,6 +585,190 @@ namespace ao::tui::test
     CHECK(optSaved->name == "Shows");
     CHECK(optSaved->expression == "#live");
     CHECK(fixture.openedLists == (retire ? std::vector<ListId>{} : std::vector{id}));
+  }
+
+  TEST_CASE("ListAuthoringController - buffered Enter moves fields but accepts no popup before paint or after resize")
+  {
+    auto const playlist = GENERATE(false, true);
+    auto const resize = GENERATE(false, true);
+    CAPTURE(playlist, resize);
+    auto fixture = AuthoringFixture{};
+    auto size = ListAuthoringController::TerminalSize{.columns = 80, .rows = 24};
+    auto controller = fixture.makeController([&] { return size; });
+    REQUIRE(
+      (playlist ? controller.tryOpenNewPlaylist(rt::kAllTracksListId) : controller.tryOpenNew(rt::kAllTracksListId)));
+    REQUIRE(controller.activeEditor() != nullptr);
+
+    if (resize)
+    {
+      REQUIRE(renderElement(controller.activeModal(80, 24), 80, 24).text.contains("Name"));
+      size.columns = 90;
+    }
+
+    typeText(controller, "A");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    typeText(controller, "B");
+    auto const draft = controller.activeEditor()->draft();
+    CHECK(draft.name == "A");
+    CHECK(draft.description == "B");
+    CHECK(draft.expression == (playlist ? "#A" : ""));
+
+    if (!playlist)
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      typeText(controller, "$al");
+      REQUIRE(controller.activeEditor()->hasCompletion());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(controller.activeEditor()->draft().expression == "$al");
+      REQUIRE(controller.activeEditor()->hasCompletion());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+    }
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+    REQUIRE(controller.activeEditor()->isConfirmingDiscard());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    REQUIRE(controller.activeEditor() != nullptr);
+    CHECK(controller.activeEditor()->isConfirmingDiscard());
+  }
+
+  TEST_CASE("ListAuthoringController - a clipped Playlist choice must expose its tag before a write")
+  {
+    auto const mouse = GENERATE(false, true);
+    auto const narrow = GENERATE(false, true);
+    auto const tag = GENERATE(std::string{"👩‍💻"},
+                              std::string{"    live"},
+                              std::string{"\u200D👩‍💻"},
+                              std::string{"\x01live"},
+                              std::string{"\u034F   GOOD"});
+    CAPTURE(mouse, narrow, tag);
+    auto fixture = AuthoringFixture{};
+    auto const track = fixture.addTrack({.title = "Song"});
+    auto const expression = rt::serializeTagExpression(tag);
+    fixture.addList("A", expression);
+    auto const size = ListAuthoringController::TerminalSize{.columns = narrow ? 25 : 80, .rows = 24};
+    auto controller = fixture.makeController([&] { return size; });
+    auto const draw = [&]
+    { return renderElement(controller.activeModal(size.columns, size.rows), size.columns, size.rows); };
+    REQUIRE(controller.tryOpenMembership(
+      uimodel::ListMembershipOperation::Add, rt::kAllTracksListId, TrackSelection{.ids = {track}}));
+    auto const chooser = draw();
+    REQUIRE(chooser.text.contains("#1 A"));
+    REQUIRE(chooser.text.contains(expression) == !narrow);
+    REQUIRE(controller.tryHandleEvent(mouse ? pressAt(chooser.screen, "#1 A") : ftxui::Event::Return));
+
+    if (narrow)
+    {
+      REQUIRE_FALSE(controller.hasPendingSubmission());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      REQUIRE_FALSE(controller.hasPendingSubmission());
+      CHECK(fixture.runtime.library().snapshot().selectionTags(std::array{track}).empty());
+      auto const prompt = draw();
+      REQUIRE(prompt.text.contains(expression));
+      CHECK_FALSE(prompt.text.contains("Other Lists"));
+      REQUIRE(controller.tryHandleEvent(mouse ? pressAt(prompt.screen, "Enter Add") : ftxui::Event::Return));
+    }
+
+    REQUIRE(controller.hasPendingSubmission());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    CHECK(fixture.runtime.library().snapshot().selectionTags(std::array{track}) == std::vector{tag});
+  }
+
+  TEST_CASE("ListAuthoringController - resizing a centered chooser invalidates clicks and Enter until repaint",
+            "[concurrency]")
+  {
+    auto const mouse = GENERATE(false, true);
+    auto const [paintColumns, paintRows, inputColumns] =
+      GENERATE(Catch::Generators::table<std::int32_t, std::int32_t, std::int32_t>({
+        {80, 24, 100},
+        {80, 32, 80},
+        {100, 24, 80},
+      }));
+    CAPTURE(mouse, paintColumns, paintRows, inputColumns);
+    auto fixture = AuthoringFixture{};
+    auto const track = fixture.addTrack({.title = "Song"});
+    fixture.addList("Tour", "#live");
+    auto size = ListAuthoringController::TerminalSize{.columns = 80, .rows = 24};
+    auto controller = fixture.makeController([&] { return size; });
+    auto const draw = [&]
+    { return renderElement(controller.activeModal(size.columns, size.rows), size.columns, size.rows); };
+    REQUIRE(controller.tryOpenMembership(
+      uimodel::ListMembershipOperation::Add, rt::kAllTracksListId, TrackSelection{.ids = {track}}));
+    auto const choiceEvent = [&](ftxui::ScreenInteractive& screen)
+    {
+      ftxui::Render(screen, controller.activeModal(size.columns, size.rows));
+      auto event = mouse ? pressAt(screen, "Tour") : ftxui::Event::Return;
+      event.screen_ = &screen;
+      return event;
+    };
+    auto painted = ftxui::ScreenInteractive::FixedSize(paintColumns, paintRows);
+    auto const activate = choiceEvent(painted);
+    size.columns = inputColumns;
+    auto const refreshes = fixture.refreshCount;
+    REQUIRE(controller.tryHandleEvent(activate));
+    CHECK(fixture.refreshCount > refreshes);
+    REQUIRE_FALSE(controller.hasPendingSubmission());
+    size.columns = 80;
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    REQUIRE_FALSE(controller.hasPendingSubmission());
+    CHECK(fixture.runtime.library().snapshot().selectionTags(std::array{track}).empty());
+    auto repainted = ftxui::ScreenInteractive::FixedSize(size.columns, size.rows);
+    REQUIRE(controller.tryHandleEvent(choiceEvent(repainted)));
+    REQUIRE(controller.hasPendingSubmission());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    CHECK(fixture.runtime.library().snapshot().selectionTags(std::array{track}) == std::vector<std::string>{"live"});
+    REQUIRE(draw().text.contains("Open Playlist"));
+    size.rows = 40;
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character('o')));
+    REQUIRE(controller.isActive());
+    REQUIRE(draw().text.contains("Open Playlist"));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character('o')));
+    CHECK_FALSE(controller.isActive());
+  }
+
+  TEST_CASE("ListAuthoringController - create and add requires a fresh editor after resize or shared confirmation")
+  {
+    auto fixture = AuthoringFixture{};
+    auto const track = fixture.addTrack({.title = "Song"});
+    fixture.addList("Tour", "#live");
+    auto size = ListAuthoringController::TerminalSize{.columns = 80, .rows = 24};
+    auto controller = fixture.makeController([&] { return size; });
+    auto const draw = [&]
+    { return renderElement(controller.activeModal(size.columns, size.rows), size.columns, size.rows); };
+    REQUIRE(controller.tryOpenMembership(
+      uimodel::ListMembershipOperation::Add, rt::kAllTracksListId, TrackSelection{.ids = {track}}));
+    REQUIRE(draw().text.contains("Tour"));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character('N')));
+    typeText(controller, "live");
+    auto const oldSave = pressAt(draw().screen, "Ctrl-S");
+    size.rows = 30;
+    REQUIRE(controller.tryHandleEvent(oldSave));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    auto const editor = draw();
+    REQUIRE(editor.text.contains("Membership Tag"));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(draw().text.contains("Other Lists use this tag"));
+
+    SECTION("resize blocks confirmation but not Escape")
+    {
+      size.rows = 24;
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      REQUIRE_FALSE(controller.hasPendingSubmission());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      CHECK(draw().text.contains("Membership Tag"));
+    }
+
+    SECTION("uncovering the editor does not rearm its previous controls")
+    {
+      auto const save = pressAt(editor.screen, "Ctrl-S");
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      REQUIRE(controller.tryHandleEvent(save));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+      REQUIRE(draw().text.contains("Membership Tag"));
+      REQUIRE(controller.tryHandleEvent(save));
+      CHECK(draw().text.contains("Other Lists use this tag"));
+    }
+
+    CHECK(fixture.runtime.library().snapshot().lists().size() == 1);
   }
 
   TEST_CASE("ListAuthoringController - clearing the Playlist tag cannot save an unfiltered List")

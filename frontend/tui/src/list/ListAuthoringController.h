@@ -8,6 +8,7 @@
 #include <ao/async/Task.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/uimodel/library/LibraryEditing.h>
+#include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/node.hpp>
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <vector>
@@ -40,12 +42,14 @@ namespace ao::rt
 {
   class CompletionService;
   class NotificationService;
+  class TextOrderingPolicy;
   class TrackSourceCache;
 }
 
 namespace ao::tui
 {
   class SmartListEditor;
+  struct TrackSelection;
   enum class ListEditorMode : std::uint8_t;
 
   struct ListDeleteConfirmation final
@@ -82,13 +86,21 @@ namespace ao::tui
    * when the runtime preview lands, so no input reaches the workspace between
    * the command and the answer.
    *
-   * A submitted save or deletion outlives the surface that started it, which
+   * A submitted write outlives the surface that started it, which
    * is what lets exit wait for it: @ref hasPendingSubmission stays true until
    * the write settles, whether or not anything is still on screen.
    */
   class ListAuthoringController final
   {
   public:
+    struct TerminalSize final
+    {
+      std::int32_t columns = 0;
+      std::int32_t rows = 0;
+
+      bool operator==(TerminalSize const&) const = default;
+    };
+
     struct Outputs final
     {
       std::function<void()> requestRefresh;
@@ -97,6 +109,9 @@ namespace ao::tui
       /// Runs on successful Playlist creation, even if graceful exit has retired the editor.
       std::function<void(ListId)> pinPlaylistOrder{};
       std::function<void(ListId)> openCreatedList{};
+      std::function<Result<>(ListId, std::span<TrackId const>)> openPlaylist{};
+      std::function<rt::TextOrderingPolicy const*()> textOrderingPolicy{};
+      std::function<TerminalSize()> terminalSize{};
     };
 
     ListAuthoringController(async::Runtime& runtime,
@@ -122,6 +137,10 @@ namespace ao::tui
      */
     bool tryOpenNew(ListId targetListId, std::string expression = {});
     bool tryOpenNewPlaylist(ListId targetListId);
+    bool tryOpenMembership(uimodel::ListMembershipOperation operation, ListId sourceListId, TrackSelection selection);
+    std::string membershipHint(uimodel::ListMembershipOperation operation,
+                               ListId sourceListId,
+                               bool hasSelection) const;
 
     bool tryOpenEdit(ListId targetListId);
 
@@ -144,7 +163,7 @@ namespace ao::tui
     ftxui::Element activeModal(std::int32_t terminalColumns, std::int32_t terminalRows) const;
     /// Whether any authoring surface is on screen and owns input.
     bool isActive() const noexcept;
-    /// Whether a submitted save or deletion is still settling, surface visible or not.
+    /// Whether a submitted write is still settling, surface visible or not.
     bool hasPendingSubmission() const noexcept;
 
     /// Routes @p event to the open surface; reports false when none is open.
@@ -173,6 +192,8 @@ namespace ao::tui
     void serviceRequest();
     void submit();
     void schedulePreview();
+    void handleMembershipEvent(ftxui::Event const& event);
+    void submitMembership(bool confirmed);
     void handleDeleteConfirmationEvent(ftxui::Event const& event);
     /// The bounded entry text of the subtree question: leading names, one
     /// localized count line for the rest, and never more rows than @p entryBudget.

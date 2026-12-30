@@ -27,6 +27,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,8 +45,9 @@ namespace ao::tui::test
     }
   } // namespace
 
-  AuthoringFixture::AuthoringFixture()
-    : sleeperPtr{std::make_unique<rt::test::ControlledSleeper>()}
+  AuthoringFixture::AuthoringFixture(ao::test::TempDir directory)
+    : tempDir{std::move(directory)}
+    , sleeperPtr{std::make_unique<rt::test::ControlledSleeper>()}
     , runtimeOwnerPtr{rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get())}
     , runtime{runtimeOwnerPtr->runtime()}
     , presentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()}
@@ -53,7 +55,8 @@ namespace ao::tui::test
   {
   }
 
-  ListAuthoringController AuthoringFixture::makeController()
+  ListAuthoringController AuthoringFixture::makeController(
+    std::function<ListAuthoringController::TerminalSize()> terminalSize)
   {
     return ListAuthoringController{
       runtime.async(),
@@ -68,6 +71,7 @@ namespace ao::tui::test
         .pinPlaylistOrder = [this](ListId const listId)
         { listPresentations.setPresentationIdForList(listId, rt::BuiltinPreset::ListOrder); },
         .openCreatedList = [this](ListId const listId) { openedLists.push_back(listId); },
+        .terminalSize = std::move(terminalSize),
       }};
   }
 

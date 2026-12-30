@@ -90,6 +90,10 @@ namespace ao::tui::test
     CHECK(requiredCommand(":PlayList NEW").action == CommandAction::CreatePlaylist);
     CHECK_FALSE(parseCommand("playlist"));
     CHECK_FALSE(parseCommand("playlist new extra"));
+    CHECK(requiredCommand(":playlist add").action == CommandAction::AddToPlaylist);
+    CHECK(requiredCommand(":Playlist REMOVE").action == CommandAction::RemoveFromPlaylist);
+    CHECK_FALSE(parseCommand("playlist add extra"));
+    CHECK_FALSE(parseCommand("playlist remove extra"));
     CHECK_FALSE(shortcutActionForCommand(CommandAction::CreatePlaylist));
     CHECK(requiredCommand("list edit").action == CommandAction::EditList);
     CHECK(requiredCommand(":list delete").action == CommandAction::DeleteList);

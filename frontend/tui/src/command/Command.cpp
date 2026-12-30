@@ -498,6 +498,18 @@ namespace ao::tui
         .detail = i18n::SharedMessageId::SmartListNewPlaylistTitle,
         .category = i18n::TuiMessageId::ShellCategoryLibrary,
       },
+      {
+        .alias = "playlist add",
+        .action = CommandAction::AddToPlaylist,
+        .detail = i18n::SharedMessageId::ListAddToPlaylist,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
+      {
+        .alias = "playlist remove",
+        .action = CommandAction::RemoveFromPlaylist,
+        .detail = i18n::SharedMessageId::PlaylistRemove,
+        .category = i18n::TuiMessageId::ShellCategoryLibrary,
+      },
     });
 
     struct CommandKeyAction final

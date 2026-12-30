@@ -5,15 +5,23 @@
 
 #include "tui/library/LibraryController.h"
 #include "tui/list/ListAuthoringController.h"
+#include "tui/shell/ShellInteractionModel.h"
 #include <ao/CoreIds.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 
+#include <ftxui/screen/terminal.hpp>
+
+#include <span>
+
 namespace ao::tui
 {
-  ListAuthoringController::Outputs makeListAuthoringOutputs(uimodel::ListPresentations& presentations,
-                                                            LibraryController& library)
+  ListAuthoringController::Outputs makeListAuthoringOutputs(rt::AppRuntime& runtime,
+                                                            uimodel::ListPresentations& presentations,
+                                                            LibraryController& library,
+                                                            ShellInteractionModel& shell)
   {
     return {
       .requestRefresh = {},
@@ -26,6 +34,25 @@ namespace ao::tui
         {
           APP_LOG_WARN("TUI: failed to open the created List: {}", openRes.error().message);
         }
+      },
+      .openPlaylist =
+        [&runtime, &library, &shell](ListId const listId, std::span<TrackId const> const tracks)
+      {
+        auto openRes = library.openPlaylist(runtime.sources(), listId, tracks);
+
+        if (openRes)
+        {
+          shell.focusTracks();
+        }
+
+        return openRes;
+      },
+      .textOrderingPolicy = [&runtime] { return runtime.textOrderingPolicy(); },
+      .terminalSize =
+        []
+      {
+        auto const size = ftxui::Terminal::Size();
+        return ListAuthoringController::TerminalSize{.columns = size.dimx, .rows = size.dimy};
       },
     };
   }

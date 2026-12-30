@@ -449,14 +449,20 @@ namespace ao::tui::test
     auto const optList = completeDraft(ao::test::englishMessageCatalog(), "list ", CommandCompletionContext{});
 
     REQUIRE(optList);
-    CHECK(insertTexts(*optList) ==
-          std::vector<std::string>{"list new", "list from-filter", "list edit", "list delete", "playlist new"});
+    CHECK(
+      insertTexts(*optList) ==
+      std::vector<std::string>{
+        "list new", "list from-filter", "list edit", "list delete", "playlist new", "playlist add", "playlist remove"});
     CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optList->items.front().completion.detail) ==
           ":list new");
 
     auto const optEdit = completeDraft(ao::test::englishMessageCatalog(), "list e", CommandCompletionContext{});
     REQUIRE(optEdit);
     CHECK(insertTexts(*optEdit) == std::vector<std::string>{"list edit"});
+
+    auto const optPlaylist = completeDraft(ao::test::englishMessageCatalog(), "playlist ");
+    REQUIRE(optPlaylist);
+    CHECK(insertTexts(*optPlaylist) == std::vector<std::string>{"playlist new", "playlist add", "playlist remove"});
   }
 
   TEST_CASE("CommandCompletion - playlist creation keeps the command spelling with a localized label")

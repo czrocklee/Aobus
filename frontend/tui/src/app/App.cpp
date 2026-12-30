@@ -629,7 +629,7 @@ namespace ao::tui
                                          },
                                          completion,
                                          runtime.textOrderingPolicy()};
-    auto listOutputs = makeListAuthoringOutputs(listPresentations, library);
+    auto listOutputs = makeListAuthoringOutputs(runtime, listPresentations, library, shell);
     listOutputs.requestRefresh = requestRefresh;
     listOutputs.notifySubmittedWriteSettled = notifySubmittedWriteSettled;
     auto listAuthoring = ListAuthoringController{runtime.async(),

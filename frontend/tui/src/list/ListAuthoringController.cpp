@@ -33,6 +33,7 @@
 #include <ao/uimodel/library/list/ListAuthoring.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 
+#include <ftxui/component/app.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
 
@@ -143,6 +144,11 @@ namespace ao::tui
     }
   }
 
+  bool ListAuthoringController::State::canOpen() const noexcept
+  {
+    return !retired && !optEditor && !optDeleteConfirmation && !optMembership && !submissionPending;
+  }
+
   void ListAuthoringController::State::cancelPreview()
   {
     ++previewGeneration;
@@ -235,7 +241,6 @@ namespace ao::tui
     cancelPreview();
     optPreviewSource.reset();
     optEditor.reset();
-    requestRefresh();
   }
 
   void ListAuthoringController::State::settleSubmission()
@@ -254,7 +259,7 @@ namespace ao::tui
   {
     expectCallbackExecutor();
 
-    if (retired || optEditor || optDeleteConfirmation || submissionPending)
+    if (!canOpen())
     {
       return false;
     }
@@ -272,7 +277,14 @@ namespace ao::tui
       [completion = &completion](std::string_view const text, std::size_t const cursor)
       { return rt::QueryExpressionCompleter{*completion}.complete(text, cursor); }};
 
-    optEditor.emplace(textCatalog, mode, std::move(baseline), std::move(completionProvider));
+    optRenderedSize.reset();
+    auto& editor = optEditor.emplace(textCatalog, mode, std::move(baseline), std::move(completionProvider));
+
+    if (optMembership)
+    {
+      editor.setPlaylistSelection(optMembership->panel.selectionLabel);
+    }
+
     refreshPreview();
   }
 
@@ -403,7 +415,7 @@ namespace ao::tui
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
 
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
+    if (!state.canOpen())
     {
       return false;
     }
@@ -447,6 +459,13 @@ namespace ao::tui
   ftxui::Element ListAuthoringController::activeModal(std::int32_t const terminalColumns,
                                                       std::int32_t const terminalRows) const
   {
+    _statePtr->optRenderedSize = TerminalSize{.columns = terminalColumns, .rows = terminalRows};
+
+    if (auto const* const panel = _statePtr->activePlaylistPanel(); panel != nullptr)
+    {
+      return panel->render(_statePtr->textCatalog, terminalColumns, terminalRows);
+    }
+
     if (auto const* const editor = activeEditor(); editor != nullptr)
     {
       return editor->renderModal(terminalColumns, terminalRows);
@@ -457,12 +476,13 @@ namespace ao::tui
       return renderDeleteConfirmation(*confirmation, terminalColumns, terminalRows);
     }
 
+    _statePtr->optRenderedSize.reset();
     return nullptr;
   }
 
   bool ListAuthoringController::isActive() const noexcept
   {
-    return _statePtr->optEditor || _statePtr->optDeleteConfirmation;
+    return _statePtr->optEditor || _statePtr->optDeleteConfirmation || _statePtr->activePlaylistPanel() != nullptr;
   }
 
   bool ListAuthoringController::hasPendingSubmission() const noexcept
@@ -474,6 +494,37 @@ namespace ao::tui
   {
     auto& state = *_statePtr;
     state.expectCallbackExecutor();
+
+    if (!isActive())
+    {
+      return false;
+    }
+
+    auto const* panel = state.activePlaylistPanel();
+    auto const editorPopup =
+      state.optEditor && (state.optEditor->hasCompletion() || state.optEditor->isConfirmingDiscard());
+    auto const activation =
+      event.is_mouse() || event == ftxui::Event::CtrlS ||
+      (event == ftxui::Event::Return && (panel != nullptr || state.optDeleteConfirmation || editorPopup)) ||
+      (panel != nullptr && event == ftxui::Event::Character('o')) ||
+      (state.optDeleteConfirmation && event == ftxui::Event::Character(' '));
+
+    // FTXUI samples the paint size after building the component tree. The terminal can resize back before input.
+    if (activation &&
+        ((state.outputs.terminalSize && state.optRenderedSize != state.outputs.terminalSize()) ||
+         (event.screen_ != nullptr &&
+          state.optRenderedSize != TerminalSize{.columns = event.screen_->dimx(), .rows = event.screen_->dimy()})))
+    {
+      state.optRenderedSize.reset();
+      state.requestRefresh();
+      return true;
+    }
+
+    if (panel != nullptr)
+    {
+      handleMembershipEvent(event);
+      return true;
+    }
 
     if (state.optEditor)
     {
@@ -506,6 +557,12 @@ namespace ao::tui
     }
 
     state.optDeleteConfirmation.reset();
+
+    if (!state.submissionPending)
+    {
+      state.optMembership.reset();
+    }
+
     ++state.deleteGeneration;
   }
 
@@ -573,7 +630,11 @@ namespace ao::tui
     switch (auto const request = state.optEditor->takeRequest(); request)
     {
       case ListEditorRequest::None: return;
-      case ListEditorRequest::Close: state.closeEditor(); return;
+      case ListEditorRequest::Close:
+        state.optMembership.reset();
+        state.closeEditor();
+        state.requestRefresh();
+        return;
       case ListEditorRequest::Submit: submit(); return;
       case ListEditorRequest::PreviewChanged: schedulePreview(); return;
       case ListEditorRequest::PreviousParent:
@@ -610,6 +671,12 @@ namespace ao::tui
 
     if (!editor.viewState().canSubmit)
     {
+      return;
+    }
+
+    if (state.optMembership)
+    {
+      submitMembership(false);
       return;
     }
 

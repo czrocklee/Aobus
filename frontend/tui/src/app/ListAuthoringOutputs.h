@@ -5,6 +5,11 @@
 
 #include "tui/list/ListAuthoringController.h"
 
+namespace ao::rt
+{
+  class AppRuntime;
+}
+
 namespace ao::uimodel
 {
   class ListPresentations;
@@ -13,7 +18,10 @@ namespace ao::uimodel
 namespace ao::tui
 {
   class LibraryController;
+  class ShellInteractionModel;
 
-  ListAuthoringController::Outputs makeListAuthoringOutputs(uimodel::ListPresentations& presentations,
-                                                            LibraryController& library);
+  ListAuthoringController::Outputs makeListAuthoringOutputs(rt::AppRuntime& runtime,
+                                                            uimodel::ListPresentations& presentations,
+                                                            LibraryController& library,
+                                                            ShellInteractionModel& shell);
 } // namespace ao::tui
