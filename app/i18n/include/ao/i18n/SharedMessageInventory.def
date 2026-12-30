@@ -378,6 +378,7 @@ AO_I18N_MESSAGE(ListOtherComputedMembership, "gtk_list_other_computed_membership
 AO_I18N_MESSAGE(ListNoMembershipAddTargets, "list_no_membership_add_targets")
 AO_I18N_MESSAGE(ListCreatePlaylist, "gtk_list_create_playlist")
 AO_I18N_MESSAGE(ListAddToPlaylist, "list_add_to_playlist")
+AO_I18N_MESSAGE(PlaylistTagHint, "playlist_tag_hint")
 AO_I18N_MESSAGE(ListMembershipAddTarget, "list_membership_add_target")
 AO_I18N_MESSAGE(ListRemoveFromCurrent, "list_remove_from_current")
 AO_I18N_MESSAGE(ListRemoveComputedUnavailable, "gtk_list_remove_computed_unavailable")

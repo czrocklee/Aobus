@@ -87,6 +87,10 @@ namespace ao::tui::test
     CHECK(requiredCommand(":list new").action == CommandAction::CreateList);
     CHECK(requiredCommand(":list FROM-filter").action == CommandAction::CreateListFromFilter);
     CHECK_FALSE(parseCommand("list from-filter extra"));
+    CHECK(requiredCommand(":PlayList NEW").action == CommandAction::CreatePlaylist);
+    CHECK_FALSE(parseCommand("playlist"));
+    CHECK_FALSE(parseCommand("playlist new extra"));
+    CHECK_FALSE(shortcutActionForCommand(CommandAction::CreatePlaylist));
     CHECK(requiredCommand("list edit").action == CommandAction::EditList);
     CHECK(requiredCommand(":list delete").action == CommandAction::DeleteList);
     CHECK_FALSE(parseCommand(":list"));

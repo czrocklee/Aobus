@@ -49,6 +49,15 @@ namespace ao::utility::test
     CHECK(unicodeVersion[1] == 0);
   }
 
+  TEST_CASE("UnicodeText - graphic characters distinguish a label from whitespace and controls")
+  {
+    CHECK_FALSE(hasUtf8Graphic(""));
+    CHECK_FALSE(hasUtf8Graphic(" \t\n\u00a0\u200b\u3000"));
+    CHECK_FALSE(hasUtf8Graphic("\xff"));
+    CHECK(hasUtf8Graphic("\xff!"));
+    CHECK(hasUtf8Graphic("\u3000夜\u3000"));
+  }
+
   TEST_CASE("UnicodeText - quotes diagnostics without exposing controls or losing malformed bytes")
   {
     CHECK(quoteDiagnosticText("") == R"("")");

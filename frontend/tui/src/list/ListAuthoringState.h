@@ -55,12 +55,13 @@ namespace ao::tui
     /// Takes the editor away, keeping a submitted write's settlement path intact.
     void closeEditor();
     void settleSubmission();
+    bool tryOpenNew(ListEditorMode mode, ListId targetListId, std::string expression);
     void installEditor(ListEditorMode mode, rt::ListDraft baseline);
     /// Reports the terminal result of one submitted save, on the callback executor.
-    void completeSave(bool cancelled, Result<ListId> saveRes, std::exception_ptr unexpected);
+    void completeSave(ListEditorMode mode, bool cancelled, Result<ListId> saveRes, std::exception_ptr unexpected);
     void presentSaveCancelled();
     void presentFailure(std::string diagnostic);
-    void presentSaved(ListId listId);
+    void presentSaved(ListEditorMode mode, ListId listId);
     void presentDeletePreview(Result<rt::DeleteListSubtreeReply> previewRes);
     /// Reports the terminal result of one submitted deletion, on the callback executor.
     void completeDeletion(bool cancelled, Result<rt::DeleteListSubtreeReply> deleteRes, std::exception_ptr unexpected);

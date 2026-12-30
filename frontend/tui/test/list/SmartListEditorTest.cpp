@@ -9,10 +9,12 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/i18n/SharedMessageId.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/WritableTagList.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/list/SmartListEditing.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
@@ -71,10 +73,7 @@ namespace ao::tui::test
 
     void typeText(SmartListEditor& editor, std::string_view const text)
     {
-      for (auto const character : text)
-      {
-        editor.tryHandleEvent(ftxui::Event::Character(character));
-      }
+      editor.tryHandleEvent(ftxui::Event::Character(text));
     }
 
     /// Moves the field focus by @p steps from the first field.
@@ -350,6 +349,55 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("SmartListEditor - a Playlist suggests the name until the membership tag is edited")
+  {
+    auto editor = makeEditor(ListEditorMode::NewPlaylist);
+    CHECK_FALSE(editor.isDirty());
+    typeText(editor, "Road Trip");
+    CHECK(editor.draft().expression == R"(#"Road Trip")");
+    focusField(editor, 2);
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::Home));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlN));
+    CHECK_FALSE(editor.hasCompletion());
+    focusField(editor, 0);
+    typeText(editor, "s");
+    CHECK(editor.draft().expression == R"(#"Road Trips")");
+
+    focusField(editor, 2);
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlU));
+    auto const tag = std::string{R"(#夜 or #"A\B")"};
+    typeText(editor, tag);
+    CHECK_FALSE(editor.hasCompletion());
+    focusField(editor, 0);
+    typeText(editor, " 2026");
+    auto const draft = editor.draft();
+    CHECK(draft.name == "Road Trips 2026");
+    auto const optTag = rt::writableTagForListExpression(draft.expression);
+    REQUIRE(optTag);
+    CHECK(*optTag == tag);
+
+    focusField(editor, 2);
+    auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
+    CHECK(findTextCells(rendered.screen, "New Playlist"));
+    CHECK(findTextCells(rendered.screen, "Membership Tag"));
+    CHECK(findTextCells(rendered.screen, tag));
+    CHECK_FALSE(rendered.text.contains("Ctrl-N"));
+  }
+
+  TEST_CASE("SmartListEditor - a missing Playlist tag keeps the full Spanish prompt at 80 columns")
+  {
+    auto editor = SmartListEditor{ao::test::messageCatalog("es"), ListEditorMode::NewPlaylist, {}};
+    typeText(editor, "Viaje");
+    focusField(editor, 2);
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlU));
+    auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
+    INFO(rendered.text);
+    CHECK(rendered.text.contains("Etiqueta visible para pertenencia"));
+    auto const prompt = rendered.text.find("Elige una etiqueta visible");
+    REQUIRE(prompt != std::string::npos);
+    CHECK(rendered.text.find("reproducción", prompt) != std::string::npos);
+  }
+
   TEST_CASE("SmartListEditor - an unnamed saved parent retains its identity and a readable label")
   {
     auto editor = makeEditor(ListEditorMode::New, rt::ListDraft{.parentId = ListId{7}});
@@ -574,6 +622,7 @@ namespace ao::tui::test
       makeEditor(ListEditorMode::Edit,
                  rt::ListDraft{.parentId = ListId{7}, .listId = ListId{4}, .name = "Roadsongs", .expression = "#live"});
     auto state = validPreviewState();
+    state.localExpression = "#live";
     state.matchCount = 40;
     state.previewStatusText = "Preview: 10 of 40 matches";
     auto tracks = std::vector<std::string>{};
@@ -589,7 +638,7 @@ namespace ao::tui::test
     // not fit 80x24 together, so the sample ends early in an ellipsis while
     // the guidance line and the footer stay visible.
     auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
-    CHECK(findTextCells(rendered.screen, state.previewStatusText));
+    CHECK(findTextCells(rendered.screen, "Preview: 7 of 40 matches"));
     CHECK(findTextCells(rendered.screen, "Track 00"));
     CHECK_FALSE(findTextCells(rendered.screen, "Track 09"));
     CHECK(findTextCells(rendered.screen, "\u2026"));
@@ -597,6 +646,7 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "Ctrl-S Save"));
 
     auto const roomy = renderElement(editor.renderModal(100, 40), 100, 40);
+    CHECK(findTextCells(roomy.screen, state.previewStatusText));
     CHECK(findTextCells(roomy.screen, "Track 09"));
     CHECK_FALSE(findTextCells(roomy.screen, "\u2026"));
   }

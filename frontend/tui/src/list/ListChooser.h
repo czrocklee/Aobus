@@ -25,7 +25,14 @@ namespace ao::tui
 
   inline constexpr std::int32_t kListChooserRows = 14;
 
-  std::int32_t listChooserPaneColumns(i18n::MessageCatalog const& textCatalog,
+  struct ListChooserLayout final
+  {
+    std::int32_t columns;
+    std::int32_t rows;
+    std::vector<std::string> creationHints;
+  };
+
+  ListChooserLayout listChooserLayout(i18n::MessageCatalog const& textCatalog,
                                       std::vector<std::string> const& labels,
                                       KeymapPlan const& keymapPlan,
                                       std::int32_t terminalColumns);
@@ -33,7 +40,7 @@ namespace ao::tui
                                  ListChooserRows const& rows,
                                  std::int32_t selected,
                                  KeymapPlan const& keymapPlan,
-                                 std::int32_t columns,
+                                 ListChooserLayout const& layout,
                                  ListSearch const& search,
                                  std::vector<ListChooserRowHitRegion>& rowHitRegions,
                                  ftxui::Box& viewportBox);

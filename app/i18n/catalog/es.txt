@@ -571,6 +571,8 @@ es:table {
     tui_list_filter_required { "Aplica un filtro rápido válido." }
     tui_list_new_hint { "Nueva" }
     tui_list_from_filter_hint { "De filtro" }
+    tui_list_playlist_hint { "Lista de repr." }
+    playlist_tag_hint { "Las pistas de la lista base con esta etiqueta se incluyen automáticamente." }
     tui_list_search_hint { "/ buscar · Esc borrar" }
     tui_list_search_empty { "Sin coincidencias" }
     list_field_expression { "Expresión de filtro" }

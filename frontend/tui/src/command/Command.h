@@ -63,6 +63,7 @@ namespace ao::tui
     EditTags,
     CreateList,
     CreateListFromFilter,
+    CreatePlaylist,
     EditList,
     DeleteList,
     OpenSettings,

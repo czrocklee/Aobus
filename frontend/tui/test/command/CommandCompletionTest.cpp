@@ -450,13 +450,28 @@ namespace ao::tui::test
 
     REQUIRE(optList);
     CHECK(insertTexts(*optList) ==
-          std::vector<std::string>{"list new", "list from-filter", "list edit", "list delete"});
+          std::vector<std::string>{"list new", "list from-filter", "list edit", "list delete", "playlist new"});
     CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optList->items.front().completion.detail) ==
           ":list new");
 
     auto const optEdit = completeDraft(ao::test::englishMessageCatalog(), "list e", CommandCompletionContext{});
     REQUIRE(optEdit);
     CHECK(insertTexts(*optEdit) == std::vector<std::string>{"list edit"});
+  }
+
+  TEST_CASE("CommandCompletion - playlist creation keeps the command spelling with a localized label")
+  {
+    auto const optPlay = completeDraft(ao::test::englishMessageCatalog(), "pla", {}, 1);
+    REQUIRE(optPlay);
+    CHECK(insertTexts(*optPlay) == std::vector<std::string>{"play"});
+
+    auto const catalog = ao::test::messageCatalog("fr");
+    auto const optPlaylist = completeDraft(catalog, "playlist n");
+    REQUIRE(optPlaylist);
+    REQUIRE(insertTexts(*optPlaylist) == std::vector<std::string>{"playlist new"});
+    auto const& completion = optPlaylist->items.front().completion;
+    CHECK(completion.displayText == "Nouvelle liste de lecture");
+    CHECK(uimodel::completionDetail(catalog, completion.detail) == ":playlist new");
   }
 
   TEST_CASE("CommandCompletion - finds quick tags by command prefix")

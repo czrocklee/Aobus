@@ -16,6 +16,9 @@ namespace ao::utility
   // A nonzero context quotes up to that many bytes on each side of the first invalid byte.
   Result<> validateUtf8(std::string_view text, std::size_t diagnosticContextBytes = 0);
 
+  /// Tests for a Unicode graphic character, ignoring malformed bytes.
+  bool hasUtf8Graphic(std::string_view text) noexcept;
+
   /// Quotes arbitrary bytes as single-line UTF-8, escaping each malformed byte separately.
   std::string quoteDiagnosticText(std::string_view text);
 

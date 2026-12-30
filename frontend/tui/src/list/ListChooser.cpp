@@ -4,6 +4,7 @@
 #include "tui/list/ListChooser.h"
 
 #include "tui/command/Command.h"
+#include "tui/common/AnchoredOverlay.h"
 #include "tui/common/ListSearch.h"
 #include "tui/common/SelectableList.h"
 #include "tui/common/Style.h"
@@ -28,16 +29,18 @@
 
 namespace ao::tui
 {
-  std::int32_t listChooserPaneColumns(i18n::MessageCatalog const& textCatalog,
+  ListChooserLayout listChooserLayout(i18n::MessageCatalog const& textCatalog,
                                       std::vector<std::string> const& labels,
                                       KeymapPlan const& keymapPlan,
                                       std::int32_t const terminalColumns)
   {
+    auto hint = listCreationHint(textCatalog, keymapPlan);
+    auto const hintColumns = cellWidth(hint);
     auto contentColumns = std::max({
       cellWidth(overlayLabel(textCatalog, Overlay::ListChooser)),
       cellWidth(i18n::requiredText(textCatalog, i18n::SharedMessageId::LibraryNoListsFound)),
       cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::ListChooser)),
-      cellWidth(listCreationHint(textCatalog, keymapPlan)),
+      hintColumns,
     });
 
     for (auto const& label : labels)
@@ -45,14 +48,31 @@ namespace ao::tui
       contentColumns = std::max(contentColumns, cellWidth(label));
     }
 
-    return style::popupPanelColumnsForContent(contentColumns, terminalColumns);
+    auto const availableColumns = terminalColumns > 0 ? std::max(1, terminalColumns - kAnchoredOverlayHaloColumns) : 0;
+    auto const columns = style::popupPanelColumnsForContent(contentColumns, availableColumns);
+    auto const bodyColumns = style::popupPanelBodyColumns(columns);
+
+    if (hintColumns > bodyColumns)
+    {
+      hint = listCreationHint(textCatalog, keymapPlan, bodyColumns);
+    }
+
+    constexpr std::int32_t kChromeRows = 5; // Two borders, search, separator, and navigation hints.
+    auto creationHints = wrapCellText(hint, bodyColumns);
+    auto const listRows = std::max(1, static_cast<std::int32_t>(labels.size()));
+    auto const hintRows = std::max(1, static_cast<std::int32_t>(creationHints.size()));
+    return {
+      .columns = columns,
+      .rows = std::min(kListChooserRows, listRows + kChromeRows + hintRows),
+      .creationHints = std::move(creationHints),
+    };
   }
 
   ftxui::Element listChooserPane(i18n::MessageCatalog const& textCatalog,
                                  ListChooserRows const& chooserRows,
                                  std::int32_t const selected,
                                  KeymapPlan const& keymapPlan,
-                                 std::int32_t columns,
+                                 ListChooserLayout const& layout,
                                  ListSearch const& search,
                                  std::vector<ListChooserRowHitRegion>& rowHitRegions,
                                  ftxui::Box& viewportBox)
@@ -60,11 +80,6 @@ namespace ao::tui
     using namespace ftxui;
     auto const& labels = chooserRows.labels();
     auto const& items = chooserRows.entries();
-
-    if (columns <= 0)
-    {
-      columns = listChooserPaneColumns(textCatalog, labels, keymapPlan, 0);
-    }
 
     auto rows = std::vector<SelectableListRow>{};
     rows.reserve(labels.size());
@@ -91,7 +106,16 @@ namespace ao::tui
         {.elementPtr = text(labels[index]) | flex, .selected = selectedRow, .box = &rowHitRegions.back().box});
     }
 
-    auto const creationHint = search.isActive() ? std::string{} : listCreationHint(textCatalog, keymapPlan);
+    auto creationHints = Elements{};
+
+    if (!search.isActive())
+    {
+      for (auto const& line : layout.creationHints)
+      {
+        creationHints.push_back(style::panelBody(style::panelFooterHint(line)));
+      }
+    }
+
     return style::titledPanel(
              overlayLabel(textCatalog, Overlay::ListChooser),
              vbox({
@@ -111,11 +135,11 @@ namespace ao::tui
                    .viewportBox = &viewportBox,
                  })),
                style::panelBody(separator()),
-               creationHint.empty() ? emptyElement() : style::panelBody(style::panelFooterHint(creationHint)),
+               vbox(std::move(creationHints)),
                style::panelBody(style::panelFooterHint(
                  search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::TuiMessageId::ListSearchHint)}
                                    : overlayHint(textCatalog, keymapPlan, Overlay::ListChooser))),
              })) |
-           size(WIDTH, EQUAL, columns);
+           size(WIDTH, EQUAL, layout.columns);
   }
 } // namespace ao::tui

@@ -194,7 +194,7 @@ namespace ao::tui
       input.errorMessage = i18n::requiredText(textCatalog, SharedMessageId::LibraryBusyTryAgain);
       previewRetry = library.changes().onChanged([this](rt::LibraryChangeSet const&) { refreshPreview(); });
     }
-    else
+    else if (editor.mode() != ListEditorMode::NewPlaylist || !draft.expression.empty())
     {
       input.hasPreviewSource = true;
       input.matchCount = sourceRes->source().size();
@@ -248,6 +248,24 @@ namespace ao::tui
     }
   }
 
+  bool ListAuthoringController::State::tryOpenNew(ListEditorMode const mode,
+                                                  ListId const targetListId,
+                                                  std::string expression)
+  {
+    expectCallbackExecutor();
+
+    if (retired || optEditor || optDeleteConfirmation || submissionPending)
+    {
+      return false;
+    }
+
+    auto baseline = rt::ListDraft{};
+    baseline.parentId = uimodel::parentForNewSmartList(targetListId);
+    baseline.expression = std::move(expression);
+    installEditor(mode, std::move(baseline));
+    return true;
+  }
+
   void ListAuthoringController::State::installEditor(ListEditorMode const mode, rt::ListDraft baseline)
   {
     auto completionProvider = SmartListEditor::CompletionProvider{
@@ -258,7 +276,8 @@ namespace ao::tui
     refreshPreview();
   }
 
-  void ListAuthoringController::State::completeSave(bool const cancelled,
+  void ListAuthoringController::State::completeSave(ListEditorMode const mode,
+                                                    bool const cancelled,
                                                     Result<ListId> saveRes,
                                                     std::exception_ptr unexpected)
   {
@@ -271,6 +290,11 @@ namespace ao::tui
     if (unexpected)
     {
       AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List authoring save");
+    }
+
+    if (mode == ListEditorMode::NewPlaylist && !cancelled && saveRes && outputs.pinPlaylistOrder)
+    {
+      outputs.pinPlaylistOrder(*saveRes);
     }
 
     if (retired)
@@ -290,7 +314,7 @@ namespace ao::tui
       return;
     }
 
-    presentSaved(*saveRes);
+    presentSaved(mode, *saveRes);
   }
 
   void ListAuthoringController::State::presentSaveCancelled()
@@ -322,21 +346,14 @@ namespace ao::tui
     post(rt::NotificationSeverity::Error, std::move(diagnostic));
   }
 
-  void ListAuthoringController::State::presentSaved(ListId const listId)
+  void ListAuthoringController::State::presentSaved(ListEditorMode const mode, ListId const listId)
   {
-    // The TUI editor has no presentation picker, so a save never rewrites
-    // the preference map: a new List stays Auto (no map entry) and an edit
-    // keeps whatever preference the List already has, including absence
-    // or a dangling opaque id. The recommendation for a saved Auto List
-    // happens when the view is opened, not in the save path.
-    auto const isNew = optEditor && optEditor->mode() == ListEditorMode::New;
-
     closeEditor();
 
     // A new List is shown at once, as the GTK sidebar selects it: the
     // created List on screen is the save's confirmation. An edit keeps the
     // workspace where the user was maintaining it.
-    if (isNew && outputs.openCreatedList)
+    if (mode != ListEditorMode::Edit && outputs.openCreatedList)
     {
       outputs.openCreatedList(listId);
     }
@@ -373,20 +390,12 @@ namespace ao::tui
 
   bool ListAuthoringController::tryOpenNew(ListId const targetListId, std::string expression)
   {
-    auto& state = *_statePtr;
-    state.expectCallbackExecutor();
+    return _statePtr->tryOpenNew(ListEditorMode::New, targetListId, std::move(expression));
+  }
 
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
-    {
-      return false;
-    }
-
-    // A virtual target parents the new List at the library root.
-    auto baseline = rt::ListDraft{};
-    baseline.parentId = uimodel::parentForNewSmartList(targetListId);
-    baseline.expression = std::move(expression);
-    state.installEditor(ListEditorMode::New, std::move(baseline));
-    return true;
+  bool ListAuthoringController::tryOpenNewPlaylist(ListId const targetListId)
+  {
+    return _statePtr->tryOpenNew(ListEditorMode::NewPlaylist, targetListId, {});
   }
 
   bool ListAuthoringController::tryOpenEdit(ListId const targetListId)
@@ -501,6 +510,7 @@ namespace ao::tui
   }
 
   async::Task<void> ListAuthoringController::runSaveAsync(std::shared_ptr<State> const statePtr,
+                                                          ListEditorMode const mode,
                                                           async::Task<Result<ListId>> submission)
   {
     auto saveRes = Result<ListId>{};
@@ -530,7 +540,7 @@ namespace ao::tui
     }
 
     co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-    statePtr->completeSave(cancelled, std::move(saveRes), unexpected);
+    statePtr->completeSave(mode, cancelled, std::move(saveRes), unexpected);
   }
 
   async::Task<void> ListAuthoringController::runPreviewDebounceAsync(async::Runtime* const runtime,
@@ -606,11 +616,12 @@ namespace ao::tui
     // The task is built here, from the draft the editor just reported, so
     // the coroutine that awaits it never has to reach for an editor that the
     // editor's own closure may already have released.
+    auto const mode = editor.mode();
     auto submission = uimodel::saveListAsync(state.editing, editor.draft());
     editor.setStatus(ListEditorStatus::Submitting);
     state.submissionPending = true;
     state.requestRefresh();
-    state.runtime.spawnLogged(runSaveAsync(_statePtr, std::move(submission)), "TUI List authoring save");
+    state.runtime.spawnLogged(runSaveAsync(_statePtr, mode, std::move(submission)), "TUI List authoring save");
   }
 
   void ListAuthoringController::schedulePreview()

@@ -12,6 +12,7 @@
 #include "runtime/testing/AppRuntimeTestSupport.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"
 #include "testing/TestFixtureSupport.h"
+#include "tui/app/ListAuthoringOutputs.h"
 #include "tui/command/CommandCompletion.h"
 #include "tui/command/CommandPalettePanel.h"
 #include "tui/common/MouseBindings.h"
@@ -151,13 +152,14 @@ namespace ao::tui::test
 
     if (listAuthoringPtr == nullptr)
     {
-      listAuthoringPtr = std::make_unique<ListAuthoringController>(runtime.async(),
-                                                                   editing,
-                                                                   runtime.sources(),
-                                                                   runtime.completion(),
-                                                                   runtime.notifications(),
-                                                                   ao::test::englishMessageCatalog(),
-                                                                   ListAuthoringController::Outputs{});
+      listAuthoringPtr =
+        std::make_unique<ListAuthoringController>(runtime.async(),
+                                                  editing,
+                                                  runtime.sources(),
+                                                  runtime.completion(),
+                                                  runtime.notifications(),
+                                                  ao::test::englishMessageCatalog(),
+                                                  makeListAuthoringOutputs(listPresentations, library));
     }
 
     settingsPtr = std::make_unique<SettingsEditor>(

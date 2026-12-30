@@ -571,6 +571,8 @@ ja:table {
     tui_list_filter_required { "有効なクイックフィルターが必要です。" }
     tui_list_new_hint { "新規" }
     tui_list_from_filter_hint { "フィルターから" }
+    tui_list_playlist_hint { "プレイリスト" }
+    playlist_tag_hint { "親リスト内でこのタグが付いている曲は自動的に追加されます。" }
     tui_list_search_hint { "/ 検索 · Esc クリア" }
     tui_list_search_empty { "一致する項目なし" }
     list_field_expression { "フィルター式" }

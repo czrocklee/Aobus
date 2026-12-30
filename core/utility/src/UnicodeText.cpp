@@ -332,6 +332,21 @@ namespace ao::utility
     return {};
   }
 
+  bool hasUtf8Graphic(std::string_view const text) noexcept
+  {
+    std::size_t index = 0;
+
+    while (index < text.size())
+    {
+      if (::u_isgraph(nextScalar(text, index)) != 0)
+      {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   // With mixed C++20 and C++26 objects, libc++ can select a runtime format parser
   // that rejects the C++23 debug specifier even for a compile-time checked string.
   std::string quoteDiagnosticText(std::string_view text)

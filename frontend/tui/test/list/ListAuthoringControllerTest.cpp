@@ -53,10 +53,7 @@ namespace ao::tui::test
   {
     void typeText(ListAuthoringController& controller, std::string_view const text)
     {
-      for (auto const character : text)
-      {
-        controller.tryHandleEvent(ftxui::Event::Character(character));
-      }
+      controller.tryHandleEvent(ftxui::Event::Character(text));
     }
 
     /// Focuses the editor's field at @p index, counting from the Name row.
@@ -194,8 +191,10 @@ namespace ao::tui::test
     CHECK(editor->previewTracks().size() == 2);
 
     focusField(controller, 2);
-    typeText(controller, "#rock");
-    // Each keystroke reschedules the debounce, so exactly one delay stays pending.
+    typeText(controller, "#roc");
+    REQUIRE(fixture.sleeperPtr->tryWaitForPendingDelays({std::chrono::milliseconds{200}}));
+    typeText(controller, "k");
+    REQUIRE(fixture.sleeperPtr->tryWaitForCancellation(0));
     REQUIRE(fixture.sleeperPtr->tryWaitForPendingDelays({std::chrono::milliseconds{200}}));
     REQUIRE(fixture.sleeperPtr->tryFireNext());
     REQUIRE(fixture.executor->tryDrainUntil([&] { return editor->viewState().matchCount == 1; }));
@@ -510,6 +509,108 @@ namespace ao::tui::test
     CHECK(controller.activeEditor()->parentListId() == kInvalidListId);
   }
 
+  TEST_CASE("ListAuthoringController - a Playlist previews the selected scope and pins Manual Order on success",
+            "[concurrency]")
+  {
+    auto fixture = AuthoringFixture{};
+    fixture.addTrack({.title = "On tour", .uri = "tour.flac", .tags = {"live", "tour"}});
+    fixture.addTrack({.title = "Festival", .uri = "festival.flac", .tags = {"live"}});
+    fixture.addTrack({.title = "Studio", .uri = "studio.flac", .tags = {"tour"}});
+    auto const parent = fixture.addList("Tours", "#tour");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenNewPlaylist(rt::kAllTracksListId));
+    auto const* const editor = controller.activeEditor();
+    REQUIRE(editor != nullptr);
+    CHECK_FALSE(editor->viewState().previewVisible);
+    CHECK_FALSE(editor->canSubmit());
+    typeText(controller, "Shows");
+    focusField(controller, 2);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
+    typeText(controller, "live");
+    focusField(controller, 3);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+    REQUIRE(editor->parentListId() == parent);
+    CHECK(editor->viewState().hasDirectMembershipEditing);
+    CHECK(editor->viewState().matchCount == 1);
+    CHECK(editor->previewTracks() == std::vector<std::string>{"On tour - Artist (Album)"});
+    auto const rendered = renderElement(controller.activeModal(80, 24), 80, 24);
+    CHECK(findTextCells(rendered.screen, "(#tour) and (#live)"));
+    CHECK(rendered.text.contains("with this tag are included automatically"));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    CHECK(editor->viewState().matchCount == 2);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+
+    bool pinnedBeforeOpen = false;
+    auto const sub = fixture.listPresentations.signalChanged().connect(
+      [&](ListId) { pinnedBeforeOpen = fixture.openedLists.empty(); });
+    auto const retire = GENERATE(false, true);
+    CAPTURE(retire);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(controller.hasPendingSubmission());
+    CHECK(fixture.listPresentations.snapshot().empty());
+
+    if (retire)
+    {
+      controller.retire();
+    }
+
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    CHECK(fixture.settledCount == 1);
+    CHECK_FALSE(controller.isActive());
+    auto const pins = fixture.listPresentations.snapshot();
+    REQUIRE(pins.size() == 1);
+    auto const& [id, preset] = *pins.begin();
+    CHECK(preset == rt::TrackPresetId{rt::BuiltinPreset::ListOrder});
+    CHECK(pinnedBeforeOpen);
+    auto const optSaved = fixture.listNode(id);
+    REQUIRE(optSaved);
+    CHECK(optSaved->parentId == parent);
+    CHECK(optSaved->name == "Shows");
+    CHECK(optSaved->expression == "#live");
+    CHECK(fixture.openedLists == (retire ? std::vector<ListId>{} : std::vector{id}));
+  }
+
+  TEST_CASE("ListAuthoringController - clearing the Playlist tag cannot save an unfiltered List")
+  {
+    auto fixture = AuthoringFixture{};
+    fixture.addTrack({.title = "On the road", .uri = "road.flac", .tags = {"Road"}});
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenNewPlaylist(rt::kAllTracksListId));
+    typeText(controller, "Road");
+    REQUIRE(fixture.sleeperPtr->tryWaitForPendingDelays({std::chrono::milliseconds{200}}));
+    REQUIRE(fixture.sleeperPtr->tryFireNext());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return controller.activeEditor()->canSubmit(); }));
+    REQUIRE(controller.activeEditor()->previewTracks().size() == 1);
+    focusField(controller, 2);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
+    CHECK_FALSE(controller.activeEditor()->canSubmit());
+    focusField(controller, 0);
+    typeText(controller, " Trip");
+    focusField(controller, 2);
+    typeText(controller, GENERATE("  ", "\u3000\u00a0"));
+    CHECK_FALSE(controller.activeEditor()->canSubmit());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE_FALSE(controller.hasPendingSubmission());
+    CHECK_FALSE(controller.activeEditor()->viewState().canSubmit);
+    CHECK(controller.activeEditor()->previewTracks().empty());
+    CHECK(renderElement(controller.activeModal(80, 24), 80, 24).text.contains("Choose a visible tag"));
+    CHECK(fixture.runtime.library().snapshot().lists().empty());
+    CHECK(fixture.listPresentations.snapshot().empty());
+  }
+
+  TEST_CASE("ListAuthoringController - a single-tag filter alone does not pin Manual Order")
+  {
+    auto fixture = AuthoringFixture{};
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpenNew(rt::kAllTracksListId, "#live"));
+    typeText(controller, "Shows");
+    REQUIRE(controller.activeEditor()->viewState().hasDirectMembershipEditing);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return !controller.hasPendingSubmission(); }));
+    REQUIRE(fixture.openedLists.size() == 1);
+    CHECK(fixture.listPresentations.snapshot().empty());
+  }
+
   TEST_CASE("ListAuthoringController - create keeps the presentation preference absent")
   {
     auto fixture = AuthoringFixture{};
@@ -541,7 +642,7 @@ namespace ao::tui::test
     REQUIRE_FALSE(fixture.openedLists.empty());
     CHECK(fixture.openedLists.back() == savedIt->id);
 
-    // Auto is absence of a preference: the TUI save writes no map entry.
+    // Only the Playlist template pins Manual Order at creation.
     CHECK_FALSE(fixture.listPresentations.presentationIdForList(savedIt->id));
 
     // The saved Auto view still opens with a recommendation, asserted against
@@ -786,10 +887,13 @@ namespace ao::tui::test
     auto tokenPtr = std::make_shared<int>(0);
     auto const weakTokenPtr = std::weak_ptr<int>{tokenPtr};
     auto subscription = async::Subscription{};
+    auto const playlist = GENERATE(false, true);
+    CAPTURE(playlist);
     {
       auto controller = fixture.makeController();
-      REQUIRE(controller.tryOpenNew(rt::kAllTracksListId, "#live"));
-      draftNamedList(controller, "Outliving");
+      REQUIRE((playlist ? controller.tryOpenNewPlaylist(rt::kAllTracksListId)
+                        : controller.tryOpenNew(rt::kAllTracksListId, "#live")));
+      draftNamedList(controller, "live");
       REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlS));
       REQUIRE(controller.hasPendingSubmission());
 
@@ -802,6 +906,12 @@ namespace ao::tui::test
 
     CHECK(weakTokenPtr.expired());
     REQUIRE(fixture.executor->tryDrainUntil([&] { return changes.appliedRevision() > revision; }));
+    // Publication wakes the writer, which queues the save continuation on a later turn.
+    REQUIRE(fixture.executor->tryWaitUntilQueued());
+    fixture.executor->drain();
+    CHECK(fixture.listPresentations.snapshot().empty());
+    CHECK(fixture.openedLists.empty());
+    CHECK(fixture.settledCount == 0);
     auto const lists = fixture.runtime.library().snapshot().lists();
     REQUIRE(lists.size() == 1);
     CHECK(lists.front().expression == "#live");

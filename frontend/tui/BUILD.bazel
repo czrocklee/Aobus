@@ -226,6 +226,7 @@ cc_library(
         "src/app/ExitController.cpp",
         "src/app/FrameTimer.cpp",
         "src/app/LibraryStartup.cpp",
+        "src/app/ListAuthoringOutputs.cpp",
         "src/app/PeriodicRefresh.cpp",
         "src/app/TerminalTitle.cpp",
         "src/command/Command.cpp",

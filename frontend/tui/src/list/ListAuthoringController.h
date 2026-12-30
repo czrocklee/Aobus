@@ -46,6 +46,7 @@ namespace ao::rt
 namespace ao::tui
 {
   class SmartListEditor;
+  enum class ListEditorMode : std::uint8_t;
 
   struct ListDeleteConfirmation final
   {
@@ -93,6 +94,8 @@ namespace ao::tui
       std::function<void()> requestRefresh;
       /// Reports one submitted write settling, for the graceful-exit gate.
       std::function<void()> notifySubmittedWriteSettled{};
+      /// Runs on successful Playlist creation, even if graceful exit has retired the editor.
+      std::function<void(ListId)> pinPlaylistOrder{};
       std::function<void(ListId)> openCreatedList{};
     };
 
@@ -118,6 +121,7 @@ namespace ao::tui
      * belongs to the clean draft, so dismissing it needs no confirmation.
      */
     bool tryOpenNew(ListId targetListId, std::string expression = {});
+    bool tryOpenNewPlaylist(ListId targetListId);
 
     bool tryOpenEdit(ListId targetListId);
 
@@ -152,7 +156,9 @@ namespace ao::tui
   private:
     struct State;
 
-    static async::Task<void> runSaveAsync(std::shared_ptr<State> statePtr, async::Task<Result<ListId>> submission);
+    static async::Task<void> runSaveAsync(std::shared_ptr<State> statePtr,
+                                          ListEditorMode mode,
+                                          async::Task<Result<ListId>> submission);
     static async::Task<void> runDeletePreviewAsync(std::shared_ptr<State> statePtr,
                                                    std::uint64_t generation,
                                                    async::Task<Result<rt::DeleteListSubtreeReply>> preview);
