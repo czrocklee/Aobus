@@ -63,6 +63,8 @@ namespace ao::tui
    * explicit ellipsis.
    */
   std::vector<std::string> wrapCellText(std::string_view value, std::int32_t width, CellWrapOptions options = {});
+  /// Keeps literal spaces and splits only overwide clusters at terminal glyph boundaries.
+  std::vector<std::string> wrapLiteralCellText(std::string_view value, std::int32_t width);
   std::string fitCellText(std::string_view value, std::int32_t width, CellAlignment alignment = CellAlignment::Left);
   /**
    * @brief @p value ellipsized to @p width cells and padded to @p width.

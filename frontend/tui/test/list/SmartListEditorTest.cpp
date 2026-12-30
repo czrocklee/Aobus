@@ -616,6 +616,99 @@ namespace ao::tui::test
     CHECK_FALSE(findTextCells(typed.screen, "type $, @, #, or %"));
   }
 
+  TEST_CASE("SmartListEditor - a visible selection alone cannot authorize a hidden Membership Tag")
+  {
+    auto editor = makeEditor(ListEditorMode::NewPlaylist);
+    editor.setPlaylistSelection("4 tracks");
+    typeText(editor, "Live");
+    editor.applyPreview(validPreviewState(), {});
+    REQUIRE(editor.takeRequest() == ListEditorRequest::PreviewChanged);
+    REQUIRE(editor.canSubmit());
+    REQUIRE(renderElement(editor.renderModal(80, 24), 80, 24).text.contains("Membership Tag"));
+    auto const shortFrame = renderElement(editor.renderModal(23, 8), 23, 8);
+    INFO(shortFrame.text);
+    REQUIRE(shortFrame.text.contains("4 tracks"));
+    REQUIRE(shortFrame.text.contains("Name"));
+    REQUIRE_FALSE(shortFrame.text.contains("Membership Tag"));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlS));
+    CHECK(editor.takeRequest() == ListEditorRequest::None);
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::ArrowDown));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::ArrowDown));
+    auto const narrow = renderElement(editor.renderModal(22, 24), 22, 24);
+    REQUIRE(narrow.text.contains("Membership Tag"));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlS));
+    CHECK(editor.takeRequest() == ListEditorRequest::None);
+    REQUIRE(renderElement(editor.renderModal(80, 24), 80, 24).text.contains("Membership Tag"));
+    REQUIRE(editor.tryHandleEvent(ftxui::Event::CtrlS));
+    CHECK(editor.takeRequest() == ListEditorRequest::Submit);
+  }
+
+  TEST_CASE("SmartListEditor - create and add counts only visible tracks and wraps Playlist guidance")
+  {
+    auto editor = makeEditor(ListEditorMode::NewPlaylist);
+    editor.setPlaylistSelection("2 selected tracks");
+    typeText(editor, "Live");
+    auto const state = uimodel::makeSmartListEditorViewState(
+      ao::test::englishMessageCatalog(),
+      {.name = "Live", .localExpression = "#Live", .hasPreviewSource = true, .matchCount = 10, .optSampleCount = 10});
+    auto tracks = std::vector<std::string>{};
+
+    for (std::int32_t index = 1; index <= 10; ++index)
+    {
+      tracks.push_back(std::format("Song {:02d}", index));
+    }
+
+    editor.applyPreview(state, tracks);
+    auto const standard = renderElement(editor.renderModal(80, 24), 80, 24);
+    CHECK(standard.text.contains("Preview: 8 of 10 matches"));
+    CHECK(standard.text.contains("Song 08"));
+    CHECK_FALSE(standard.text.contains("Song 09"));
+
+    auto const narrow = renderElement(editor.renderModal(50, 24), 50, 24);
+    INFO(narrow.text);
+    CHECK(narrow.text.contains("Preview: 7 of 10 matches"));
+    CHECK(narrow.text.contains("Song 07"));
+    CHECK_FALSE(narrow.text.contains("Song 08"));
+    CHECK(narrow.text.contains("Tracks in the parent List"));
+    CHECK(narrow.text.contains("included automatically."));
+
+    editor.selectParent(ListId{7});
+    editor.applyPreview(state, std::move(tracks), {.name = "Tours", .expression = "#tour"});
+    auto const inherited = renderElement(editor.renderModal(80, 24), 80, 24);
+    CHECK(inherited.text.contains("Preview: 6 of 10 matches"));
+    CHECK(inherited.text.contains("Song 06"));
+    CHECK_FALSE(inherited.text.contains("Song 07"));
+
+    auto const roomy = renderElement(editor.renderModal(100, 40), 100, 40);
+    CHECK(roomy.text.contains("Showing all matches: 10"));
+    CHECK(roomy.text.contains("Song 10"));
+  }
+
+  TEST_CASE("SmartListEditor - long direct membership guidance leaves room for the sample and source errors")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const expression = rt::serializeTagExpression(std::string(2048, 'a'));
+    auto editor = makeEditor(ListEditorMode::Edit, {.listId = ListId{4}, .name = "Tour", .expression = expression});
+    auto state = uimodel::makeSmartListEditorViewState(
+      catalog,
+      {.name = "Tour", .localExpression = expression, .hasPreviewSource = true, .matchCount = 1, .optSampleCount = 1});
+    REQUIRE(state.hasDirectMembershipEditing);
+    editor.applyPreview(std::move(state), {"Song on tour"});
+    auto const preview = renderElement(editor.renderModal(80, 24), 80, 24);
+    INFO(preview.text);
+    CHECK(preview.text.contains("Showing all matches: 1"));
+    CHECK(preview.text.contains("Song on tour"));
+    CHECK(preview.text.contains("Direct membership editing via #aaa"));
+    CHECK(preview.text.contains("aaa…"));
+    CHECK(preview.text.contains("Ctrl-S Save"));
+
+    editor.applyPreview(uimodel::makeSmartListEditorViewState(
+                          catalog, {.name = "Tour", .localExpression = expression, .errorMessage = "Missing parent"}),
+                        {});
+    auto const unavailable = renderElement(editor.renderModal(80, 24), 80, 24);
+    CHECK(unavailable.text.contains("Preview unavailable: Missing parent"));
+  }
+
   TEST_CASE("SmartListEditor - a short terminal shortens the sample, never the rows below it")
   {
     auto editor =

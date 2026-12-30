@@ -106,6 +106,12 @@ namespace ao::tui
     }
   }
 
+  void SmartListEditor::setPlaylistSelection(std::string label)
+  {
+    _playlistSelection = std::move(label);
+    _playlistSelectionBox = kEmptyMouseBox;
+  }
+
   void SmartListEditor::selectParent(ListId const id)
   {
     if (_parentId != id)
@@ -223,6 +229,11 @@ namespace ao::tui
 
     if (event == ftxui::Event::CtrlS)
     {
+      if (!_playlistSelection.empty() && !isPlaylistTargetVisible())
+      {
+        return true;
+      }
+
       // The landed preview may still describe text from before the last
       // keystroke, so the editor does not judge validity here: the owner
       // recomputes the preview from this draft and decides.
@@ -268,11 +279,15 @@ namespace ao::tui
 
     auto const newTitle = _mode == ListEditorMode::NewPlaylist ? SharedMessageId::SmartListNewPlaylistTitle
                                                                : SharedMessageId::ListEditorNewTitle;
-    auto const title = std::string{i18n::requiredText(
-      _textCatalog, _mode == ListEditorMode::Edit ? SharedMessageId::ListEditorEditTitle : newTitle)};
+    auto const titleId = _mode == ListEditorMode::Edit ? SharedMessageId::ListEditorEditTitle : newTitle;
+    auto const title = _playlistSelection.empty()
+                         ? i18n::requiredText(_textCatalog, titleId)
+                         : i18n::requiredText(_textCatalog, SharedMessageId::PlaylistCreateAndAdd);
 
     _mouseBindings.clear();
     _mouseReady = true;
+    _bodyBox = kEmptyMouseBox;
+    _playlistSelectionBox = kEmptyMouseBox;
 
     auto header = Elements{text(title) | bold};
 
@@ -287,7 +302,7 @@ namespace ao::tui
     return vbox({
              style::panelBody(hbox(std::move(header))),
              style::panelBody(separator()),
-             style::panelBody(renderBody(bodyRows, bodyColumns)) | flex,
+             style::panelBody(renderBody(bodyRows, bodyColumns) | reflect(_bodyBox)) | flex,
              style::panelBody(separator()),
              style::panelBody(renderFooter(bodyColumns)),
            }) |
@@ -329,6 +344,20 @@ namespace ao::tui
   bool SmartListEditor::needsMembershipTag() const noexcept
   {
     return _mode == ListEditorMode::NewPlaylist && !utility::hasUtf8Graphic(_fields[kExpressionField].input.value());
+  }
+
+  bool SmartListEditor::isPlaylistTargetVisible() const
+  {
+    if (_playlistSelectionBox.IsEmpty() || _bodyBox.IsEmpty())
+    {
+      return false;
+    }
+
+    auto const& tag = _rowBoxes[kExpressionField];
+    auto const inputColumn = tag.x_min + kFocusMarkerColumns + labelColumns() + kLabelGapColumns;
+    // Leave room for the cursor and a double-width glyph, not just the field label.
+    constexpr std::int32_t kMinimumInputColumns = 3;
+    return !tag.IsEmpty() && _bodyBox.Contain(inputColumn + kMinimumInputColumns - 1, tag.y_min);
   }
 
   std::string SmartListEditor::localExpression() const
@@ -699,7 +728,7 @@ namespace ao::tui
     // gives up, ending in an ellipsis rather than silently losing the lines
     // below them.
     auto const showsError = _viewState.errorVisible && !_viewState.errorText.empty();
-    auto fixedRows = static_cast<std::int32_t>(kFieldCount);
+    auto fixedRows = static_cast<std::int32_t>(kFieldCount) + (_playlistSelection.empty() ? 0 : 1);
 
     if (_optActiveCompletion)
     {
@@ -713,7 +742,9 @@ namespace ao::tui
     }
 
     // Each status, guidance, or error block is preceded by one blank spacer.
-    auto guidance = wrappedRows(_viewState.membershipEditingText, bodyColumns);
+    auto const repeatsTag = _mode != ListEditorMode::NewPlaylist && _viewState.hasDirectMembershipEditing;
+    auto guidance = repeatsTag ? Elements{text(ellipsizeToCellWidth(_viewState.membershipEditingText, bodyColumns))}
+                               : wrappedRows(_viewState.membershipEditingText, bodyColumns);
     fixedRows += _viewState.previewStatusText.empty() ? 0 : 2;
     fixedRows += guidance.empty() ? 0 : 1 + static_cast<std::int32_t>(guidance.size());
     fixedRows += showsError ? 2 : 0;
@@ -725,6 +756,12 @@ namespace ao::tui
     auto const visibleTracks = showEllipsis ? trackRows - 1 : trackRows;
 
     auto rows = Elements{};
+
+    if (!_playlistSelection.empty())
+    {
+      rows.push_back(text(ellipsizeToCellWidth(_playlistSelection, bodyColumns)) | bold |
+                     reflect(_playlistSelectionBox));
+    }
 
     for (std::size_t index = 0; index < _fields.size(); ++index)
     {

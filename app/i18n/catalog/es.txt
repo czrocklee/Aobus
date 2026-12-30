@@ -572,7 +572,25 @@ es:table {
     tui_list_new_hint { "Nueva" }
     tui_list_from_filter_hint { "De filtro" }
     tui_list_playlist_hint { "Lista de repr." }
+    playlist_selection_changed { "La lista de reproducción o la selección ha cambiado. Cierra y vuelve a empezar." }
     playlist_tag_hint { "Las pistas de la lista base con esta etiqueta se incluyen automáticamente." }
+    playlist_remove { "Quitar de la lista de reproducción" }
+    playlist_create_and_add { "Crear lista de reproducción y añadir pistas" }
+    playlist_open { "Abrir lista de reproducción" }
+    tui_playlist_none { "Ninguna" }
+    tui_playlist_partial { "Parcial" }
+    tui_playlist_all { "Todas" }
+    playlist_shared_tag { "Otras listas usan esta etiqueta. Cambiarla puede afectarlas dentro de sus respectivas listas base." }
+    playlist_outside_parent { "Algunas pistas no están en la lista base. No se añadió nada." }
+    playlist_remove_impact { "¿Quitar la etiqueta y olvidar las posiciones guardadas en esta lista de reproducción?" }
+    playlist_retry { "Reintentar" }
+    playlist_created { "Se creó {name}. No se añadieron las pistas." }
+    playlist_tags_added { "{count, plural, one {Se etiquetó # pista} other {Se etiquetaron # pistas}}." }
+    playlist_already_tagged { "Todas las pistas seleccionadas ya tenían la etiqueta." }
+    playlist_membership_now { "Ahora en esta lista de reproducción: {members, number}/{total, number}." }
+    playlist_membership_unknown { "No se sabe qué pistas están ahora en la lista de reproducción." }
+    playlist_remove_unavailable { "Para quitar pistas, abre una lista de reproducción con una sola etiqueta." }
+    playlist_keep_browsing { "Seguir explorando" }
     tui_list_search_hint { "/ buscar · Esc borrar" }
     tui_list_search_empty { "Sin coincidencias" }
     list_field_expression { "Expresión de filtro" }

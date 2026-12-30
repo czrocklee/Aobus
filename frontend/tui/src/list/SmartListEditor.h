@@ -79,6 +79,7 @@ namespace ao::tui
                     CompletionProvider completionProvider = {});
 
     ListEditorMode mode() const noexcept { return _mode; }
+    void setPlaylistSelection(std::string label);
     ListId parentListId() const noexcept { return _parentId; }
     void selectParent(ListId id);
     ListId editListId() const noexcept { return _baseline.listId; }
@@ -125,6 +126,7 @@ namespace ao::tui
     };
 
     bool needsMembershipTag() const noexcept;
+    bool isPlaylistTargetVisible() const;
     std::string localExpression() const;
     void moveField(std::int32_t delta);
     /// The Inherited and Effective rows, shown only under a filtered parent,
@@ -162,6 +164,7 @@ namespace ao::tui
     uimodel::SmartListParent _parent{};
     std::array<FieldRow, kParentField> _fields;
     bool _membershipTagEdited = false;
+    std::string _playlistSelection{};
     std::size_t _focusedField = kNameField;
     CompletionProvider _completionProvider;
     std::optional<rt::CompletionResult> _optActiveCompletion{};
@@ -173,6 +176,8 @@ namespace ao::tui
     std::string _diagnostic{};
     bool _confirmingDiscard = false;
     mutable bool _mouseReady = false;
+    mutable ftxui::Box _bodyBox = kEmptyMouseBox;
+    mutable ftxui::Box _playlistSelectionBox = kEmptyMouseBox;
     mutable MouseBindings _mouseBindings;
     mutable std::vector<ftxui::Box> _rowBoxes;
     mutable std::vector<ftxui::Box> _inputBoxes;

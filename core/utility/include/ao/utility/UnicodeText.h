@@ -19,6 +19,9 @@ namespace ao::utility
   /// Tests for a Unicode graphic character, ignoring malformed bytes.
   bool hasUtf8Graphic(std::string_view text) noexcept;
 
+  /// Like hasUtf8Graphic, but also skips default-ignorable characters such as variation selectors and fillers.
+  bool hasNonIgnorableUtf8Graphic(std::string_view text) noexcept;
+
   /// Quotes arbitrary bytes as single-line UTF-8, escaping each malformed byte separately.
   std::string quoteDiagnosticText(std::string_view text);
 

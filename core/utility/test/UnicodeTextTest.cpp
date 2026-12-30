@@ -7,6 +7,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <unicode/uchar.h>
 #include <unicode/uvernum.h>
 #include <unicode/uversion.h>
@@ -56,6 +57,17 @@ namespace ao::utility::test
     CHECK_FALSE(hasUtf8Graphic("\xff"));
     CHECK(hasUtf8Graphic("\xff!"));
     CHECK(hasUtf8Graphic("\u3000夜\u3000"));
+  }
+
+  TEST_CASE("UnicodeText - default-ignorable graphics do not identify a label")
+  {
+    auto const* const ignorable = GENERATE("\u034F", "\uFE0F", "\U000E0100", "\u115F", "\u3164", "\uFFA0");
+    CAPTURE(ignorable);
+    CHECK(hasUtf8Graphic(ignorable));
+    CHECK_FALSE(hasNonIgnorableUtf8Graphic(ignorable));
+    CHECK_FALSE(hasNonIgnorableUtf8Graphic(std::string{ignorable} + " \xff"));
+    CHECK(hasNonIgnorableUtf8Graphic(std::string{ignorable} + "G"));
+    CHECK(hasNonIgnorableUtf8Graphic("\u2764\uFE0F"));
   }
 
   TEST_CASE("UnicodeText - quotes diagnostics without exposing controls or losing malformed bytes")

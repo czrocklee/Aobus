@@ -572,7 +572,25 @@ zh_Hant:table {
     tui_list_new_hint { "新建" }
     tui_list_from_filter_hint { "從篩選建立" }
     tui_list_playlist_hint { "播放清單" }
+    playlist_selection_changed { "播放清單或所選曲目已變更。請關閉後重新開始。" }
     playlist_tag_hint { "父列表中已有此標籤的曲目會自動加入播放清單。" }
+    playlist_remove { "從播放清單移除" }
+    playlist_create_and_add { "新建播放清單並新增曲目" }
+    playlist_open { "開啟播放清單" }
+    tui_playlist_none { "無" }
+    tui_playlist_partial { "部分" }
+    tui_playlist_all { "全部" }
+    playlist_shared_tag { "其他列表也使用此標籤。變更標籤可能影響這些列表，範圍取決於各自的父列表。" }
+    playlist_outside_parent { "部分曲目不在父列表中。未新增任何曲目。" }
+    playlist_remove_impact { "要移除此標籤並清除曲目在此播放清單中已儲存的位置嗎？" }
+    playlist_retry { "重試" }
+    playlist_created { "已建立 {name}。未新增曲目。" }
+    playlist_tags_added { "已為 {count, plural, one {# 首曲目} other {# 首曲目}} 新增標籤。" }
+    playlist_already_tagged { "所選曲目原本就都有此標籤。" }
+    playlist_membership_now { "目前在此播放清單中：{members, number}/{total, number}。" }
+    playlist_membership_unknown { "無法確認哪些曲目目前在此播放清單中。" }
+    playlist_remove_unavailable { "要移除曲目，請開啟僅使用一個標籤的播放清單。" }
+    playlist_keep_browsing { "繼續瀏覽" }
     tui_list_search_hint { "/ 搜尋 · Esc 清除" }
     tui_list_search_empty { "無符合項目" }
     list_field_expression { "篩選表示式" }
