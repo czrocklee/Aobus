@@ -29,7 +29,9 @@ Selecting `kitty`, `blocks`, or `off` in Settings or on the command line bypasse
 
 A nonempty `NO_COLOR` environment variable (including `0`) selects monochrome mode without changing the cover renderer. `kitty` displays a grayscale image, `blocks` uses shaded characters in the terminal's default colors, and `off` still hides covers. In `blocks` mode, brighter pixels use denser characters, so the image looks inverted on a light background. The saved preference and system media artwork are unaffected. Unset `NO_COLOR` or leave it empty for normal color output.
 
-Omit `--library`, `--database` or `--config` to use its default. Each rejects an empty value, whether passed separately or attached with `=`. The TUI resolves relative paths against the working directory, not the music folder, and normalizes all three to absolute paths. Brackets are literal: `--database '[[aabb]]'` selects `[[aabb]]`, not `[ab]`.
+Omit `--library`, `--database` or `--config` to use its default. Each rejects an empty value. Only long options use `=` as a separator: `-l=music` selects `=music`. The TUI resolves relative paths against the working directory, not the music folder, and normalizes all three to absolute paths. Brackets are literal: `--database '[[aabb]]'` selects `[[aabb]]`, not `[ab]`.
+
+The TUI exits with `114` before opening a library when a required value is missing and another startup option follows. This includes `--config --help`, `--config --database=store`, short options with attached values such as `-lmusic`, and, on Windows, forms such as `/database:store`. To use an option as a literal path, attach it to a long option, as in `--config=--help`.
 
 `--database` and `--config` are independent. Use a dedicated database directory. LMDB can overwrite an unrelated file named [`lock.mdb`](../library/storage/database.md#environment) even if opening the database fails.
 

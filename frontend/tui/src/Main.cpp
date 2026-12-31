@@ -57,6 +57,33 @@ namespace
     }
   }
 
+  bool isStartupOption(CLI::App const& app, std::string const& value)
+  {
+    if (value.starts_with('-'))
+    {
+      auto const length = value.starts_with("--") ? value.find('=') : 2U;
+      return app.get_option_no_throw(value.substr(0, length)) != nullptr;
+    }
+
+    if (app.get_allow_windows_style_options() && value.starts_with('/'))
+    {
+      auto const name = value.substr(0, value.find(':')).substr(1);
+      return app.get_option_no_throw("--" + name) != nullptr ||
+             (name.size() == 1 && app.get_option_no_throw("-" + name) != nullptr);
+    }
+
+    return false;
+  }
+
+  void checkRequiredValue(CLI::App const& app, std::string const& option, std::string const& value)
+  {
+    if (isStartupOption(app, value))
+    {
+      std::exit(app.exit(CLI::ArgumentMismatch{option + " requires a value before the next option; use " + option +
+                                               "=VALUE to disambiguate"}));
+    }
+  }
+
   ao::tui::AppOptions parseOptions(std::span<char*> args)
   {
     auto options = ao::tui::AppOptions{};
@@ -65,6 +92,7 @@ namespace
     auto systemMedia = std::string{"auto"};
 
     app.strict_attached_values();
+    app.required_value_callback(checkRequiredValue);
     auto const* library =
       app
         .add_option("-l,--library",

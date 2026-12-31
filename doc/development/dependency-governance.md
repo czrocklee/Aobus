@@ -80,8 +80,8 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
 
 - **`config/vcpkg/ports/cli11`:** Both providers patch CLI11 2.7.2. Retire each
   patch when `//frontend/cli:cli_test` verifies its contract without it on both
-  providers. For patches used by the TUI, also verify the path cases in
-  `//frontend/tui:library_startup_test` on Linux and macOS. Remove the overlay
+  providers. For patches used by the TUI, also verify the startup-option cases in
+  `//frontend/tui:library_startup_test` on Linux, macOS, and Windows. Remove the overlay
   and SDK revision check with the last patch.
   - `dotted-option-selection.patch` applies the fix proposed in
     [CLI11 #1527](https://github.com/CLIUtils/CLI11/pull/1527) to prevent repeated
@@ -92,17 +92,21 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
     consume `--dry-run` ([CLI11 #1531](https://github.com/CLIUtils/CLI11/issues/1531)).
     It also rejects mixed Windows separators so dotted options cannot store
     a rewritten value or consume the next argument in an immediate callback.
-    The TUI opts in so `--library=` cannot consume `--database`. GTK keeps
-    CLI11's default. Accepting `--title=` as an empty string would clear
-    titles on previously invalid invocations;
+    The TUI opts in so `--library=` cannot consume `--database`, and a missing
+    option value cannot consume another startup option such as `--help` or a
+    Windows-style name. GTK keeps CLI11's default. Accepting `--title=` as an
+    empty string would clear titles on previously invalid invocations;
     preserve the [CLI rejection rule](../reference/cli/command.md#command-inventory)
-    when replacing the patch. The CLI also checks separate required values
-    before consumption: `--name --database=db` must fail, while the attached
-    value in `--list.create.n=--database=db` must remain literal even when
-    the parser rewrites the dotted short option. Check that `--` returning
-    to a parent still permits help but cannot switch libraries, and that
-    a root `--` cannot hide commands from validation. A vector delimiter
-    or a literal `--` in a credit must not trigger these checks.
+    when replacing the patch. The CLI checks separate required values before
+    consumption: `--name --database=db` must fail, while the attached value
+    in `--list.create.n=--database=db` must remain literal even when the
+    parser rewrites the dotted short option. The TUI must still accept
+    option-like literal paths such as `--config -store` and
+    `--config ./--help`, as well as attached values such as
+    `--config=--help`. Check that `--` returning to a parent still permits
+    help but cannot switch libraries, and that a root `--` cannot hide
+    commands from validation. A vector delimiter or a literal `--` in a
+    credit must not trigger these checks.
   - `disable-vector-escape.patch` keeps CLI and TUI paths and CLI manifest
     URIs literal. On upgrade, verify that `[[aabb]]` selects that name, not
     `[ab]`, for positional, attached and separate arguments and `AOBUS_ROOT`.
