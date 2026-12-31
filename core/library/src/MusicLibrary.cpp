@@ -125,12 +125,35 @@ namespace ao::library
     };
 
     constexpr auto kDataFileName = std::string_view{"data.mdb"};
+    constexpr auto kLmdbLockFileName = std::string_view{"lock.mdb"};
     constexpr auto kStorageFileNames = std::array{
       kDataFileName,
       kOpenLockFileName,
       detail::WriterSessionLease::kFileName,
-      std::string_view{"lock.mdb"},
+      kLmdbLockFileName,
     };
+
+    Result<> checkLmdbLockFile(std::filesystem::path const& path)
+    {
+      // LMDB can rewrite lock.mdb even during a preview or before an open fails.
+      auto ec = std::error_code{};
+
+      if (auto const entry = std::filesystem::symlink_status(path, ec);
+          !ec && std::filesystem::is_regular_file(entry) && std::filesystem::hard_link_count(path, ec) == 1)
+      {
+        return {};
+      }
+
+      if (ec)
+      {
+        return makeFailure(
+          Error::Code::IoError, "Cannot inspect {}: {}", utility::quoteDiagnosticPath(path), ec.message());
+      }
+
+      return makeFailure(Error::Code::IoError,
+                         "LMDB lock file must not be a symbolic link or have other hard links: {}",
+                         utility::quoteDiagnosticPath(path));
+    }
 
     Result<> checkStorageFiles(std::filesystem::path const& databasePath, LibrarySchemaPolicy const policy)
     {
@@ -178,6 +201,14 @@ namespace ao::library
                                utility::quoteDiagnosticPath(path),
                                utility::quoteDiagnosticPath(other),
                                ec.message());
+          }
+        }
+
+        if (name == kLmdbLockFileName)
+        {
+          if (auto res = checkLmdbLockFile(path); !res)
+          {
+            return res;
           }
         }
 
