@@ -59,19 +59,53 @@ class LibraryStartupTest(unittest.TestCase):
         self.assertNotIn(b"[y/N]", output)
         self.assertNotIn(b"\x1b[?1049h", output)
 
-    def test_empty_path_options_neither_consume_the_next_option_nor_use_defaults(self) -> None:
-        before = self.prepare_english_diagnostics()
+    def path_failure(self, *args: str, status: int = 1) -> bytes:
+        before = set(self.root.rglob("*"))
+        result = subprocess.run(
+            [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
+        )
+        self.assertEqual(result.returncode, status, result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assertNotIn(b"[y/N]", result.stderr)
+        self.assertEqual(set(self.root.rglob("*")), before)
+        return result.stderr
+
+    def test_missing_or_empty_values_neither_consume_options_nor_use_defaults(self) -> None:
+        self.prepare_english_diagnostics()
+
+        def check(option: str, status: int, *args: str) -> None:
+            with self.subTest(args=args):
+                self.assertIn(option.encode(), self.path_failure(*args, status=status))
+
         for option in ("--library", "--database", "--config"):
             following = "--database=db" if option == "--library" else "--library=music"
-            for args, status in (([option + "=", following], 114), ([option, "", following], 1)):
-                with self.subTest(args=args):
-                    result = subprocess.run(
-                        [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
-                    )
-                    self.assertEqual(result.returncode, status, result.stderr)
-                    self.assertIn(option.encode(), result.stderr)
-                    self.assertEqual(result.stdout, b"")
-                    self.assertEqual(set(self.root.rglob("*")), before)
+            check(option, 114, option + "=", following)
+            check(option, 114, option + "=", "music")
+            check(option, 1, option, "", following)
+
+        for following in ("--library", "--library=music", "-l", "-lmusic", "-l=music", "--version"):
+            check("--database", 114, "--database", following)
+        for following in ("--config", "--config=x", "-h", "--help"):
+            check("--library", 114, "-l", following)
+        check("--cover-art-mode", 114, "--cover-art-mode", "--version")
+        for following in (
+            "--database",
+            "--database=store",
+            "--log-level=off",
+            "--cover-art-mode",
+            "--system-media=off",
+        ):
+            check("--config", 114, "--library=music", "--config", following)
+        if os.name == "nt":
+            for following in ("/library", "/l:music", "/config:state", "/database:store", "/help", "/version"):
+                check("--config", 114, "--config", following)
+
+        for literal in ("-music", "--database-notes", "/notes", "/history", "/library-notes"):
+            with self.subTest(literal=literal):
+                self.assert_terminal_required(self.path_failure("--config", literal))
+        if os.name != "nt":
+            self.assert_terminal_required(self.path_failure("--config", "/config"))
+        self.assertIn(b"--config=VALUE", self.path_failure("--config", "--help", status=114))
 
     def test_piped_consent_cannot_create_a_library(self) -> None:
         before = self.prepare_english_diagnostics()
@@ -149,17 +183,6 @@ class LibraryStartupTest(unittest.TestCase):
             output = self.receive()
             self.assertEqual(self.child.wait(timeout=10), status, output[-1024:])
             return output
-
-        def path_failure(self, *args: str) -> bytes:
-            before = set(self.root.rglob("*"))
-            result = subprocess.run(
-                [*self.tui, *args], input=b"", capture_output=True, cwd=self.root, env=self.env, timeout=10
-            )
-            self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertEqual(result.stdout, b"")
-            self.assertNotIn(b"[y/N]", result.stderr)
-            self.assertEqual(set(self.root.rglob("*")), before)
-            return result.stderr
 
         @unittest.skipUnless(sys.platform == "linux", "Non-UTF-8 path")
         def test_unresolvable_paths_report_one_safe_utf8_line(self) -> None:
@@ -257,6 +280,16 @@ class LibraryStartupTest(unittest.TestCase):
             if music != self.root and (self.root / "tsan.supp").exists():
                 shutil.copyfile(self.root / "tsan.supp", music / "tsan.supp")
             subprocess.run([runfile(sys.argv[2]), "-C", ".", "init"], cwd=music, env=self.env, timeout=15, check=True)
+
+        def test_missing_config_value_cannot_open_the_default_library(self) -> None:
+            self.cli_init(self.root)
+            lock = self.root / ".aobus/library/lock.mdb"
+            lock.write_bytes(b"untouched")
+            for following in ("--database=store", "--help", "-h", "--version"):
+                with self.subTest(following=following):
+                    error = self.path_failure("--config", following, status=114)
+                    self.assertIn(b"--config", error)
+                    self.assertEqual(lock.read_bytes(), b"untouched")
 
         def cli_scan(self, music: Path) -> None:
             self.cli_init(music)
@@ -409,13 +442,26 @@ class LibraryStartupTest(unittest.TestCase):
             os.write(self.master, b"Q")
             self.assertNotIn(b"[y/N]", screen + self.finish(0))
 
-        def test_double_brackets_are_literal_in_path_options(self) -> None:
-            self.launch("--library", "[[aabb]]", "--database", "[[ccdd]]", "--config", "[[eeff]]")
+        def create_empty_library(self, *args: str) -> None:
+            self.launch(*args)
             self.receive(b"[y/N]")
             os.write(self.master, b"y\n")
             self.receive(b"[y/N]")
             os.write(self.master, b"n\n")
             self.quit_empty_library_without_prompts()
+
+        def test_option_names_are_literal_in_explicit_paths(self) -> None:
+            self.create_empty_library("--library", "./--config=x", "--database", "--database-notes", "--config=--help")
+            self.assertTrue((self.root / "--config=x").is_dir())
+            self.assertTrue((self.root / "--database-notes/data.mdb").is_file())
+            self.assertTrue((self.root / "--help").is_file())
+
+        def test_short_library_option_keeps_an_attached_equals_sign(self) -> None:
+            self.create_empty_library("-l=music")
+            self.assertTrue((self.root / "=music").is_dir())
+
+        def test_double_brackets_are_literal_in_path_options(self) -> None:
+            self.create_empty_library("--library", "[[aabb]]", "--database", "[[ccdd]]", "--config", "[[eeff]]")
             self.assertTrue((self.root / "[[aabb]]").is_dir())
             self.assertTrue((self.root / "[[ccdd]]/data.mdb").is_file())
             self.assertTrue((self.root / "[[eeff]]").is_file())
