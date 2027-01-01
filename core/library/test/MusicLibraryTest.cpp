@@ -44,6 +44,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 #include <lmdb.h>
 #ifdef _WIN32
@@ -650,6 +651,74 @@ namespace ao::library::test
 
       checkInitializationRejected(temp.path(), Error::Code::IoError);
       REQUIRE_FALSE(std::filesystem::exists(data));
+    }
+  }
+
+  TEST_CASE("MusicLibrary - opening storage cannot rewrite another file through the LMDB lock")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const database = temp.path() / "library";
+    auto const lock = database / "lock.mdb";
+    auto const recording = temp.path() / "song.flac";
+    REQUIRE(std::filesystem::create_directory(database));
+    REQUIRE(std::ofstream{recording} << "original");
+
+    auto const existing = GENERATE(false, true);
+    auto const hardLink = GENERATE(true, false);
+    CAPTURE(existing, hardLink);
+
+    if (existing)
+    {
+      initializeLibrary(database);
+      REQUIRE(std::filesystem::remove(lock));
+    }
+
+    using OptionalSymlink = std::optional<ao::test::SymlinkFixture>;
+    auto const optLink =
+      hardLink ? OptionalSymlink{} : OptionalSymlink{std::in_place, recording, lock, ao::test::SymlinkType::File};
+
+    if (hardLink)
+    {
+      requireHardLink(recording, lock);
+    }
+
+    auto const checkRejected = [&](auto const& res)
+    {
+      CHECK(std::filesystem::equivalent(lock, recording));
+      CHECK(ao::test::readFile(recording) == "original");
+      CHECK(std::filesystem::exists(database / "data.mdb") == existing);
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::IoError);
+    };
+
+    SECTION("initialize")
+    {
+      auto const mode = GENERATE(InitializationMode::Apply, InitializationMode::Preview);
+      CAPTURE(mode);
+      checkRejected(MusicLibrary::initialize(database, mode));
+    }
+
+    SECTION("open")
+    {
+      auto const policy = GENERATE(LibrarySchemaPolicy::RequireExisting, LibrarySchemaPolicy::InitializeIfEmpty);
+      CAPTURE(policy);
+      checkRejected(MusicLibrary::open(temp.path(), database, {.schemaPolicy = policy}));
+    }
+  }
+
+  TEST_CASE("MusicLibrary - storage files cannot point to the LMDB lock file")
+  {
+    for (auto const* name : {"data.mdb", ".aobus-open.lock", ".aobus-writer.lock"})
+    {
+      CAPTURE(name);
+      auto const temp = ao::test::TempDir{};
+      auto const& database = temp.path();
+      auto const lock = database / "lock.mdb";
+      REQUIRE(std::ofstream{lock} << "occupied");
+      auto const link = ao::test::SymlinkFixture{lock, database / name, ao::test::SymlinkType::File};
+
+      checkInitializationRejected(database, Error::Code::IoError);
+      CHECK(ao::test::readFile(lock) == "occupied");
     }
   }
 
