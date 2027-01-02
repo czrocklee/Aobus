@@ -46,8 +46,8 @@ When moving a message, keep the canonical key and translations intact, even if t
 
 Add each inventory key once in [`root.txt`](../../app/i18n/catalog/root.txt) using named ICU MessageFormat arguments (never positional indices) per the [message contract](../system/presentation/localization.md#message-and-argument-contract):
 
-- Choose semantic argument names (`count`, `destination`, `detail`), keep each argument's ICU type consistent across branches, and include `other` in every `plural`, `select`, and `selectordinal` block.
-- Escape literal apostrophes as `''`, preserve ICU quoting around `{`, `}`, and `#`, keep selector tokens (`yes`/`no`, state keys) untranslated, and pass external values as arguments rather than pre-interpolating strings.
+- Choose semantic argument names (`count`, `destination`, `detail`), keep each argument's ICU type consistent across branches, and include `other` in every `plural`, `select`, and `selectordinal` block. Use `plural` when a count governs an inflected noun phrase (even if the English wording is compact), because translations must match the `root.txt` argument kind; keep pure numeric counters (such as `{track, number} of {total, number}` or `+{count}`) as plain values.
+- Use the typographic apostrophe `’` (U+2019) for prose contractions and possessives; escape literal ASCII apostrophes as `''` when ASCII `'` is required, and preserve ICU quoting around `{`, `}`, and `#`. Keep selector tokens (`yes`/`no`, state keys) untranslated, and pass external values as arguments rather than pre-interpolating strings.
 - Use the typographic ellipsis `…` (U+2026) instead of `...` in menu items, placeholders, and progress copy.
 
 ### 4. Bind the consumer
@@ -65,7 +65,7 @@ Edit [`WinUiResourceProjection.h`](../../app/i18n/src/WinUiResourceProjection.h)
 
 Edit `app/i18n/catalog/<locale>.txt` as a sparse override table, leaving untranslated keys absent so English fallback stays observable:
 
-1. Preserve every English argument name, argument type, selector token, `#`, `other` branch, and `''` escaping while reordering placeholders to fit target grammar.
+1. Preserve every English argument name, argument kind (`Value`, `Plural`, `Select`), closed `select` token, `#`, and `other` branch while reordering placeholders to fit target grammar. In `plural` blocks, author only the CLDR categories the target language distinguishes (for example, `other` alone in Chinese and Japanese rather than duplicating `one`). Use `’` (U+2019) for prose apostrophes (such as French elisions `l’`, `d’`) rather than `''`, and replace ASCII quotes around `{placeholder}` tokens with the locale's native quotation marks ([register and punctuation](music-audio-terminology.md#cross-locale-register-and-typography)).
 2. Keep paths, metadata, app/device names, commands, and shortcut tokens unchanged.
 3. Verify singular/plural grammar, bounded-preview vs all-results distinctions, and domain terminology; never distort an accurate translation to paper over a layout bug.
 
