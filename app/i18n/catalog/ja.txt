@@ -80,9 +80,9 @@ ja:table {
     tui_key_group_panels { "パネル" }
     tui_key_group_application { "アプリケーション" }
 
-    tui_workspace_back { "前のビュー" }
-    tui_workspace_forward { "次のビュー" }
-    tui_workspace_history_unavailable { "この方向に移動できるビューはありません。" }
+    tui_workspace_back { "前の表示" }
+    tui_workspace_forward { "次の表示" }
+    tui_workspace_history_unavailable { "この方向に移動できる表示はありません。" }
     tui_settings_keyboard_scope { "ワークスペースのショートカットです。エディターや選択画面のキー操作は別です。" }
     tui_playback_modes { "シャッフル: {shuffle, select, on {オン} other {オフ}} · リピート: {repeat, select, one {1曲} all {すべて} other {オフ}}" }
     tui_playback_mode { "{mode, select, order {順番に再生} all {全曲リピート} shuffle {シャッフル} shuffle_all {シャッフルリピート} one {1曲リピート} shuffle_one {シャッフル・1曲リピート} other {順番に再生}}" }
@@ -308,12 +308,12 @@ ja:table {
     smart_list_membership_computed { "計算されたメンバーシップ — タグまたは式を編集" }
     smart_list_expression_none { "（なし）" }
     smart_list_no_tracks { "{source, select, library {ライブラリに曲がありません} other {ソースに曲がありません}}" }
-    smart_list_showing_source { "{source, select, library {全{count, plural, one {#曲} other {#曲}}を表示中} other {ソースから全{count, plural, one {#曲} other {#曲}}を表示中}}" }
+    smart_list_showing_source { "{source, select, library {全 {count, plural, other {# 曲}}を表示中} other {ソースから全 {count, plural, other {# 曲}}を表示中}}" }
     smart_list_invalid_filter { "無効なフィルター" }
     smart_list_no_matches { "一致なし" }
     smart_list_match_count { "{scope, select, library {ライブラリの曲数: {count, number}} source {ソースの曲数: {count, number}} other {一致件数: {count, number}}}" }
-    smart_list_showing_all_matches { "全{count, plural, one {#件の一致} other {#件の一致}}を表示中" }
-    smart_list_showing_first_matches { "プレビュー: {scope, select, library {ライブラリの{count, plural, other {#曲}}のうち{visible}曲} source {ソースの{count, plural, other {#曲}}のうち{visible}曲} other {一致した{count, plural, other {#件}}のうち{visible}件}}" }
+    smart_list_showing_all_matches { "全 {count, plural, other {# 件の一致}}を表示中" }
+    smart_list_showing_first_matches { "プレビュー: {scope, select, library {ライブラリの {count, plural, other {# 曲}}のうち {visible} 曲} source {ソースの {count, plural, other {# 曲}}のうち {visible} 曲} other {一致した {count, plural, other {# 件}}のうち {visible} 件}}" }
     smart_list_preview_unavailable { "プレビューできません: {diagnostic}" }
     smart_list_untitled_track { "（無題）" }
     list_order_saved_lists_only { "手動並べ替えは保存されたリストでのみ利用できます。" }
@@ -396,7 +396,7 @@ ja:table {
     playback_action_toggle_shuffle { "シャッフルのオン/オフ" }
     playback_action_cycle_repeat { "リピートモードを切り替え" }
     playback_action_toggle_mute { "ミュートのオン/オフ" }
-    playback_volume_tooltip { "音量: {percent}%{state, select, muted { (ミュート)} hardware { (ハードウェア)} other {}}" }
+    playback_volume_tooltip { "音量: {percent}%{state, select, muted {（ミュート）} hardware {（ハードウェア）} other {}}" }
     shell_menu_file { "ファイル" }
     shell_scan_library { "ライブラリをスキャン" }
     shell_import_library_data { "ライブラリデータをインポート…" }
@@ -406,7 +406,7 @@ ja:table {
     gtk_shell_preferences { "設定…" }
     shell_menu_view { "表示" }
     gtk_shell_edit_layout { "レイアウトを編集…" }
-    gtk_shell_save_panel_sizes_as_layout_defaults { "現在のパネルサイズをレイアウトのデフォルトとして保存" }
+    gtk_shell_save_panel_sizes_as_layout_defaults { "現在のパネルサイズをレイアウトの既定値として保存" }
     gtk_shell_reset_runtime_layout_state { "ランタイムレイアウト状態をリセット" }
     shell_menu_help { "ヘルプ" }
     gtk_shell_about { "情報" }
@@ -451,7 +451,7 @@ ja:table {
     library_select_export_mode { "エクスポートモードを選択" }
     library_choose_backup_contents { "バックアップに含める内容を選択してください:" }
     library_export_mode_delta { "差分（ユーザー編集、タグ、リスト）" }
-    library_export_mode_metadata { "メタデータ（編集済みテキスト、タグ、リスト）" }
+    library_export_mode_metadata { "メタデータ（記述フィールド、タグ、リスト）" }
     library_export_mode_full { "完全（ライブラリの全データを含み、オーディオファイルとアートワークファイルは含まない）" }
     library_export_mode_list_only { "リストのみ（保存済みリストをすべて含み、曲データは含まない）" }
     library_include { "含める" }
@@ -477,7 +477,7 @@ ja:table {
     list_delete_subtree_question { "このサブツリー内の {count, plural, one {# 件のリスト} other {# 件のリスト}} を削除しますか？\n\n{entries}\nネストされたプレイリストで使用されているタグは保持されます。\n音楽ファイルは保持されます。" }
     list_remove_tag { "{count, plural, one {# 曲} other {# 曲}} からも {tag} を削除する" }
     list_tag_references { "{tag} は次でも参照されています: {references}。削除すると、これらのリストが変更される可能性があります。" }
-    library_restore_confirmation { "この復元により、現在の対象データ（{scope}）が置き換えられます。\n\nバックアップは YAML v{version} 形式で、モードは ''{mode}'' です。\nプレビューでは、{tracksCreated} 曲を作成し、{tracksUpdated} 曲を更新し、{tracksDeleted} 曲を削除します。{listsCreated} 件のリストを作成し、{listsDeleted} 件を削除します。未解決の参照 {dangling} 件は無視します。無効なリストフィルター {invalidFilters} 件はそのまま保持します。\n\n選択したバックアップの内容と一致する場合のみ続行してください。" }
+    library_restore_confirmation { "この復元により、現在の対象データ（{scope}）が置き換えられます。\n\nバックアップは YAML v{version} 形式で、モードは「{mode}」です。\nプレビューでは、{tracksCreated} 曲を作成し、{tracksUpdated} 曲を更新し、{tracksDeleted} 曲を削除します。{listsCreated} 件のリストを作成し、{listsDeleted} 件を削除します。未解決の参照 {dangling} 件は無視します。無効なリストフィルター {invalidFilters} 件はそのまま保持します。\n\n選択したバックアップの内容と一致する場合のみ続行してください。" }
     library_file_selection_error { "{operation}: {message}" }
     gtk_list_other_computed_membership { "他のリストには計算されたメンバーシップがあります。代わりにその式または曲のタグを編集してください。" }
     list_no_membership_add_targets { "追加先のプレイリストはありません" }
@@ -508,14 +508,14 @@ ja:table {
     playback_output_device { "出力デバイス" }
     gtk_preferences_choose_output_device { "出力デバイスを選択…" }
     gtk_preferences_output_unavailable { "利用不可" }
-    gtk_preferences_default_layout_preset { "デフォルトプリセット" }
+    gtk_preferences_default_layout_preset { "既定のプリセット" }
     gtk_preferences_layout_preset_classic { "クラシック" }
     gtk_preferences_layout_preset_modern { "モダン" }
     gtk_preferences_actions { "アクション" }
     gtk_config_newer_preferences { "出力デバイス、テーマ、レイアウトプリセットの設定は新しいバージョンの Aobus で保存されています。このバージョンではこれらを無視し、変更も保存しません。" }
     gtk_shortcut_title { "キーボードショートカットのカスタマイズ" }
     gtk_shortcut_reset_all { "すべてリセット" }
-    gtk_shortcut_reset_all_tooltip { "すべてのショートカットをデフォルトにリセット" }
+    gtk_shortcut_reset_all_tooltip { "すべてのショートカットを既定値にリセット" }
     gtk_shortcut_other_category { "その他" }
     gtk_shortcut_conflict_title { "ショートカットを再割り当てしますか？" }
     gtk_shortcut_conflict_message { "{chord} はすでに「{owner}」に割り当てられています。このアクションに再割り当てしますか？" }
@@ -525,7 +525,7 @@ ja:table {
     gtk_shortcut_remove { "{chord} を削除" }
     gtk_shortcut_add { "追加…" }
     gtk_shortcut_add_tooltip { "このアクションの新しいショートカットを記録" }
-    gtk_shortcut_reset_tooltip { "このアクションをデフォルトにリセット" }
+    gtk_shortcut_reset_tooltip { "このアクションを既定値にリセット" }
     gtk_shortcut_capture_title { "ショートカットを設定" }
     gtk_shortcut_capture_prompt { "新しいショートカットの組み合わせを押してください。" }
     gtk_shortcut_capture_cancel_hint { "{key} でキャンセル" }
@@ -553,7 +553,7 @@ ja:table {
     gtk_custom_view_sort_ascending { "昇順で並べ替え" }
     gtk_custom_view_sort_descending { "降順で並べ替え" }
     common_remove { "削除" }
-    gtk_presentation_view_inactive { "選択した曲の表示は現在有効ではありません。" }
+    gtk_presentation_view_inactive { "別の曲一覧に切り替わりました。" }
     gtk_presentation_unable_to_change { "曲表示を変更できません" }
     gtk_presentation_copy_label { "{label} のコピー" }
     tui_shell_command_palette_title { "コマンドパレット" }
@@ -587,7 +587,7 @@ ja:table {
     playlist_created { "{name} を作成しました。曲は追加されませんでした。" }
     playlist_tags_added { "{count, plural, one {# 曲} other {# 曲}} にタグを付けました。" }
     playlist_already_tagged { "選択したすべての曲にすでにこのタグが付いていました。" }
-    playlist_membership_now { "現在このプレイリストに含まれる曲：{members, number}/{total, number} 曲。" }
+    playlist_membership_now { "現在このプレイリストに含まれる曲: {members, number}/{total, number} 曲。" }
     playlist_membership_unknown { "現在プレイリストに含まれる曲を確認できません。" }
     playlist_remove_unavailable { "曲を削除するには、タグが 1 つだけのプレイリストを開いてください。" }
     playlist_keep_browsing { "閲覧を続ける" }
@@ -707,7 +707,7 @@ ja:table {
     tui_library_visual_mode { "ビジュアル" }
     common_ready { "準備完了" }
     tui_library_scan_already_running { "ライブラリのスキャンはすでに実行中です" }
-    tui_library_scan_cancelling { "スキャンのキャンセルは既に進行中です" }
+    tui_library_scan_cancelling { "スキャンのキャンセルはすでに進行中です" }
     tui_library_section { "セクション: {name}" }
     tui_library_revealed_track { "{track} を表示しました" }
     tui_library_unknown_view { "不明な表示 {id}" }
@@ -725,7 +725,7 @@ ja:table {
     tui_editor_tab_tracks { "対象曲" }
     tui_editor_clear_for_all { "{count, plural, other {# 曲}}すべてを空にする" }
     tui_editor_apply_action { "{count, plural, other {# 曲}}に適用" }
-    tui_editor_discard_prompt { "変更を破棄しますか? Enter で破棄、Escape で編集を続行" }
+    tui_editor_discard_prompt { "変更を破棄しますか？ Enter で破棄、Escape で編集を続行" }
     tui_editor_hint_page { "ページ" }
     tui_editor_hint_select { "選択" }
     tui_editor_hint_clear { "クリア" }
@@ -739,8 +739,8 @@ ja:table {
     tui_editor_hint_cancel { "キャンセル" }
     tui_editor_status_submitting { "適用中…" }
     tui_editor_status_stale { "ライブラリが変更されました。再読み込みして編集を続けてください" }
-    tui_editor_summary_fields { "{count, plural, other {#項目}}" }
-    tui_editor_summary_clears { "{count, plural, other {#件のクリア}}" }
+    tui_editor_summary_fields { "{count, plural, other {# 項目}}" }
+    tui_editor_summary_clears { "{count, plural, other {# 件のクリア}}" }
     tui_editor_summary_tags_add { "{count, plural, other {# 個のタグを追加}}" }
     tui_editor_summary_tags_remove { "{count, plural, other {# 個のタグを削除}}" }
     tui_editor_summary_targets { "{count, plural, other {# 曲に適用}}" }
@@ -794,6 +794,8 @@ ja:table {
     winui_track_move_column_left { "左へ移動" }
     winui_track_move_column_right { "右へ移動" }
     winui_track_resize_column { "列 {column} の幅を調整" }
+    winui_track_no_visible_columns { "曲一覧の列がすべて非表示になっています。" }
+    track_one_visible_column_required { "曲一覧では、少なくとも1列は表示したままにしてください。" }
     winui_playback_options { "再生オプション" }
     winui_more_menu { "その他" }
     winui_error { "エラー: {detail}" }
@@ -827,10 +829,10 @@ ja:table {
     library_scan_cue_ambiguous { "{uri}: このファイルに一致する CUE シートが複数あります。一致するシートを1つだけ残してください。" }
     library_scan_cue_unsupported { "{uri}: このファイルは CUE で分割できません。シートを削除または改名すると、ファイル全体を取り込めます。" }
     library_scan_cue_no_matching_audio { "{uri}: この CUE シートと同名の対応音声ファイルがありません。" }
-    library_scan_cue_whole_file { "{uri}: すでにファイル全体として取り込まれています。分割するにはトラックを削除して再スキャンしてください。" }
+    library_scan_cue_whole_file { "{uri}: すでにファイル全体として取り込まれています。分割するには曲を削除して再スキャンしてください。" }
     library_scan_cue_missing { "{uri}: このファイルを分割する CUE シートがありません。取り込み済みのセグメントは保持されました。" }
-    library_scan_cue_layout_mismatch { "{uri}: CUE の区間が無効か、取り込み済みの範囲と異なります。シートを確認して再スキャンしてください。既存の範囲を置き換える場合は、先に取り込み済みのトラックを削除してください。" }
-    library_scan_cue_carrier_mismatch { "{uri}: ファイルのフレーム数とサンプルレートが取り込み済みのセグメントと一致することを確認できませんでした。取り込み済みのトラックは変更されていません。" }
+    library_scan_cue_layout_mismatch { "{uri}: CUE の区間が無効か、取り込み済みの範囲と異なります。シートを確認して再スキャンしてください。既存の範囲を置き換える場合は、先に取り込み済みの曲を削除してください。" }
+    library_scan_cue_carrier_mismatch { "{uri}: ファイルのフレーム数とサンプリングレートが取り込み済みのセグメントと一致することを確認できませんでした。取り込み済みの曲は変更されていません。" }
     library_scan_cue_detail { " 詳細: {detail}" }
     library_scan_cue_additional_issues { "{count, plural, other {ほかに # 件の CUE の問題があります。詳細はログを確認してください。}}" }
     track_cue_number { "CUE トラック番号" }
@@ -844,7 +846,7 @@ ja:table {
     cover_art_title { "カバーアート" }
     cover_art_none { "カバーアートなし" }
     library_task_label { "ライブラリタスク" }
-    track_tags_changed { "{hasAdded, select, yes {{trackCount, plural, one {# 曲} other {# 曲}}のタグを {addedCount} 件追加{hasRemoved, select, yes {し、{removedCount} 件削除しました} other {しました}}} other {{trackCount, plural, one {# 曲} other {# 曲}}のタグを {removedCount} 件削除しました}}" }
+    track_tags_changed { "{hasAdded, select, yes {{trackCount, plural, other {# 曲}}のタグを {addedCount, plural, other {# 件}}追加{hasRemoved, select, yes {し、{removedCount, plural, other {# 件}}削除しました} other {しました}}} other {{trackCount, plural, other {# 曲}}のタグを {removedCount, plural, other {# 件}}削除しました}}" }
     track_tags_stale { "タグエディターが開いている間にライブラリが変更されました。再読み込みして再試行してください。" }
     track_edit_stale { "この編集が開いている間にライブラリが変更されました。値を再読み込みして再試行してください。" }
     track_clear_field_for_tracks { "{count, plural, other {# 曲}}の「{field}」をクリア" }
@@ -862,7 +864,7 @@ ja:table {
     track_custom_metadata_title { "カスタムメタデータ" }
     gtk_custom_metadata_key { "キー" }
     gtk_custom_metadata_value { "値" }
-    gtk_custom_metadata_deleted { "カスタムメタデータ ''{key}'' を削除しました" }
+    gtk_custom_metadata_deleted { "カスタムメタデータ「{key}」を削除しました" }
     gtk_custom_metadata_delete { "カスタムメタデータを削除" }
     gtk_activity_hide_status { "ステータスを非表示" }
     activity_hide_notification { "ステータスから通知を非表示にする" }
@@ -874,7 +876,7 @@ ja:table {
     gtk_hide_details { "詳細を非表示" }
     gtk_show_details { "詳細を表示" }
     gtk_no_track_view_available { "利用可能な曲表示はありません。" }
-    gtk_save_layout_defaults_message { "現在のパネルサイズを ''{preset}'' レイアウトの既定値として保存しますか？\n\n表示状態を含む、保存済みのその他のパネル設定は保持されます。" }
+    gtk_save_layout_defaults_message { "現在のパネルサイズを「{preset}」レイアウトの既定値として保存しますか？\n\n表示状態を含む、保存済みのその他のパネル設定は保持されます。" }
     gtk_unable_switch_libraries { "ライブラリを切り替えられません" }
     gtk_startup_failed_title { "Aobus 起動失敗" }
     gtk_startup_select_library_failed { "Aobus は起動ライブラリを選択できませんでした: {detail}" }
@@ -893,16 +895,16 @@ ja:table {
     gtk_layout_modern_preset { "モダンレイアウト" }
     gtk_layout_classic_theme { "クラシックテーマ" }
     gtk_layout_modern_theme { "モダンテーマ" }
-    gtk_layout_reset_preset { "選択したプリセットをデフォルトのレイアウトにリセット" }
+    gtk_layout_reset_preset { "選択したプリセットを既定のレイアウトにリセット" }
     gtk_layout_add_child { "子を追加" }
     gtk_layout_wrap_node { "ノードをラップ" }
     gtk_layout_remove_node { "ノードを削除" }
     gtk_layout_move_up { "上へ移動" }
     gtk_layout_move_down { "下へ移動" }
     gtk_layout_invalid_document { "無効なレイアウトドキュメント" }
-    gtk_layout_validation_preset { "プリセット ''{preset}'' の検証に失敗しました:\n\n{detail}" }
+    gtk_layout_validation_preset { "プリセット「{preset}」の検証に失敗しました:\n\n{detail}" }
     gtk_layout_invalid_component_ids { "無効なレイアウトコンポーネント ID" }
-    gtk_layout_validation_component { "プリセット ''{preset}''、コンポーネント ''{component}''、タイプ ''{type}'' の検証に失敗しました:\n\n{detail}" }
+    gtk_layout_validation_component { "プリセット「{preset}」、コンポーネント「{component}」、タイプ「{type}」の検証に失敗しました:\n\n{detail}" }
     gtk_common_ok { "OK" }
     common_add { "追加" }
     gtk_common_undo { "元に戻す" }

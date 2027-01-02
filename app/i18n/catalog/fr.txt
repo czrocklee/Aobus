@@ -90,8 +90,8 @@ fr:table {
 
     tui_settings_save_failed { "Impossible d’enregistrer les paramètres. {detail}" }
     tui_settings_load_failed { "Impossible de charger les paramètres enregistrés ; les valeurs par défaut sont utilisées. {detail}" }
-    tui_config_newer_settings { "Les paramètres ont été enregistrés par une version plus récente d''Aobus. Cette version utilise les paramètres par défaut et n''y enregistre aucune modification." }
-    tui_config_newer_output { "Le périphérique de sortie préféré a été enregistré par une version plus récente d''Aobus. Cette version l''ignore et n''enregistre pas de nouvelle préférence." }
+    tui_config_newer_settings { "Les paramètres ont été enregistrés par une version plus récente d’Aobus. Cette version utilise les paramètres par défaut et n’y enregistre aucune modification." }
+    tui_config_newer_output { "Le périphérique de sortie préféré a été enregistré par une version plus récente d’Aobus. Cette version l’ignore et n’enregistre pas de nouvelle préférence." }
     settings_title { "Paramètres" }
     settings_page_general { "Général" }
     settings_page_appearance { "Apparence" }
@@ -125,7 +125,7 @@ fr:table {
     common_reset { "Réinitialiser" }
     tui_settings_action_search { "Rechercher" }
     tui_settings_action_clear { "Effacer" }
-    tui_settings_action_retry { "Réessayer de sauvegarder" }
+    tui_settings_action_retry { "Réessayer d’enregistrer" }
     tui_settings_action_discard { "Abandonner les modifications" }
     tui_settings_action_keep_editing { "Continuer à modifier" }
     tui_settings_action_binding { "Raccourci" }
@@ -156,10 +156,10 @@ fr:table {
     track_field_title { "Titre" }
     track_field_artist { "Artiste" }
     track_field_album { "Album" }
-    track_field_album_artist { "Artiste de l''album" }
+    track_field_album_artist { "Artiste de l’album" }
     track_field_genre { "Genre" }
     track_field_composer { "Compositeur" }
-    track_field_conductor { "Chef d''orchestre" }
+    track_field_conductor { "Chef d’orchestre" }
     track_field_ensemble { "Ensemble" }
     track_field_work { "Œuvre" }
     track_field_movement { "Mouvement" }
@@ -175,7 +175,7 @@ fr:table {
     track_field_tags { "Tags" }
     track_field_file_path { "Chemin du fichier" }
     track_field_codec { "Codec" }
-    track_field_sample_rate { "Fréquence d''échantillonnage" }
+    track_field_sample_rate { "Fréquence d’échantillonnage" }
     track_field_channels { "Canaux" }
     track_field_bit_depth { "Profondeur de bits" }
     track_field_bitrate { "Débit binaire" }
@@ -191,19 +191,19 @@ fr:table {
     missing_track_year { "Année inconnue" }
     missing_track_genre { "Genre inconnu" }
     missing_track_composer { "Compositeur inconnu" }
-    missing_track_conductor { "Chef d''orchestre inconnu" }
+    missing_track_conductor { "Chef d’orchestre inconnu" }
     missing_track_ensemble { "Ensemble inconnu" }
     missing_track_work { "Œuvre inconnue" }
     track_presentation_library { "Bibliothèque" }
-    track_presentation_description_library { "Tous les morceaux, triés par artiste de l''album puis par album." }
+    track_presentation_description_library { "Tous les morceaux, triés par artiste de l’album puis par album." }
     track_presentation_list_order { "Ordre manuel" }
-    track_presentation_description_list_order { "Classez les morceaux dans l''ordre de votre choix." }
+    track_presentation_description_list_order { "Classez les morceaux dans l’ordre de votre choix." }
     track_presentation_songs { "Morceaux" }
     track_presentation_description_songs { "Tous les morceaux dans une liste triée par titre." }
     track_presentation_albums { "Albums" }
     track_presentation_description_albums { "Regroupe les morceaux par album et affiche des colonnes dédiées aux morceaux." }
     track_presentation_artists { "Artistes" }
-    track_presentation_description_artists { "Regroupe par artiste de l''album et trie sa discographie." }
+    track_presentation_description_artists { "Regroupe par artiste de l’album et trie sa discographie." }
     track_presentation_performers { "Interprètes" }
     track_presentation_description_performers { "Regroupe par artiste du morceau, y compris les artistes invités." }
     track_presentation_genres { "Genres" }
@@ -212,17 +212,17 @@ fr:table {
     track_presentation_description_years { "Regroupe par année." }
     track_presentation_classical_composers { "Classique : Compositeurs" }
     track_presentation_description_classical_composers { "Regroupe par compositeur et affiche des colonnes dédiées aux œuvres." }
-    track_presentation_classical_conductors { "Classique : Chefs d''orchestre" }
-    track_presentation_description_classical_conductors { "Regroupe par chef d''orchestre et affiche les colonnes Œuvre et Ensemble." }
+    track_presentation_classical_conductors { "Classique : Chefs d’orchestre" }
+    track_presentation_description_classical_conductors { "Regroupe par chef d’orchestre et affiche les colonnes Œuvre et Ensemble." }
     track_presentation_classical_works { "Classique : Œuvres" }
     track_presentation_description_classical_works { "Regroupe par œuvre et affiche des colonnes dédiées aux compositeurs." }
     track_presentation_tagging { "Étiquetage" }
-    track_presentation_description_tagging { "Liste indiquant les numéros bruts de disque et de piste, le genre, l''année et les tags pour organiser la collection." }
+    track_presentation_description_tagging { "Liste indiquant les numéros bruts de disque et de piste, le genre, l’année et les tags pour organiser la collection." }
     track_presentation_technical { "Données techniques" }
     track_presentation_description_technical { "Liste indiquant le codec, le débit, la taille et le chemin pour inspecter les fichiers." }
     create_custom_track_presentation { "Créer une vue personnalisée…" }
     track_presentation_picker_label { "Vue" }
-    track_presentation_all_tracks_manual_order_unavailable { "« Tous les morceaux » n''a pas d''ordre enregistré. Créez une liste enregistrée pour organiser la bibliothèque manuellement." }
+    track_presentation_all_tracks_manual_order_unavailable { "« Tous les morceaux » n’a pas d’ordre enregistré. Créez une liste enregistrée pour organiser la bibliothèque manuellement." }
     track_sort_column_unavailable { "Impossible de trier par cette colonne : {column}" }
     track_sort_failed { "Impossible de trier les morceaux : {detail}" }
     audio_backend_pipewire_description { "Serveur audio Linux moderne à faible latence" }
@@ -232,7 +232,7 @@ fr:table {
     audio_backend_coreaudio_description { "Sortie audio partagée de macOS via Core Audio" }
     audio_backend_coreaudio_output_fallback { "Périphérique de sortie Core Audio" }
     audio_profile_shared { "Mode partagé" }
-    audio_profile_shared_description { "Mixage au niveau du système avec d''autres applications" }
+    audio_profile_shared_description { "Mixage au niveau du système avec d’autres applications" }
     audio_profile_exclusive { "Mode exclusif" }
     audio_profile_exclusive_description { "Accès direct au périphérique matériel" }
     system_default_output_device { "Périphérique par défaut du système" }
@@ -240,7 +240,7 @@ fr:table {
     output_device_pending_status { "Sortie demandée indisponible" }
     output_device_pending_named_status { "Sortie demandée indisponible : {device}" }
     output_device_invalid_pipewire_status { "Sélectionnez à nouveau la sortie PipeWire. Le choix enregistré n’est pas valide." }
-    output_device_invalid_alsa_status { "Sélectionnez à nouveau la sortie ALSA. Le choix enregistré n’est pas valide." }
+    output_device_invalid_alsa_status { "Sélectionnez à nouveau la sortie ALSA. Elle a été enregistrée avec un ancien identifiant de périphérique." }
     output_device_routing_policy_toggle { "Autoriser une autre sortie" }
     output_device_routing_policy_fixed { "Activez cette option pour autoriser une autre sortie si ce périphérique est indisponible au démarrage ou s’il est déconnecté. Sinon, seul ce périphérique est utilisé." }
     output_device_routing_policy_allowed { "Le système peut utiliser une autre sortie si ce périphérique est indisponible au démarrage ou s’il est déconnecté." }
@@ -271,9 +271,9 @@ fr:table {
     library_busy_try_again { "La bibliothèque est occupée. Réessayez." }
     library_task_scanning { "Analyse en cours" }
     library_task_updating { "Mise à jour" }
-    library_task_fingerprinting { "Génération d''empreinte" }
-    library_task_indexing_audio_identity { "Indexation de l''identité audio" }
-    library_task_preparing_import { "Préparation de l''importation" }
+    library_task_fingerprinting { "Génération d’empreinte" }
+    library_task_indexing_audio_identity { "Indexation de l’identité audio" }
+    library_task_preparing_import { "Préparation de l’importation" }
     library_task_importing { "Importation" }
     library_task_exporting { "Exportation" }
     library_task_progress_detail { "{hasSubject, select, yes {{activity} : {subject}} other {{activity}}}" }
@@ -281,31 +281,31 @@ fr:table {
     library_task_updating_compact { "Mise à jour de la bibliothèque" }
     library_scan_up_to_date { "La bibliothèque est à jour" }
     library_scan_complete { "Analyse de la bibliothèque terminée" }
-    library_scan_notices_need_review { "L''analyse de la bibliothèque a détecté des éléments à vérifier. Consultez le journal pour plus de détails." }
+    library_scan_notices_need_review { "L’analyse de la bibliothèque a détecté des éléments à vérifier. Consultez le journal pour plus de détails." }
     library_scan_relinked { "{count, plural, one {# fichier associé à nouveau} other {# fichiers associés à nouveau}}" }
     library_scan_missing { "{count, plural, one {# fichier manquant à vérifier} other {# fichiers manquants à vérifier}}" }
     library_scan_changes_combined { "{relinked} ; {missing}" }
     library_scan_completed_with_errors { "{hasChanges, select, yes {Analyse terminée avec des erreurs ; {changes}} other {Analyse terminée avec des erreurs}}" }
-    library_scan_unreadable { "L''analyse a trouvé {count, plural, one {# fichier illisible} other {# fichiers illisibles}} et aucun changement utilisable" }
-    library_scan_failed { "{hasError, select, yes {Échec de l''analyse : {error}} other {Échec de l''analyse}}" }
-    library_switch_not_saved { "Impossible de mémoriser le changement de bibliothèque : {detail}. La bibliothèque précédente s''ouvrira au prochain lancement." }
-    config_newer_shortcuts { "Les raccourcis clavier ont été enregistrés par une version plus récente d''Aobus. Cette version utilise les raccourcis par défaut et n''y enregistre aucune modification." }
+    library_scan_unreadable { "L’analyse a trouvé {count, plural, one {# fichier illisible} other {# fichiers illisibles}} et aucun changement utilisable" }
+    library_scan_failed { "{hasError, select, yes {Échec de l’analyse : {error}} other {Échec de l’analyse}}" }
+    library_switch_not_saved { "Impossible de mémoriser le changement de bibliothèque : {detail}. La bibliothèque précédente s’ouvrira au prochain lancement." }
+    config_newer_shortcuts { "Les raccourcis clavier ont été enregistrés par une version plus récente d’Aobus. Cette version utilise les raccourcis par défaut et n’y enregistre aucune modification." }
     library_all_tracks { "Tous les morceaux" }
     library_unnamed_list { "<Liste sans nom>" }
-    library_audio_identity_indexing_failed { "Échec de l''indexation de l''identité audio" }
-    library_audio_identity_indexing_completed_with_errors { "Indexation de l''identité audio terminée avec des erreurs" }
-    library_audio_identity_indexing_complete { "Indexation de l''identité audio terminée" }
-    library_ready_indexing_audio_identity { "Bibliothèque prête ; indexation de l''identité audio en arrière-plan" }
-    library_export_failed { "Échec de l''exportation : {error}" }
+    library_audio_identity_indexing_failed { "Échec de l’indexation de l’identité audio" }
+    library_audio_identity_indexing_completed_with_errors { "Indexation de l’identité audio terminée avec des erreurs" }
+    library_audio_identity_indexing_complete { "Indexation de l’identité audio terminée" }
+    library_ready_indexing_audio_identity { "Bibliothèque prête ; indexation de l’identité audio en arrière-plan" }
+    library_export_failed { "Échec de l’exportation : {error}" }
     library_exported { "Bibliothèque exportée avec succès" }
-    library_import_failed { "Échec de l''importation : {error}" }
-    library_import_confirmation_unavailable { "Échec de l''importation : confirmation indisponible" }
+    library_import_failed { "Échec de l’importation : {error}" }
+    library_import_confirmation_unavailable { "Échec de l’importation : confirmation indisponible" }
     library_imported { "Bibliothèque importée avec succès" }
     track_filter_error { "Erreur de filtre : {diagnostic}" }
     track_count { "{count, plural, one {# morceau} other {# morceaux}}" }
     track_selection_summary { "{count, plural, one {# élément sélectionné} other {# éléments sélectionnés}}{hasDuration, select, yes { ({duration})} other {}}" }
     smart_list_membership_direct { "Édition directe des membres via {expression}" }
-    smart_list_membership_computed { "Membres calculés — modifiez les tags ou l''expression" }
+    smart_list_membership_computed { "Membres calculés — modifiez les tags ou l’expression" }
     smart_list_expression_none { "(aucun)" }
     smart_list_no_tracks { "{source, select, library {Aucun morceau dans la bibliothèque} other {Aucun morceau dans la source}}" }
     smart_list_showing_source { "{source, select, library {{count, plural, one {Affichage de tous les morceaux : #} other {Affichage de tous les morceaux : #}}} other {{count, plural, one {Affichage de tous les morceaux de la source : #} other {Affichage de tous les morceaux de la source : #}}}}" }
@@ -316,29 +316,29 @@ fr:table {
     smart_list_showing_first_matches { "Aperçu : {visible} sur {scope, select, library {{count, plural, one {# morceau} other {# morceaux}} de la bibliothèque} source {{count, plural, one {# morceau} other {# morceaux}} de la source} other {{count, plural, one {# correspondance} other {# correspondances}}}}" }
     smart_list_preview_unavailable { "Aperçu indisponible : {diagnostic}" }
     smart_list_untitled_track { "(sans titre)" }
-    list_order_saved_lists_only { "L''ordre manuel n''est disponible que pour les listes enregistrées." }
-    list_order_library_busy { "Bibliothèque occupée. L''ordre manuel sera disponible après la maintenance." }
+    list_order_saved_lists_only { "L’ordre manuel n’est disponible que pour les listes enregistrées." }
+    list_order_library_busy { "Bibliothèque occupée. L’ordre manuel sera disponible après la maintenance." }
     list_order_authoring_unavailable { "La modification de la bibliothèque n’est pas disponible." }
-    list_order_list_unavailable { "Cette liste n''est plus disponible." }
-    list_order_fix_filter { "Corrigez la liste ou l''expression de filtre rapide avant de changer l''ordre." }
-    list_order_choose_flat_presentation { "Choisissez Ordre manuel ou une autre vue non triée pour réorganiser les morceaux." }
+    list_order_list_unavailable { "Cette liste n’est plus disponible." }
+    list_order_fix_filter { "Corrigez la liste ou l’expression de filtre rapide avant de changer l’ordre." }
+    list_order_choose_flat_presentation { "Choisissez « Ordre manuel » ou une autre vue plate non triée pour réorganiser les morceaux." }
     list_order_choose_current_view { "Sélectionnez à nouveau la vue actuelle pour supprimer le tri par colonne." }
     list_order_clear_quick_filter { "Effacez le filtre rapide pour glisser ou déplacer relativement ; déplacer en haut ou en bas reste disponible." }
-    list_order_changed { "La liste a changé. Recommencez l''action d''ordonnancement." }
+    list_order_changed { "La liste a changé. Recommencez l’action d’ordonnancement." }
     list_order_unchanged { "Ordre inchangé." }
-    list_order_editing_unavailable { "L''édition de la bibliothèque est actuellement indisponible." }
-    list_order_moved { "{count, plural, one {# morceau déplacé} other {# morceaux déplacés}} dans l''Ordre manuel." }
+    list_order_editing_unavailable { "L’édition de la bibliothèque est actuellement indisponible." }
+    list_order_moved { "{count, plural, one {# morceau déplacé} other {# morceaux déplacés}} dans l’Ordre manuel." }
     list_order_reset { "Ordre manuel réinitialisé et {count, plural, one {# position enregistrée oubliée} other {# positions enregistrées oubliées}}." }
     list_order_forgot_hidden { "{count, plural, one {# position enregistrée masquée oubliée} other {# positions enregistrées masquées oubliées}}." }
-    list_membership_add_stale { "La bibliothèque a changé avant l''ajout des morceaux. Réessayez." }
-    list_membership_add_unavailable { "Bibliothèque occupée. Les morceaux n''ont pas été ajoutés." }
+    list_membership_add_stale { "La bibliothèque a changé avant l’ajout des morceaux. Réessayez." }
+    list_membership_add_unavailable { "Bibliothèque occupée. Les morceaux n’ont pas été ajoutés." }
     list_membership_add_noop { "{list} contient déjà {tag} sur les morceaux sélectionnés." }
     list_membership_added { "{tag} ajouté à {count, plural, one {# morceau} other {# morceaux}} dans {list}." }
-    list_membership_remove_stale { "La bibliothèque a changé avant la suppression des morceaux. Réessayez." }
-    list_membership_remove_unavailable { "Bibliothèque occupée. Les morceaux n''ont pas été supprimés." }
+    list_membership_remove_stale { "La bibliothèque a changé avant que les morceaux puissent être retirés de la liste. Réessayez." }
+    list_membership_remove_unavailable { "Bibliothèque occupée. Les morceaux n’ont pas été retirés de la liste." }
     list_membership_remove_noop { "Aucune appartenance à {tag} ni position enregistrée restante dans {list}." }
-    list_membership_removed_without_position { "{tag} supprimé de {count, plural, one {# morceau} other {# morceaux}} et aucune position enregistrée restante dans {list}." }
-    list_membership_removed_with_positions { "{tag} supprimé de {trackCount, plural, one {# morceau} other {# morceaux}} et {positionCount, plural, one {# position enregistrée oubliée} other {# positions enregistrées oubliées}} dans {list}." }
+    list_membership_removed_without_position { "{tag} retiré de {count, plural, one {# morceau} other {# morceaux}} et aucune position enregistrée restante dans {list}." }
+    list_membership_removed_with_positions { "{tag} retiré de {trackCount, plural, one {# morceau} other {# morceaux}} et {positionCount, plural, one {# position enregistrée oubliée} other {# positions enregistrées oubliées}} dans {list}." }
     track_channel_mono { "Mono" }
     track_channel_stereo { "Stéréo" }
     track_channel_count { "{count, plural, one {# canal} other {# canaux}}" }
@@ -359,24 +359,24 @@ fr:table {
     audio_channels_identified { "{count} can. ({layout})" }
     audio_finding_lossy_source { "Source avec perte" }
     audio_finding_software_volume_attenuation { "{hasGain, select, yes {Atténuation logicielle du volume : {gain}} other {Atténuation logicielle du volume}}" }
-    audio_finding_software_amplification { "{hasGain, select, yes {Amplification logicielle : gain {gain} (risque d''écrêtage)} other {Amplification logicielle (risque d''écrêtage)}}" }
+    audio_finding_software_amplification { "{hasGain, select, yes {Amplification logicielle : gain {gain} (risque d’écrêtage)} other {Amplification logicielle (risque d’écrêtage)}}" }
     audio_finding_hardware_volume_modification { "Contrôle matériel du volume" }
     audio_finding_unclassified_volume_modification { "{hasGain, select, yes {Volume du périphérique : {gain} (provenance non vérifiée)} other {Modification du volume du périphérique (provenance non vérifiée)}}" }
     audio_finding_muted { "Muet" }
     audio_finding_resampling { "{hasFormats, select, yes {Rééchantillonnage : {fromRate} Hz → {toRate} Hz} other {Rééchantillonnage}}" }
     audio_finding_channel_mapping { "{hasFormats, select, yes {Canaux : {fromChannels} can. → {toChannels} can.} other {Mappage des canaux}}" }
     audio_finding_channel_layout { "Disposition des canaux : {fromLayout} → {toLayout}" }
-    audio_finding_lossless_padding { "Extension d''entier sans perte" }
+    audio_finding_lossless_padding { "Extension d’entier sans perte" }
     audio_finding_lossless_float { "Conversion en virgule flottante sans perte" }
     audio_finding_lossless_round_trip { "Aller-retour sans perte (moteur en virgule flottante)" }
-    audio_finding_truncation { "{kind, select, floatToInteger {Quantification de virgule flottante vers entier : {fromPrecision} → {toPrecision}} integerToFloat {Quantification d''entier vers virgule flottante : {fromPrecision} → {toPrecision}} precision {Précision tronquée : {fromPrecision} → {toPrecision}} other {Précision tronquée}}" }
+    audio_finding_truncation { "{kind, select, floatToInteger {Quantification de virgule flottante vers entier : {fromPrecision} → {toPrecision}} integerToFloat {Quantification d’entier vers virgule flottante : {fromPrecision} → {toPrecision}} precision {Précision tronquée : {fromPrecision} → {toPrecision}} other {Précision tronquée}}" }
     audio_finding_mixed_sources { "{hasApps, select, yes {Mixé avec {apps}} other {Sources mixées}}" }
     audio_quality_bit_perfect_playback { "PCM exact bit à bit (chemin logiciel observé)" }
     audio_quality_signal_preserved { "Signal préservé" }
     audio_quality_pipeline_intervention { "Traitement dans la chaîne audio" }
     audio_quality_signal_clipping_detected { "Écrêtage du signal détecté" }
     audio_quality_unknown_pipeline { "Chaîne audio inconnue" }
-    audio_quality_clipping_risk { "Risque d''écrêtage" }
+    audio_quality_clipping_risk { "Risque d’écrêtage" }
     audio_quality_partially_verified_path { "Chemin audio partiellement vérifié" }
     audio_quality_clean_lossy_delivery { "Source avec perte sans traitement supplémentaire" }
     audio_quality_clean_delivery { "Sortie sans traitement supplémentaire" }
@@ -407,12 +407,12 @@ fr:table {
     shell_menu_view { "Affichage" }
     gtk_shell_edit_layout { "Modifier la disposition…" }
     gtk_shell_save_panel_sizes_as_layout_defaults { "Enregistrer les tailles de panneau comme valeurs par défaut" }
-    gtk_shell_reset_runtime_layout_state { "Réinitialiser l''état d''exécution de la disposition" }
+    gtk_shell_reset_runtime_layout_state { "Réinitialiser l’état d’exécution de la disposition" }
     shell_menu_help { "Aide" }
     gtk_shell_about { "À propos" }
-    gtk_shell_application_menu { "Menu de l''application" }
+    gtk_shell_application_menu { "Menu de l’application" }
     gtk_playback_reveal_playing_track { "Afficher le morceau en cours" }
-    gtk_playback_show_current_album { "Afficher l''album actuel" }
+    gtk_playback_show_current_album { "Afficher l’album actuel" }
     gtk_playback_now_playing_cover_art { "Pochette du morceau en cours" }
     playback_position { "Position de lecture" }
     gtk_library_quick_filter_placeholder { "Filtrer morceaux, artistes, albums ou tags…" }
@@ -434,8 +434,8 @@ fr:table {
     list_field_name { "Nom" }
     list_field_description_placeholder { "Description facultative" }
     list_field_description { "Description" }
-    gtk_smart_list_membership_tag_placeholder { "Tag visible utilisé pour l''appartenance" }
-    gtk_smart_list_membership_tag { "Tag d''appartenance" }
+    gtk_smart_list_membership_tag_placeholder { "Tag visible utilisé pour l’appartenance" }
+    gtk_smart_list_membership_tag { "Tag d’appartenance" }
     list_field_inherited_filter { "Filtre hérité" }
     list_field_filter_placeholder { "Expression de filtre (tapez $, @, # ou %)" }
     list_field_local_filter { "Filtre local" }
@@ -448,10 +448,10 @@ fr:table {
     gtk_smart_list_invalid_source { "(source invalide)" }
     gtk_smart_list_choose_membership_tag { "Choisissez un tag visible pour l’appartenance à la liste de lecture" }
     gtk_library_open_music_library { "Ouvrir la bibliothèque musicale" }
-    library_select_export_mode { "Sélectionner le mode d''exportation" }
+    library_select_export_mode { "Sélectionner le mode d’exportation" }
     library_choose_backup_contents { "Choisissez les éléments à inclure dans la sauvegarde :" }
     library_export_mode_delta { "Différentiel (modifications de l’utilisateur, tags, listes)" }
-    library_export_mode_metadata { "Métadonnées (texte, tags et listes)" }
+    library_export_mode_metadata { "Métadonnées (champs descriptifs, tags et listes)" }
     library_export_mode_full { "Complet (toutes les données de la bibliothèque ; sans fichiers audio ni fichiers de pochette)" }
     library_export_mode_list_only { "Listes uniquement (toutes les listes enregistrées ; sans données sur les morceaux)" }
     library_include { "Inclure" }
@@ -466,7 +466,7 @@ fr:table {
     library_restore_scope_lists { "listes" }
     gtk_library_file_selection_failed { "Échec de la sélection de fichier" }
     gtk_library_could_not_select_music_folder { "Impossible de sélectionner un dossier de bibliothèque musicale" }
-    library_could_not_select_export_file { "Impossible de sélectionner un fichier d''exportation" }
+    library_could_not_select_export_file { "Impossible de sélectionner un fichier d’exportation" }
     library_could_not_select_backup { "Impossible de sélectionner une sauvegarde de bibliothèque" }
     list_delete_title { "Supprimer la liste ?" }
     list_delete_subtree_title { "Supprimer la liste et ses sous-éléments ?" }
@@ -477,29 +477,29 @@ fr:table {
     list_delete_subtree_question { "Supprimer {count, plural, one {# liste} other {# listes}} dans cette sous-arborescence dérivée ?\n\n{entries}\nLes tags utilisés par les listes de lecture imbriquées sont conservés.\nLes fichiers musicaux seront conservés." }
     list_remove_tag { "Supprimer également {tag} de {count, plural, one {# morceau} other {# morceaux}}" }
     list_tag_references { "{tag} est également référencé par : {references}. Le supprimer peut modifier ces listes." }
-    library_restore_confirmation { "Cette restauration remplacera le contenu actuel du périmètre suivant : {scope}.\n\nDonnées : YAML v{version}, mode ''{mode}''.\nAperçu : morceaux créés : {tracksCreated}, morceaux mis à jour : {tracksUpdated}, morceaux supprimés : {tracksDeleted} ; listes créées : {listsCreated}, listes supprimées : {listsDeleted} ; références orphelines ignorées : {dangling} ; filtres de liste invalides conservés tels quels : {invalidFilters}.\n\nNe continuez que si cela correspond à la sauvegarde sélectionnée." }
+    library_restore_confirmation { "Cette restauration remplacera le contenu actuel du périmètre suivant : {scope}.\n\nDonnées : YAML v{version}, mode « {mode} ».\nAperçu : morceaux créés : {tracksCreated}, morceaux mis à jour : {tracksUpdated}, morceaux supprimés : {tracksDeleted} ; listes créées : {listsCreated}, listes supprimées : {listsDeleted} ; références orphelines ignorées : {dangling} ; filtres de liste invalides conservés tels quels : {invalidFilters}.\n\nNe continuez que si cela correspond à la sauvegarde sélectionnée." }
     library_file_selection_error { "{operation} : {message}" }
-    gtk_list_other_computed_membership { "D''autres listes ont des membres calculés ; modifiez leur expression ou leurs tags à la place." }
+    gtk_list_other_computed_membership { "D’autres listes ont des membres calculés ; modifiez leur expression ou leurs tags à la place." }
     list_no_membership_add_targets { "Aucune liste de lecture de destination" }
     gtk_list_create_playlist { "Créer une liste de lecture…" }
     gtk_list_manage_lists { "Gérer les listes…" }
     list_membership_add_target { "{name} ({tag})" }
     list_add_to_playlist { "Ajouter à la liste de lecture" }
-    list_remove_from_current { "Supprimer de {name} ({tag})" }
-    gtk_list_remove_computed_unavailable { "Impossible de supprimer de cette liste car ses membres sont calculés." }
+    list_remove_from_current { "Retirer de {name} ({tag})" }
+    gtk_list_remove_computed_unavailable { "Impossible de retirer des morceaux de cette liste car ses membres sont calculés." }
     list_move_up { "Monter" }
     list_move_down { "Descendre" }
     list_move_to_top { "Placer en haut" }
     list_move_to_bottom { "Placer en bas" }
-    list_reset_order { "Réinitialiser l''ordre" }
+    list_reset_order { "Réinitialiser l’ordre" }
     gtk_list_forget_hidden_positions { "Oublier les positions masquées" }
     list_manual_order { "Ordre manuel" }
-    gtk_list_select_tracks_for_order { "Sélectionnez au moins un morceau pour modifier l''ordre manuel." }
-    gtk_list_move_up_action { "Monter dans l''ordre manuel" }
-    gtk_list_move_down_action { "Descendre dans l''ordre manuel" }
-    gtk_list_move_to_top_action { "Placer au début de l''ordre manuel" }
-    gtk_list_move_to_bottom_action { "Placer à la fin de l''ordre manuel" }
-    gtk_list_reset_order_action { "Réinitialiser l''ordre manuel" }
+    gtk_list_select_tracks_for_order { "Sélectionnez au moins un morceau pour modifier l’ordre manuel." }
+    gtk_list_move_up_action { "Monter dans l’ordre manuel" }
+    gtk_list_move_down_action { "Descendre dans l’ordre manuel" }
+    gtk_list_move_to_top_action { "Placer au début de l’ordre manuel" }
+    gtk_list_move_to_bottom_action { "Placer à la fin de l’ordre manuel" }
+    gtk_list_reset_order_action { "Réinitialiser l’ordre manuel" }
     gtk_preferences_page_playback_output { "Lecture/Sortie" }
     gtk_preferences_page_layout { "Disposition" }
     gtk_preferences_theme { "Thème" }
@@ -512,7 +512,7 @@ fr:table {
     gtk_preferences_layout_preset_classic { "Classique" }
     gtk_preferences_layout_preset_modern { "Moderne" }
     gtk_preferences_actions { "Actions" }
-    gtk_config_newer_preferences { "Les préférences de périphérique de sortie, de thème et de préréglage de disposition ont été enregistrées par une version plus récente d''Aobus. Cette version les ignore et n''y enregistre aucune modification." }
+    gtk_config_newer_preferences { "Les préférences de périphérique de sortie, de thème et de préréglage de disposition ont été enregistrées par une version plus récente d’Aobus. Cette version les ignore et n’y enregistre aucune modification." }
     gtk_shortcut_title { "Personnaliser les raccourcis clavier" }
     gtk_shortcut_reset_all { "Tout réinitialiser" }
     gtk_shortcut_reset_all_tooltip { "Réinitialiser tous les raccourcis aux valeurs par défaut" }
@@ -529,11 +529,11 @@ fr:table {
     gtk_shortcut_capture_title { "Définir le raccourci" }
     gtk_shortcut_capture_prompt { "Appuyez sur la nouvelle combinaison de touches." }
     gtk_shortcut_capture_cancel_hint { "{key} pour annuler" }
-    gtk_shortcut_save_failed { "Impossible d''enregistrer les raccourcis : {diagnostic}" }
+    gtk_shortcut_save_failed { "Impossible d’enregistrer les raccourcis : {diagnostic}" }
     gtk_shortcut_retry { "Réessayer" }
     gtk_shortcut_discard { "Abandonner" }
     gtk_shortcut_pending_close_title { "Raccourcis non enregistrés" }
-    gtk_shortcut_pending_close_message { "Le dernier changement de raccourci n''a pas été enregistré. Réessayer l''enregistrement, abandonner le changement, ou continuer l''édition." }
+    gtk_shortcut_pending_close_message { "Le dernier changement de raccourci n’a pas été enregistré. Réessayer l’enregistrement, abandonner le changement, ou continuer l’édition." }
     gtk_action_category_playback { "Lecture" }
     gtk_action_category_shell { "Interface" }
     gtk_action_category_workspace { "Espace de travail" }
@@ -553,7 +553,7 @@ fr:table {
     gtk_custom_view_sort_ascending { "Tri croissant" }
     gtk_custom_view_sort_descending { "Tri décroissant" }
     common_remove { "Supprimer" }
-    gtk_presentation_view_inactive { "La vue sélectionnée n''est plus active." }
+    gtk_presentation_view_inactive { "La vue sélectionnée n’est plus active." }
     gtk_presentation_unable_to_change { "Impossible de changer de vue" }
     gtk_presentation_copy_label { "Copie de « {label} »" }
     tui_shell_command_palette_title { "Palette de commandes" }
@@ -562,7 +562,7 @@ fr:table {
     tui_navigation_focus { "Basculer le focus entre listes et morceaux" }
     tui_navigation_return { "{key} morceaux" }
     tui_navigation_search { "/ rechercher" }
-    tui_navigation_keys { "↑↓ déplacer · ←→ arbre · Entrée ouvrir · {edit, select, none {} other {{editKey} modifier · }}Suppr supprimer · Shift+←/→ largeur · Échap morceaux" }
+    tui_navigation_keys { "↑↓ déplacer · ←→ arbre · Enter ouvrir · {edit, select, none {} other {{editKey} modifier · }}Del supprimer · Shift+←/→ largeur · Esc morceaux" }
     tui_layout_save_failed { "Impossible d’enregistrer la disposition : {detail}" }
     tui_navigation_open_failed { "Impossible d’ouvrir la liste : {detail}" }
     tui_navigation_sync_failed { "Impossible d’afficher la liste active : {detail}" }
@@ -580,11 +580,11 @@ fr:table {
     tui_playlist_none { "Aucun" }
     tui_playlist_partial { "En partie" }
     tui_playlist_all { "Tous" }
-    playlist_shared_tag { "D''autres listes utilisent ce tag. Les changements peuvent les affecter selon leur liste parente." }
-    playlist_outside_parent { "Certains morceaux ne figurent pas dans la liste parente. Aucun morceau n''a été ajouté." }
+    playlist_shared_tag { "D’autres listes utilisent ce tag. Les changements peuvent les affecter selon leur liste parente." }
+    playlist_outside_parent { "Certains morceaux ne figurent pas dans la liste parente. Aucun morceau n’a été ajouté." }
     playlist_remove_impact { "Retirer le tag et oublier les positions enregistrées dans cette liste de lecture ?" }
     playlist_retry { "Réessayer" }
-    playlist_created { "Création de {name} réussie. Les morceaux n''ont pas été ajoutés." }
+    playlist_created { "Création de {name} réussie. Les morceaux n’ont pas été ajoutés." }
     playlist_tags_added { "Tag ajouté à {count, plural, one {# morceau} other {# morceaux}}." }
     playlist_already_tagged { "Tous les morceaux sélectionnés avaient déjà ce tag." }
     playlist_membership_now { "Désormais dans cette liste de lecture : {members, number}/{total, number}." }
@@ -601,7 +601,7 @@ fr:table {
     tui_list_delete_more { "+{count, plural, one {# autre liste} other {# autres listes}}" }
     tui_list_delete_cancelled { "La suppression a été annulée ; rien n’a été supprimé" }
     tui_list_virtual_target { "Impossible de modifier ou de supprimer « Tous les morceaux »" }
-    tui_list_open_unavailable { "Impossible d''ouvrir la liste" }
+    tui_list_open_unavailable { "Impossible d’ouvrir la liste" }
     tui_list_expression_placeholder { "tapez $, @, # ou %" }
     tui_shell_command_palette_footer { "{completeKey} compléter  {runKey} exécuter  {cancelKey} annuler" }
     tui_shell_quick_filter_title { "Filtre rapide" }
@@ -616,7 +616,7 @@ fr:table {
     tui_shell_overlay_views { "Vues" }
     tui_shell_overlay_notifications { "Notifications" }
     tui_shell_overlay_help { "Aide" }
-    tui_shell_hint_lists { "{toggleState, select, bound {{toggleKey} basculer  } other {}}{pinState, select, bound {{pinKey} Volet fixe  } other {}}{openKey} ouvrir  {closeKey} fermer" }
+    tui_shell_hint_lists { "{toggleState, select, bound {{toggleKey} basculer  } other {}}{pinState, select, bound {{pinKey} volet fixe  } other {}}{openKey} ouvrir  {closeKey} fermer" }
     tui_library_no_lists_found { "Aucune liste trouvée" }
     tui_shell_hint_pipeline { "{toggleState, select, bound {{toggleKey} basculer  } other {}}{closeKey} fermer" }
     tui_shell_hint_output { "{toggleState, select, bound {{toggleKey} basculer  } other {}}{selectKey} choisir  {closeKey} fermer" }
@@ -655,7 +655,7 @@ fr:table {
     tui_shell_detail_stop { "arrêter" }
     tui_shell_detail_quit { "quitter" }
     tui_shell_detail_scan { "analyser la bibliothèque" }
-    tui_shell_detail_scan_cancel { "annuler l''analyse" }
+    tui_shell_detail_scan_cancel { "annuler l’analyse" }
     tui_shell_detail_edit_properties { "modifier les propriétés du morceau" }
     tui_shell_detail_select_toggle { "marquer ou démarquer le morceau focalisé" }
     tui_shell_detail_select_visual { "démarrer ou confirmer une sélection visuelle depuis le morceau focalisé" }
@@ -707,7 +707,7 @@ fr:table {
     tui_library_visual_mode { "VISUEL" }
     common_ready { "Prêt" }
     tui_library_scan_already_running { "Une analyse de la bibliothèque est déjà en cours" }
-    tui_library_scan_cancelling { "L''annulation de l''analyse est déjà en cours" }
+    tui_library_scan_cancelling { "L’annulation de l’analyse est déjà en cours" }
     tui_library_section { "Section : {name}" }
     tui_library_revealed_track { "Morceau affiché : {track}" }
     tui_library_unknown_view { "Vue inconnue {id}" }
@@ -725,7 +725,7 @@ fr:table {
     tui_editor_tab_tracks { "Morceaux" }
     tui_editor_clear_for_all { "Vider pour {count, plural, one {# morceau} other {les # morceaux}}" }
     tui_editor_apply_action { "Appliquer à {count, plural, one {# morceau} other {# morceaux}}" }
-    tui_editor_discard_prompt { "Abandonner les modifications ? Entrée pour abandonner, Échap pour continuer" }
+    tui_editor_discard_prompt { "Abandonner les modifications ? Enter pour abandonner, Escape pour continuer" }
     tui_editor_hint_page { "page" }
     tui_editor_hint_select { "sélectionner" }
     tui_editor_hint_clear { "effacer" }
@@ -750,7 +750,7 @@ fr:table {
     tui_editor_tags_filter_hint { "saisir pour filtrer ou ajouter un tag" }
     tui_editor_tags_more_hidden { "{count, plural, one {# tag de plus non affiché} other {# tags de plus non affichés}}" }
     tui_editor_hint_reload { "recharger" }
-    tui_editor_reload_prompt { "Recharger et perdre les modifications ? Entrée pour recharger, Échap pour continuer" }
+    tui_editor_reload_prompt { "Recharger et perdre les modifications ? Enter pour recharger, Escape pour continuer" }
     tui_editor_open_no_targets { "Aucun morceau sélectionné" }
     tui_editor_open_unavailable { "La bibliothèque change ou est indisponible ; réessayez" }
     tui_editor_open_incomplete { "La sélection complète n’a pas pu être ouverte" }
@@ -759,7 +759,7 @@ fr:table {
     tui_editor_busy { "La bibliothèque est occupée ; réessayez" }
     tui_editor_exit_waiting { "Finalisation de l’enregistrement… Ctrl-C pour ne plus attendre" }
     library_scan_action { "Analyser" }
-    winui_library_select_import_mode { "Sélectionner le mode d''importation" }
+    winui_library_select_import_mode { "Sélectionner le mode d’importation" }
     winui_library_choose_import_mode { "Fusionnez cette sauvegarde ou restaurez son périmètre :" }
     winui_library_import_mode_merge { "Fusionner (conserver les éléments hors sauvegarde)" }
     winui_library_import_mode_restore { "Restaurer (remplacer le périmètre après aperçu)" }
@@ -773,7 +773,7 @@ fr:table {
     winui_track_properties_custom_key { "Nouvelle clé" }
     winui_track_properties_custom_value { "Nouvelle valeur" }
     winui_track_properties_delete { "Supprimer" }
-    winui_track_properties_save_failed { "Échec de l''enregistrement : {detail}" }
+    winui_track_properties_save_failed { "Échec de l’enregistrement : {detail}" }
     winui_track_properties_stale { "La bibliothèque a changé pendant que cette boîte de dialogue était ouverte. Sélectionnez « Recharger » pour voir les valeurs actuelles." }
     track_properties_unstaged_input_hint { "Ajoutez le tag ou le champ personnalisé, ou effacez la saisie inachevée avant d’enregistrer." }
     track_properties_text_normalization_failed { "Impossible de normaliser le texte. Vérifiez le tag ou le nom du champ personnalisé, puis réessayez." }
@@ -794,21 +794,23 @@ fr:table {
     winui_track_move_column_left { "Déplacer vers la gauche" }
     winui_track_move_column_right { "Déplacer vers la droite" }
     winui_track_resize_column { "Ajuster la largeur de la colonne {column}" }
+    winui_track_no_visible_columns { "Aucune colonne de morceaux n’est visible dans cette vue." }
+    track_one_visible_column_required { "Gardez au moins une colonne visible." }
     winui_playback_options { "Options de lecture" }
     winui_more_menu { "Plus" }
     winui_error { "Erreur : {detail}" }
-    winui_save_settings_failed { "Impossible d''enregistrer les paramètres : {detail}" }
-    winui_config_newer_settings { "Les paramètres ont été enregistrés par une version plus récente d''Aobus. Cette version utilise les paramètres par défaut, y compris la bibliothèque de démarrage, et n''y enregistre aucune modification." }
+    winui_save_settings_failed { "Impossible d’enregistrer les paramètres : {detail}" }
+    winui_config_newer_settings { "Les paramètres ont été enregistrés par une version plus récente d’Aobus. Cette version utilise les paramètres par défaut, y compris la bibliothèque de démarrage, et n’y enregistre aucune modification." }
     winui_open_library_picker { "Ouvrir la bibliothèque" }
     winui_folder_picker_failed { "Échec du sélecteur de dossier : {detail}" }
     winui_library_switch_failed { "Impossible de changer de bibliothèque : {detail}" }
-    winui_theme_override_removed { "Remplacement de thème supprimé ; respect de l''apparence Windows" }
+    winui_theme_override_removed { "Remplacement de thème supprimé ; respect de l’apparence Windows" }
     winui_theme_reload_failed { "Échec du rechargement du thème : {detail}" }
     winui_theme_reloaded { "Thème rechargé : {path}" }
-    winui_theme_rejected { "Impossible de charger le remplacement de thème ; respect de l''apparence Windows. {detail}" }
+    winui_theme_rejected { "Impossible de charger le remplacement de thème ; respect de l’apparence Windows. {detail}" }
     winui_smtc_unavailable { "SMTC indisponible : {detail}" }
-    winui_shell_layout_failed { "Impossible de construire la disposition de l''interface : {detail}" }
-    winui_activity_details { "Afficher les détails de l''activité" }
+    winui_shell_layout_failed { "Impossible de construire la disposition de l’interface : {detail}" }
+    winui_activity_details { "Afficher les détails de l’activité" }
     winui_activity_notifications { "Notifications" }
     winui_library_ready_at { "Bibliothèque prête : {root}" }
     winui_list_status { "Liste : {list}" }
@@ -818,19 +820,19 @@ fr:table {
     winui_column_visibility_failed { "Échec de la visibilité de la colonne : {detail}" }
     winui_unavailable_track { "Morceau indisponible" }
     winui_theme_file_not_found { "Fichier de thème introuvable : {path}" }
-    winui_startup_failure { "Aobus n''a pas pu démarrer :\n\n{detail}" }
+    winui_startup_failure { "Aobus n’a pas pu démarrer :\n\n{detail}" }
     track_multiple_values { "<Valeurs multiples>" }
     track_metadata_heading { "Métadonnées" }
     track_audio_properties_heading { "Propriétés audio" }
-    library_scan_cue_invalid_encoding { "{uri} : Enregistrez la feuille CUE en UTF-8 et relancez l''analyse." }
-    library_scan_cue_unreadable { "{uri} : La feuille CUE est illisible ou mal formée. Corrigez-la et relancez l''analyse." }
-    library_scan_cue_ambiguous { "{uri} : Plusieurs feuilles CUE correspondent à ce fichier. Ne conservez qu''une seule feuille correspondante." }
+    library_scan_cue_invalid_encoding { "{uri} : Enregistrez la feuille CUE en UTF-8 et relancez l’analyse." }
+    library_scan_cue_unreadable { "{uri} : La feuille CUE est illisible ou mal formée. Corrigez-la et relancez l’analyse." }
+    library_scan_cue_ambiguous { "{uri} : Plusieurs feuilles CUE correspondent à ce fichier. Ne conservez qu’une seule feuille correspondante." }
     library_scan_cue_unsupported { "{uri} : Ce fichier ne peut pas être divisé par CUE. Supprimez ou renommez la feuille pour importer le fichier entier." }
     library_scan_cue_no_matching_audio { "{uri} : Aucun fichier audio pris en charge ne porte le nom de cette feuille CUE." }
-    library_scan_cue_whole_file { "{uri} : Déjà importé comme fichier entier. Supprimez le morceau et relancez l''analyse pour le diviser." }
+    library_scan_cue_whole_file { "{uri} : Déjà importé comme fichier entier. Supprimez le morceau et relancez l’analyse pour le diviser." }
     library_scan_cue_missing { "{uri} : Aucune feuille CUE ne divise ce fichier. Les segments importés ont été conservés." }
-    library_scan_cue_layout_mismatch { "{uri} : Le découpage CUE est invalide ou diffère des plages importées. Vérifiez la feuille et relancez l''analyse. Pour remplacer les plages existantes, supprimez d''abord les morceaux importés." }
-    library_scan_cue_carrier_mismatch { "{uri} : Impossible de confirmer que le nombre de trames et la fréquence d''échantillonnage du fichier correspondent à ceux des segments importés. Les morceaux importés n''ont pas été modifiés." }
+    library_scan_cue_layout_mismatch { "{uri} : Le découpage CUE est invalide ou diffère des plages importées. Vérifiez la feuille et relancez l’analyse. Pour remplacer les plages existantes, supprimez d’abord les morceaux importés." }
+    library_scan_cue_carrier_mismatch { "{uri} : Impossible de confirmer que le nombre de trames et la fréquence d’échantillonnage du fichier correspondent à ceux des segments importés. Les morceaux importés n’ont pas été modifiés." }
     library_scan_cue_detail { " Détails : {detail}" }
     library_scan_cue_additional_issues { "{count, plural, one {# autre problème CUE ; consultez le journal pour plus de détails.} other {# autres problèmes CUE ; consultez le journal pour plus de détails.}}" }
     track_cue_number { "Numéro de piste CUE" }
@@ -844,15 +846,15 @@ fr:table {
     cover_art_title { "Pochette" }
     cover_art_none { "Aucune pochette" }
     library_task_label { "Tâche de bibliothèque" }
-    track_tags_changed { "{hasAdded, select, yes {Tags ajoutés {addedCount}{hasRemoved, select, yes { et supprimés {removedCount}} other {}}} other {Tags supprimés {removedCount}}} pour {trackCount, plural, one {# morceau} other {# morceaux}}" }
-    track_tags_stale { "La bibliothèque a changé pendant que l''éditeur de tags était ouvert. Rechargez et réessayez." }
+    track_tags_changed { "{hasAdded, select, yes {{addedCount, plural, one {# tag ajouté} other {# tags ajoutés}}{hasRemoved, select, yes { et {removedCount, plural, one {# tag supprimé} other {# tags supprimés}}} other {}}} other {{removedCount, plural, one {# tag supprimé} other {# tags supprimés}}}} pour {trackCount, plural, one {# morceau} other {# morceaux}}" }
+    track_tags_stale { "La bibliothèque a changé pendant que l’éditeur de tags était ouvert. Rechargez et réessayez." }
     track_edit_stale { "La bibliothèque a changé pendant que cette modification était ouverte. Rechargez la valeur et réessayez." }
     track_clear_field_for_tracks { "Effacer « {field} » sur {count, plural, one {# morceau} other {# morceaux}}" }
     track_properties_title { "Propriétés" }
     track_properties_selected_title { "Propriétés — {count, plural, one {# morceau sélectionné} other {# morceaux sélectionnés}}" }
     track_properties_editing_unavailable { "Édition indisponible : {detail}" }
-    gtk_track_save_failed { "Échec de l''enregistrement" }
-    gtk_track_save_stale_title { "Impossible d''appliquer l''enregistrement" }
+    gtk_track_save_failed { "Échec de l’enregistrement" }
+    gtk_track_save_stale_title { "Impossible d’appliquer l’enregistrement" }
     gtk_track_save_stale { "La bibliothèque a changé pendant que cette boîte de dialogue était ouverte. Rechargez les propriétés et réessayez." }
     gtk_track_credits_discard_title { "Abandonner les modifications des crédits ?" }
     gtk_track_credits_discard_message { "Si vous fermez les propriétés maintenant, les modifications non enregistrées des crédits seront perdues." }
@@ -862,11 +864,11 @@ fr:table {
     track_custom_metadata_title { "Métadonnées personnalisées" }
     gtk_custom_metadata_key { "Clé" }
     gtk_custom_metadata_value { "Valeur" }
-    gtk_custom_metadata_deleted { "Métadonnées personnalisées ''{key}'' supprimées" }
+    gtk_custom_metadata_deleted { "Métadonnées personnalisées « {key} » supprimées" }
     gtk_custom_metadata_delete { "Supprimer les métadonnées personnalisées" }
-    gtk_activity_hide_status { "Masquer l''état" }
-    activity_hide_notification { "Masquer la notification de l''état" }
-    gtk_manual_order_drag { "Glisser pour réorganiser les morceaux dans l''ordre manuel" }
+    gtk_activity_hide_status { "Masquer l’état" }
+    activity_hide_notification { "Masquer la notification de l’état" }
+    gtk_manual_order_drag { "Glisser pour réorganiser les morceaux dans l’ordre manuel" }
     gtk_manual_order_rearrange { "Réorganiser le morceau" }
     gtk_edit_value { "Modifier la valeur" }
     gtk_collapse_panel { "Replier le panneau" }
@@ -874,19 +876,19 @@ fr:table {
     gtk_hide_details { "Masquer les détails" }
     gtk_show_details { "Afficher les détails" }
     gtk_no_track_view_available { "Aucune vue de morceau disponible." }
-    gtk_save_layout_defaults_message { "Enregistrer les tailles actuelles des panneaux comme valeurs par défaut pour la disposition ''{preset}'' ?\n\nLes autres paramètres enregistrés des panneaux, notamment leur visibilité, seront conservés." }
+    gtk_save_layout_defaults_message { "Enregistrer les tailles actuelles des panneaux comme valeurs par défaut pour la disposition « {preset} » ?\n\nLes autres paramètres enregistrés des panneaux, notamment leur visibilité, seront conservés." }
     gtk_unable_switch_libraries { "Impossible de changer de bibliothèque" }
-    gtk_startup_failed_title { "Échec du démarrage d''Aobus" }
-    gtk_startup_select_library_failed { "Aobus n''a pas pu sélectionner la bibliothèque de démarrage : {detail}" }
-    gtk_startup_open_library_failed { "Aobus n''a pas pu ouvrir la bibliothèque : {detail}" }
-    gtk_startup_activate_library_failed { "Aobus n''a pas pu activer la bibliothèque : {detail}" }
-    gtk_startup_launch_library_failed { "Aobus n''a pas pu lancer la bibliothèque sélectionnée : {detail}" }
+    gtk_startup_failed_title { "Échec du démarrage d’Aobus" }
+    gtk_startup_select_library_failed { "Aobus n’a pas pu sélectionner la bibliothèque de démarrage : {detail}" }
+    gtk_startup_open_library_failed { "Aobus n’a pas pu ouvrir la bibliothèque : {detail}" }
+    gtk_startup_activate_library_failed { "Aobus n’a pas pu activer la bibliothèque : {detail}" }
+    gtk_startup_launch_library_failed { "Aobus n’a pas pu lancer la bibliothèque sélectionnée : {detail}" }
     gtk_layout_editor_title { "Éditeur de disposition" }
-    gtk_layout_unable_to_save { "Impossible d''enregistrer la disposition" }
-    gtk_layout_preferences_newer { "Une version plus récente d''Aobus a enregistré vos préférences. Utilisez cette version pour enregistrer des dispositions." }
+    gtk_layout_unable_to_save { "Impossible d’enregistrer la disposition" }
+    gtk_layout_preferences_newer { "Une version plus récente d’Aobus a enregistré vos préférences. Utilisez cette version pour enregistrer des dispositions." }
     gtk_layout_preferences_unreadable { "Aobus doit lire vos préférences de préréglage de disposition avant de pouvoir enregistrer une disposition.\n\n{detail}" }
-    gtk_layout_preferences_save_failed { "Aobus n''a pas pu enregistrer le préréglage de disposition sélectionné dans vos préférences.\n\n{detail}" }
-    gtk_config_newer_layout { "Une disposition personnalisée a été enregistrée par une version plus récente d''Aobus. Cette version affiche à la place la disposition intégrée et n''enregistre aucune modification apportée à la disposition personnalisée." }
+    gtk_layout_preferences_save_failed { "Aobus n’a pas pu enregistrer le préréglage de disposition sélectionné dans vos préférences.\n\n{detail}" }
+    gtk_config_newer_layout { "Une disposition personnalisée a été enregistrée par une version plus récente d’Aobus. Cette version affiche à la place la disposition intégrée et n’enregistre aucune modification apportée à la disposition personnalisée." }
     gtk_layout_tree_node { "Nœud" }
     gtk_layout_tree_type { "Type" }
     gtk_layout_classic_preset { "Disposition classique" }
@@ -900,9 +902,9 @@ fr:table {
     gtk_layout_move_up { "Monter" }
     gtk_layout_move_down { "Descendre" }
     gtk_layout_invalid_document { "Document de disposition non valide" }
-    gtk_layout_validation_preset { "Échec de la validation sur le préréglage ''{preset}'' :\n\n{detail}" }
+    gtk_layout_validation_preset { "Échec de la validation sur le préréglage « {preset} » :\n\n{detail}" }
     gtk_layout_invalid_component_ids { "Identifiants de composant de disposition non valides" }
-    gtk_layout_validation_component { "Échec de la validation sur le préréglage ''{preset}'', composant ''{component}'', type ''{type}'' :\n\n{detail}" }
+    gtk_layout_validation_component { "Échec de la validation sur le préréglage « {preset} », composant « {component} », type « {type} » :\n\n{detail}" }
     gtk_common_ok { "OK" }
     common_add { "Ajouter" }
     gtk_common_undo { "Annuler" }
@@ -930,7 +932,7 @@ fr:table {
     gtk_layout_component_box { "Boîte" }
     gtk_layout_component_split_pane { "Panneau divisé" }
     gtk_layout_component_label { "Étiquette" }
-    gtk_layout_component_action_button { "Bouton d''action" }
+    gtk_layout_component_action_button { "Bouton d’action" }
     gtk_layout_component_menu_button { "Bouton de menu" }
     gtk_layout_component_menu_bar { "Barre de menu" }
     gtk_layout_component_track_table { "Tableau des morceaux" }
@@ -943,10 +945,10 @@ fr:table {
     gtk_layout_component_time_label { "Étiquette de temps" }
     gtk_layout_component_volume_control { "Contrôle du volume" }
     gtk_layout_component_output_device_selector { "Sélecteur de sortie" }
-    gtk_layout_component_activity_status { "État d''activité" }
+    gtk_layout_component_activity_status { "État d’activité" }
     gtk_layout_component_track_count { "Nombre de morceaux" }
     gtk_layout_component_selection_info { "Info de sélection" }
-    gtk_layout_component_status_message { "Message d''état" }
+    gtk_layout_component_status_message { "Message d’état" }
     gtk_layout_component_now_playing_status { "État de lecture en cours" }
     gtk_layout_component_playback_details { "Détails de lecture" }
     gtk_layout_component_library_tree { "Arborescence de la bibliothèque" }
@@ -955,21 +957,21 @@ fr:table {
     gtk_layout_component_quality_indicator { "Indicateur de qualité audio" }
     gtk_layout_component_audio_pipeline_panel { "Panneau de chaîne audio" }
     gtk_layout_component_current_title_label { "Étiquette du titre actuel" }
-    gtk_layout_component_current_artist_label { "Étiquette de l''artiste actuel" }
+    gtk_layout_component_current_artist_label { "Étiquette de l’artiste actuel" }
     gtk_layout_component_separator { "Séparateur" }
     gtk_layout_component_spacer { "Espaceur" }
     gtk_layout_component_scroll_window { "Fenêtre défilante" }
     gtk_layout_component_tabs { "Onglets" }
     gtk_layout_component_responsive_class { "Classe adaptative" }
     gtk_layout_component_center_box { "Boîte centrée" }
-    gtk_layout_component_open_library_button { "Bouton d''ouverture de bibliothèque" }
+    gtk_layout_component_open_library_button { "Bouton d’ouverture de bibliothèque" }
     gtk_layout_component_workspace_with_detail { "Espace de travail avec détail" }
     gtk_layout_component_collapsible_split { "Division repliable" }
     gtk_layout_component_detail_scope { "Portée de détail" }
     gtk_layout_component_field_grid { "Grille de champs" }
     gtk_layout_component_tag_editor { "Éditeur de tags" }
     gtk_layout_component_selection_region { "Région de sélection" }
-    gtk_layout_component_detail_undo_bar { "Barre d''annulation de détail" }
+    gtk_layout_component_detail_undo_bar { "Barre d’annulation de détail" }
     gtk_layout_property_text { "Texte" }
     gtk_layout_property_orientation { "Orientation" }
     gtk_layout_property_spacing { "Espacement" }
@@ -986,7 +988,7 @@ fr:table {
     gtk_layout_property_target_size { "Taille cible" }
     gtk_layout_property_force_square { "Forcer un carré" }
     gtk_layout_property_action { "Action" }
-    gtk_layout_property_show_label { "Afficher l''étiquette" }
+    gtk_layout_property_show_label { "Afficher l’étiquette" }
     gtk_layout_property_size { "Taille" }
     gtk_layout_property_icon_symbolic { "Icône (symbolique)" }
     gtk_layout_property_style { "Style" }
@@ -997,8 +999,8 @@ fr:table {
     gtk_layout_property_min_content_height { "Hauteur min. du contenu" }
     gtk_layout_property_propagate_natural_width { "Propager largeur naturelle" }
     gtk_layout_property_propagate_natural_height { "Propager hauteur naturelle" }
-    gtk_layout_property_tab_title { "Titre de l''onglet" }
-    gtk_layout_property_tab_icon { "Icône de l''onglet" }
+    gtk_layout_property_tab_title { "Titre de l’onglet" }
+    gtk_layout_property_tab_icon { "Icône de l’onglet" }
     gtk_layout_property_axis { "Axe" }
     gtk_layout_property_compact_max { "Max. compact" }
     gtk_layout_property_regular_max { "Max. régulier" }
@@ -1027,7 +1029,7 @@ fr:table {
     gtk_layout_value_ambient { "Ambiant" }
     gtk_layout_value_classic_inline { "En ligne classique" }
     gtk_layout_value_hidden { "Masqué" }
-    gtk_layout_value_reserve { "Réserver l''espace" }
+    gtk_layout_value_reserve { "Réserver l’espace" }
     gtk_layout_value_small { "Petit" }
     gtk_layout_value_normal { "Normal" }
     gtk_layout_value_large { "Grand" }
@@ -1041,11 +1043,11 @@ fr:table {
     gtk_layout_value_vinyl { "Vinyle" }
     gtk_layout_value_equalizer { "Égaliseur" }
     gtk_layout_value_soul { "Soul" }
-    gtk_layout_value_sigil { "Sceau" }
-    gtk_layout_value_seal { "Empreinte" }
+    gtk_layout_value_sigil { "Sigille" }
+    gtk_layout_value_seal { "Sceau" }
     gtk_layout_value_horizontal { "Horizontal" }
     gtk_layout_value_vertical { "Vertical" }
-    gtk_layout_value_jump_to_album { "Aller à l''album" }
+    gtk_layout_value_jump_to_album { "Aller à l’album" }
     gtk_layout_value_inline { "En ligne" }
     gtk_layout_value_compact { "Compact" }
     gtk_layout_value_tooltip { "Info-bulle" }
@@ -1066,10 +1068,10 @@ fr:table {
     tui_output_closed { "Sélecteur de périphérique de sortie fermé" }
     tui_views_closed { "Sélecteur de vues fermé" }
     tui_notifications_closed { "Centre de notifications fermé" }
-    tui_playback_start_failed { "La lecture n''a pas démarré. Vérifiez le périphérique, le chemin et les journaux." }
+    tui_playback_start_failed { "La lecture n’a pas démarré. Vérifiez le périphérique, le chemin et les journaux." }
     tui_playback_control_unavailable { "Contrôle de lecture indisponible" }
     tui_overlay_closed { "Volet fermé" }
-    tui_section_unavailable { "La section n''est plus disponible" }
+    tui_section_unavailable { "La section n’est plus disponible" }
     tui_unknown_command { "Commande inconnue : {command}" }
     tui_filter_failed { "Échec du filtre : {detail}" }
     tui_begin_panel_resize { "Ajuster la largeur des panneaux" }
@@ -1125,7 +1127,7 @@ fr:table {
     appkit_deleting_lists { "{count, plural, one {# liste sera supprimée} other {# listes seront supprimées}}" }
     appkit_field_actions_for { "Actions pour {field}" }
     appkit_properties_selection { "Propriétés — {count, plural, one {# morceau sélectionné} other {# morceaux sélectionnés}}" }
-    appkit_remove_from_list { "Supprimer de la liste" }
+    appkit_remove_from_list { "Retirer de la liste" }
     appkit_properties_stale { "La bibliothèque a changé. Vos saisies sont conservées ; rouvrez les propriétés pour modifier la version actuelle." }
     appkit_editor_busy { "La bibliothèque est occupée. Vos saisies sont conservées ; réessayez d’enregistrer." }
     appkit_editor_stale { "La bibliothèque a changé. Vos saisies sont conservées ; rouvrez l’éditeur pour continuer." }

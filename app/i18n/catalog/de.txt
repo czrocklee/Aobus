@@ -181,7 +181,7 @@ de:table {
     track_field_bitrate { "Bitrate" }
     track_field_file_size { "Dateigröße" }
     track_field_modified_time { "Geändert" }
-    track_field_display_track_number { "Titel-Nr." }
+    track_field_display_track_number { "Disc/#" }
     track_field_technical_summary { "Technisch" }
     track_field_quality { "Qualität" }
     track_group_none { "Keine" }
@@ -204,7 +204,7 @@ de:table {
     track_presentation_description_albums { "Nach Album gruppiert, mit titelbezogenen Spalten." }
     track_presentation_artists { "Interpreten" }
     track_presentation_description_artists { "Nach Albuminterpret gruppiert und in Diskografie-Reihenfolge sortiert." }
-    track_presentation_performers { "Mitwirkende" }
+    track_presentation_performers { "Titelinterpreten" }
     track_presentation_description_performers { "Nach Titelinterpret gruppiert, einschließlich Gastinterpreten." }
     track_presentation_genres { "Genres" }
     track_presentation_description_genres { "Nach Genre gruppiert." }
@@ -240,7 +240,7 @@ de:table {
     output_device_pending_status { "Gewünschte Ausgabe nicht verfügbar" }
     output_device_pending_named_status { "Gewünschte Ausgabe nicht verfügbar: {device}" }
     output_device_invalid_pipewire_status { "Wählen Sie die PipeWire-Ausgabe erneut aus. Die gespeicherte Auswahl ist ungültig." }
-    output_device_invalid_alsa_status { "Wählen Sie die ALSA-Ausgabe erneut aus. Die gespeicherte Auswahl ist ungültig." }
+    output_device_invalid_alsa_status { "Wählen Sie die ALSA-Ausgabe erneut aus. Sie wurde unter einer veralteten Geräte-ID gespeichert." }
     output_device_routing_policy_toggle { "Andere Ausgaben zulassen" }
     output_device_routing_policy_fixed { "Aktivieren, um eine andere Ausgabe zu erlauben, wenn dieses Gerät beim Start fehlt oder getrennt wird. Sonst wird nur dieses Gerät genutzt." }
     output_device_routing_policy_allowed { "Das System darf eine andere Ausgabe verwenden, wenn dieses Gerät beim Start nicht verfügbar ist oder getrennt wird." }
@@ -451,7 +451,7 @@ de:table {
     library_select_export_mode { "Exportmodus auswählen" }
     library_choose_backup_contents { "Inhalt der Sicherung auswählen:" }
     library_export_mode_delta { "Differenz (Benutzeränderungen, Tags und Listen)" }
-    library_export_mode_metadata { "Metadaten (gepflegter Text, Tags und Listen)" }
+    library_export_mode_metadata { "Metadaten (beschreibende Felder, Tags und Listen)" }
     library_export_mode_full { "Vollständig (alle Bibliotheksdaten; keine Audio- oder Coverdateien)" }
     library_export_mode_list_only { "Nur Listen (alle gespeicherten Listen; keine Titeldaten)" }
     library_include { "Einschließen" }
@@ -477,7 +477,7 @@ de:table {
     list_delete_subtree_question { "{count, plural, one {# Liste} other {# Listen}} in diesem abgeleiteten Teilbaum löschen?\n\n{entries}\nTags verschachtelter Wiedergabelisten bleiben erhalten.\nMusikdateien bleiben erhalten." }
     list_remove_tag { "{tag} auch von {count, plural, one {# Titel} other {# Titeln}} entfernen" }
     list_tag_references { "{tag} wird auch verwendet von: {references}. Das Entfernen kann diese Listen ändern." }
-    library_restore_confirmation { "Diese Wiederherstellung ersetzt Folgendes: {scope}.\n\nInhalt: YAML v{version}, Modus ''{mode}''.\nVorschau — Titel: {tracksCreated} erstellt, {tracksUpdated} aktualisiert, {tracksDeleted} gelöscht; Listen: {listsCreated} erstellt, {listsDeleted} gelöscht; verwaiste Verweise: {dangling} ignoriert; ungültige Listenfilter: {invalidFilters} unverändert übernommen.\n\nFahren Sie nur fort, wenn dies der ausgewählten Sicherung entspricht." }
+    library_restore_confirmation { "Diese Wiederherstellung ersetzt Folgendes: {scope}.\n\nInhalt: YAML v{version}, Modus „{mode}“.\nVorschau — Titel: {tracksCreated} erstellt, {tracksUpdated} aktualisiert, {tracksDeleted} gelöscht; Listen: {listsCreated} erstellt, {listsDeleted} gelöscht; verwaiste Verweise: {dangling} ignoriert; ungültige Listenfilter: {invalidFilters} unverändert übernommen.\n\nFahren Sie nur fort, wenn dies der ausgewählten Sicherung entspricht." }
     library_file_selection_error { "{operation}: {message}" }
     gtk_list_other_computed_membership { "Andere Listen haben eine berechnete Mitgliedschaft; bearbeiten Sie stattdessen deren Ausdruck oder die Titel-Tags." }
     list_no_membership_add_targets { "Keine Wiedergabeliste als Ziel verfügbar" }
@@ -562,7 +562,7 @@ de:table {
     tui_navigation_focus { "Fokus zwischen Listen und Titeln wechseln" }
     tui_navigation_return { "{key} Titel" }
     tui_navigation_search { "/ suchen" }
-    tui_navigation_keys { "↑↓ bewegen · ←→ Baum · Enter öffnen · {edit, select, none {} other {{editKey} bearbeiten · }}Entf löschen · Shift+←/→ Breite · Esc Titel" }
+    tui_navigation_keys { "↑↓ bewegen · ←→ Baum · Enter öffnen · {edit, select, none {} other {{editKey} bearbeiten · }}Del löschen · Shift+←/→ Breite · Esc Titel" }
     tui_layout_save_failed { "Arbeitsbereich konnte nicht gespeichert werden: {detail}" }
     tui_navigation_open_failed { "Liste konnte nicht geöffnet werden: {detail}" }
     tui_navigation_sync_failed { "Aktive Liste konnte nicht angezeigt werden: {detail}" }
@@ -658,8 +658,8 @@ de:table {
     tui_shell_detail_scan_cancel { "Scan abbrechen" }
     tui_shell_detail_edit_properties { "Titeleigenschaften bearbeiten" }
     tui_shell_detail_select_toggle { "Markierung des fokussierten Titels setzen oder aufheben" }
-    tui_shell_detail_select_visual { "eine visuelle Auswahl ab dem fokussierten Titel starten oder bestätigen" }
-    tui_shell_detail_select_all { "alle Titel dieser Ansicht markieren" }
+    tui_shell_detail_select_visual { "Eine visuelle Auswahl ab dem fokussierten Titel starten oder bestätigen" }
+    tui_shell_detail_select_all { "Alle Titel dieser Ansicht markieren" }
     tui_shell_detail_select_clear { "Markierungen löschen" }
     tui_playback_no_active_track { "Kein aktiver Titel" }
     tui_playback_volume { "Lautst. {percent}%" }
@@ -725,7 +725,7 @@ de:table {
     tui_editor_tab_tracks { "Titel" }
     tui_editor_clear_for_all { "Für {count, plural, one {# Titel} other {alle # Titel}} leeren" }
     tui_editor_apply_action { "Auf {count, plural, one {# Titel} other {# Titel}} anwenden" }
-    tui_editor_discard_prompt { "Änderungen verwerfen? Eingabe zum Verwerfen, Escape zum Weiterbearbeiten" }
+    tui_editor_discard_prompt { "Änderungen verwerfen? Enter zum Verwerfen, Escape zum Weiterbearbeiten" }
     tui_editor_hint_page { "Seite" }
     tui_editor_hint_select { "auswählen" }
     tui_editor_hint_clear { "leeren" }
@@ -750,14 +750,14 @@ de:table {
     tui_editor_tags_filter_hint { "tippen, um zu filtern oder ein Tag hinzuzufügen" }
     tui_editor_tags_more_hidden { "{count, plural, one {# weiteres Tag nicht angezeigt} other {# weitere Tags nicht angezeigt}}" }
     tui_editor_hint_reload { "neu laden" }
-    tui_editor_reload_prompt { "Neu laden und Änderungen verwerfen? Eingabe zum Neuladen, Escape zum Weiterbearbeiten" }
+    tui_editor_reload_prompt { "Neu laden und Änderungen verwerfen? Enter zum Neuladen, Escape zum Weiterbearbeiten" }
     tui_editor_open_no_targets { "Kein Titel ausgewählt" }
     tui_editor_open_unavailable { "Die Bibliothek ändert sich oder ist nicht verfügbar; erneut versuchen" }
     tui_editor_open_incomplete { "Die vollständige Auswahl konnte nicht geöffnet werden" }
     tui_editor_applied { "{count, plural, one {# Titel} other {# Titel}} aktualisiert" }
     tui_editor_no_change { "Keine Änderungen erforderlich" }
     tui_editor_busy { "Die Bibliothek ist beschäftigt; erneut versuchen" }
-    tui_editor_exit_waiting { "Speichern wird abgeschlossen … Ctrl-C beendet das Warten" }
+    tui_editor_exit_waiting { "Speichern wird abgeschlossen… Ctrl-C beendet das Warten" }
     library_scan_action { "Scannen" }
     winui_library_select_import_mode { "Importmodus auswählen" }
     winui_library_choose_import_mode { "Diese Sicherung zusammenführen oder ihren Bereich wiederherstellen:" }
@@ -794,6 +794,8 @@ de:table {
     winui_track_move_column_left { "Nach links verschieben" }
     winui_track_move_column_right { "Nach rechts verschieben" }
     winui_track_resize_column { "Breite der Spalte {column} anpassen" }
+    winui_track_no_visible_columns { "In dieser Ansicht sind keine Titelspalten sichtbar." }
+    track_one_visible_column_required { "Mindestens eine Spalte muss sichtbar bleiben." }
     winui_playback_options { "Wiedergabeoptionen" }
     winui_more_menu { "Mehr" }
     winui_error { "Fehler: {detail}" }
@@ -844,7 +846,7 @@ de:table {
     cover_art_title { "Cover" }
     cover_art_none { "Kein Cover" }
     library_task_label { "Bibliotheksaufgabe" }
-    track_tags_changed { "{hasAdded, select, yes {Tags hinzugefügt: {addedCount}{hasRemoved, select, yes {; entfernt: {removedCount}} other {}}} other {Tags entfernt: {removedCount}}} für {trackCount, plural, one {# Titel} other {# Titel}}" }
+    track_tags_changed { "{hasAdded, select, yes {{addedCount, plural, one {# Tag} other {# Tags}} hinzugefügt{hasRemoved, select, yes { und {removedCount, plural, one {# Tag} other {# Tags}} entfernt} other {}}} other {{removedCount, plural, one {# Tag} other {# Tags}} entfernt}} für {trackCount, plural, one {# Titel} other {# Titel}}" }
     track_tags_stale { "Die Bibliothek wurde geändert, während der Tag-Editor geöffnet war. Laden Sie neu und versuchen Sie es erneut." }
     track_edit_stale { "Die Bibliothek wurde während dieser Bearbeitung geändert. Laden Sie den Wert neu und versuchen Sie es erneut." }
     track_clear_field_for_tracks { "„{field}“ für {count, plural, one {# Titel} other {# Titel}} leeren" }
@@ -862,7 +864,7 @@ de:table {
     track_custom_metadata_title { "Benutzerdefinierte Metadaten" }
     gtk_custom_metadata_key { "Schlüssel" }
     gtk_custom_metadata_value { "Wert" }
-    gtk_custom_metadata_deleted { "Benutzerdefinierte Metadaten ''{key}'' entfernt" }
+    gtk_custom_metadata_deleted { "Benutzerdefinierte Metadaten „{key}“ entfernt" }
     gtk_custom_metadata_delete { "Benutzerdefinierte Metadaten löschen" }
     gtk_activity_hide_status { "Status ausblenden" }
     activity_hide_notification { "Benachrichtigung aus dem Status ausblenden" }
@@ -874,7 +876,7 @@ de:table {
     gtk_hide_details { "Details ausblenden" }
     gtk_show_details { "Details anzeigen" }
     gtk_no_track_view_available { "Keine Titelansicht verfügbar." }
-    gtk_save_layout_defaults_message { "Die aktuellen Bereichsgrößen als Standardwerte für das Layout ''{preset}'' speichern?\n\nAndere gespeicherte Bereichseinstellungen, einschließlich der Sichtbarkeit, bleiben erhalten." }
+    gtk_save_layout_defaults_message { "Die aktuellen Bereichsgrößen als Standardwerte für das Layout „{preset}“ speichern?\n\nAndere gespeicherte Bereichseinstellungen, einschließlich der Sichtbarkeit, bleiben erhalten." }
     gtk_unable_switch_libraries { "Bibliothek kann nicht gewechselt werden" }
     gtk_startup_failed_title { "Aobus konnte nicht gestartet werden" }
     gtk_startup_select_library_failed { "Aobus konnte die Startbibliothek nicht auswählen: {detail}" }
@@ -900,9 +902,9 @@ de:table {
     gtk_layout_move_up { "Nach oben" }
     gtk_layout_move_down { "Nach unten" }
     gtk_layout_invalid_document { "Ungültiges Layout-Dokument" }
-    gtk_layout_validation_preset { "Validierung der Vorgabe ''{preset}'' fehlgeschlagen:\n\n{detail}" }
+    gtk_layout_validation_preset { "Validierung der Vorgabe „{preset}“ fehlgeschlagen:\n\n{detail}" }
     gtk_layout_invalid_component_ids { "Ungültige Layout-Komponenten-IDs" }
-    gtk_layout_validation_component { "Validierung der Vorgabe ''{preset}'', Komponente ''{component}'', Typ ''{type}'' fehlgeschlagen:\n\n{detail}" }
+    gtk_layout_validation_component { "Validierung der Vorgabe „{preset}“, Komponente „{component}“, Typ „{type}“ fehlgeschlagen:\n\n{detail}" }
     gtk_common_ok { "OK" }
     common_add { "Hinzufügen" }
     gtk_common_undo { "Rückgängig" }
@@ -1008,10 +1010,10 @@ de:table {
     gtk_layout_property_group_cover_placeholder { "Gruppen-Cover-Platzhalter" }
     gtk_layout_property_position { "Position" }
     gtk_layout_property_initial_position { "Anfangsposition (%)" }
-    gtk_layout_property_resize_start { "Anfangsseite vergrößerbar" }
-    gtk_layout_property_shrink_start { "Anfangsseite verkleinerbar" }
-    gtk_layout_property_resize_end { "Endseite vergrößerbar" }
-    gtk_layout_property_shrink_end { "Endseite verkleinerbar" }
+    gtk_layout_property_resize_start { "Anfang: Flexible Größe" }
+    gtk_layout_property_shrink_start { "Anfang: Unter Mindestgröße" }
+    gtk_layout_property_resize_end { "Ende: Flexible Größe" }
+    gtk_layout_property_shrink_end { "Ende: Unter Mindestgröße" }
     gtk_layout_property_collapse_side { "Einklappseite" }
     gtk_layout_property_initially_revealed { "Anfangs eingeblendet" }
     gtk_layout_property_css_classes { "CSS-Klassen" }

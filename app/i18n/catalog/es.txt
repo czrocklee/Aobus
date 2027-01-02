@@ -102,7 +102,7 @@ es:table {
     tui_settings_global { "Preferencias globales de TUI" }
     tui_settings_dim { "Atenuar el fondo del diálogo" }
     tui_settings_motion { "Reducir animaciones" }
-    tui_settings_cover { "Modo de carátula" }
+    tui_settings_cover { "Modo de portada" }
     tui_settings_separator { "Separación de paneles" }
     tui_settings_separator_single { "Simple │" }
     tui_settings_separator_double { "Doble ││" }
@@ -186,7 +186,7 @@ es:table {
     track_field_quality { "Calidad" }
     track_group_none { "Ninguno" }
     missing_track_artist { "Artista desconocido" }
-    various_track_artists { "Varios Artistas" }
+    various_track_artists { "Varios artistas" }
     missing_track_album { "Álbum desconocido" }
     missing_track_year { "Año desconocido" }
     missing_track_genre { "Género desconocido" }
@@ -226,7 +226,7 @@ es:table {
     track_sort_column_unavailable { "No se puede ordenar por esta columna: {column}" }
     track_sort_failed { "No se pudieron ordenar las pistas: {detail}" }
     audio_backend_pipewire_description { "Servidor de audio moderno para Linux con baja latencia" }
-    audio_backend_alsa_description { "Arquitectura de sonido avanzada para Linux (acceso directo a hardware)" }
+    audio_backend_alsa_description { "Advanced Linux Sound Architecture (acceso directo al hardware)" }
     audio_backend_wasapi_description { "API de sesión de audio de Windows" }
     audio_backend_wasapi_output_fallback { "Punto de conexión de representación WASAPI" }
     audio_backend_coreaudio_description { "Salida de audio compartida de macOS mediante Core Audio" }
@@ -240,7 +240,7 @@ es:table {
     output_device_pending_status { "Salida solicitada no disponible" }
     output_device_pending_named_status { "Salida solicitada no disponible: {device}" }
     output_device_invalid_pipewire_status { "Vuelve a elegir la salida de PipeWire. La selección guardada no es válida." }
-    output_device_invalid_alsa_status { "Vuelve a elegir la salida de ALSA. La selección guardada no es válida." }
+    output_device_invalid_alsa_status { "Vuelve a elegir la salida de ALSA. Se guardó con un identificador de dispositivo antiguo." }
     output_device_routing_policy_toggle { "Permitir otra salida del sistema" }
     output_device_routing_policy_fixed { "Activa esta opción para permitir otra salida si este dispositivo no está disponible al iniciar o se desconecta. Si está desactivada, solo se usa este dispositivo." }
     output_device_routing_policy_allowed { "El sistema puede usar otra salida si este dispositivo no está disponible al iniciar o si se desconecta." }
@@ -281,7 +281,7 @@ es:table {
     library_task_updating_compact { "Actualizando biblioteca" }
     library_scan_up_to_date { "La biblioteca está actualizada" }
     library_scan_complete { "Escaneo de biblioteca completo" }
-    library_scan_notices_need_review { "El análisis de la biblioteca encontró elementos que requieren revisión. Consulta el registro para obtener detalles." }
+    library_scan_notices_need_review { "El escaneo de la biblioteca encontró elementos que requieren revisión. Consulta el registro para obtener detalles." }
     library_scan_relinked { "{count, plural, one {Se volvió a vincular # archivo} other {Se volvieron a vincular # archivos}}" }
     library_scan_missing { "{count, plural, one {# archivo desaparecido requiere revisión} other {# archivos desaparecidos requieren revisión}}" }
     library_scan_changes_combined { "{relinked}; {missing}" }
@@ -299,7 +299,7 @@ es:table {
     library_export_failed { "Error de exportación: {error}" }
     library_exported { "Biblioteca exportada correctamente" }
     library_import_failed { "Error de importación: {error}" }
-    library_import_confirmation_unavailable { "Error de importación: La confirmación no está disponible" }
+    library_import_confirmation_unavailable { "Error de importación: la confirmación no está disponible" }
     library_imported { "Biblioteca importada correctamente" }
     track_filter_error { "Error de filtro: {diagnostic}" }
     track_count { "{count, plural, one {# pista} other {# pistas}}" }
@@ -321,7 +321,7 @@ es:table {
     list_order_authoring_unavailable { "La edición de la biblioteca no está disponible." }
     list_order_list_unavailable { "Esta lista ya no está disponible." }
     list_order_fix_filter { "Corrige la lista o la expresión de filtro rápido antes de cambiar su orden." }
-    list_order_choose_flat_presentation { "Elige Orden manual u otra vista plana sin ordenar para reorganizar las pistas." }
+    list_order_choose_flat_presentation { "Elige «Orden manual» u otra vista plana sin ordenar para reorganizar las pistas." }
     list_order_choose_current_view { "Vuelve a elegir la vista actual para quitar la ordenación por columna." }
     list_order_clear_quick_filter { "Borra el filtro rápido para arrastrar o mover relativamente; mover arriba o abajo sigue disponible." }
     list_order_changed { "La lista ha cambiado. Inicia la acción de orden de nuevo." }
@@ -334,11 +334,11 @@ es:table {
     list_membership_add_unavailable { "La biblioteca está ocupada. No se añadieron pistas." }
     list_membership_add_noop { "{list} ya contiene {tag} en las pistas seleccionadas." }
     list_membership_added { "Se añadió {tag} a {count, plural, one {# pista} other {# pistas}} en {list}." }
-    list_membership_remove_stale { "La biblioteca cambió antes de poder eliminar pistas. Inténtalo de nuevo." }
-    list_membership_remove_unavailable { "La biblioteca está ocupada. No se eliminaron pistas." }
+    list_membership_remove_stale { "La biblioteca cambió antes de poder quitar las pistas de la lista. Inténtalo de nuevo." }
+    list_membership_remove_unavailable { "La biblioteca está ocupada. Las pistas no fueron quitadas de la lista." }
     list_membership_remove_noop { "No quedaba pertenencia a {tag} ni posición guardada en {list}." }
-    list_membership_removed_without_position { "Se eliminó {tag} de {count, plural, one {# pista} other {# pistas}} y se confirmó que no quedan posiciones guardadas en {list}." }
-    list_membership_removed_with_positions { "Se eliminó {tag} de {trackCount, plural, one {# pista} other {# pistas}} y se olvidaron {positionCount, plural, one {# posición guardada} other {# posiciones guardadas}} en {list}." }
+    list_membership_removed_without_position { "Se quitó {tag} de {count, plural, one {# pista} other {# pistas}} y se confirmó que no quedan posiciones guardadas en {list}." }
+    list_membership_removed_with_positions { "Se quitó {tag} de {trackCount, plural, one {# pista} other {# pistas}} y {positionCount, plural, one {se descartó # posición guardada} other {se descartaron # posiciones guardadas}} en {list}." }
     track_channel_mono { "Mono" }
     track_channel_stereo { "Estéreo" }
     track_channel_count { "{count, plural, one {# canal} other {# canales}}" }
@@ -378,7 +378,7 @@ es:table {
     audio_quality_unknown_pipeline { "Cadena de audio desconocida" }
     audio_quality_clipping_risk { "Riesgo de recorte" }
     audio_quality_partially_verified_path { "Ruta de audio verificada parcialmente" }
-    audio_quality_clean_lossy_delivery { "Fuente con pérdidas sin procesamiento adicional" }
+    audio_quality_clean_lossy_delivery { "Origen con pérdidas sin procesamiento adicional" }
     audio_quality_clean_delivery { "Salida sin procesamiento adicional" }
     audio_quality_unknown_channel_layout { "Disposición de canales no identificada" }
     audio_quality_unverified_channel_delivery { "Entrega de canales no verificada" }
@@ -451,8 +451,8 @@ es:table {
     library_select_export_mode { "Seleccionar modo de exportación" }
     library_choose_backup_contents { "Elige qué incluir en la copia de seguridad:" }
     library_export_mode_delta { "Delta (cambios del usuario, etiquetas, listas)" }
-    library_export_mode_metadata { "Metadatos (texto, etiquetas y listas)" }
-    library_export_mode_full { "Completo (todos los datos de la biblioteca; sin archivos de audio ni de carátulas)" }
+    library_export_mode_metadata { "Metadatos (campos descriptivos, etiquetas y listas)" }
+    library_export_mode_full { "Completo (todos los datos de la biblioteca; sin archivos de audio ni de portada)" }
     library_export_mode_list_only { "Solo listas (todas las listas guardadas; sin datos de pistas)" }
     library_include { "Incluir" }
     library_next { "Siguiente" }
@@ -477,7 +477,7 @@ es:table {
     list_delete_subtree_question { "¿Eliminar {count, plural, one {# lista} other {# listas}} en este subárbol derivado?\n\n{entries}\nSe conservarán las etiquetas utilizadas por las listas de reproducción anidadas.\nLos archivos de música se conservarán." }
     list_remove_tag { "Eliminar también {tag} de {count, plural, one {# pista} other {# pistas}}" }
     list_tag_references { "{tag} también está referenciado por: {references}. Eliminarlo puede cambiar esas listas." }
-    library_restore_confirmation { "Esta restauración reemplazará el contenido actual de este ámbito: {scope}.\n\nContenido: YAML v{version}, modo ''{mode}''.\nVista previa: pistas creadas: {tracksCreated}, pistas actualizadas: {tracksUpdated}, pistas eliminadas: {tracksDeleted}; listas creadas: {listsCreated}, listas eliminadas: {listsDeleted}; referencias huérfanas ignoradas: {dangling}; filtros de lista no válidos conservados tal cual: {invalidFilters}.\n\nContinúa solo si coincide con la copia seleccionada." }
+    library_restore_confirmation { "Esta restauración reemplazará el contenido actual de este ámbito: {scope}.\n\nContenido: YAML v{version}, modo «{mode}».\nVista previa: pistas creadas: {tracksCreated}, pistas actualizadas: {tracksUpdated}, pistas eliminadas: {tracksDeleted}; listas creadas: {listsCreated}, listas eliminadas: {listsDeleted}; referencias huérfanas ignoradas: {dangling}; filtros de lista no válidos conservados tal cual: {invalidFilters}.\n\nContinúa solo si coincide con la copia seleccionada." }
     library_file_selection_error { "{operation}: {message}" }
     gtk_list_other_computed_membership { "Otras listas tienen pertenencia calculada; edita su expresión o las etiquetas de las pistas en su lugar." }
     list_no_membership_add_targets { "No hay listas de reproducción de destino" }
@@ -485,14 +485,14 @@ es:table {
     gtk_list_manage_lists { "Administrar listas…" }
     list_membership_add_target { "{name} ({tag})" }
     list_add_to_playlist { "Añadir a la lista de reproducción" }
-    list_remove_from_current { "Eliminar de {name} ({tag})" }
-    gtk_list_remove_computed_unavailable { "No se puede eliminar de esta lista porque su pertenencia es calculada." }
+    list_remove_from_current { "Quitar de {name} ({tag})" }
+    gtk_list_remove_computed_unavailable { "No se puede quitar de esta lista porque su pertenencia es calculada." }
     list_move_up { "Mover arriba" }
     list_move_down { "Mover abajo" }
     list_move_to_top { "Mover al principio" }
     list_move_to_bottom { "Mover al final" }
     list_reset_order { "Restablecer orden" }
-    gtk_list_forget_hidden_positions { "Olvidar posiciones ocultas" }
+    gtk_list_forget_hidden_positions { "Descartar posiciones ocultas" }
     list_manual_order { "Orden manual" }
     gtk_list_select_tracks_for_order { "Selecciona al menos una pista para cambiar el orden manual." }
     gtk_list_move_up_action { "Mover arriba en orden manual" }
@@ -508,11 +508,11 @@ es:table {
     playback_output_device { "Dispositivo de salida" }
     gtk_preferences_choose_output_device { "Elegir dispositivo de salida…" }
     gtk_preferences_output_unavailable { "No disponible" }
-    gtk_preferences_default_layout_preset { "Ajuste predeterminado" }
+    gtk_preferences_default_layout_preset { "Preajuste predeterminado" }
     gtk_preferences_layout_preset_classic { "Clásico" }
     gtk_preferences_layout_preset_modern { "Moderno" }
     gtk_preferences_actions { "Acciones" }
-    gtk_config_newer_preferences { "Una versión más reciente de Aobus guardó las preferencias de dispositivo de salida, tema y ajuste de diseño. Esta versión las ignora y no guarda cambios en ellas." }
+    gtk_config_newer_preferences { "Una versión más reciente de Aobus guardó las preferencias de dispositivo de salida, tema y preajuste de diseño. Esta versión las ignora y no guarda cambios en ellas." }
     gtk_shortcut_title { "Personalizar atajos de teclado" }
     gtk_shortcut_reset_all { "Restablecer todo" }
     gtk_shortcut_reset_all_tooltip { "Restablecer todos los atajos a sus valores predeterminados" }
@@ -562,7 +562,7 @@ es:table {
     tui_navigation_focus { "Cambiar foco entre listas y pistas" }
     tui_navigation_return { "{key} pistas" }
     tui_navigation_search { "/ buscar" }
-    tui_navigation_keys { "↑↓ mover · ←→ árbol · Enter abrir · {edit, select, none {} other {{editKey} editar · }}Supr eliminar · Shift+←/→ ancho · Esc pistas" }
+    tui_navigation_keys { "↑↓ mover · ←→ árbol · Enter abrir · {edit, select, none {} other {{editKey} editar · }}Del eliminar · Shift+←/→ ancho · Esc pistas" }
     tui_layout_save_failed { "No se pudo guardar la disposición: {detail}" }
     tui_navigation_open_failed { "No se pudo abrir la lista: {detail}" }
     tui_navigation_sync_failed { "No se pudo mostrar la lista activa: {detail}" }
@@ -582,7 +582,7 @@ es:table {
     tui_playlist_all { "Todas" }
     playlist_shared_tag { "Otras listas usan esta etiqueta. Cambiarla puede afectarlas dentro de sus respectivas listas base." }
     playlist_outside_parent { "Algunas pistas no están en la lista base. No se añadió nada." }
-    playlist_remove_impact { "¿Quitar la etiqueta y olvidar las posiciones guardadas en esta lista de reproducción?" }
+    playlist_remove_impact { "¿Quitar la etiqueta y descartar las posiciones guardadas en esta lista de reproducción?" }
     playlist_retry { "Reintentar" }
     playlist_created { "Se creó {name}. No se añadieron las pistas." }
     playlist_tags_added { "{count, plural, one {Se etiquetó # pista} other {Se etiquetaron # pistas}}." }
@@ -616,7 +616,7 @@ es:table {
     tui_shell_overlay_views { "Vistas" }
     tui_shell_overlay_notifications { "Notificaciones" }
     tui_shell_overlay_help { "Ayuda" }
-    tui_shell_hint_lists { "{toggleState, select, bound {{toggleKey} alternar  } other {}}{pinState, select, bound {{pinKey} Panel fijo  } other {}}{openKey} abrir  {closeKey} cerrar" }
+    tui_shell_hint_lists { "{toggleState, select, bound {{toggleKey} alternar  } other {}}{pinState, select, bound {{pinKey} panel fijo  } other {}}{openKey} abrir  {closeKey} cerrar" }
     tui_library_no_lists_found { "No se encontraron listas" }
     tui_shell_hint_pipeline { "{toggleState, select, bound {{toggleKey} alternar  } other {}}{closeKey} cerrar" }
     tui_shell_hint_output { "{toggleState, select, bound {{toggleKey} alternar  } other {}}{selectKey} seleccionar  {closeKey} cerrar" }
@@ -725,7 +725,7 @@ es:table {
     tui_editor_tab_tracks { "Pistas" }
     tui_editor_clear_for_all { "Vaciar en {count, plural, one {# pista} other {las # pistas}}" }
     tui_editor_apply_action { "Aplicar a {count, plural, one {# pista} other {# pistas}}" }
-    tui_editor_discard_prompt { "¿Descartar los cambios? Intro para descartar, Escape para seguir editando" }
+    tui_editor_discard_prompt { "¿Descartar los cambios? Enter para descartar, Escape para seguir editando" }
     tui_editor_hint_page { "página" }
     tui_editor_hint_select { "seleccionar" }
     tui_editor_hint_clear { "borrar" }
@@ -735,7 +735,7 @@ es:table {
     tui_editor_hint_add { "añadir" }
     tui_editor_hint_accept { "aceptar" }
     tui_editor_hint_close { "cerrar" }
-    tui_editor_hint_dismiss { "descartar" }
+    tui_editor_hint_dismiss { "ocultar" }
     tui_editor_hint_cancel { "cancelar" }
     tui_editor_status_submitting { "Aplicando…" }
     tui_editor_status_stale { "La biblioteca cambió; recarga para volver a editar" }
@@ -750,7 +750,7 @@ es:table {
     tui_editor_tags_filter_hint { "escribe para filtrar o añadir una etiqueta" }
     tui_editor_tags_more_hidden { "{count, plural, one {# etiqueta más sin mostrar} other {# etiquetas más sin mostrar}}" }
     tui_editor_hint_reload { "recargar" }
-    tui_editor_reload_prompt { "¿Recargar y perder los cambios? Intro para recargar, Escape para seguir editando" }
+    tui_editor_reload_prompt { "¿Recargar y perder los cambios? Enter para recargar, Escape para seguir editando" }
     tui_editor_open_no_targets { "No hay ninguna pista seleccionada" }
     tui_editor_open_unavailable { "La biblioteca está cambiando o no está disponible; inténtalo de nuevo" }
     tui_editor_open_incomplete { "No se pudo abrir la selección completa" }
@@ -794,6 +794,8 @@ es:table {
     winui_track_move_column_left { "Mover a la izquierda" }
     winui_track_move_column_right { "Mover a la derecha" }
     winui_track_resize_column { "Ajustar el ancho de la columna {column}" }
+    winui_track_no_visible_columns { "No hay columnas de pistas visibles en esta vista." }
+    track_one_visible_column_required { "Mantén al menos una columna visible." }
     winui_playback_options { "Opciones de reproducción" }
     winui_more_menu { "Más" }
     winui_error { "Error: {detail}" }
@@ -822,15 +824,15 @@ es:table {
     track_multiple_values { "<Varios valores>" }
     track_metadata_heading { "Metadatos" }
     track_audio_properties_heading { "Propiedades de audio" }
-    library_scan_cue_invalid_encoding { "{uri}: Guarda la hoja CUE como UTF-8 y vuelve a explorar." }
-    library_scan_cue_unreadable { "{uri}: La hoja CUE no se puede leer o está mal formada. Corrígela y vuelve a explorar." }
+    library_scan_cue_invalid_encoding { "{uri}: Guarda la hoja CUE como UTF-8 y vuelve a escanear." }
+    library_scan_cue_unreadable { "{uri}: La hoja CUE no se puede leer o está mal formada. Corrígela y vuelve a escanear." }
     library_scan_cue_ambiguous { "{uri}: Varias hojas CUE coinciden con este archivo. Conserva solo una hoja coincidente." }
     library_scan_cue_unsupported { "{uri}: Este archivo no se puede dividir mediante CUE. Elimina o cambia el nombre de la hoja para importar el archivo completo." }
     library_scan_cue_no_matching_audio { "{uri}: Ningún archivo de audio compatible tiene el nombre de esta hoja CUE." }
-    library_scan_cue_whole_file { "{uri}: Ya se importó como archivo completo. Elimina la pista y vuelve a explorar para dividirlo." }
+    library_scan_cue_whole_file { "{uri}: Ya se importó como archivo completo. Elimina la pista y vuelve a escanear para dividirlo." }
     library_scan_cue_missing { "{uri}: Ninguna hoja CUE divide este archivo. Se conservaron los segmentos importados." }
-    library_scan_cue_layout_mismatch { "{uri}: La división CUE no es válida o difiere de los intervalos importados. Revisa la hoja y vuelve a explorar. Para reemplazar los intervalos existentes, elimina primero las pistas importadas." }
-    library_scan_cue_carrier_mismatch { "{uri}: No se pudo confirmar que el número de fotogramas de audio y la frecuencia de muestreo del archivo coincidan con los de los segmentos importados. Las pistas importadas no se modificaron." }
+    library_scan_cue_layout_mismatch { "{uri}: La división CUE no es válida o difiere de los intervalos importados. Revisa la hoja y vuelve a escanear. Para reemplazar los intervalos existentes, elimina primero las pistas importadas." }
+    library_scan_cue_carrier_mismatch { "{uri}: No se pudo confirmar que el número de tramas y la frecuencia de muestreo del archivo coincidan con los de los segmentos importados. Las pistas importadas no se modificaron." }
     library_scan_cue_detail { " Detalles: {detail}" }
     library_scan_cue_additional_issues { "{count, plural, one {# problema CUE adicional; consulta el registro para obtener detalles.} other {# problemas CUE adicionales; consulta el registro para obtener detalles.}}" }
     track_cue_number { "Número de pista CUE" }
@@ -844,7 +846,7 @@ es:table {
     cover_art_title { "Portada" }
     cover_art_none { "Sin portada" }
     library_task_label { "Tarea de biblioteca" }
-    track_tags_changed { "{hasAdded, select, yes {Etiquetas añadidas {addedCount}{hasRemoved, select, yes { y eliminadas {removedCount}} other {}}} other {Etiquetas eliminadas {removedCount}}} para {trackCount, plural, one {# pista} other {# pistas}}" }
+    track_tags_changed { "{hasAdded, select, yes {{addedCount, plural, one {Se añadió # etiqueta} other {Se añadieron # etiquetas}}{hasRemoved, select, yes { y {removedCount, plural, one {se eliminó # etiqueta} other {se eliminaron # etiquetas}}} other {}}} other {{removedCount, plural, one {Se eliminó # etiqueta} other {Se eliminaron # etiquetas}}}} en {trackCount, plural, one {# pista} other {# pistas}}" }
     track_tags_stale { "La biblioteca cambió mientras el editor de etiquetas estaba abierto. Recarga e inténtalo de nuevo." }
     track_edit_stale { "La biblioteca cambió mientras esta edición estaba abierta. Recarga el valor e inténtalo de nuevo." }
     track_clear_field_for_tracks { "Borrar «{field}» en {count, plural, one {# pista} other {# pistas}}" }
@@ -862,7 +864,7 @@ es:table {
     track_custom_metadata_title { "Metadatos personalizados" }
     gtk_custom_metadata_key { "Clave" }
     gtk_custom_metadata_value { "Valor" }
-    gtk_custom_metadata_deleted { "Metadatos personalizados ''{key}'' eliminados" }
+    gtk_custom_metadata_deleted { "Metadatos personalizados «{key}» eliminados" }
     gtk_custom_metadata_delete { "Eliminar metadatos personalizados" }
     gtk_activity_hide_status { "Ocultar estado" }
     activity_hide_notification { "Ocultar notificación del estado" }
@@ -874,7 +876,7 @@ es:table {
     gtk_hide_details { "Ocultar detalles" }
     gtk_show_details { "Mostrar detalles" }
     gtk_no_track_view_available { "No hay ninguna vista de pista disponible." }
-    gtk_save_layout_defaults_message { "¿Guardar los tamaños actuales de los paneles como valores predeterminados para el diseño ''{preset}''?\n\nSe conservarán los demás ajustes guardados de los paneles, incluida su visibilidad." }
+    gtk_save_layout_defaults_message { "¿Guardar los tamaños actuales de los paneles como valores predeterminados para el diseño «{preset}»?\n\nSe conservarán los demás ajustes guardados de los paneles, incluida su visibilidad." }
     gtk_unable_switch_libraries { "No se puede cambiar de biblioteca" }
     gtk_startup_failed_title { "Error al iniciar Aobus" }
     gtk_startup_select_library_failed { "Aobus no pudo seleccionar la biblioteca de inicio: {detail}" }
@@ -883,9 +885,9 @@ es:table {
     gtk_startup_launch_library_failed { "Aobus no pudo iniciar la biblioteca seleccionada: {detail}" }
     gtk_layout_editor_title { "Editor de diseño" }
     gtk_layout_unable_to_save { "No se puede guardar el diseño" }
-    gtk_layout_preferences_newer { "Una versión más reciente de Aobus guardó sus preferencias. Use esa versión para guardar diseños." }
-    gtk_layout_preferences_unreadable { "Aobus necesita leer las preferencias de los ajustes de diseño antes de poder guardar un diseño.\n\n{detail}" }
-    gtk_layout_preferences_save_failed { "Aobus no pudo guardar el ajuste de diseño seleccionado en sus preferencias.\n\n{detail}" }
+    gtk_layout_preferences_newer { "Una versión más reciente de Aobus guardó tus preferencias. Usa esa versión para guardar diseños." }
+    gtk_layout_preferences_unreadable { "Aobus necesita leer tus preferencias de preajuste de diseño antes de poder guardar un diseño.\n\n{detail}" }
+    gtk_layout_preferences_save_failed { "Aobus no pudo guardar el preajuste de diseño seleccionado en tus preferencias.\n\n{detail}" }
     gtk_config_newer_layout { "Una versión más reciente de Aobus guardó un diseño personalizado. Esta versión muestra en su lugar el diseño integrado y no guarda cambios en el diseño personalizado." }
     gtk_layout_tree_node { "Nodo" }
     gtk_layout_tree_type { "Tipo" }
@@ -893,16 +895,16 @@ es:table {
     gtk_layout_modern_preset { "Diseño moderno" }
     gtk_layout_classic_theme { "Tema clásico" }
     gtk_layout_modern_theme { "Tema moderno" }
-    gtk_layout_reset_preset { "Restablecer el ajuste seleccionado a su diseño predeterminado" }
+    gtk_layout_reset_preset { "Restablecer el preajuste seleccionado a su diseño predeterminado" }
     gtk_layout_add_child { "Añadir hijo" }
     gtk_layout_wrap_node { "Envolver nodo" }
     gtk_layout_remove_node { "Quitar nodo" }
     gtk_layout_move_up { "Mover arriba" }
     gtk_layout_move_down { "Mover abajo" }
     gtk_layout_invalid_document { "Documento de diseño no válido" }
-    gtk_layout_validation_preset { "Error de validación en el ajuste ''{preset}'':\n\n{detail}" }
+    gtk_layout_validation_preset { "Error de validación en el preajuste «{preset}»:\n\n{detail}" }
     gtk_layout_invalid_component_ids { "IDs de componente de diseño no válidos" }
-    gtk_layout_validation_component { "Error de validación en el ajuste ''{preset}'', componente ''{component}'', tipo ''{type}'':\n\n{detail}" }
+    gtk_layout_validation_component { "Error de validación en el preajuste «{preset}», componente «{component}», tipo «{type}»:\n\n{detail}" }
     gtk_common_ok { "Aceptar" }
     common_add { "Añadir" }
     gtk_common_undo { "Deshacer" }
@@ -929,7 +931,7 @@ es:table {
     gtk_layout_category_layout { "Diseño" }
     gtk_layout_component_box { "Caja" }
     gtk_layout_component_split_pane { "Panel dividido" }
-    gtk_layout_component_label { "Etiqueta" }
+    gtk_layout_component_label { "Rótulo" }
     gtk_layout_component_action_button { "Botón de acción" }
     gtk_layout_component_menu_button { "Botón de menú" }
     gtk_layout_component_menu_bar { "Barra de menú" }
@@ -940,7 +942,7 @@ es:table {
     gtk_layout_component_transport_button { "Botón de transporte" }
     gtk_layout_component_soul_button { "Botón Soul" }
     gtk_layout_component_seek_slider { "Deslizador de posición" }
-    gtk_layout_component_time_label { "Etiqueta de tiempo" }
+    gtk_layout_component_time_label { "Rótulo de tiempo" }
     gtk_layout_component_volume_control { "Control de volumen" }
     gtk_layout_component_output_device_selector { "Selector de dispositivo de salida" }
     gtk_layout_component_activity_status { "Estado de actividad" }
@@ -954,8 +956,8 @@ es:table {
     gtk_layout_component_soul_play_pause { "Botón de reproducción/pausa Soul" }
     gtk_layout_component_quality_indicator { "Indicador de calidad de audio" }
     gtk_layout_component_audio_pipeline_panel { "Panel de cadena de audio" }
-    gtk_layout_component_current_title_label { "Etiqueta de título actual" }
-    gtk_layout_component_current_artist_label { "Etiqueta de artista actual" }
+    gtk_layout_component_current_title_label { "Rótulo de título actual" }
+    gtk_layout_component_current_artist_label { "Rótulo de artista actual" }
     gtk_layout_component_separator { "Separador" }
     gtk_layout_component_spacer { "Espaciador" }
     gtk_layout_component_scroll_window { "Ventana con desplazamiento" }
@@ -986,7 +988,7 @@ es:table {
     gtk_layout_property_target_size { "Tamaño objetivo" }
     gtk_layout_property_force_square { "Forzar cuadrado" }
     gtk_layout_property_action { "Acción" }
-    gtk_layout_property_show_label { "Mostrar etiqueta" }
+    gtk_layout_property_show_label { "Mostrar rótulo" }
     gtk_layout_property_size { "Tamaño" }
     gtk_layout_property_icon_symbolic { "Icono (simbólico)" }
     gtk_layout_property_style { "Estilo" }
@@ -1125,7 +1127,7 @@ es:table {
     appkit_deleting_lists { "{count, plural, one {Se eliminará # lista} other {Se eliminarán # listas}}" }
     appkit_field_actions_for { "Acciones para {field}" }
     appkit_properties_selection { "Propiedades — {count, plural, one {# pista seleccionada} other {# pistas seleccionadas}}" }
-    appkit_remove_from_list { "Eliminar de la lista" }
+    appkit_remove_from_list { "Quitar de la lista" }
     appkit_properties_stale { "La biblioteca cambió. Lo que has introducido se conserva; vuelve a abrir Propiedades para editar la versión actual." }
     appkit_editor_busy { "La biblioteca está ocupada. Lo que has introducido se conserva; intenta guardar de nuevo." }
     appkit_editor_stale { "La biblioteca cambió. Lo que has introducido se conserva; vuelve a abrir el editor para continuar." }

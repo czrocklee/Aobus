@@ -213,7 +213,13 @@ namespace ao::uimodel::test
 
     CHECK(audioFindingLabel(audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
                                                   .optFromFormat = frontPair,
-                                                  .optToFormat = sixChannel}) == "Channels: 2ch → 6ch");
+                                                  .optToFormat = sixChannel}) == "Channels: 2 ch → 6 ch");
+
+    CHECK(audioFindingLabel(audio::QualityFinding{
+            .kind = audio::QualityFindingKind::Resampling,
+            .optFromFormat = frontPair,
+            .optToFormat = audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
+          }) == "Resampling: 44100 Hz → 48000 Hz");
 
     CHECK(audioFindingLabel(audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping}) ==
           "Channel mapping");

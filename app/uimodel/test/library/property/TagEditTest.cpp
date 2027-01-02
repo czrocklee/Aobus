@@ -206,7 +206,7 @@ namespace ao::uimodel::test
 
       REQUIRE(res);
       CHECK(res->status == rt::AuthoringStatus::Applied);
-      CHECK(res->notificationText == "Tags added 1 for 1 track");
+      CHECK(res->notificationText == "Added 1 tag for 1 track");
       CHECK(fixture.tags(trackId) == std::vector<std::string>{"Tag1"});
       CHECK(fixture.tags(trackId2).empty());
     }
@@ -221,7 +221,7 @@ namespace ao::uimodel::test
 
       REQUIRE(res);
       CHECK(res->status == rt::AuthoringStatus::Applied);
-      CHECK(res->notificationText == "Tags removed 1 for 2 tracks");
+      CHECK(res->notificationText == "Removed 1 tag for 2 tracks");
       CHECK(fixture.tags(trackId).empty());
       CHECK(fixture.tags(trackId2).empty());
     }
@@ -235,7 +235,7 @@ namespace ao::uimodel::test
 
       REQUIRE(res);
       CHECK(res->status == rt::AuthoringStatus::Applied);
-      CHECK(res->notificationText == "Tags added 1 and removed 1 for 1 track");
+      CHECK(res->notificationText == "Added 1 tag and removed 1 tag for 1 track");
       CHECK(fixture.tags(trackId) == std::vector<std::string>{"NewTag"});
     }
   }

@@ -42,7 +42,7 @@ Choose an output device from the playback bar or **Edit → Settings… → Play
 
 - Saved ALSA selections follow hardware endpoint identity across Linux card-number changes rather than raw `hw:X,Y` indices, and never fall back silently to another device or **System Default**.
 - When configured for ALSA, the compact output button displays **ALSA**; open the output chooser to check whether the target device is currently present.
-- If Aobus reports **Select the ALSA output again. The saved choice is invalid.**—or if moving a USB DAC to another port changed its hardware path—open **Edit → Settings… → Playback/Output** and select the device again. If a USB DAC appears in `aplay -l` yet is missing from Aobus, reconnect it to its original USB port so its playback endpoint can be identified unambiguously.
+- If Aobus reports **Select the ALSA output again. It was saved under an old device ID.**—or if moving a USB DAC to another port changed its hardware path—open **Edit → Settings… → Playback/Output** and select the device again. If a USB DAC appears in `aplay -l` yet is missing from Aobus, reconnect it to its original USB port so its playback endpoint can be identified unambiguously.
 
 ## Inspect playback quality
 

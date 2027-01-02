@@ -359,7 +359,7 @@ namespace ao::tui::test
     REQUIRE(editor.isConfirmingReload());
 
     auto const rendered = renderElement(editor.renderModal(80, 16), 80, 16);
-    CHECK(rendered.text.contains("Eingabe"));
+    CHECK(rendered.text.contains("Enter"));
     CHECK(rendered.text.contains("Escape"));
     CHECK(rendered.text.contains("Weiterbearbeiten"));
   }
