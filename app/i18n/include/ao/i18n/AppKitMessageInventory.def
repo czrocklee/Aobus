@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 AO_I18N_MESSAGE(FieldActions, "appkit_field_actions")
 AO_I18N_MESSAGE(BasicInformation, "appkit_basic_information")

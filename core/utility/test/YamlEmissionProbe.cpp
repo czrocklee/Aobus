@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include <ao/yaml/Reflect.h>
 #include <ao/yaml/RymlAdapter.h>

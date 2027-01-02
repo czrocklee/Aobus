@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #ifdef __APPLE__
 // The Darwin SDK omits the global declaration that libc++ imports into std.

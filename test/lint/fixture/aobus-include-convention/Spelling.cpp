@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "exported/./Value.h"        // POSITIVE | declared include path 'exported/Value.h'
 #include "exported/Detail.h"         // POSITIVE | declared include path 'api/Detail.h'

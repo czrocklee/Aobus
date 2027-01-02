@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #ifdef __has_feature
 static_assert(__has_feature(address_sanitizer) == AOBUS_EXPECT_ADDRESS_SANITIZER);

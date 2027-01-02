@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "audio/backend/AlsaProvider.h"
 #include "audio/backend/PipeWireProvider.h"

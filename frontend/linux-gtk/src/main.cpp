@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include <glibmm/main.h>
 
@@ -474,7 +473,7 @@ namespace
                        auto dialog = Gtk::AboutDialog{};
                        dialog.set_program_name("Aobus");
                        dialog.set_version(kAppVersion);
-                       dialog.set_copyright("Copyright 2024-2026 Aobus Contributors");
+                       dialog.set_copyright("Copyright 2026-2027 Aobus Contributors");
                        dialog.set_license_type(Gtk::License::LGPL_3_0);
 
                        if (auto const windows = appPtr->get_windows(); !windows.empty())

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "tui/command/Command.h"
 #include "tui/common/MouseBindings.h"

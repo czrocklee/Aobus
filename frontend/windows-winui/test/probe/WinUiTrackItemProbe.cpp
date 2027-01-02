@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Console probe for the native lazy track item view. The first-party
 // Aobus.TrackRowItem projection is generated only by the WinUI build, so this

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/ChannelLayoutEvidence.h>

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Aobus Contributors
 """The canonical VC import spine shared by WinUI SDK query and action projects.
 
 Callers own phase-specific properties, items, targets and forbidden operations.

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "audio/backend/detail/AlsaMixerSession.h"
 #include "audio/test/backend/detail/AlsaDiscoveryScanTestSupport.h"

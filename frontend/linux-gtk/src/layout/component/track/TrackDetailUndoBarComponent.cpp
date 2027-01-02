@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "linux-gtk/common/UiWorkflow.h"
 #include "linux-gtk/i18n/GtkText.h"

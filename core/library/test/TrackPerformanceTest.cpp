@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "library/test/StoreWriterTestSupport.h"
 #include "library/test/TrackBuilderTestSupport.h"

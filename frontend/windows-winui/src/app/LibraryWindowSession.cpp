@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 // Select native IUnknown support before the session header loads C++/WinRT.
 #include <unknwn.h>

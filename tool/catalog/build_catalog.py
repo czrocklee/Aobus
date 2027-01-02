@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Aobus Contributors
 """Run the bounded native ICU catalog pipeline inside one Bazel action."""
 
 from __future__ import annotations
@@ -70,7 +69,6 @@ def embed_data(data: Path, output: Path) -> None:
         raise ValueError("Refusing to embed an empty ICU common-data package")
     lines = [
         "// SPDX-License-Identifier: MIT",
-        "// Copyright (c) 2026 Aobus Contributors",
         "// Generated from the governed ICU common-data package. Do not edit.",
         "",
         '#include "i18n/EmbeddedCatalogData.h"',

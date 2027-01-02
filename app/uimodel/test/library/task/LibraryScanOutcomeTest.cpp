@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include <ao/uimodel/library/task/LibraryScanOutcome.h>
 

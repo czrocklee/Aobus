@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "tui/common/TextCell.h"
 #include "tui/list/ListAuthoringController.h"

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "runtime/source/AllTracksSource.h"
 #include "runtime/testing/RuntimeLibraryTestSupport.h"

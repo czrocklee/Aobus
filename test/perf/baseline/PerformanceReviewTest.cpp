@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 //
 // Review evidence only: no machine-dependent pass/fail thresholds.
 

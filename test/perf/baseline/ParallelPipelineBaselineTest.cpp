@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 //
 // Serial versus runtime-partitioned projection rebuilds, projection re-sorts,
 // and smart-list membership scans. Synthetic measurement with no

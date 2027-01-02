@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "audio/AlacDecoderSession.h"
 #include "audio/testing/AudioFixtureSupport.h"

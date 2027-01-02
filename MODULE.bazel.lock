@@ -261,7 +261,7 @@
     },
     "//bazel/lint:sdk.bzl%lint_sdk": {
       "general": {
-        "bzlTransitiveDigest": "+wACq5ID3hrxejffjraTr4/nHaMjlWjOqvUd7OVBI4I=",
+        "bzlTransitiveDigest": "ZHA1MWvkC9VaF3KEN/lo3G8ODt982OyosaXEHFGQCQM=",
         "usagesDigest": "4Oi/yYx1qHfRWvvXoW6P8bD3uLQefL1QbxMhi0ezvLM=",
         "recordedInputs": [
           "REPO_MAPPING:,aobus_environment +dependencies+aobus_environment"

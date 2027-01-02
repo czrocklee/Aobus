@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Aobus Contributors
 """Assemble the declared AppKit bundle tree inside one Bazel action."""
 
 from __future__ import annotations

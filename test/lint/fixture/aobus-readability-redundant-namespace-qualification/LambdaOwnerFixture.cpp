@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 // A lambda written in a template's own signature - its default arguments,
 // requires-clauses, return types, and exception specifications - is owned by

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "audio/backend/detail/AlsaGraphRegistry.h"
 #include "audio/testing/EngineTestSupport.h"

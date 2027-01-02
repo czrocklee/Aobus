@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Select the pinned C++/WinRT classic-COM branch before the first projection.
 // get_unknown is unconditional and returns the borrowed ABI pointer; this include

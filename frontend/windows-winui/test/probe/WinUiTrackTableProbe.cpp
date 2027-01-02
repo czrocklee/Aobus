@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // A real loaded-XAML probe for the native track table. It builds one genuine
 // runtime graph (offline core library rows committed through the public

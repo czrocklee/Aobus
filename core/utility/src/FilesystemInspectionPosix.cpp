@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "utility/FilesystemInspectionPlatform.h"
 #include <ao/utility/FilesystemInspection.h>

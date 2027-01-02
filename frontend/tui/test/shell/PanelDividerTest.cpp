@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "tui/common/Style.h"
 #include "tui/input/HitRegions.h"
