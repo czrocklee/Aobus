@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 // Allocation-bound micro-benchmarks for the TUI track-table render path. The
 // manual ao_tui_bench target uses mimalloc like a non-sanitized aobus-tui build

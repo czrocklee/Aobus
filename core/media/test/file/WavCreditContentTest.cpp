@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "media/file/detail/Content.h"
 #include "media/file/wav/File.h"

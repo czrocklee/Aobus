@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "media/file/mpeg/id3v2/Layout.h"
 

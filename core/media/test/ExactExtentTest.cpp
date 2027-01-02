@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "media/testing/wav/TestWav.h"
 #include "testing/TestFixtureSupport.h"

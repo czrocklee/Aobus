@@ -11,7 +11,7 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>${AOBUS_VERSION}</string>
   <key>CFBundleIconFile</key><string>Aobus.icns</string>
-  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Aobus Contributors</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright © 2026-2027 Aobus Contributors</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSMinimumSystemVersion</key><string>${AOBUS_MACOS_DEPLOYMENT_TARGET}</string>

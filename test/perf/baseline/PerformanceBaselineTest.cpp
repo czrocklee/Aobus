@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 //
 // Synthetic baseline measurement — no machine-dependent pass/fail thresholds.
 

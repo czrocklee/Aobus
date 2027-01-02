@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "cli/test/CliTestSupport.h"
 #include <ao/yaml/RymlAdapter.h>

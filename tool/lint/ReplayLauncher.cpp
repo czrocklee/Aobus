@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Bazel's expanded actions require an executable artifact. Run the admitted
 // interpreter at its installed path: a copied python.exe cannot locate its DLLs.

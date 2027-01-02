@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "audio/backend/PipeWireBackend.h"
 #include "audio/testing/BackendTestSupport.h"

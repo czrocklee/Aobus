@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 __attribute__((objc_root_class))
 @interface AobusPropertyFixture

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Loaded-XAML observations through the shipping status.activity component,
 // built by the production ComponentRegistry and its real status registration.

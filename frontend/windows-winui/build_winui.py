@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 Aobus Contributors
 """Run WinUI SDK generation, PRI-only generation, or executable-local assembly.
 
 The local Starlark rules supply declared paths, not a copied checkout or a second

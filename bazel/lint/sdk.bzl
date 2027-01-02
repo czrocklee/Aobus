@@ -28,7 +28,6 @@ _ENVIRONMENT = [
 
 # This shim belongs to the SDK facade, not the authored C++ source inventory.
 _GCC_LLVM_NONNULL_COMPATIBILITY_HEADER = """// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #pragma once
 

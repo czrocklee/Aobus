@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <cstdint>
@@ -46,10 +48,6 @@ struct LocalFoo
   LocalFoo() = default;
   LocalFoo(std::int32_t /*val*/) {}
 };
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
-
-#pragma once
 
 class TargetBadUniquePtr
 {};

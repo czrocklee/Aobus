@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Library view materialization micro-benchmarks, part of the standalone
 // ao_tui_bench target (manual, with mimalloc as in a non-sanitized TUI build).

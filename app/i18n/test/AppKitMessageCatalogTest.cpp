@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "i18n/MessageIds.h"
 #include <ao/i18n/AppKitMessageId.h>

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Audit the loaded shipping shells: resolved UIA names, presentation picker
 // history, list navigation, the selection summary, and the count-only List

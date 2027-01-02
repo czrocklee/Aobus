@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "query/test/ExecutionPlanTestSupport.h"
 #include "query/test/PlanEvaluatorTestSupport.h"

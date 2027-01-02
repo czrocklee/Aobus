@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2025 Aobus Contributors
 
 #include "i18n/testing/MessageCatalogTestSupport.h"
 #include "linux-gtk/app/AppDialog.h"

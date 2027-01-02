@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Desktop-only native-property evidence, not a Catch case or popup-pixel test.
 // Usage: ao_winui_quality_tooltip_probe.exe STATE_ROOT AUDIO_FIXTURE

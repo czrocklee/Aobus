@@ -422,7 +422,6 @@ int unexpected;
         )
         source = (
             "// SPDX-License-Identifier: MIT\n"
-            "// Copyright (c) 2024-2026 Aobus Contributors\n"
             "\n"
             "int main()\n"
             "{\n" + warned_line + "    (void)staticValue;\n"
@@ -431,13 +430,13 @@ int unexpected;
         )
         fixture = lint_test.Fixture(path, "readability-identifier-naming")
         warning = (
-            f"{path}:6:22: warning: invalid case style for static constant 'staticValue' "
+            f"{path}:5:22: warning: invalid case style for static constant 'staticValue' "
             "[readability-identifier-naming]\n"
-            "    6 |     static int const staticValue = 1; // POSITIVE parse: error: bad "
+            "    5 |     static int const staticValue = 1; // POSITIVE parse: error: bad "
             "fake.cpp:1:2: error: bad fake.cpp(1,2): error: bad [clang-diagnostic-error]\n"
             "      |                      ^~~~~~~~~~~\n"
             "      |                      kStaticValue\n"
-            "    7 |     (void)staticValue;\n"
+            "    6 |     (void)staticValue;\n"
             "      |           ~~~~~~~~~~~\n"
             "      |           kStaticValue\n"
         )

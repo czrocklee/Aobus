@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Native Core Audio fatal-probe scenarios. The RenderTarget reentry scenarios open the real output named by
 // AOBUS_TEST_COREAUDIO_DEVICE_UID (or the first real output when unset) and reenter open(), close(), or a run

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Opt-in micro-benchmarks for the GTK frontend's hot paths (per-keystroke
 // completion, per-commit model deltas, per-cell identity lookups). Built as the

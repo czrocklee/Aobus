@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 AO_I18N_MESSAGE(PilotLibraryTitle, "pilot_library_title")
 AO_I18N_MESSAGE(PilotGreeting, "pilot_greeting")

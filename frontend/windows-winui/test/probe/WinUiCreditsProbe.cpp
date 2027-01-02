@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Loaded native Credits controls, driven through XAML properties, automation
 // Invoke and native focus navigation, followed by the shipping detail control

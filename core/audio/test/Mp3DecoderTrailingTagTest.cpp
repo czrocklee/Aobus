@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 // Regression tests for bounded trailing-tag support in Mp3DecoderSession:
 // a recognized [Lyrics3v2][APEv2][ID3v1] suffix is cropped only after a full

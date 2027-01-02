@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2025 Aobus Contributors
 
 #include "audio/testing/AudioFixtureSupport.h"
 #include "media/testing/file/TestFile.h"

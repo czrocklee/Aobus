@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "lmdb/detail/EnvironmentDataFile.h"
 #include "lmdb/testing/LmdbTestSupport.h"

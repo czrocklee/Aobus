@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "testing/TestFixtureSupport.h"
 #include <ao/uimodel/layout/component/LayoutSchema.h>

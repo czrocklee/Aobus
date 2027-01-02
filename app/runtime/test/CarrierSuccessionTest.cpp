@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "async/testing/ExecutorTestSupport.h"
 #include "audio/DecoderFactory.h"

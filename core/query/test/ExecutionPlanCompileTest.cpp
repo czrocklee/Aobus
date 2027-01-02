@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2025 Aobus Contributors
 
 #include "query/test/ExecutionPlanTestSupport.h"
 #include <ao/AudioCodec.h>

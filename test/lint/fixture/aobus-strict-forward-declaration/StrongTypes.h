@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 // Types used by-value or as base classes in the test — strong dependencies.
 // The checker must never suggest forward-declaring these.

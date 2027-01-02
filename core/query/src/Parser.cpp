@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic push

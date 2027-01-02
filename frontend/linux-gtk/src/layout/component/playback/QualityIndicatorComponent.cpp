@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2025 Aobus Contributors
 
 #include "linux-gtk/app/AobusSoul.h"
 #include "linux-gtk/layout/component/ComponentRegistrations.h"

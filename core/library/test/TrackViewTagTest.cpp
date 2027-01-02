@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2025 Aobus Contributors
 
 #include "library/testing/LibraryBinaryTestSupport.h"
 #include "library/testing/TrackViewTestSupport.h"

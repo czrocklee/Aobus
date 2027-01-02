@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "runtime/test/fatal/RuntimeFatalProbeScenario.h"
 #include "testing/ProbeProcess.h"

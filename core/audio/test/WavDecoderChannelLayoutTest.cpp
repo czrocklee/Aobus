@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "audio/WavDecoderSession.h"
 #include "media/testing/wav/TestWav.h"

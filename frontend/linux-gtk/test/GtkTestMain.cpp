@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2024-2026 Aobus Contributors
 
 #include "linux-gtk/test/GtkSessionBusTestSupport.h"
 #include "linux-gtk/test/app/ShellLayoutStoreTestSupport.h"

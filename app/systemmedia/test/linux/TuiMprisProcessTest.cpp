@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Aobus Contributors
 
 #include "library/testing/MusicLibraryTestSupport.h"
 #include "systemmedia/test/linux/MprisTestSupport.h"
