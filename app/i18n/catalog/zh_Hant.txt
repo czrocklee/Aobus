@@ -128,10 +128,10 @@ zh_Hant:table {
     tui_settings_action_discard { "捨棄修改" }
     tui_settings_action_keep_editing { "繼續編輯" }
     tui_settings_action_binding { "選擇綁定" }
-    tui_settings_close_prompt { "關閉並放棄未儲存的變更？" }
+    tui_settings_close_prompt { "關閉並捨棄未儲存的修改？" }
     tui_settings_palette { "命令面板" }
-    tui_settings_previous_row { "上一列" }
-    tui_settings_next_row { "下一列" }
+    tui_settings_previous_row { "上一行" }
+    tui_settings_next_row { "下一行" }
     tui_settings_previous_group { "上一組" }
     tui_settings_next_group { "下一組" }
     tui_settings_seek_back { "倒轉" }
@@ -180,7 +180,7 @@ zh_Hant:table {
     track_field_bitrate { "位元率" }
     track_field_file_size { "檔案大小" }
     track_field_modified_time { "修改時間" }
-    track_field_display_track_number { "曲目編號" }
+    track_field_display_track_number { "碟-曲" }
     track_field_technical_summary { "技術摘要" }
     track_field_quality { "音質" }
     track_group_none { "無" }
@@ -280,7 +280,7 @@ zh_Hant:table {
     library_task_updating_compact { "正在更新音樂庫" }
     library_scan_up_to_date { "音樂庫已是最新" }
     library_scan_complete { "音樂庫掃描完成" }
-    library_scan_notices_need_review { "掃描音樂庫時發現了需要檢查的項目。詳情請查看日誌。" }
+    library_scan_notices_need_review { "掃描音樂庫時發現了需要檢查的項目。詳情請查看記錄。" }
     library_scan_relinked { "{count, plural, one {重新連結了 # 個檔案} other {重新連結了 # 個檔案}}" }
     library_scan_missing { "{count, plural, one {# 個遺失的檔案需要檢查} other {# 個遺失的檔案需要檢查}}" }
     library_scan_changes_combined { "{relinked}；{missing}" }
@@ -306,13 +306,13 @@ zh_Hant:table {
     smart_list_membership_direct { "透過 {expression} 直接編輯成員" }
     smart_list_membership_computed { "動態計算成員 — 請編輯標籤或篩選表示式" }
     smart_list_expression_none { "（無）" }
-    smart_list_no_tracks { "{source, select, library {音樂庫中無曲目} other {源列表中無曲目}}" }
-    smart_list_showing_source { "{source, select, library {顯示全部 {count, plural, one {# 首曲目} other {# 首曲目}}} other {從源顯示全部 {count, plural, one {# 首曲目} other {# 首曲目}}}}" }
+    smart_list_no_tracks { "{source, select, library {音樂庫中無曲目} other {來源列表中無曲目}}" }
+    smart_list_showing_source { "{source, select, library {顯示全部 {count, plural, other {# 首曲目}}} other {顯示來源列表全部 {count, plural, other {# 首曲目}}}}" }
     smart_list_invalid_filter { "無效的篩選條件" }
-    smart_list_no_matches { "無匹配項" }
-    smart_list_match_count { "{scope, select, library {音樂庫曲目數：{count, number}} source {源曲目數：{count, number}} other {匹配項數：{count, number}}}" }
-    smart_list_showing_all_matches { "顯示全部 {count, plural, one {# 個匹配項} other {# 個匹配項}}" }
-    smart_list_showing_first_matches { "{scope, select, library {音樂庫預覽：{count, plural, other {# 首曲目}}中的 {visible} 首} source {源列表預覽：{count, plural, other {# 首曲目}}中的 {visible} 首} other {預覽：{count, plural, other {# 個匹配項}}中的 {visible} 個}}" }
+    smart_list_no_matches { "無符合項目" }
+    smart_list_match_count { "{scope, select, library {音樂庫曲目數：{count, number}} source {來源曲目數：{count, number}} other {符合項目數：{count, number}}}" }
+    smart_list_showing_all_matches { "顯示全部 {count, plural, other {# 個符合項目}}" }
+    smart_list_showing_first_matches { "{scope, select, library {音樂庫預覽：{count, plural, other {# 首曲目}}中的 {visible} 首} source {來源列表預覽：{count, plural, other {# 首曲目}}中的 {visible} 首} other {預覽：{count, plural, other {# 個符合項目}}中的 {visible} 個}}" }
     smart_list_preview_unavailable { "無法預覽：{diagnostic}" }
     smart_list_untitled_track { "（無標題）" }
     list_order_saved_lists_only { "手動排序僅適用於已儲存的列表。" }
@@ -345,13 +345,13 @@ zh_Hant:table {
     playback_not_playing { "未在播放" }
     playback_connecting_audio_engine { "正在連線音訊引擎…" }
     playback_audio_pipeline { "音訊鏈路" }
-    audio_node_source { "[源]" }
+    audio_node_source { "[來源]" }
     audio_node_decoder { "[解碼器]" }
     audio_node_engine { "[引擎]" }
     audio_node_stream { "[音訊流]" }
     audio_node_filter { "[濾波器]" }
     audio_node_device { "[裝置]" }
-    audio_node_other_source { "[其他源]" }
+    audio_node_other_source { "[其他來源]" }
     audio_node_unknown { "[未知]" }
     audio_format { "{sampleRate} kHz · {bits}-bit · {channels}" }
     audio_channels_compact { "{count} 聲道" }
@@ -372,13 +372,13 @@ zh_Hant:table {
     audio_finding_mixed_sources { "{hasApps, select, yes {與 {apps} 混音} other {混合音源}}" }
     audio_quality_bit_perfect_playback { "Bit-Perfect PCM（已觀測的軟體鏈路）" }
     audio_quality_signal_preserved { "訊號保持不變" }
-    audio_quality_pipeline_intervention { "播放鏈路存在處理" }
+    audio_quality_pipeline_intervention { "音訊鏈路存在處理" }
     audio_quality_signal_clipping_detected { "偵測到訊號削波" }
-    audio_quality_unknown_pipeline { "播放鏈路未知" }
+    audio_quality_unknown_pipeline { "音訊鏈路未知" }
     audio_quality_clipping_risk { "削波風險" }
-    audio_quality_partially_verified_path { "播放鏈路僅部分驗證" }
+    audio_quality_partially_verified_path { "音訊鏈路僅部分驗證" }
     audio_quality_clean_lossy_delivery { "有損音源未經額外處理" }
-    audio_quality_clean_delivery { "播放鏈路未經額外處理" }
+    audio_quality_clean_delivery { "音訊鏈路未經額外處理" }
     audio_quality_unknown_channel_layout { "聲道配置未識別" }
     audio_quality_unverified_channel_delivery { "聲道傳遞尚未證實" }
     audio_quality_inferred_channel_layout { "來源聲道配置來自推斷" }
@@ -395,7 +395,7 @@ zh_Hant:table {
     playback_action_toggle_shuffle { "切換隨機播放" }
     playback_action_cycle_repeat { "切換循環模式" }
     playback_action_toggle_mute { "切換靜音" }
-    playback_volume_tooltip { "音量：{percent}%{state, select, muted { (已靜音)} hardware { (硬體)} other {}}" }
+    playback_volume_tooltip { "音量：{percent}%{state, select, muted {（已靜音）} hardware {（硬體）} other {}}" }
     shell_menu_file { "檔案" }
     shell_scan_library { "掃描音樂庫" }
     shell_import_library_data { "匯入音樂庫資料…" }
@@ -431,7 +431,7 @@ zh_Hant:table {
     common_close { "關閉" }
     list_field_name_placeholder { "列表名稱" }
     list_field_name { "名稱" }
-    list_field_description_placeholder { "可選描述" }
+    list_field_description_placeholder { "描述（選填）" }
     list_field_description { "描述" }
     gtk_smart_list_membership_tag_placeholder { "用於確定成員資格的可見標籤" }
     gtk_smart_list_membership_tag { "成員標籤" }
@@ -444,13 +444,13 @@ zh_Hant:table {
     track_presentation_unavailable { "無法使用：{id}（自動）" }
     list_field_preview { "預覽" }
     gtk_smart_list_track { "曲目" }
-    gtk_smart_list_invalid_source { "（無效源列表）" }
+    gtk_smart_list_invalid_source { "（無效來源列表）" }
     gtk_smart_list_choose_membership_tag { "選取一個可見標籤作為播放清單成員資格" }
     gtk_library_open_music_library { "開啟音樂庫" }
     library_select_export_mode { "選取匯出模式" }
     library_choose_backup_contents { "選取要包含在備份中的內容：" }
     library_export_mode_delta { "增量（使用者編輯、標籤、列表）" }
-    library_export_mode_metadata { "後設資料（整理過的文字、標籤和列表）" }
+    library_export_mode_metadata { "後設資料（描述性欄位、標籤、列表）" }
     library_export_mode_full { "完整（全部音樂庫資料，不含音訊和封面檔案）" }
     library_export_mode_list_only { "僅列表（全部已儲存列表，不含曲目資料）" }
     library_include { "包含" }
@@ -476,7 +476,7 @@ zh_Hant:table {
     list_delete_subtree_question { "刪除此衍生子樹中的 {count, plural, one {# 個列表} other {# 個列表}}？\n\n{entries}\n巢狀播放清單使用的標籤將會保留。\n音樂檔案也會保留。" }
     list_remove_tag { "同時從 {count, plural, one {# 首曲目} other {# 首曲目}} 中移除 {tag}" }
     list_tag_references { "{tag} 仍由下列項目參照：{references}。移除它可能會變更這些列表。" }
-    library_restore_confirmation { "此還原操作將取代以下內容：{scope}。\n\n資料：YAML v{version}，模式 ''{mode}''。\n預覽：建立 {tracksCreated} 首、更新 {tracksUpdated} 首、刪除 {tracksDeleted} 首；建立 {listsCreated} 個列表、刪除 {listsDeleted} 個列表；忽略 {dangling} 個懸空參照；依原樣保留 {invalidFilters} 個無效的列表篩選條件。\n\n請只在此內容與所選備份相符時繼續。" }
+    library_restore_confirmation { "此還原操作將取代以下內容：{scope}。\n\n資料：YAML v{version}，模式「{mode}」。\n預覽：建立 {tracksCreated} 首、更新 {tracksUpdated} 首、刪除 {tracksDeleted} 首；建立 {listsCreated} 個列表、刪除 {listsDeleted} 個列表；忽略 {dangling} 個懸空參照；依原樣保留 {invalidFilters} 個無效的列表篩選條件。\n\n請只在此內容與所選備份相符時繼續。" }
     library_file_selection_error { "{operation}：{message}" }
     gtk_list_other_computed_membership { "其他列表的成員由篩選條件自動計算，請直接修改其篩選表示式或曲目標籤。" }
     list_no_membership_add_targets { "沒有可接收這些曲目的播放清單" }
@@ -511,7 +511,7 @@ zh_Hant:table {
     gtk_preferences_layout_preset_classic { "經典" }
     gtk_preferences_layout_preset_modern { "現代" }
     gtk_preferences_actions { "操作" }
-    gtk_config_newer_preferences { "輸出裝置、主題與版面配置預設的偏好設定由較新版本的 Aobus 儲存。此版本會忽略它們，且不會儲存對其所做的變更。" }
+    gtk_config_newer_preferences { "輸出裝置、主題與版面配置範本的偏好設定由較新版本的 Aobus 儲存。此版本會忽略它們，且不會儲存對其所做的變更。" }
     gtk_shortcut_title { "自訂快捷鍵" }
     gtk_shortcut_reset_all { "全部重設" }
     gtk_shortcut_reset_all_tooltip { "將所有快捷鍵重設為預設值" }
@@ -531,8 +531,8 @@ zh_Hant:table {
     gtk_shortcut_save_failed { "無法儲存快捷鍵：{diagnostic}" }
     gtk_shortcut_retry { "重試" }
     gtk_shortcut_discard { "捨棄" }
-    gtk_shortcut_pending_close_title { "未儲存的快捷鍵變更" }
-    gtk_shortcut_pending_close_message { "上次快捷鍵變更未能儲存。請重試儲存、捨棄變更，或繼續編輯。" }
+    gtk_shortcut_pending_close_title { "未儲存的快捷鍵修改" }
+    gtk_shortcut_pending_close_message { "上次快捷鍵修改未能儲存。請重試儲存、捨棄修改，或繼續編輯。" }
     gtk_action_category_playback { "播放" }
     gtk_action_category_shell { "視窗/介面" }
     gtk_action_category_workspace { "工作區" }
@@ -552,11 +552,11 @@ zh_Hant:table {
     gtk_custom_view_sort_ascending { "遞增排序" }
     gtk_custom_view_sort_descending { "遞減排序" }
     common_remove { "移除" }
-    gtk_presentation_view_inactive { "所選曲目檢視目前未啟用。" }
+    gtk_presentation_view_inactive { "已切換到其他曲目檢視。" }
     gtk_presentation_unable_to_change { "無法更改曲目檢視" }
     gtk_presentation_copy_label { "{label} 複本" }
     tui_shell_command_palette_title { "命令面板" }
-    tui_shell_command_palette_no_matches { "無匹配項" }
+    tui_shell_command_palette_no_matches { "無符合項目" }
     tui_input_history_hint { "Ctrl+P/N 歷史" }
     tui_navigation_focus { "切換列表與曲目焦點" }
     tui_navigation_return { "{key} 返回曲目" }
@@ -679,7 +679,7 @@ zh_Hant:table {
     tui_shell_help_playback { "播放控制" }
     tui_shell_help_quit { "結束" }
     tui_shell_help_footer { "{closeKey} 關閉" }
-    tui_shell_notification_footer { "{target, select, compact {↑↓ 或 j/k 移動  {hideKey} 隱藏狀態摘要  } detail {↑↓ 或 j/k 移動  {hideKey} 隱藏目前列  } offscreen {↑↓ 或 j/k 移動  } other {}}{closeKey} 關閉" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ 或 j/k 移動  {hideKey} 隱藏狀態摘要  } detail {↑↓ 或 j/k 移動  {hideKey} 隱藏目前行  } offscreen {↑↓ 或 j/k 移動  } other {}}{closeKey} 關閉" }
     tui_library_detail { "音樂庫" }
     tui_library_no_sections { "此檢視中無分節" }
     tui_library_no_section_selected { "未選取分節" }
@@ -724,7 +724,7 @@ zh_Hant:table {
     tui_editor_tab_tracks { "曲目" }
     tui_editor_clear_for_all { "清空全部 {count, plural, other {# 首曲目}}" }
     tui_editor_apply_action { "套用至 {count, plural, other {# 首曲目}}" }
-    tui_editor_discard_prompt { "放棄變更？Enter 放棄，Escape 繼續編輯" }
+    tui_editor_discard_prompt { "捨棄修改？Enter 捨棄，Escape 繼續編輯" }
     tui_editor_hint_page { "頁面" }
     tui_editor_hint_select { "選取" }
     tui_editor_hint_clear { "清除" }
@@ -749,7 +749,7 @@ zh_Hant:table {
     tui_editor_tags_filter_hint { "輸入以篩選或加入標籤" }
     tui_editor_tags_more_hidden { "{count, plural, other {另有 # 個標籤未顯示}}" }
     tui_editor_hint_reload { "重新載入" }
-    tui_editor_reload_prompt { "重新載入並放棄變更？Enter 重新載入，Escape 繼續編輯" }
+    tui_editor_reload_prompt { "重新載入並捨棄修改？Enter 重新載入，Escape 繼續編輯" }
     tui_editor_open_no_targets { "未選擇任何曲目" }
     tui_editor_open_unavailable { "音樂庫正在變更或無法使用，請重試" }
     tui_editor_open_incomplete { "無法開啟完整的選取範圍" }
@@ -794,6 +794,7 @@ zh_Hant:table {
     winui_track_move_column_right { "右移" }
     winui_track_resize_column { "調整欄 {column} 的寬度" }
     winui_track_no_visible_columns { "此檢視未顯示任何曲目欄位。" }
+    track_one_visible_column_required { "曲目檢視至少要顯示一欄" }
     winui_playback_options { "播放選項" }
     winui_more_menu { "更多" }
     winui_error { "錯誤：{detail}" }
@@ -830,7 +831,7 @@ zh_Hant:table {
     library_scan_cue_whole_file { "{uri}：已作為整個檔案匯入。請移除該曲目後重新掃描以分割檔案。" }
     library_scan_cue_missing { "{uri}：沒有用於分割此檔案的 CUE 檔案。已保留匯入的片段。" }
     library_scan_cue_layout_mismatch { "{uri}：CUE 分段無效，或與已匯入的範圍不一致。請檢查 CUE 檔案後重新掃描。若要替換既有範圍，請先移除已匯入的曲目。" }
-    library_scan_cue_carrier_mismatch { "{uri}：無法確認檔案的影格數和取樣率是否與已匯入的片段一致。未變更已匯入的曲目。" }
+    library_scan_cue_carrier_mismatch { "{uri}：無法確認檔案的音框數和取樣率是否與已匯入的片段一致。未變更已匯入的曲目。" }
     library_scan_cue_detail { " 詳細資訊：{detail}" }
     library_scan_cue_additional_issues { "{count, plural, other {另有 # 個 CUE 問題；詳情請查看記錄。}}" }
     track_cue_number { "CUE 音軌編號" }
@@ -844,7 +845,7 @@ zh_Hant:table {
     cover_art_title { "封面" }
     cover_art_none { "無封面" }
     library_task_label { "音樂庫任務" }
-    track_tags_changed { "{hasAdded, select, yes {已為 {trackCount, plural, one {# 首曲目} other {# 首曲目}} 新增 {addedCount} 個標籤{hasRemoved, select, yes {並移除了 {removedCount} 個標籤} other {}}} other {已為 {trackCount, plural, one {# 首曲目} other {# 首曲目}} 移除 {removedCount} 個標籤}}" }
+    track_tags_changed { "{hasAdded, select, yes {已為 {trackCount, plural, other {# 首曲目}}新增 {addedCount, plural, other {# 個標籤}}{hasRemoved, select, yes {並移除了 {removedCount, plural, other {# 個標籤}}} other {}}} other {已為 {trackCount, plural, other {# 首曲目}}移除 {removedCount, plural, other {# 個標籤}}}}" }
     track_tags_stale { "標籤編輯器開啟期間，音樂庫已變更。請重新載入後再試一次。" }
     track_edit_stale { "編輯此項目期間，音樂庫已變更。請重新載入值後再試一次。" }
     track_clear_field_for_tracks { "清除 {count, plural, other {# 首曲目}}的「{field}」" }
@@ -862,7 +863,7 @@ zh_Hant:table {
     track_custom_metadata_title { "自訂後設資料" }
     gtk_custom_metadata_key { "鍵" }
     gtk_custom_metadata_value { "值" }
-    gtk_custom_metadata_deleted { "已移除自訂後設資料 ''{key}''" }
+    gtk_custom_metadata_deleted { "已移除自訂後設資料「{key}」" }
     gtk_custom_metadata_delete { "刪除自訂後設資料" }
     gtk_activity_hide_status { "隱藏狀態" }
     activity_hide_notification { "在狀態列中隱藏此通知" }
@@ -874,7 +875,7 @@ zh_Hant:table {
     gtk_hide_details { "隱藏詳情" }
     gtk_show_details { "顯示詳情" }
     gtk_no_track_view_available { "無可用曲目檢視。" }
-    gtk_save_layout_defaults_message { "要將目前的面板大小儲存為 ''{preset}'' 版面配置的預設值嗎？\n\n其他已儲存的面板設定（包括顯示狀態）將會保留。" }
+    gtk_save_layout_defaults_message { "要將目前的面板大小儲存為「{preset}」版面配置的預設值嗎？\n\n其他已儲存的面板設定（包括顯示狀態）將會保留。" }
     gtk_unable_switch_libraries { "無法切換音樂庫" }
     gtk_startup_failed_title { "Aobus 啟動失敗" }
     gtk_startup_select_library_failed { "Aobus 無法選取啟動音樂庫：{detail}" }
@@ -884,8 +885,8 @@ zh_Hant:table {
     gtk_layout_editor_title { "版面配置編輯器" }
     gtk_layout_unable_to_save { "無法儲存版面配置" }
     gtk_layout_preferences_newer { "你的偏好設定由較新版本的 Aobus 儲存。請使用該版本儲存版面配置。" }
-    gtk_layout_preferences_unreadable { "Aobus 需要先讀取版面配置預設的偏好設定，才能儲存版面配置。\n\n{detail}" }
-    gtk_layout_preferences_save_failed { "Aobus 無法將所選的版面配置預設寫入偏好設定。\n\n{detail}" }
+    gtk_layout_preferences_unreadable { "Aobus 需要先讀取版面配置範本的偏好設定，才能儲存版面配置。\n\n{detail}" }
+    gtk_layout_preferences_save_failed { "Aobus 無法將所選的版面配置範本寫入偏好設定。\n\n{detail}" }
     gtk_config_newer_layout { "自訂版面配置由較新版本的 Aobus 儲存。此版本將改為顯示內建版面配置，且不會儲存對自訂版面配置所做的變更。" }
     gtk_layout_tree_node { "節點" }
     gtk_layout_tree_type { "型別" }
@@ -893,16 +894,16 @@ zh_Hant:table {
     gtk_layout_modern_preset { "現代版面配置" }
     gtk_layout_classic_theme { "經典主題" }
     gtk_layout_modern_theme { "現代主題" }
-    gtk_layout_reset_preset { "將所選預設重設為其預設版面配置" }
+    gtk_layout_reset_preset { "將所選範本重設為預設版面配置" }
     gtk_layout_add_child { "新增子節點" }
     gtk_layout_wrap_node { "包裹節點" }
     gtk_layout_remove_node { "移除節點" }
     gtk_layout_move_up { "上移" }
     gtk_layout_move_down { "下移" }
     gtk_layout_invalid_document { "無效的版面配置檔案" }
-    gtk_layout_validation_preset { "預設 ''{preset}'' 驗證失敗：\n\n{detail}" }
+    gtk_layout_validation_preset { "範本「{preset}」驗證失敗：\n\n{detail}" }
     gtk_layout_invalid_component_ids { "無效的版面配置元件 ID" }
-    gtk_layout_validation_component { "預設 ''{preset}'' 元件 ''{component}'' 型別 ''{type}'' 驗證失敗：\n\n{detail}" }
+    gtk_layout_validation_component { "範本「{preset}」元件「{component}」型別「{type}」驗證失敗：\n\n{detail}" }
     gtk_common_ok { "確定" }
     common_add { "新增" }
     gtk_common_undo { "還原" }
@@ -929,7 +930,7 @@ zh_Hant:table {
     gtk_layout_category_layout { "版面配置" }
     gtk_layout_component_box { "容器框" }
     gtk_layout_component_split_pane { "分割面板" }
-    gtk_layout_component_label { "標籤" }
+    gtk_layout_component_label { "靜態文字" }
     gtk_layout_component_action_button { "操作按鈕" }
     gtk_layout_component_menu_button { "選單按鈕" }
     gtk_layout_component_menu_bar { "選單列" }
@@ -940,7 +941,7 @@ zh_Hant:table {
     gtk_layout_component_transport_button { "播放控制按鈕" }
     gtk_layout_component_soul_button { "Soul 按鈕" }
     gtk_layout_component_seek_slider { "進度滑塊" }
-    gtk_layout_component_time_label { "時間標籤" }
+    gtk_layout_component_time_label { "播放時間" }
     gtk_layout_component_volume_control { "音量控制" }
     gtk_layout_component_output_device_selector { "輸出裝置選取器" }
     gtk_layout_component_activity_status { "活動狀態" }
@@ -954,8 +955,8 @@ zh_Hant:table {
     gtk_layout_component_soul_play_pause { "Soul 播放/暫停按鈕" }
     gtk_layout_component_quality_indicator { "音質指示器" }
     gtk_layout_component_audio_pipeline_panel { "音訊鏈路面板" }
-    gtk_layout_component_current_title_label { "目前標題標籤" }
-    gtk_layout_component_current_artist_label { "目前藝人標籤" }
+    gtk_layout_component_current_title_label { "目前播放曲名" }
+    gtk_layout_component_current_artist_label { "目前播放藝人" }
     gtk_layout_component_separator { "分隔線" }
     gtk_layout_component_spacer { "間隔元件" }
     gtk_layout_component_scroll_window { "捲動視窗" }
@@ -986,7 +987,7 @@ zh_Hant:table {
     gtk_layout_property_target_size { "目標大小" }
     gtk_layout_property_force_square { "強制正方形" }
     gtk_layout_property_action { "操作" }
-    gtk_layout_property_show_label { "顯示標籤" }
+    gtk_layout_property_show_label { "顯示文字" }
     gtk_layout_property_size { "大小" }
     gtk_layout_property_icon_symbolic { "圖示 (Symbolic)" }
     gtk_layout_property_style { "樣式" }
@@ -1004,14 +1005,14 @@ zh_Hant:table {
     gtk_layout_property_regular_max { "一般模式最大寬度" }
     gtk_layout_property_class_prefix { "類別前置字串" }
     gtk_layout_property_slot { "插槽" }
-    gtk_layout_property_view_source { "檢視源" }
+    gtk_layout_property_view_source { "檢視來源" }
     gtk_layout_property_group_cover_placeholder { "分組封面預留位置" }
     gtk_layout_property_position { "位置" }
     gtk_layout_property_initial_position { "初始位置 (%)" }
-    gtk_layout_property_resize_start { "調整起始端大小" }
-    gtk_layout_property_shrink_start { "允許收縮起始端" }
-    gtk_layout_property_resize_end { "調整結束端大小" }
-    gtk_layout_property_shrink_end { "允許收縮結束端" }
+    gtk_layout_property_resize_start { "起始面板隨容器伸縮" }
+    gtk_layout_property_shrink_start { "起始面板可小於最小尺寸" }
+    gtk_layout_property_resize_end { "末端面板隨容器伸縮" }
+    gtk_layout_property_shrink_end { "末端面板可小於最小尺寸" }
     gtk_layout_property_collapse_side { "收合側" }
     gtk_layout_property_initially_revealed { "初始展開" }
     gtk_layout_property_css_classes { "CSS 類" }
@@ -1074,7 +1075,7 @@ zh_Hant:table {
     tui_filter_failed { "篩選失敗：{detail}" }
     tui_begin_panel_resize { "調整面板寬度" }
     tui_panel_resize_status { "調寬" }
-    tui_panel_resize_keys { "Tab 分隔線 · ←/→ 或 h/l 移動 · Enter 儲存 · Esc 取消" }
+    tui_panel_resize_keys { "Tab 分隔線 · ←/→ 或 h/l 移動 · Enter 套用 · Esc 取消" }
     tui_panel_resize_keys_compact { "Tab · ←/→ · Enter · Esc" }
     tui_panel_resize { "移動目前側欄的分隔線" }
     tui_detail_file_name { "檔案名稱" }
@@ -1218,7 +1219,7 @@ zh_Hant:table {
     appkit_unknown_folder { "未知的資料夾" }
     appkit_playback_position_value { "{elapsed}，共 {duration}" }
     appkit_playback_position_unknown_duration_value { "已播放 {elapsed}，總長度未知" }
-    appkit_selection_total { "已選取 {selected, number} / {total, plural, other {共 # 首曲目}}" }
+    appkit_selection_total { "已選取 {selected, number} / {total, plural, other {# 首曲目}}" }
     appkit_tracks_selected { "{count, plural, other {已選取 # 首曲目}}" }
     appkit_track_of_total { "{track, number} / {total, number}" }
     appkit_recent_unavailable { "最近使用的音樂庫資料夾已無法使用：\n{path}" }

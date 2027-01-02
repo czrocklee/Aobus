@@ -65,7 +65,7 @@ namespace ao::uimodel::test
 
     auto const french = ao::test::messageCatalog("fr-FR");
     CHECK(playbackActionLabel(french, PlaybackCommand::PlayPause) == "Lecture/Pause");
-    CHECK(trackFieldLabel(french, rt::TrackField::SampleRate) == "Fréquence d'échantillonnage");
+    CHECK(trackFieldLabel(french, rt::TrackField::SampleRate) == "Fréquence d’échantillonnage");
   }
 
   TEST_CASE("i18n::MessageCatalog - exhaustively labels track presentation semantics")
@@ -156,7 +156,7 @@ namespace ao::uimodel::test
       {"ja", "ヴァリアス・アーティスト"},
       {"de", "Verschiedene Interpreten"},
       {"fr", "Multi-interprètes"},
-      {"es", "Varios Artistas"},
+      {"es", "Varios artistas"},
     });
     auto const heading = rt::TrackGroupHeading{.primary = std::string{"Sampler"}, .secondary = rt::VariousArtists{}};
 
@@ -449,6 +449,14 @@ namespace ao::uimodel::test
           "Se descartó 1 posición guardada oculta.");
     CHECK(i18n::requiredFormat(catalog, SharedMessageId::ListOrderForgotHidden, {{"count", 2}}) ==
           "Se descartaron 2 posiciones guardadas ocultas.");
+    CHECK(i18n::requiredFormat(catalog,
+                               SharedMessageId::ListMembershipRemovedWithPositions,
+                               {{"tag", "#fav"}, {"trackCount", 2}, {"positionCount", 1}, {"list", "Favoritos"}}) ==
+          "Se quitó #fav de 2 pistas y se descartó 1 posición guardada en Favoritos.");
+    CHECK(i18n::requiredFormat(catalog,
+                               SharedMessageId::ListMembershipRemovedWithPositions,
+                               {{"tag", "#fav"}, {"trackCount", 1}, {"positionCount", 2}, {"list", "Favoritos"}}) ==
+          "Se quitó #fav de 1 pista y se descartaron 2 posiciones guardadas en Favoritos.");
   }
 
   TEST_CASE("i18n::MessageCatalog - localized previews reflect the sample and source availability")
@@ -563,15 +571,15 @@ namespace ao::uimodel::test
       },
       ExpectedStatuses{
         .locale = "ja-JP",
-        .filtered = {"全1件の一致を表示中", "全2件の一致を表示中", "全10件の一致を表示中"},
-        .library = {"全1曲を表示中", "全2曲を表示中", "全10曲を表示中"},
-        .source = {"ソースから全1曲を表示中", "ソースから全2曲を表示中", "ソースから全10曲を表示中"},
-        .partialFiltered = "プレビュー: 一致した11件のうち3件",
-        .partialLibrary = "プレビュー: ライブラリの11曲のうち3曲",
-        .partialSource = "プレビュー: ソースの11曲のうち3曲",
-        .emptySampleFiltered = "プレビュー: 一致した1件のうち0件",
-        .emptySampleLibrary = "プレビュー: ライブラリの1曲のうち0曲",
-        .emptySampleSource = "プレビュー: ソースの1曲のうち0曲",
+        .filtered = {"全 1 件の一致を表示中", "全 2 件の一致を表示中", "全 10 件の一致を表示中"},
+        .library = {"全 1 曲を表示中", "全 2 曲を表示中", "全 10 曲を表示中"},
+        .source = {"ソースから全 1 曲を表示中", "ソースから全 2 曲を表示中", "ソースから全 10 曲を表示中"},
+        .partialFiltered = "プレビュー: 一致した 11 件のうち 3 件",
+        .partialLibrary = "プレビュー: ライブラリの 11 曲のうち 3 曲",
+        .partialSource = "プレビュー: ソースの 11 曲のうち 3 曲",
+        .emptySampleFiltered = "プレビュー: 一致した 1 件のうち 0 件",
+        .emptySampleLibrary = "プレビュー: ライブラリの 1 曲のうち 0 曲",
+        .emptySampleSource = "プレビュー: ソースの 1 曲のうち 0 曲",
         .countOnlyFiltered = "一致件数: 11",
         .countOnlyLibrary = "ライブラリの曲数: 11",
         .countOnlySource = "ソースの曲数: 11",
@@ -581,7 +589,7 @@ namespace ao::uimodel::test
         .locale = "zh-CN",
         .filtered = {"显示全部 1 个匹配项", "显示全部 2 个匹配项", "显示全部 10 个匹配项"},
         .library = {"显示全部 1 首曲目", "显示全部 2 首曲目", "显示全部 10 首曲目"},
-        .source = {"从源显示全部 1 首曲目", "从源显示全部 2 首曲目", "从源显示全部 10 首曲目"},
+        .source = {"显示源列表全部 1 首曲目", "显示源列表全部 2 首曲目", "显示源列表全部 10 首曲目"},
         .partialFiltered = "预览：11 个匹配项中的 3 个",
         .partialLibrary = "音乐库预览：11 首曲目中的 3 首",
         .partialSource = "源列表预览：11 首曲目中的 3 首",
@@ -595,18 +603,18 @@ namespace ao::uimodel::test
       },
       ExpectedStatuses{
         .locale = "zh-TW",
-        .filtered = {"顯示全部 1 個匹配項", "顯示全部 2 個匹配項", "顯示全部 10 個匹配項"},
+        .filtered = {"顯示全部 1 個符合項目", "顯示全部 2 個符合項目", "顯示全部 10 個符合項目"},
         .library = {"顯示全部 1 首曲目", "顯示全部 2 首曲目", "顯示全部 10 首曲目"},
-        .source = {"從源顯示全部 1 首曲目", "從源顯示全部 2 首曲目", "從源顯示全部 10 首曲目"},
-        .partialFiltered = "預覽：11 個匹配項中的 3 個",
+        .source = {"顯示來源列表全部 1 首曲目", "顯示來源列表全部 2 首曲目", "顯示來源列表全部 10 首曲目"},
+        .partialFiltered = "預覽：11 個符合項目中的 3 個",
         .partialLibrary = "音樂庫預覽：11 首曲目中的 3 首",
-        .partialSource = "源列表預覽：11 首曲目中的 3 首",
-        .emptySampleFiltered = "預覽：1 個匹配項中的 0 個",
+        .partialSource = "來源列表預覽：11 首曲目中的 3 首",
+        .emptySampleFiltered = "預覽：1 個符合項目中的 0 個",
         .emptySampleLibrary = "音樂庫預覽：1 首曲目中的 0 首",
-        .emptySampleSource = "源列表預覽：1 首曲目中的 0 首",
-        .countOnlyFiltered = "匹配項數：11",
+        .emptySampleSource = "來源列表預覽：1 首曲目中的 0 首",
+        .countOnlyFiltered = "符合項目數：11",
         .countOnlyLibrary = "音樂庫曲目數：11",
-        .countOnlySource = "源曲目數：11",
+        .countOnlySource = "來源曲目數：11",
         .unavailable = "無法預覽：missing List #17",
       },
     };

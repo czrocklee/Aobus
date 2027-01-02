@@ -638,7 +638,9 @@ namespace ao::winui
 
     if (!visible && std::ranges::count(choices, true, &uimodel::TrackColumnChoice::visible) <= 1)
     {
-      return makeFailure(Error::Code::InvalidState, resourceString("OneVisibleColumnRequired"));
+      return makeFailure(
+        Error::Code::InvalidState,
+        std::string{i18n::requiredText(_textCatalog, i18n::SharedMessageId::TrackOneVisibleColumnRequired)});
     }
 
     auto const visibility = visible ? uimodel::TrackColumnVisibility::Show : uimodel::TrackColumnVisibility::Hide;

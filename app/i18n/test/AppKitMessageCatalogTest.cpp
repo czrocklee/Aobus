@@ -94,8 +94,8 @@ namespace ao::i18n::test
       Example{SharedMessageId::EditTracks, 50000, "Edit 50,000 Tracks"},
       Example{SharedMessageId::UpdatingTracks, 1, "Updating 1 selected track"},
       Example{SharedMessageId::UpdatingTracks, 2, "Updating 2 selected tracks"},
-      Example{SharedMessageId::DeletingLists, 1, "1 list will be removed"},
-      Example{SharedMessageId::DeletingLists, 2, "2 lists will be removed"},
+      Example{SharedMessageId::DeletingLists, 1, "1 List will be removed"},
+      Example{SharedMessageId::DeletingLists, 2, "2 Lists will be removed"},
       Example{SharedMessageId::PropertiesSelection, 1, "Properties — 1 selected track"},
       Example{SharedMessageId::PropertiesSelection, 0, "Properties — 0 selected tracks"},
       Example{SharedMessageId::TracksSelected, 1, "1 track selected"},
@@ -146,7 +146,7 @@ namespace ao::i18n::test
     REQUIRE(catalogRes);
     auto messageRes = catalogRes->format(SharedMessageId::DeletingLists, {{"count", 1}});
     REQUIRE(messageRes);
-    CHECK(messageRes->text == "1 list will be removed");
+    CHECK(messageRes->text == "1 List will be removed");
     CHECK(messageRes->locale == "en");
 
     CHECK(requiredFormat(*catalogRes, AppKitMessageId::FieldActionsFor, {{"field", "作品 {title}"}}) ==

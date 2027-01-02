@@ -193,7 +193,7 @@ namespace ao::gtk::layout::test
     emitClicked(*technicalHeader);
     ao::gtk::test::drainGtkEvents();
 
-    auto* const label = findLabelByText(root, "Fréquence d'échantillonnage");
+    auto* const label = findLabelByText(root, "Fréquence d’échantillonnage");
     REQUIRE(label != nullptr);
     auto* const keySlot = label->get_parent();
     REQUIRE(keySlot != nullptr);
@@ -219,7 +219,7 @@ namespace ao::gtk::layout::test
     REQUIRE(layoutPtr != nullptr);
     CHECK(layoutPtr->is_ellipsized());
     CHECK(label->get_max_width_chars() == 12);
-    CHECK(label->get_tooltip_text() == "Fréquence d'échantillonnage");
+    CHECK(label->get_tooltip_text() == "Fréquence d’échantillonnage");
     CHECK(valueSlot->get_width() > keySlot->get_width());
   }
 

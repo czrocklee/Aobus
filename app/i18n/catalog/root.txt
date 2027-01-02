@@ -241,7 +241,7 @@ root:table {
     output_device_pending_status { "Requested output unavailable" }
     output_device_pending_named_status { "Requested output unavailable: {device}" }
     output_device_invalid_pipewire_status { "Select the PipeWire output again. The saved choice is invalid." }
-    output_device_invalid_alsa_status { "Select the ALSA output again. The saved choice is invalid." }
+    output_device_invalid_alsa_status { "Select the ALSA output again. It was saved under an old device ID." }
     output_device_routing_policy_toggle { "Let system use other outputs" }
     output_device_routing_policy_fixed { "Enable to allow another output if this device is missing at startup or disconnects. Off uses only this device." }
     output_device_routing_policy_allowed { "The system may use another output if this device is missing at startup or disconnects." }
@@ -364,8 +364,8 @@ root:table {
     audio_finding_hardware_volume_modification { "Hardware volume control" }
     audio_finding_unclassified_volume_modification { "{hasGain, select, yes {Device volume: {gain} (source unverified)} other {Device volume change (source unverified)}}" }
     audio_finding_muted { "Muted" }
-    audio_finding_resampling { "{hasFormats, select, yes {Resampling: {fromRate}Hz → {toRate}Hz} other {Resampling}}" }
-    audio_finding_channel_mapping { "{hasFormats, select, yes {Channels: {fromChannels}ch → {toChannels}ch} other {Channel mapping}}" }
+    audio_finding_resampling { "{hasFormats, select, yes {Resampling: {fromRate} Hz → {toRate} Hz} other {Resampling}}" }
+    audio_finding_channel_mapping { "{hasFormats, select, yes {Channels: {fromChannels} ch → {toChannels} ch} other {Channel mapping}}" }
     audio_finding_channel_layout { "Channel layout: {fromLayout} → {toLayout}" }
     audio_finding_lossless_padding { "Bit-transparent integer padding" }
     audio_finding_lossless_float { "Bit-transparent float mapping" }
@@ -452,7 +452,7 @@ root:table {
     library_select_export_mode { "Select Export Mode" }
     library_choose_backup_contents { "Choose what to include in the backup:" }
     library_export_mode_delta { "Delta (User edits, Tags, Lists)" }
-    library_export_mode_metadata { "Metadata (Curated text, Tags, Lists)" }
+    library_export_mode_metadata { "Metadata (Descriptive fields, Tags, Lists)" }
     library_export_mode_full { "Full (All library data; no audio or artwork files)" }
     library_export_mode_list_only { "Lists only (All saved Lists; no track data)" }
     library_include { "Include" }
@@ -565,8 +565,8 @@ root:table {
     tui_navigation_search { "/ search" }
     tui_navigation_keys { "↑↓ move · ←→ tree · Enter open · {edit, select, none {} other {{editKey} edit · }}Del delete · Shift+←/→ resize · Esc tracks" }
     tui_layout_save_failed { "Could not save workspace layout: {detail}" }
-    tui_navigation_open_failed { "Could not open list: {detail}" }
-    tui_navigation_sync_failed { "Could not display the active list: {detail}" }
+    tui_navigation_open_failed { "Could not open List: {detail}" }
+    tui_navigation_sync_failed { "Could not display the active List: {detail}" }
     list_based_on { "Based on" }
     list_parent_unavailable { "Choose another parent List." }
     tui_list_filter_required { "Apply a valid Quick Filter first." }
@@ -618,7 +618,7 @@ root:table {
     tui_shell_overlay_notifications { "Notifications" }
     tui_shell_overlay_help { "Help" }
     tui_shell_hint_lists { "{toggleState, select, bound {{toggleKey} toggle  } other {}}{pinState, select, bound {{pinKey} sidebar  } other {}}{openKey} open  {closeKey} close" }
-    tui_library_no_lists_found { "No lists found" }
+    tui_library_no_lists_found { "No Lists found" }
     tui_shell_hint_pipeline { "{toggleState, select, bound {{toggleKey} toggle  } other {}}{closeKey} close" }
     tui_shell_hint_output { "{toggleState, select, bound {{toggleKey} toggle  } other {}}{selectKey} select  {closeKey} close" }
     tui_shell_hint_views { "{toggleState, select, bound {{toggleKey} toggle  } other {}}{selectKey} select  {closeKey} close" }
@@ -796,6 +796,7 @@ root:table {
     winui_track_move_column_right { "Move right" }
     winui_track_resize_column { "Resize {column} column" }
     winui_track_no_visible_columns { "No track columns are visible in this presentation." }
+    track_one_visible_column_required { "Keep at least one column visible." }
     winui_playback_options { "Playback options" }
     winui_more_menu { "More" }
     winui_error { "Error: {detail}" }
@@ -828,11 +829,11 @@ root:table {
     library_scan_cue_unreadable { "{uri}: The CUE sheet could not be read or is malformed. Fix the sheet and scan again." }
     library_scan_cue_ambiguous { "{uri}: Several CUE sheets match this file. Keep only one matching sheet." }
     library_scan_cue_unsupported { "{uri}: This file cannot be split by CUE. Remove or rename the sheet to import the whole file." }
-    library_scan_cue_no_matching_audio { "{uri}: No supported audio file has this CUE sheet''s name." }
-    library_scan_cue_whole_file { "{uri}: Already imported as a whole file. Remove the Track and scan again to split it." }
+    library_scan_cue_no_matching_audio { "{uri}: No supported audio file has this CUE sheet’s name." }
+    library_scan_cue_whole_file { "{uri}: Already imported as a whole file. Remove the track and scan again to split it." }
     library_scan_cue_missing { "{uri}: No CUE sheet divides this file. Imported segments were kept." }
-    library_scan_cue_layout_mismatch { "{uri}: The CUE layout is invalid or differs from imported ranges. Check the sheet and scan again. To replace existing ranges, first remove the imported Tracks." }
-    library_scan_cue_carrier_mismatch { "{uri}: Could not confirm that the file''s frame count and sample rate match the imported segments. The imported Tracks were not changed." }
+    library_scan_cue_layout_mismatch { "{uri}: The CUE layout is invalid or differs from imported ranges. Check the sheet and scan again. To replace existing ranges, first remove the imported tracks." }
+    library_scan_cue_carrier_mismatch { "{uri}: Could not confirm that the file’s frame count and sample rate match the imported segments. The imported tracks were not changed." }
     library_scan_cue_detail { " Details: {detail}" }
     library_scan_cue_additional_issues { "{count, plural, one {# additional CUE issue; see the log for details.} other {# additional CUE issues; see the log for details.}}" }
     track_cue_number { "CUE Track Number" }
@@ -846,7 +847,7 @@ root:table {
     cover_art_title { "Cover Art" }
     cover_art_none { "No cover art" }
     library_task_label { "Library task" }
-    track_tags_changed { "{hasAdded, select, yes {Tags added {addedCount}{hasRemoved, select, yes { and removed {removedCount}} other {}}} other {Tags removed {removedCount}}} for {trackCount, plural, one {# track} other {# tracks}}" }
+    track_tags_changed { "{hasAdded, select, yes {Added {addedCount, plural, one {# tag} other {# tags}}{hasRemoved, select, yes { and removed {removedCount, plural, one {# tag} other {# tags}}} other {}}} other {Removed {removedCount, plural, one {# tag} other {# tags}}}} for {trackCount, plural, one {# track} other {# tracks}}" }
     track_tags_stale { "Library changed while the tag editor was open. Reload and try again." }
     track_edit_stale { "Library changed while this edit was open. Reload the value and try again." }
     track_clear_field_for_tracks { "Clear {field} for {count, plural, one {# track} other {# tracks}}" }
@@ -1096,9 +1097,9 @@ root:table {
 
     appkit_collection_hint { "Give this List a name and choose what belongs in it." }
     appkit_selected_music { "Your selected music" }
-    appkit_saved_list { "Saved list" }
+    appkit_saved_list { "Saved List" }
     appkit_delete_list_question { "Delete List?" }
-    appkit_delete_list_hint { "The list and its child lists will be removed." }
+    appkit_delete_list_hint { "The List and its child Lists will be removed." }
     appkit_delete_list { "Delete List" }
     appkit_save_changes { "Save Changes" }
     appkit_field_actions { "Field actions" }
@@ -1124,7 +1125,7 @@ root:table {
     appkit_restore_field_value { "Restore Original Values" }
     appkit_edit_tracks { "Edit {count, plural, one {# Track} other {# Tracks}}" }
     appkit_updating_tracks { "Updating {count, plural, one {# selected track} other {# selected tracks}}" }
-    appkit_deleting_lists { "{count, plural, one {# list will be removed} other {# lists will be removed}}" }
+    appkit_deleting_lists { "{count, plural, one {# List will be removed} other {# Lists will be removed}}" }
     appkit_field_actions_for { "Actions for {field}" }
     appkit_properties_selection { "Properties — {count, plural, one {# selected track} other {# selected tracks}}" }
     appkit_remove_from_list { "Remove from List" }
@@ -1197,11 +1198,11 @@ root:table {
     appkit_open_library { "Open Library" }
     appkit_library_empty { "Your library is empty" }
     appkit_no_matching_tracks { "No matching tracks" }
-    appkit_empty_library_hint { "Open a music folder or choose another list." }
+    appkit_empty_library_hint { "Open a music folder or choose another List." }
     appkit_no_matching_tracks_hint { "Try another filter, or clear it to see this view again." }
     appkit_clear_filter { "Clear Filter" }
-    appkit_list_empty { "This list is empty" }
-    appkit_empty_list_hint { "Add music to this list, or browse all your tracks." }
+    appkit_list_empty { "This List is empty" }
+    appkit_empty_list_hint { "Add music to this List, or browse all your tracks." }
     appkit_show_all_tracks { "Show All Tracks" }
     appkit_no_activity { "No current activity" }
     appkit_audio { "Audio" }

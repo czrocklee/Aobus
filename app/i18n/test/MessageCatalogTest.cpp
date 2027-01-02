@@ -748,7 +748,7 @@ namespace ao::i18n::test
 
     auto confirmationRes = catalogRes->format(GtkMessageId::SaveLayoutDefaultsMessage, {{"preset", "modern"}});
     REQUIRE(confirmationRes);
-    CHECK(confirmationRes->text.contains("'modern'"));
+    CHECK(confirmationRes->text.contains("„modern“"));
     CHECK(confirmationRes->text.contains("Bereichsgrößen"));
 
     auto startupRes = catalogRes->format(SharedMessageId::StartupOpenLibraryFailed, {{"detail", "E42"}});
@@ -758,6 +758,102 @@ namespace ao::i18n::test
     auto moveColumnRes = catalogRes->text(SharedMessageId::TrackMoveColumnLeft);
     REQUIRE(moveColumnRes);
     CHECK(*moveColumnRes == "Nach links verschieben");
+
+    struct TagMutationExpectation final
+    {
+      std::string_view locale;
+      std::string_view addedAndRemoved;
+      std::string_view addedOnly;
+      std::string_view removedOnly;
+    };
+
+    constexpr auto kTagMutationExpectations = std::to_array<TagMutationExpectation>({
+      {
+        .locale = "en",
+        .addedAndRemoved = "Added 1 tag and removed 2 tags for 3 tracks",
+        .addedOnly = "Added 1 tag for 3 tracks",
+        .removedOnly = "Removed 2 tags for 3 tracks",
+      },
+      {
+        .locale = "de",
+        .addedAndRemoved = "1 Tag hinzugefügt und 2 Tags entfernt für 3 Titel",
+        .addedOnly = "1 Tag hinzugefügt für 3 Titel",
+        .removedOnly = "2 Tags entfernt für 3 Titel",
+      },
+      {
+        .locale = "es",
+        .addedAndRemoved = "Se añadió 1 etiqueta y se eliminaron 2 etiquetas en 3 pistas",
+        .addedOnly = "Se añadió 1 etiqueta en 3 pistas",
+        .removedOnly = "Se eliminaron 2 etiquetas en 3 pistas",
+      },
+      {
+        .locale = "fr",
+        .addedAndRemoved = "1 tag ajouté et 2 tags supprimés pour 3 morceaux",
+        .addedOnly = "1 tag ajouté pour 3 morceaux",
+        .removedOnly = "2 tags supprimés pour 3 morceaux",
+      },
+      {
+        .locale = "ja",
+        .addedAndRemoved = "3 曲のタグを 1 件追加し、2 件削除しました",
+        .addedOnly = "3 曲のタグを 1 件追加しました",
+        .removedOnly = "3 曲のタグを 2 件削除しました",
+      },
+      {
+        .locale = "zh-Hans",
+        .addedAndRemoved = "已为 3 首曲目添加 1 个标签并移除了 2 个标签",
+        .addedOnly = "已为 3 首曲目添加 1 个标签",
+        .removedOnly = "已为 3 首曲目移除 2 个标签",
+      },
+      {
+        .locale = "zh-Hant",
+        .addedAndRemoved = "已為 3 首曲目新增 1 個標籤並移除了 2 個標籤",
+        .addedOnly = "已為 3 首曲目新增 1 個標籤",
+        .removedOnly = "已為 3 首曲目移除 2 個標籤",
+      },
+    });
+
+    for (auto const& locale : availableCatalogLocales())
+    {
+      INFO(locale.tag);
+      auto const localeCatalogRes = MessageCatalog::create(locale.tag);
+      REQUIRE(localeCatalogRes);
+
+      for (auto const id : {SharedMessageId::TrackNoVisibleColumns, SharedMessageId::TrackOneVisibleColumnRequired})
+      {
+        auto const columnMsgRes = localeCatalogRes->format(id);
+        REQUIRE(columnMsgRes);
+        CHECK(columnMsgRes->locale == locale.tag);
+        CHECK_FALSE(columnMsgRes->text.empty());
+      }
+    }
+
+    for (auto const& expected : kTagMutationExpectations)
+    {
+      INFO(expected.locale);
+      auto const localeCatalogRes = MessageCatalog::create(expected.locale);
+      REQUIRE(localeCatalogRes);
+
+      auto const bothRes = localeCatalogRes->format(
+        SharedMessageId::TrackTagsChanged,
+        {{"hasAdded", "yes"}, {"hasRemoved", "yes"}, {"addedCount", 1}, {"removedCount", 2}, {"trackCount", 3}});
+      REQUIRE(bothRes);
+      CHECK(bothRes->locale == expected.locale);
+      CHECK(bothRes->text == expected.addedAndRemoved);
+
+      auto const addOnlyRes = localeCatalogRes->format(
+        SharedMessageId::TrackTagsChanged,
+        {{"hasAdded", "yes"}, {"hasRemoved", "no"}, {"addedCount", 1}, {"removedCount", 0}, {"trackCount", 3}});
+      REQUIRE(addOnlyRes);
+      CHECK(addOnlyRes->locale == expected.locale);
+      CHECK(addOnlyRes->text == expected.addedOnly);
+
+      auto const removeOnlyRes = localeCatalogRes->format(
+        SharedMessageId::TrackTagsChanged,
+        {{"hasAdded", "no"}, {"hasRemoved", "yes"}, {"addedCount", 0}, {"removedCount", 2}, {"trackCount", 3}});
+      REQUIRE(removeOnlyRes);
+      CHECK(removeOnlyRes->locale == expected.locale);
+      CHECK(removeOnlyRes->text == expected.removedOnly);
+    }
   }
 
   TEST_CASE("MessageCatalog - custom view copy labels preserve localized placement and punctuation")

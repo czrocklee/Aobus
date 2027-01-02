@@ -598,7 +598,7 @@ namespace ao::gtk::layout::test
     auto feed = runtime.notifications().feed();
     REQUIRE_FALSE(feed.entries.empty());
     CHECK(feed.entries.back().severity == rt::NotificationSeverity::Info);
-    CHECK(std::get<std::string>(feed.entries.back().message) == "Tags added 1 for 1 track");
+    CHECK(std::get<std::string>(feed.entries.back().message) == "Added 1 tag for 1 track");
 
     REQUIRE(runGtkTask(runtime, fixture.owner().libraryCommands().createListAsync(rt::ListDraft{.name = "Unrelated"})));
     auto const secondAddition = std::array{std::string{"Second"}};

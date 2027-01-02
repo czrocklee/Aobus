@@ -333,7 +333,7 @@ namespace ao::uimodel::test
     CHECK(message.contains("broken.cue: The CUE sheet could not be read or is malformed"));
     CHECK(message.contains("Details: line 7: missing INDEX 01"));
     CHECK(message.contains("Details: image.flac.cue, image.FLAC.cue"));
-    CHECK(message.contains("carrier.flac: Could not confirm that the file's frame count and sample rate match"));
+    CHECK(message.contains("carrier.flac: Could not confirm that the file’s frame count and sample rate match"));
     CHECK_FALSE(message.contains("Competing CUE sheets:"));
     CHECK_FALSE(message.contains("Carrier extent is unknown"));
     CHECK_FALSE(message.contains("not a CUE diagnostic"));
@@ -365,7 +365,7 @@ namespace ao::uimodel::test
     auto const message = formatLibraryScanMessage(ao::test::englishMessageCatalog(), outcome);
     CHECK(message.contains("The CUE layout is invalid or differs from imported ranges"));
     CHECK(message.contains("Check the sheet and scan again"));
-    CHECK(message.contains("To replace existing ranges, first remove the imported Tracks"));
+    CHECK(message.contains("To replace existing ranges, first remove the imported tracks"));
     CHECK_FALSE(message.contains("Segments were kept"));
 
     for (auto const* const locale : {"en", "de", "es", "fr", "ja", "zh-Hans", "zh-Hant"})
